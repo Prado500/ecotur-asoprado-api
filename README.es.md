@@ -6,7 +6,7 @@ Este repositorio aloja el backend transaccional para **Ecotur-ASOPRADO**, un eco
 
 ###  Alcance y Evolución: De v0.2.0 a v0.3.0 (28 nov 2026)
 
-*Release* menor según [Semantic Versioning](https://semver.org/). El proyecto sigue en desarrollo inicial (`0.y.z`), así que con cada publicación sube el número del medio, también cuando cambia un contrato. Cada decisión de abajo tiene su registro en `docs/adr/`.
+Versión menor según [Semantic Versioning](https://semver.org/), prepublicada en `staging` el 28 nov 2026 y aún sin publicar en `main`; `develop` lleva ya la siguiente, `0.4.0.dev0` (ADR-0025). El proyecto sigue en desarrollo inicial (`0.y.z`), así que la cifra del medio sube con cada versión que añade funcionalidad o cambia un contrato. Cada decisión de abajo tiene su registro en `docs/adr/`.
 
 **Nuevo**
 
@@ -29,7 +29,7 @@ Este repositorio aloja el backend transaccional para **Ecotur-ASOPRADO**, un eco
 
 **Base de datos:** tres migraciones desde v0.2.0: `b51f3c9e2a64` (correos en minúsculas; se detiene si algún correo guardado tiene mayúsculas), `e50a7c3d9b12` (`email_verified_at`) y `a64d0c2e7f15` (`verification_sent_at`).
 
-**Calidad:** `scripts/check.py` (ruff format, ruff, mypy, import-linter, coherencia de documentos, pytest con cobertura) corre en el CI sin tolerar nada, y la versión de cada dependencia está fijada en `constraints.txt` (ADR-0014). En esta publicación: 866 tests, 98,74 % de cobertura.
+**Calidad:** `scripts/check.py` (ruff format, ruff, mypy, import-linter, coherencia de documentos, pytest con cobertura) corre en el CI sin tolerar nada, y la versión de cada dependencia está fijada en `constraints.txt` (ADR-0014). En esta versión: 866 tests, 98,74 % de cobertura.
 
 ###  Alcance y Evolución: De v0.1.0 a v0.2.0
 

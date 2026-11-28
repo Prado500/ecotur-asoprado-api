@@ -6,7 +6,7 @@ This repository hosts the transactional backend for **Ecotur-ASOPRADO**, a web a
 
 ###  Scope & Evolution: From v0.2.0 to v0.3.0 (28 Nov 2026)
 
-Minor release under [Semantic Versioning](https://semver.org/). The project is still in initial development (`0.y.z`), so the minor number goes up with each release, also when a contract changes. Each decision below has its record in `docs/adr/`.
+Minor version under [Semantic Versioning](https://semver.org/), pre-released to `staging` on 28 Nov 2026 and not yet published to `main`; `develop` already carries the next one, `0.4.0.dev0` (ADR-0025). The project is still in initial development (`0.y.z`), so the minor number goes up with each version that adds functionality or changes a contract. Each decision below has its record in `docs/adr/`.
 
 **New**
 
@@ -29,7 +29,7 @@ Minor release under [Semantic Versioning](https://semver.org/). The project is s
 
 **Database:** three migrations since v0.2.0: `b51f3c9e2a64` (lowercase emails; it stops if a stored email has uppercase letters), `e50a7c3d9b12` (`email_verified_at`) and `a64d0c2e7f15` (`verification_sent_at`).
 
-**Quality:** `scripts/check.py` (ruff format, ruff, mypy, import-linter, docs coherence, pytest with coverage) runs in CI with nothing tolerated, and every dependency version is pinned in `constraints.txt` (ADR-0014). At this release: 866 tests, 98.74 % coverage.
+**Quality:** `scripts/check.py` (ruff format, ruff, mypy, import-linter, docs coherence, pytest with coverage) runs in CI with nothing tolerated, and every dependency version is pinned in `constraints.txt` (ADR-0014). At this version: 866 tests, 98.74 % coverage.
 
 ###  Scope & Evolution: From v0.1.0 to v0.2.0
 
