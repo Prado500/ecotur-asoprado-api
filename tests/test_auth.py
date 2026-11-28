@@ -3,8 +3,10 @@ from typing import Any
 from unittest.mock import ANY
 
 import jwt
+import pytest
 from sqlalchemy import func, select
 
+from app.api.routers import user as user_router
 from app.core.config import get_settings
 from app.core.security import (
     create_verification_token,
@@ -641,3 +643,118 @@ async def test_superadmin_provisions_admin_account(
     assert created.role == UserRole.admin
     assert created.is_active is True
     assert created.deleted_at is None
+
+
+# ==========================================
+# BE-65: EACH USER ROUTE ANSWERS ITS SCHEMA, BUILT BY THE ROUTER (ADR-0024)
+# ==========================================
+
+
+@pytest.mark.parametrize(
+    "is_active",
+    [
+        pytest.param(False, id="registered-tourist"),
+        pytest.param(True, id="activated-by-an-admin"),
+    ],
+)
+async def test_be65_verify_link_answers_one_message_per_case(client, persist_user, is_active):
+    """Happy path and edge case: the first click verifies and says so; the second says done."""
+    user = await persist_user(is_active=is_active)
+    url = f"/usuarios/verificar-email?token={create_verification_token(user.email)}"
+
+    first = await client.get(url)
+    second = await client.get(url)
+
+    assert first.status_code == second.status_code == 200
+    assert list(first.json().items()) == [
+        ("success", True),
+        ("message", user_router.EMAIL_VERIFIED_MESSAGE),
+    ]
+    assert list(second.json().items()) == [
+        ("success", True),
+        ("message", user_router.EMAIL_ALREADY_VERIFIED_MESSAGE),
+    ]
+
+
+async def test_be65_delete_answers_with_the_deleted_account_in_the_message(
+    client, persist_user, make_auth_headers
+):
+    """Happy path: an admin deletes a tourist; the message names the tourist, not the admin."""
+    admin = await persist_user(role=UserRole.admin)
+    tourist = await persist_user(role=UserRole.tourist, is_active=True)
+    expected = user_router.ACCOUNT_DELETED_MESSAGE.format(
+        email=tourist.email, cedula=tourist.cedula
+    )
+
+    response = await client.delete(f"/usuarios/{tourist.cedula}", headers=make_auth_headers(admin))
+
+    assert response.status_code == 200
+    assert list(response.json().items()) == [("success", True), ("message", expected)]
+
+
+async def test_be65_recover_answers_the_account_keys_in_their_order(
+    client, persist_user, make_auth_headers
+):
+    """Happy path: the body keeps cc, correo, nombre and apellido of the recovered account."""
+    admin = await persist_user(role=UserRole.admin)
+    tourist = await persist_user(
+        role=UserRole.tourist,
+        first_name="Ana",
+        last_name="Gómez",
+        is_active=False,
+        deleted_at=datetime.now(UTC),
+    )
+    expected = [
+        ("success", True),
+        ("cc", tourist.cedula),
+        ("correo", tourist.email),
+        ("nombre", "Ana"),
+        ("apellido", "Gómez"),
+        ("message", user_router.ACCOUNT_RECOVERED_MESSAGE),
+    ]
+
+    response = await client.patch(
+        f"/usuarios/{tourist.cedula}/recuperar", headers=make_auth_headers(admin)
+    )
+
+    assert response.status_code == 200
+    assert list(response.json().items()) == expected
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "schema_name"),
+    [
+        pytest.param("get", "/usuarios/verificar-email", "MessageResponse", id="verify"),
+        pytest.param("delete", "/usuarios/{cedula}", "MessageResponse", id="delete"),
+        pytest.param("patch", "/usuarios/{cedula}/recuperar", "UserRecoveryResponse", id="recover"),
+    ],
+)
+async def test_be65_user_route_declares_its_response_schema(client, method, path, schema_name):
+    """Edge case: the 200 answer of each route points to its schema in the OpenAPI."""
+    spec = (await client.get("/openapi.json")).json()
+
+    answer = spec["paths"][path][method]["responses"]["200"]["content"]["application/json"]
+    assert answer["schema"] == {"$ref": f"#/components/schemas/{schema_name}"}
+
+
+async def test_be65_user_recovery_response_documents_six_required_keys_in_order(client):
+    """Edge case: the schema lists the six keys in the body's order, all required strings."""
+    spec = (await client.get("/openapi.json")).json()
+
+    schema = spec["components"]["schemas"]["UserRecoveryResponse"]
+    assert [(name, field.get("type")) for name, field in schema["properties"].items()] == [
+        ("success", "boolean"),
+        ("cc", "string"),
+        ("correo", "string"),
+        ("nombre", "string"),
+        ("apellido", "string"),
+        ("message", "string"),
+    ]
+    assert sorted(schema["required"]) == [
+        "apellido",
+        "cc",
+        "correo",
+        "message",
+        "nombre",
+        "success",
+    ]

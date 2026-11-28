@@ -17,6 +17,7 @@ from app.schemas.user import (
     UserCreate,
     UserCreateByAdmin,
     UserLogin,
+    UserRecoveryResponse,
     UserResponse,
     UserUpdate,
     VerificationResendRequest,
@@ -46,6 +47,13 @@ RESEND_VERIFICATION_MESSAGE = (
     "enlace. Revise su bandeja de entrada y la carpeta de correo no deseado. Si ya pidió uno "
     "hace poco, espere un minuto antes de intentarlo de nuevo."
 )
+# Texts the end user reads: the service returns what happened and the router words it (ADR-0024).
+EMAIL_VERIFIED_MESSAGE = "Cuenta verificada exitosamente. Ya puede iniciar sesión."
+EMAIL_ALREADY_VERIFIED_MESSAGE = "Su correo ya fue verificado."
+ACCOUNT_DELETED_MESSAGE = (
+    "La cuenta vinculada a {email}, con C.C. {cedula} ha sido eliminada exitosamente."
+)
+ACCOUNT_RECOVERED_MESSAGE = "Usuario recuperado. Se encuentra inactivo por seguridad."
 self_service_router = APIRouter(dependencies=[Depends(get_current_user)])
 admin_router = APIRouter(dependencies=[Depends(get_current_admin_user)])
 superadmin_router = APIRouter(dependencies=[Depends(get_current_superadmin_user)])
@@ -94,8 +102,12 @@ async def registrar_turista(
     return result.user
 
 
-@public_router.get("/verificar-email", status_code=status.HTTP_200_OK)
-async def verificar_cuenta(token: str, user_service: UserService = Depends(get_user_service)):
+@public_router.get(
+    "/verificar-email", response_model=MessageResponse, status_code=status.HTTP_200_OK
+)
+async def verificar_cuenta(
+    token: str, user_service: UserService = Depends(get_user_service)
+) -> dict[str, bool | str]:
     """Public endpoint: verifies the account's email with the emailed token.
 
     The first use fills the account's verification mark and activates the account if it
@@ -106,9 +118,11 @@ async def verificar_cuenta(token: str, user_service: UserService = Depends(get_u
         user_service (UserService): Injected business-logic service.
 
     Returns:
-        dict: Success flag and the message to show.
+        dict: Success flag and the message to show, another one once the email was verified.
     """
-    return await user_service.verify_email_account(token)
+    verified_now = await user_service.verify_email_account(token)
+    message = EMAIL_VERIFIED_MESSAGE if verified_now else EMAIL_ALREADY_VERIFIED_MESSAGE
+    return {"success": True, "message": message}
 
 
 @public_router.post(
@@ -181,10 +195,12 @@ async def ver_mi_perfil(usuario_actual: UserDep):
     return usuario_actual
 
 
-@self_service_router.delete("/{cedula}", status_code=status.HTTP_200_OK)
+@self_service_router.delete(
+    "/{cedula}", response_model=MessageResponse, status_code=status.HTTP_200_OK
+)
 async def eliminar_usuario(
     cedula: str, usuario_actual: UserDep, user_service: UserService = Depends(get_user_service)
-):
+) -> dict[str, bool | str]:
     """Protected endpoint: Performs a soft-delete on a target user account.
 
     Hierarchical ABAC is delegated to UserService: the action is allowed only
@@ -197,9 +213,15 @@ async def eliminar_usuario(
         user_service (UserService): Injected business-logic service.
 
     Returns:
-        dict: Standardized JSON confirmation payload.
+        dict: Success flag and the message to show, with the account's email and cedula.
     """
-    return await user_service.delete_user_account(target_cedula=cedula, current_user=usuario_actual)
+    deleted = await user_service.delete_user_account(
+        target_cedula=cedula, current_user=usuario_actual
+    )
+    return {
+        "success": True,
+        "message": ACCOUNT_DELETED_MESSAGE.format(email=deleted.email, cedula=cedula),
+    }
 
 
 @self_service_router.patch("/{cedula}", response_model=UserResponse)
@@ -271,10 +293,10 @@ async def listar_usuarios_eliminados(
     return await user_service.get_deleted_users(usuario_actual)
 
 
-@admin_router.patch("/{cedula}/recuperar")
+@admin_router.patch("/{cedula}/recuperar", response_model=UserRecoveryResponse)
 async def recuperar_usuario(
     cedula: str, usuario_actual: AdminDep, user_service: UserService = Depends(get_user_service)
-):
+) -> dict[str, bool | str]:
     """Protected endpoint: Recovers a soft-deleted user account.
 
     Delegates RBAC precedence rules to UserService to prevent standard admins
@@ -286,11 +308,19 @@ async def recuperar_usuario(
         user_service (UserService): Injected business-logic service.
 
     Returns:
-        dict: Standardized JSON confirmation payload.
+        dict: Success flag, the recovered account's cedula, email and names, and the message.
     """
-    return await user_service.recover_user_account(
+    recovered = await user_service.recover_user_account(
         target_cedula=cedula, current_user=usuario_actual
     )
+    return {
+        "success": True,
+        "cc": recovered.cedula,
+        "correo": recovered.email,
+        "nombre": recovered.first_name,
+        "apellido": recovered.last_name,
+        "message": ACCOUNT_RECOVERED_MESSAGE,
+    }
 
 
 # -------------------------------------------------------------------
