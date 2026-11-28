@@ -71,3 +71,54 @@ Sin hallazgos. Evidencia de lo comprobado:
   dominio nuevas; los tests nuevos no usan mocks y afirman el texto a través de las constantes del router, nunca un
   literal en español (§5); docstrings Google Style en la clase nueva. No es la última fase: la Verificación final
   completa queda para la auditoría de la Fase C.
+
+## Auditoría Fase C — 2026-11-28
+**Veredicto Fase C: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Evidencia de lo comprobado:
+
+- Árbol de trabajo: `git status --short` sin salida antes y después de correr la compuerta. HEAD `e0df33c`.
+- Commit de la fase `4dd274e` (`git show --stat`): exactamente los 5 archivos de la fase (`app/api/routers/user.py`,
+  `app/schemas/user.py`, `app/services/user_service.py`, `tests/test_auth.py`, `tests/test_user_service.py`),
+  `229 insertions(+), 49 deletions(-)`. Mensaje: `diff` entre el bloque **Commit** de la Fase C (`plan.md:258-281`) y
+  `git log -1 --format=%B 4dd274e` sin la línea `Co-Authored-By` → sin diferencias.
+- Cambios exactos: el Anexo C (`plan.md:841-1323`) aplicado con `git apply` (`--check` limpio) sobre
+  `git show 4dd274e~1:<archivo>` de los 5 archivos da archivos idénticos a `git show 4dd274e:<archivo>`
+  (`diff -r --strip-trailing-cr` sin salida). Los 5 en LF (`git ls-files --eol` → `i/lf w/lf`).
+- Tests (RED primero): reproducido en una copia `git archive c05eb9c` con solo `git apply --include='tests/*'` del
+  Anexo C (`import app` → la copia): `14 failed, 852 passed, 29 warnings`, igual al plan y al handoff; los 14 son los
+  8 casos `test_be65_*` de `tests/test_auth.py`, los 4 unitarios reescritos de la verificación y los 2 nuevos
+  (`test_delete_returns_the_soft_deleted_account`, `test_recover_returns_the_recovered_account`). En el árbol, todos
+  dentro de los `866 passed` de la compuerta.
+- Criterio de aceptación: compuerta (abajo) con `866 passed`, `98.74%`, mypy `70 source files`, `4 kept`. Mutantes
+  re-medidos por el auditor en copias `git archive HEAD` (archivos de tests de usuario, auth, tokens, reenvío y
+  política): MC2 → los 6 tests del plan; MC11 → los 2 del plan; MC15 → los 5 del plan. En las tres copias falló además
+  `test_access_token_signed_with_the_env_example_key_returns_401`, por un artefacto de la copia (sin `.env.example`;
+  con él, `20 passed`), no por el mutante. El resto de MC1–MC15 no se re-midió (el handoff los da con la suite
+  completa y coinciden con la tabla del plan).
+- Verificación final (última fase; comandos de `plan.md:289-334`, Git Bash, HEAD `e0df33c`, rama entera desde
+  `9e1cfe7`): 1 → `22` y `22`; 2 → 4 líneas (`service.py:58`, `user.py:105`, `user.py:128`, `user.py:198`);
+  3 → `205:@app.get("/", tags=["Health Check"])`; 4 → solo
+  `app/services/tourist_services_service.py:207: … image_uploader … -> dict:` y `0`; 5 → `6`, `6`, `0`, `16`;
+  6 → ocho líneas `1 1 0 0`; 7 → sin salida; 8 → `0` (`tests/test_auth.py`) y `0` (`tests/test_services.py`), y `10`
+  en `tests/test_user_service.py`, como anota el plan; 9 → la compuerta de abajo; 10 → 10 archivos (los 9 de los
+  Anexos B y C y `docs/adr/0024-…`), `476 insertions(+), 92 deletions(-)`. Todos con los valores del plan.
+  Fuera de `app/`, `tests/` y `docs/adr/`, la rama solo toca `docs/` en commits de planificación y cierre previos a las
+  fases (`e48d0b1`, `459c5b7`) y en los de registro y auditoría del ítem.
+- Commit de registro `e0df33c`: `handoff-Fase_C.md` (nuevo) y `progress.json`. `progress.json`: `Fase_C` →
+  `completed` con `commit: "4dd274e"` (hash real), `current_target` → `null` (última fase), `last_handoff`
+  actualizado, `edit_rules` intacto, `Fase_A` y `Fase_B` sin cambios. JSON válido (`python -m json.tool`).
+- Compuerta re-ejecutada por el auditor (`./venv/Scripts/python.exe scripts/check.py`, sin `--soft`): exit 0 ·
+  `75 files already formatted` · `All checks passed!` · `Success: no issues found in 70 source files` ·
+  `Analyzed 57 files, 152 dependencies.` · `Contracts: 4 kept, 0 broken.` · `TOTAL 1114 10 160 6 98.74%` ·
+  `866 passed, 29 warnings in 33.29s` · `Compuerta superada.` Igual a la fila "C GREEN = estado final" del plan y a la
+  salida del handoff; frente a la línea base (845 · 98.73 % · 4 kept · ruff 0 · mypy 0) ningún indicador empeora. Sobre
+  lo tocado: `ruff check` de los 5 → `All checks passed!`; `ruff format --check` → `5 files already formatted`; `mypy`
+  de los 3 de `app/` → `Success: no issues found in 3 source files`. E0, punto 4, no aplicó (import-linter evaluó
+  contratos).
+- AGENTS: `UserRecoveryResponse` sobre `BaseModel`, sin validadores ni herencia de un DTO de entrada (A9), con
+  docstring Google Style; los tres handlers devuelven un `dict` bajo `response_model`, nunca el modelo ORM; sin
+  excepciones de dominio nuevas; los unitarios usan los fixtures `create_autospec` del archivo y los tests HTTP las
+  fábricas de `conftest.py`; el texto se afirma a través de las constantes del router, nunca un literal en español
+  (§5). Pendiente de David según el plan, fuera del alcance de la fase: la viñeta del Anexo D en AGENTS §3 y la nota
+  R3 en la fila P2 del backlog.
