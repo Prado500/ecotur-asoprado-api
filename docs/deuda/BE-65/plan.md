@@ -3,7 +3,7 @@
 > Fuente: `docs/deuda/BE-65/verificacion.md` (confirmada; adenda de David del 27 nov, decisiones 1–10, que este plan
 > toma como dadas, y dos precisiones de David al pedir el plan: los textos pasan al router letra por letra y el cuerpo
 > de las siete rutas no cambia, byte a byte). Base: HEAD `9e1cfe7` de `item/be-65`; encima de `0911898` solo hay
-> commits de docs, y la línea base se volvió a medir (abajo). **Estado: pendiente de aprobación.** ADR propuesto:
+> commits de docs, y la línea base se volvió a medir (abajo). **Estado: aprobado por David el 28 nov 2026, 09:13, con E0 (sección "Enmiendas aprobadas", al final).** ADR propuesto:
 > ADR-0024 (Anexo A), que escribe la fase A; este plan no lo crea en `docs/adr/`.
 
 ## Qué se midió y qué no
@@ -449,6 +449,12 @@ cuerpo con un texto constante.
    cambio de nombres es de `(backlog P2)`.
 5. **Los textos en un módulo compartido** (`app/api/messages.py`). Rechazado: cada texto lo usa una sola ruta y el
    precedente de ADR-0023 lo deja en su router.
+6. **Que el manejador devuelva la instancia del schema** (`return MessageResponse(success=True, message=…)`) en vez
+   de un `dict`. FastAPI admite las dos formas ("Response Model - Return Type"). Con la instancia, mypy marca antes de
+   ejecutar una clave que falte o esté mal escrita (medido el 28 nov, con el plugin `pydantic.mypy`); con el `dict`,
+   ese error es un 500 al ejecutar, que hoy atrapan los tests de cuerpo exacto. No elegida (David, 28 nov): el `dict`
+   bajo `response_model` es el patrón de la ruta de ADR-0023, ya en `develop`, y lo decidido en la adenda; el schema
+   valida, filtra y documenta igual lo que sale.
 
 ## Evidencia
 
@@ -1327,3 +1333,43 @@ Va después de la viñeta "**Servicios** contienen reglas de negocio puras…":
   declara su `response_model` y guarda cada texto de éxito como constante de su módulo. Los textos de error siguen en
   las excepciones de dominio (ADR-0003).
 ```
+
+## Enmiendas aprobadas
+
+### E0 — 28 nov 2026 (decisiones de David a las 09:07 sobre la revisión de la sesión Mentor; aprobación a las 09:13)
+
+El plan queda **aprobado** con esta enmienda (David, 09:13: "ya revise el plan, apruebo"). Solo cambia el texto del
+Anexo A (punto 6); ninguna fase, cifra ni comando de la Verificación final cambia, y `progress.json` no se toca. Donde el plan y esta enmienda difieran, rige la enmienda.
+
+1. **Fecha de ADR-0024:** en el Anexo A, `<FECHA DE APROBACIÓN>` es `28 nov 2026` (David: "la fecha del adr 24 […]
+   quedará con fecha de hoy"). La fase A sustituye ese marcador y nada más.
+2. **Decisión 8 del plan, confirmada: los campos se llaman como las claves, sin alias** (`UID`, `cc`, `correo`,
+   `nombre`, `apellido`). La alternativa D1 (`serialization_alias`) no se aplica. David: "sin alias, eso de usar alias
+   lo considero trabajo futuro". Es el cambio de nombres de `(backlog P2)`, como ya dice el Anexo A (Consecuencias y
+   alternativa 4).
+3. **El manejador devuelve un `dict` y la ruta declara su `response_model`**, como dictan los Anexos B y C y como la
+   ruta de ADR-0023. La sesión Mentor planteó devolver la instancia del schema (mypy marcaría una clave que falte antes
+   de ejecutar; medido con una sonda el 28 nov); David lo descarta: es lo decidido en la adenda (decisiones 2 y 3),
+   "ningun servicio devuelve diccionarios (solo el reouter) y […] esos diccionarios que devuelven los routers usan
+   schema". Criterio de David para el MVP: "el backend envia, el frontend decide que pinta. si se termina enviando
+   algún detalle crítico, se restringe el schema o se mira qué alternativa se toma". Nada cambia en el plan.
+4. **Si Windows bloquea la librería de import-linter** `(backlog AF-17)`; el plan solo lo nombraba en Riesgos, punto
+   6. Solo si al correr la compuerta el paso import-linter falla con `ImportError: DLL load failed while importing
+   _rustgrimp` (política de Application Control), y solo en esta máquina: la compuerta se corre con `--soft imports` y
+   la fase se acepta si se cumplen las cuatro condiciones de la E1 de BE-50 (`docs/deuda/BE-50/plan.md`, E1): salida
+   0; RESUMEN impreso; el único paso en rojo es import-linter; y su salida contiene ese `ImportError`. Si el paso
+   llega a evaluar contratos, se exige `Contracts: 4 kept, 0 broken.` sin `--soft`. El handoff copia la salida
+   literal. Los contratos del commit de esa fase los mide la sesión Mentor en Linux antes de la fase siguiente, y el
+   CI del PR con la compuerta estricta. Si el bloqueo no aparece, este punto no aplica y la compuerta se corre como
+   dice AGENTS §6.
+5. **Contraste de la sesión Mentor (28 nov), sin correcciones:** en una copia `git archive e48d0b1` en Linux (CPython
+   3.14.10, dependencias de `constraints.txt`), con los Anexos B y C aplicados con `git apply`: B RED `11 failed, 845
+   passed`; C RED `14 failed, 852 passed`; compuerta final `866 passed` · 98,74 % · ruff 0 en 75 · mypy 0 en 70 · 4
+   kept; comandos 1, 2, 4, 5 y 6 de la Verificación final con los valores del plan. Los tres textos que hoy son
+   f-strings (activar, desactivar y el borrado) dan el mismo texto que su constante. No medidos por el Mentor: los 24
+   mutantes, D1 y nada en Windows. Detalle en la bitácora `2026-11-28`.
+6. **ADR-0024 recoge una alternativa más** (David, 09:13: "en el adr coloca esta alternativa adicional"). En el
+   Anexo A, "Alternativas consideradas", se añadió el punto 6 (devolver la instancia del schema en vez de un `dict`,
+   y por qué no se eligió), escrito por la sesión Mentor **en el propio Anexo A**: la fase A sigue copiando el Anexo A
+   literal y sustituyendo solo la fecha (punto 1). El archivo de la fase A sigue siendo uno y los comandos de la
+   Verificación final no cuentan líneas del ADR.
