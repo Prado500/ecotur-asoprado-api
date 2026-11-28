@@ -108,7 +108,7 @@ class TouristServicesService:
 
     async def toggle_package_status(
         self, service_id: int, is_available: bool, current_user: User
-    ) -> dict:
+    ) -> None:
         """Mutates the public availability state of a specific non-soft-deleted package.
 
         Transitions a package between the 'Por Activar' and 'Activos' columns.
@@ -120,9 +120,6 @@ class TouristServicesService:
             is_available (bool): Target availability (True for active, False for inactive).
             current_user (User): The administrator executing the mutation.
 
-        Returns:
-            dict: A standardized JSON response confirming the state change.
-
         Raises:
             NotFoundError: If the package does not exist or is deleted.
         """
@@ -130,8 +127,6 @@ class TouristServicesService:
 
         if not service:
             raise NotFoundError(detail="Paquete no encontrado.")
-
-        estado = "activado" if is_available else "desactivado"
 
         if service.is_available != is_available:
             service.is_available = is_available
@@ -145,9 +140,7 @@ class TouristServicesService:
                 performed_by=current_user.cedula,
             )
 
-        return {"success": True, "message": f"El paquete ha sido {estado} exitosamente."}
-
-    async def soft_delete_package(self, service_id: int, current_user: User) -> dict:
+    async def soft_delete_package(self, service_id: int, current_user: User) -> None:
         """Executes a soft deletion on a package to preserve its financial historical footprint.
 
         Transitions the package to the 'Eliminados' column by stamping the UTC timestamp
@@ -156,9 +149,6 @@ class TouristServicesService:
         Args:
             service_id (int): The unique identifier of the package to delete.
             current_user (User): The administrator executing the deletion.
-
-        Returns:
-            dict: Standardized confirmation message.
 
         Raises:
             NotFoundError: If the package is already deleted or doesn't exist.
@@ -179,13 +169,8 @@ class TouristServicesService:
             action=AuditAction.SOFT_DELETE,
             performed_by=current_user.cedula,
         )
-        return {
-            "success": True,
-            "message": "Paquete movido a la papelera (Eliminado lógicamente).",
-            "UID": service_id,
-        }
 
-    async def recover_package(self, service_id: int, current_user: User) -> dict:
+    async def recover_package(self, service_id: int, current_user: User) -> None:
         """Restores a soft-deleted package back to the operational workflow.
 
         As a business rule, recovered packages strictly transition to the 'Por Activar'
@@ -194,9 +179,6 @@ class TouristServicesService:
         Args:
             service_id (int): The unique identifier of the deleted package.
             current_user (User): The administrator performing the recovery.
-
-        Returns:
-            dict: Standardized confirmation message.
 
         Raises:
             BusinessRuleViolationError: If the package was not actually deleted.
@@ -221,12 +203,6 @@ class TouristServicesService:
             action=AuditAction.RECOVER,
             performed_by=current_user.cedula,
         )
-
-        return {
-            "success": True,
-            "message": "Paquete recuperado. Se encuentra en la sección 'Por Activar'.",
-            "UID": service_id,
-        }
 
     async def image_uploader(self, images_files: list[StagedImage]) -> dict:
         """Uploads images asynchronously to the Azure CDN.

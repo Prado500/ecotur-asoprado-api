@@ -2,11 +2,13 @@ from fastapi import APIRouter, Depends, File, UploadFile, status
 
 from app.api.dependencies import AdminDep, get_current_admin_user, get_service_service
 from app.core.storage import StagedImage
+from app.schemas.message import MessageResponse
 from app.schemas.service import (
     ServiceCreate,
     ServiceDetailResponse,
     ServiceImageOutput,
     ServiceListResponse,
+    ServiceMessageResponse,
     ServiceUpdate,
 )
 from app.services.tourist_services_service import TouristServicesService
@@ -21,6 +23,13 @@ from app.services.tourist_services_service import TouristServicesService
 
 public_router = APIRouter()
 admin_router = APIRouter(dependencies=[Depends(get_current_admin_user)])
+
+# Texts the end user reads after a change of state: the router builds the answer and the
+# service returns no text (ADR-0024).
+PACKAGE_ACTIVATED_MESSAGE = "El paquete ha sido activado exitosamente."
+PACKAGE_DEACTIVATED_MESSAGE = "El paquete ha sido desactivado exitosamente."
+PACKAGE_DELETED_MESSAGE = "Paquete movido a la papelera (Eliminado lógicamente)."
+PACKAGE_RECOVERED_MESSAGE = "Paquete recuperado. Se encuentra en la sección 'Por Activar'."
 
 
 # -------------------------------------------------------------------
@@ -162,12 +171,12 @@ async def modificar_paquete(
     return await service_service.update_package_details(service_id, update_payload, usuario_actual)
 
 
-@admin_router.patch("/{service_id}/activar")
+@admin_router.patch("/{service_id}/activar", response_model=MessageResponse)
 async def activar_paquete(
     service_id: int,
     usuario_actual: AdminDep,
     service_service: TouristServicesService = Depends(get_service_service),
-):
+) -> dict[str, bool | str]:
     """Protected Endpoint: Triggers a state mutation transitioning a package to active.
 
     The package will immediately become visible in the public tourist catalog.
@@ -178,17 +187,18 @@ async def activar_paquete(
         service_service (TouristServicesService): Injected business-logic service.
 
     Returns:
-        dict: Standardized JSON response confirming the state change.
+        dict: Success flag and the message to show, also when the package was already active.
     """
-    return await service_service.toggle_package_status(service_id, True, usuario_actual)
+    await service_service.toggle_package_status(service_id, True, usuario_actual)
+    return {"success": True, "message": PACKAGE_ACTIVATED_MESSAGE}
 
 
-@admin_router.patch("/{service_id}/desactivar")
+@admin_router.patch("/{service_id}/desactivar", response_model=MessageResponse)
 async def desactivar_paquete(
     service_id: int,
     usuario_actual: AdminDep,
     service_service: TouristServicesService = Depends(get_service_service),
-):
+) -> dict[str, bool | str]:
     """Protected Endpoint: Triggers a state mutation transitioning a package to inactive.
 
     The package is un-published from the public catalog but remains structurally intact.
@@ -199,17 +209,18 @@ async def desactivar_paquete(
         service_service (TouristServicesService): Injected business-logic service.
 
     Returns:
-        dict: Standardized JSON response confirming the state change.
+        dict: Success flag and the message to show, also when the package was already inactive.
     """
-    return await service_service.toggle_package_status(service_id, False, usuario_actual)
+    await service_service.toggle_package_status(service_id, False, usuario_actual)
+    return {"success": True, "message": PACKAGE_DEACTIVATED_MESSAGE}
 
 
-@admin_router.delete("/{service_id}")
+@admin_router.delete("/{service_id}", response_model=ServiceMessageResponse)
 async def borrar_paquete_logico(
     service_id: int,
     usuario_actual: AdminDep,
     service_service: TouristServicesService = Depends(get_service_service),
-):
+) -> dict[str, bool | str | int]:
     """Protected Endpoint: Performs a logical deletion (Soft Delete) on the target package.
 
     This fulfills the referential integrity constraints avoiding hard deletions.
@@ -221,17 +232,18 @@ async def borrar_paquete_logico(
         service_service (TouristServicesService): Injected business-logic service.
 
     Returns:
-        dict: Standardized confirmation message.
+        dict: Success flag, the message to show and the package identifier (UID).
     """
-    return await service_service.soft_delete_package(service_id, usuario_actual)
+    await service_service.soft_delete_package(service_id, usuario_actual)
+    return {"success": True, "message": PACKAGE_DELETED_MESSAGE, "UID": service_id}
 
 
-@admin_router.patch("/{service_id}/recuperar")
+@admin_router.patch("/{service_id}/recuperar", response_model=ServiceMessageResponse)
 async def recuperar_paquete(
     service_id: int,
     usuario_actual: AdminDep,
     service_service: TouristServicesService = Depends(get_service_service),
-):
+) -> dict[str, bool | str | int]:
     """Protected Endpoint: Recovers a soft-deleted package.
 
     Resets the deletion timestamp and forces the package state to inactive
@@ -243,9 +255,10 @@ async def recuperar_paquete(
         service_service (TouristServicesService): Injected business-logic service.
 
     Returns:
-        dict: Standardized confirmation message.
+        dict: Success flag, the message to show and the package identifier (UID).
     """
-    return await service_service.recover_package(service_id, usuario_actual)
+    await service_service.recover_package(service_id, usuario_actual)
+    return {"success": True, "message": PACKAGE_RECOVERED_MESSAGE, "UID": service_id}
 
 
 router = APIRouter()
