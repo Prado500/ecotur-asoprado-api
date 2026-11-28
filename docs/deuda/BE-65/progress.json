@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-65/plan.md",
-  "current_target": "Fase_C",
+  "current_target": null,
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -13,8 +13,8 @@
       "description": "Package routes: ServiceMessageResponse, three service functions return None, the router builds the four bodies and declares response_model (Anexo B)."
     },
     "Fase_C": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "4dd274e",
       "description": "User routes: UserRecoveryResponse, verify_email_account returns bool and delete/recover return the User, the router builds the three bodies and declares response_model (Anexo C)."
     }
   },
@@ -23,6 +23,6 @@
     "partial",
     "completed"
   ],
-  "last_handoff": "Fase_B completada (14dfe06): Anexo B literal; RED 11 failed/845 passed; compuerta exit 0, 856 passed, 98.74%, 4 kept, ruff 0, mypy 0 en 70; MB1-MB7 muertos; E0.4 no aplicó.",
+  "last_handoff": "Fase_C completada (4dd274e): Anexo C literal; RED 14 failed/852 passed; compuerta exit 0, 866 passed, 98.74%, 4 kept, ruff 0, mypy 0 en 70; verificación final 1-10 con los valores del plan; MC1-MC12 y MC15 muertos, MC13 y MC14 vivos como declara el plan; E0.4 no aplicó.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
