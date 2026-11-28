@@ -16,6 +16,7 @@ from pydantic import ValidationError
 from sqlalchemy import select
 
 from app.api.dependencies import get_storage_client
+from app.api.routers import service as service_router
 from app.core.exceptions import (
     InvalidImageUrlError,
     StorageUnavailableError,
@@ -1221,3 +1222,102 @@ async def test_be61_create_audits_every_promoted_url_in_order(
     changes = audits[0].changes
     assert changes is not None
     assert changes["image_urls"] == [PERMANENT_URL, second_permanent]
+
+
+# === BE-65: each package route answers its schema, built by the router (ADR-0024) ===
+
+
+@pytest.mark.parametrize(
+    ("route", "is_available", "message"),
+    [
+        pytest.param("activar", False, "PACKAGE_ACTIVATED_MESSAGE", id="activate-inactive"),
+        pytest.param("activar", True, "PACKAGE_ACTIVATED_MESSAGE", id="activate-active"),
+        pytest.param("desactivar", True, "PACKAGE_DEACTIVATED_MESSAGE", id="deactivate-active"),
+        pytest.param("desactivar", False, "PACKAGE_DEACTIVATED_MESSAGE", id="deactivate-inactive"),
+    ],
+)
+async def test_be65_status_route_answers_only_success_and_its_message(
+    client, db_session, admin_headers, route, is_available, message
+):
+    """Happy path and edge case: with or without a change, the body is the route's own message."""
+    package = await _persist_package(db_session, is_available=is_available)
+
+    response = await client.patch(f"/servicios/{package.id}/{route}", headers=admin_headers)
+
+    assert response.status_code == 200
+    assert list(response.json().items()) == [
+        ("success", True),
+        ("message", getattr(service_router, message)),
+    ]
+
+
+async def test_be65_soft_delete_answers_its_message_and_the_package_id(
+    client, db_session, admin_headers
+):
+    """Happy path: the body is success, the route's message and UID, in that order, no more."""
+    package = await _persist_package(db_session)
+    package_id = package.id
+
+    response = await client.delete(f"/servicios/{package_id}", headers=admin_headers)
+
+    assert response.status_code == 200
+    assert list(response.json().items()) == [
+        ("success", True),
+        ("message", service_router.PACKAGE_DELETED_MESSAGE),
+        ("UID", package_id),
+    ]
+    await db_session.refresh(package)
+    assert package.deleted_at is not None
+
+
+async def test_be65_recover_answers_its_message_and_the_package_id(
+    client, db_session, admin_headers
+):
+    """Happy path: the body is success, the route's message and UID, in that order, no more."""
+    package = await _persist_package(db_session, is_available=False, deleted_at=datetime.now(UTC))
+    package_id = package.id
+
+    response = await client.patch(f"/servicios/{package_id}/recuperar", headers=admin_headers)
+
+    assert response.status_code == 200
+    assert list(response.json().items()) == [
+        ("success", True),
+        ("message", service_router.PACKAGE_RECOVERED_MESSAGE),
+        ("UID", package_id),
+    ]
+    await db_session.refresh(package)
+    assert package.deleted_at is None
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "schema_name"),
+    [
+        pytest.param("patch", "/servicios/{service_id}/activar", "MessageResponse", id="activate"),
+        pytest.param(
+            "patch", "/servicios/{service_id}/desactivar", "MessageResponse", id="deactivate"
+        ),
+        pytest.param("delete", "/servicios/{service_id}", "ServiceMessageResponse", id="delete"),
+        pytest.param(
+            "patch", "/servicios/{service_id}/recuperar", "ServiceMessageResponse", id="recover"
+        ),
+    ],
+)
+async def test_be65_package_route_declares_its_response_schema(client, method, path, schema_name):
+    """Edge case: the 200 answer of each route points to its schema in the OpenAPI."""
+    spec = (await client.get("/openapi.json")).json()
+
+    answer = spec["paths"][path][method]["responses"]["200"]["content"]["application/json"]
+    assert answer["schema"] == {"$ref": f"#/components/schemas/{schema_name}"}
+
+
+async def test_be65_service_message_response_documents_three_required_keys_in_order(client):
+    """Edge case: the schema lists success, message and UID, in the body's order, all required."""
+    spec = (await client.get("/openapi.json")).json()
+
+    schema = spec["components"]["schemas"]["ServiceMessageResponse"]
+    assert [(name, field.get("type")) for name, field in schema["properties"].items()] == [
+        ("success", "boolean"),
+        ("message", "string"),
+        ("UID", "integer"),
+    ]
+    assert sorted(schema["required"]) == ["UID", "message", "success"]

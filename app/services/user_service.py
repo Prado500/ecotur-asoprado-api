@@ -125,7 +125,7 @@ class UserService:
 
         return RegistrationResult(user=saved_user, verification_token=token)
 
-    async def verify_email_account(self, token: str) -> dict:
+    async def verify_email_account(self, token: str) -> bool:
         """Decodes the verification token and verifies the account's email, once.
 
         The link has one effect per account, not per token: the token is never stored and
@@ -143,8 +143,8 @@ class UserService:
             token (str): Email-verification JWT issued during registration.
 
         Returns:
-            dict: Confirmation payload with a success flag and the message to show,
-                which is another one once the email was already verified.
+            bool: True when this link verified the email; False when it was already
+                verified and nothing changed. The router words each case (ADR-0024).
 
         Raises:
             InvalidVerificationTokenError: Token corrupted, expired or
@@ -175,7 +175,7 @@ class UserService:
             raise NotFoundError("Usuario no encontrado.")
 
         if user.email_verified_at is not None:
-            return {"success": True, "message": "Su correo ya fue verificado."}
+            return False
 
         changes = changed_fields(user, {"is_active": True})
         user.email_verified_at = datetime.now(UTC)
@@ -190,10 +190,7 @@ class UserService:
                 changes=changes,
             )
 
-        return {
-            "success": True,
-            "message": "Cuenta verificada exitosamente. Ya puede iniciar sesión.",
-        }
+        return True
 
     async def resend_verification_link(self, email: str) -> VerificationResend | None:
         """Issues a new email-verification link when the account may receive one now.
@@ -251,7 +248,7 @@ class UserService:
         generated_token = create_access_token(data=token_payload)
         return TokenResponse(access_token=generated_token, token_type="bearer")
 
-    async def delete_user_account(self, target_cedula: str, current_user: User) -> dict:
+    async def delete_user_account(self, target_cedula: str, current_user: User) -> User:
         """Orchestrates the soft deletion of a user account enforcing hierarchical ABAC.
 
         Authorization follows a pure hierarchical invariant: the action is
@@ -264,7 +261,7 @@ class UserService:
             current_user (User): The authenticated user attempting the deletion.
 
         Returns:
-            dict: Standardized confirmation payload.
+            User: The account just soft-deleted; the router words the confirmation (ADR-0024).
 
         Raises:
             NotFoundError: 404 Not Found if the target doesn't exist.
@@ -293,13 +290,7 @@ class UserService:
             performed_by=current_user.cedula,
         )
 
-        return {
-            "success": True,
-            "message": (
-                f"La cuenta vinculada a {soft_deleted_user.email}, con C.C. {target_cedula} "
-                "ha sido eliminada exitosamente."
-            ),
-        }
+        return soft_deleted_user
 
     async def get_all_registered_users(self, current_user: User) -> list[User]:
         """Retrieves the user directory enforcing hierarchical visibility rules.
@@ -412,7 +403,7 @@ class UserService:
 
         return deleted_users
 
-    async def recover_user_account(self, target_cedula: str, current_user: User) -> dict:
+    async def recover_user_account(self, target_cedula: str, current_user: User) -> User:
         """Restores a soft-deleted user account enforcing RBAC precedence.
 
         Recovered accounts are structurally restored but forced into an inactive
@@ -428,7 +419,7 @@ class UserService:
             current_user (User): The authenticated administrator.
 
         Returns:
-            dict: Standardized confirmation payload.
+            User: The recovered account, inactive; the router builds the answer (ADR-0024).
 
         Raises:
             NotFoundError: 404 Not Found if the user is not in the recycle bin.
@@ -455,14 +446,7 @@ class UserService:
             performed_by=current_user.cedula,
         )
 
-        return {
-            "success": True,
-            "cc": target_user.cedula,
-            "correo": target_user.email,
-            "nombre": target_user.first_name,
-            "apellido": target_user.last_name,
-            "message": "Usuario recuperado. Se encuentra inactivo por seguridad.",
-        }
+        return target_user
 
     async def create_administrative_account(
         self, user_data: UserCreateByAdmin, current_user: User

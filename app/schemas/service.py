@@ -5,6 +5,7 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
 
 from app.models.service import ServiceCategory
+from app.schemas.message import MessageResponse
 from app.schemas.partial_update import NoExplicitNull
 
 # Scale of tourist_services.base_price, NUMERIC(10, 2): every price is written with two decimals.
@@ -145,3 +146,17 @@ class ServiceUpdate(BaseModel):
     def format_base_price(cls, v: Decimal) -> Decimal:
         """Writes the price with the two decimals of its column: 50000 becomes 50000.00."""
         return v.quantize(_CENTS)
+
+
+class ServiceMessageResponse(MessageResponse):
+    """Body of the routes that move a package to or from the recycle bin (BE-65).
+
+    Extends MessageResponse, another output DTO, never an input one (backlog A9). The keys
+    keep their current names and order, so the body the client reads does not change; UID
+    is renamed only by backlog P2.
+
+    Attributes:
+        UID: Identifier of the package the route acted on.
+    """
+
+    UID: int

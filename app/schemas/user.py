@@ -201,3 +201,28 @@ class UserUpdate(BaseModel):
         """Silently applies title casing if the field is present in the payload."""
         clean = " ".join(v.split())
         return clean.title()
+
+
+class UserRecoveryResponse(BaseModel):
+    """Body of PATCH /usuarios/{cedula}/recuperar (BE-65).
+
+    Declared on BaseModel with no validators, never on an input DTO (backlog A9): the email
+    and names come from the database and are not checked again. The keys keep their current
+    names and order, message last, so the body the client reads does not change; the Spanish
+    keys are renamed only by backlog P2.
+
+    Attributes:
+        success: Whether the request was handled.
+        cc: Cedula of the recovered account.
+        correo: Its email.
+        nombre: Its first name.
+        apellido: Its last name.
+        message: Text for the end user.
+    """
+
+    success: bool
+    cc: str
+    correo: str
+    nombre: str
+    apellido: str
+    message: str

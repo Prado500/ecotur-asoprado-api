@@ -210,6 +210,33 @@ async def test_recover_active_target_raises_not_found(user_repo, user_service, m
         )
 
 
+async def test_delete_returns_the_soft_deleted_account(user_repo, user_service, make_user):
+    """Happy path: the service returns the deleted account, whose email the router words."""
+    target = make_user(role=UserRole.tourist)
+    user_repo.get_user_by_cedula.return_value = target
+    actor = make_user(role=UserRole.admin)
+
+    result = await user_service.delete_user_account(target_cedula=target.cedula, current_user=actor)
+
+    assert result is target
+    user_repo.soft_delete_user.assert_awaited_once_with(target.cedula)
+
+
+async def test_recover_returns_the_recovered_account(user_repo, user_service, make_user):
+    """Happy path: the service returns the recovered account, inactive and out of the bin."""
+    target = make_user(role=UserRole.tourist, is_active=True, deleted_at=datetime.now(UTC))
+    user_repo.get_user_by_cedula.return_value = target
+
+    result = await user_service.recover_user_account(
+        target_cedula=target.cedula, current_user=make_user(role=UserRole.admin)
+    )
+
+    assert result is target
+    assert target.deleted_at is None
+    assert target.is_active is False
+    user_repo.save_user.assert_awaited_once_with(target)
+
+
 # ==========================================
 # AUTHENTICATION
 # ==========================================
@@ -285,8 +312,7 @@ async def test_verify_email_activates_account(user_repo, audit_service, user_ser
         create_verification_token("turista@example.com")
     )
 
-    assert result["success"] is True
-    assert "message" in result
+    assert result is True
     assert user.is_active is True
     verified_at = user.email_verified_at
     assert verified_at is not None
@@ -313,7 +339,7 @@ async def test_verify_email_on_active_account_fills_the_mark_without_audit(
         create_verification_token("turista@example.com")
     )
 
-    assert result["success"] is True
+    assert result is True
     assert user.is_active is True
     assert user.email_verified_at is not None
     user_repo.get_non_deleted_user_by_email.assert_awaited_once_with("turista@example.com")
@@ -332,17 +358,17 @@ async def test_verify_email_with_the_mark_filled_changes_nothing(
         create_verification_token("turista@example.com")
     )
 
-    assert result["success"] is True
+    assert result is False
     assert user.is_active is False
     assert user.email_verified_at == VERIFIED_AT
     user_repo.save_user.assert_not_awaited()
     audit_service.log_transaction.assert_not_awaited()
 
 
-async def test_verify_email_second_use_answers_another_message(
+async def test_verify_email_second_use_reports_the_email_as_already_verified(
     user_repo, audit_service, user_service, make_user
 ):
-    """Edge case: a second use succeeds, writes nothing more and does not repeat the message."""
+    """Edge case: a second use succeeds, writes nothing more and reports no new verification."""
     user = make_user(email="turista@example.com", is_active=False)
     user_repo.get_non_deleted_user_by_email.return_value = user
     token = create_verification_token("turista@example.com")
@@ -350,10 +376,8 @@ async def test_verify_email_second_use_answers_another_message(
     first = await user_service.verify_email_account(token)
     second = await user_service.verify_email_account(token)
 
-    assert first["success"] is True
-    assert second["success"] is True
-    assert set(first) == set(second) == {"success", "message"}
-    assert second["message"] != first["message"]
+    assert first is True
+    assert second is False
     user_repo.save_user.assert_awaited_once_with(user)
     audit_service.log_transaction.assert_awaited_once()
 

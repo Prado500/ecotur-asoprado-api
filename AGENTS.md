@@ -29,6 +29,10 @@ sobreingeniería. Explicas el trade-off de cada decisión no trivial. Dices las 
   excepciones de dominio (`app/core/exceptions.py`, subclases de `DomainError`) que un único handler global
   traduce a HTTP (ADR-0003). Toda excepción de dominio nueva se registra en `_DOMAIN_ERROR_STATUS` en el
   mismo PR que la crea; si se olvida, el fallback la degrada a 500.
+- **El router arma la respuesta (ADR-0024):** un servicio devuelve un dato del dominio (una entidad, un `NamedTuple`,
+  un `bool`) o nada; nunca un `dict` de respuesta, un `success` ni un texto para el usuario. El router arma el cuerpo,
+  declara su `response_model` y guarda cada texto de éxito como constante de su módulo. Los textos de error siguen en
+  las excepciones de dominio (ADR-0003).
 - **Repositorios** abstraen la base de datos y no deciden transacciones: `add()`/`flush()`, nunca `commit()`
   (meta A3 del backlog; el código nuevo nace así, el existente migra).
 - **Autorización** centralizada: guard IoC en `app/api/dependencies.py` para el rol; `UserAccessPolicy` para
