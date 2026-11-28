@@ -8,7 +8,7 @@ UNKNOWN_ORIGIN = "https://evil.example"
 
 ROOT_BODY = {
     "status": "ok",
-    "message": "Ecotur-ASOPRADO API (v0.2.0) está en línea",
+    "message": "Ecotur-ASOPRADO API (v0.3.0) está en línea",
 }
 
 
