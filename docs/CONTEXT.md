@@ -207,16 +207,16 @@ por el equipo humano"**. → El flujo agéntico es parte de la metodología decl
   con `DATABASE_URL` sola). 0 `os.getenv` y 0 `load_dotenv` en `app/` y `alembic/`. La suite fija su entorno en el
   `conftest.py` de la raíz y no depende de `.env` ni de variables del CI. El orden de los imports ya no decide nada:
   `unfixable = ["I001"]` salió de `pyproject.toml`. Las tres Web Apps ya definen las cinco obligatorias (inventario del
-  10 nov, `docs/deuda/A4/verificacion.md`, adenda 5); no definen `CORS_ORIGINS` (puesta en `staging`, §8).
+  10 nov, `docs/deuda/A4/verificacion.md`, adenda 5); la de `staging` define `CORS_ORIGINS` desde el 28 nov `(bitácora 2026-11-28)`; las de `develop` y `main`, por comprobar (§8).
 - **Primer superadmin (BE-34, 14 nov; ADR-0015):** lo crea un operador con `python -m app.cli.bootstrap_superadmin`, una vez por entorno; no
   es ruta HTTP, no corre al arrancar la app ni es paso del CD. `app/cli/` es un segundo adaptador junto al HTTP (contrato de capas
   `api | cli`). Las credenciales se leen en `SuperadminBootstrapSettings`, hermana de `Settings`: la web app no conoce esa contraseña.
   El comando no escribe nada si ya hay un superadmin activo y no borrado, y falla sin promover a nadie si la cédula o el correo ya
-  existen `(backlog BE-34)`. **Aún no se ha corrido en ningún entorno** (§8).
+  existen `(backlog BE-34)`. **Corrido en `staging` el 28 nov** `(bitácora 2026-11-28)`; en `develop` y `main`, no (§8).
 - **Correo en minúsculas (BE-51, 14 nov; ADR-0016):** los tres schemas que reciben un correo usan el tipo `LowercaseEmail`, y la base lo
   exige con la restricción `ck_users_email_lowercase` (migración `b51f3c9e2a64`, aplicada en `develop`); la unicidad la sigue dando
-  `ix_users_email` `(backlog BE-51)`. ADR-0016 se aparta a sabiendas de la guía de OWASP sobre correos `(backlog BE-53)`. `staging` y
-  `main` no tienen aún la migración (§8).
+  `ix_users_email` `(backlog BE-51)`. ADR-0016 se aparta a sabiendas de la guía de OWASP sobre correos `(backlog BE-53)`. `staging` la tiene desde el 28 nov;
+  `main`, no (§8).
 - **Bajas de cuentas (BE-35 y BE-36, 16 nov; ADR-0017 y ADR-0018):** ningún superadmin se borra ni se desactiva a sí mismo, y entre pares
   nadie modifica a nadie: el número de superadmins no baja desde la aplicación, sin conteo ni bloqueo `(backlog BE-35)`. Única excepción entre
   pares: un superadmin reactiva a otro que no esté en la papelera, enviando solo `is_active` a verdadero; la recuperación sigue dejando inactiva
@@ -230,8 +230,8 @@ por el equipo humano"**. → El flujo agéntico es parte de la metodología decl
   y no alcanza a cuentas borradas; el precio de un paquete se escribe con dos decimales al entrar. Las filas anteriores no se migran: la tabla mezcla dos formatos `(backlog BE-38)`. En el cliente, el panel muestra `new` antes que `old` `(backlog FE-15)`.
 - **Verificación de correo (BE-50, 19 nov; ADR-0022):** `users.email_verified_at` (migración `e50a7c3d9b12`, aplicada en `develop` por el CD) es una marca que solo llena el enlace de verificación. Con la marca vacía el enlace la llena y activa la cuenta,
   también si entre medias fue borrada y recuperada; con la marca llena no cambia nada, no deja fila y responde 200 con otro mensaje. Después del enlace, `is_active` es solo del administrador. La marca no se audita ni se expone en ningún DTO. Nace vacía en
-  todas las filas: ninguna cuenta anterior figura como verificada `(backlog BE-50)`. El cliente muestra un texto fijo de éxito `(backlog FE-16)`. `staging` y `main` no tienen aún la migración (§8).
-- **Reenvío del enlace de verificación (BE-64, 27 nov; ADR-0023):** `POST /usuarios/reenviar-verificacion` es pública y responde siempre 200 con el mismo cuerpo (`MessageResponse`), salga o no un correo. Recibe enlace un turista no borrado con la marca de correo vacía, activo o no; nunca una cuenta administrativa. Entre dos enlaces pasan al menos `VERIFICATION_RESEND_INTERVAL_SECONDS` (60 por defecto), sin tope; la hora del último envío vive en `users.verification_sent_at` (migración `a64d0c2e7f15`, aplicada en `develop` por el CD), que escriben el registro y el reenvío, sin fila de auditoría. El cliente aún no llama a la ruta `(backlog FE-18)`. `staging` y `main` tampoco tienen esta migración (§8).
+  todas las filas: ninguna cuenta anterior figura como verificada `(backlog BE-50)`. El cliente muestra un texto fijo de éxito `(backlog FE-16)`. `staging` la tiene desde el 28 nov; `main`, no (§8).
+- **Reenvío del enlace de verificación (BE-64, 27 nov; ADR-0023):** `POST /usuarios/reenviar-verificacion` es pública y responde siempre 200 con el mismo cuerpo (`MessageResponse`), salga o no un correo. Recibe enlace un turista no borrado con la marca de correo vacía, activo o no; nunca una cuenta administrativa. Entre dos enlaces pasan al menos `VERIFICATION_RESEND_INTERVAL_SECONDS` (60 por defecto), sin tope; la hora del último envío vive en `users.verification_sent_at` (migración `a64d0c2e7f15`, aplicada en `develop` por el CD), que escriben el registro y el reenvío, sin fila de auditoría. El cliente aún no llama a la ruta `(backlog FE-18)`. `staging` la tiene desde el 28 nov; `main`, no (§8).
 - **Quién arma la respuesta (BE-65, 28 nov; ADR-0024):** un servicio devuelve un dato del dominio o nada, nunca un `dict` de respuesta, un `success` ni un texto para el usuario; el router arma el cuerpo, declara su `response_model` y guarda cada texto de éxito como constante de su módulo. Las 22 rutas de los routers declaran schema de salida (`GET /`, en `app/main.py`, no: decisión de la adenda). El cuerpo de las siete rutas que cambiaron es el de antes `(backlog BE-65)`. Los textos de error siguen en las excepciones de dominio (ADR-0003).
 - **No existe:** módulo de reservas (ver ADR-0002), pagos, paginación, recuperación de
   contraseña, `display_order` de paquetes.
@@ -246,6 +246,7 @@ por el equipo humano"**. → El flujo agéntico es parte de la metodología decl
 - **Deuda y features:** inventario completo con decisión por ítem en `docs/backlog.md`.
 
 ### CI/CD e infraestructura (operativa)
+**Versión de la API: `0.3.0`** desde el 28 nov (PR #107), **prepublicada** en `staging` ese día (PR #108): `staging` y `develop` tienen el mismo árbol. Publicar es llevarla a `main`, y `main` no la tiene: dice `0.2.0` y no es el de septiembre, porque el 2 nov recibió por error un PR de `develop` `(backlog BE-67)`. Qué número sube y cuándo: `docs/aprendizaje/fichas/versionado.md`; la política está decidida por David `(bitácora 2026-11-28)` y aún no tiene ADR (§8).
 GitHub → Azure DevOps → Azure (Web App for Containers + BD administrada) → Docker Hub.
 Tres entornos (`develop`, `staging`, `main`) con resource group propio. PR → webhook → CI
 (`scripts/check.py` completa, sin tolerar nada, con las dependencias de `constraints.txt`; ADR-0014) → merge → CD construye y publica imagen con tag del entorno →
@@ -431,25 +432,25 @@ la Web App la hala al reiniciar. Operación: 2 clics.
 
 ## 8. Próximo paso
 
-Dónde estamos (estado al 28 nov, con el PR #106 de BE-65; `(bitácora 2026-11-28)`): **`B-GHOST-ADMIN` cerrado: sus doce ítems están hechos**, el último BE-65 (PR #106) `(backlog BE-65)`. Mediciones en `(PLAN §6)`. Ruta sin cambios: **puesta en `staging` → `B-RESERVAS`**
+Dónde estamos (estado al 28 nov, 12:30; `(bitácora 2026-11-28)`): **`B-GHOST-ADMIN` cerrado** (último ítem, BE-65, PR #106 `(backlog BE-65)`) **y `develop` promovido a `staging` como versión `0.3.0`, prepublicada** (PR #107 y PR #108): migraciones aplicadas por el CD, primer superadmin creado con el comando de ADR-0015, login y registro con verificación de correo probados desde el cliente desplegado. Mediciones en `(PLAN §6)`. Sigue **`B-RESERVAS`**
 `(PLAN §3)`; la semana sigue sin fechar y David no re-planifica: sigue el orden ya decidido.
 
-0. **Siguiente** (estado al 28 nov): (a) **la puesta en `staging`** (punto 2), con las migraciones que `staging` aún no tiene (§4). La hora y el hash de la mezcla del PR #106 están en la bitácora `2026-11-28`. Lo que se escriba después de mezclar un PR y necesite su número o su hash se commitea en la rama de ese ítem, no en la del siguiente (David, 28 nov). Del cliente, vistas al comprobar BE-65 y ya con fila: `(backlog FE-19)` y `(backlog FE-20)`. **Con `/deuda-planear` viaja la petición de medir en copias `git archive`** (punto 6; texto literal en la bitácora `2026-11-19`). Mientras Windows bloquee la librería de import-linter, cada ítem lleva su enmienda como la E1 de BE-50 `(backlog AF-17)`; una migración escrita a mano la reescribe el hook de formato `(backlog AF-18)`. (b) El re-plan sigue siendo de David y no tiene fecha `(bitácora 2026-11-27)`.
+0. **Siguiente** (estado al 28 nov, 12:30): (a) **lo que queda de la puesta en `staging`** (punto 2) y después **`B-RESERVAS`** (punto 3). **Versionado, decidido por David y sin escribir:** ADR-0025 (prepublicar es promover a `staging`; publicar, llevar a `main`; tras prepublicar, `develop` pasa al número siguiente con sufijo de desarrollo; cómo se corrige una versión prepublicada o publicada) y el cambio de `develop` a `0.4.0.dev0`. Las horas y los hashes de las mezclas del día (PR #106, #107 y #108) están en la bitácora `2026-11-28`. Lo que se escriba después de mezclar un PR y necesite su número o su hash se commitea en la rama de ese ítem, no en la del siguiente (David, 28 nov). Del cliente, vistas al comprobar BE-65 y ya con fila: `(backlog FE-19)` y `(backlog FE-20)`. **Con `/deuda-planear` viaja la petición de medir en copias `git archive`** (punto 6; texto literal en la bitácora `2026-11-19`). Mientras Windows bloquee la librería de import-linter, cada ítem lleva su enmienda como la E1 de BE-50 `(backlog AF-17)`; una migración escrita a mano la reescribe el hook de formato `(backlog AF-18)`. (b) El re-plan sigue siendo de David y no tiene fecha `(bitácora 2026-11-27)`.
 1. **`B-GHOST-ADMIN`** (BE-34..BE-38, BE-47, BE-50, BE-51, BE-58, BE-61, BE-64 y BE-65) `(PLAN §3)`: hechas BE-34, BE-35, BE-36, BE-58
    (ADR-0019) BE-37 (ADR-0020), BE-38 con BE-61 (ADR-0021), BE-50 (ADR-0022), BE-64 (ADR-0023) y BE-65 (ADR-0024). **Bloque cerrado.** **Cada plan se aprueba también en la sesión de Claude Code**, remitiendo
    al encabezado y a las enmiendas de `plan.md` `(bitácora 2026-11-12)`. BE-38 ya decidió que un cambio que no cambia nada no deja fila (tres tests esperan esa aserción). **Por comprobar
    en el cliente Flutter:** qué cuerpo envía al pasar una cuenta de "por activar" a "activos" (la excepción de ADR-0018 exige solo `is_active`), y
    ocultar o no las acciones de la tarjeta propia. Dato para dimensionar: el bloque pide más medias jornadas que las de su secuencia `(PLAN §3)`.
-2. **Puesta en `staging`** (media jornada, configuración, sin flujo): `CORS_ORIGINS` con el origen exacto del frontend en
-   las tres Web Apps (decisión 5 de `docs/deuda/SEC1/`); **rotar el `JWT_SECRET_KEY` de `staging`** (hoy es el mismo que el de
-   `develop`); PR `develop` → `staging`, **comprobando commits y archivos antes de mezclar**; login y registro desde el cliente
-   contra `staging` (los tokens de acceso ya llevan `scope`, BE-42) (correo real: cierra la revisión visual de BE-33 D); `grep` de `role` en el cliente Flutter (cierra la nota
-   de BE-02); **dump de `staging` para `B-RESERVAS m2`**. **Correr una vez por entorno el
-   comando de bootstrap de BE-34**, si ya está mezclado (el `DATABASE_URL` que se le pase lleva `ssl=`, no `sslmode=`; `(bitácora 2026-11-13)`).
-   **Antes de promover a `staging` y a `main`, repetir en esa base la consulta de correos con mayúsculas de BE-51**
-   (`SELECT count(*) FROM users WHERE email <> lower(email);` debe dar 0: con una fila en mayúsculas la migración se detiene y el
-   CD no despliega).
-   BE-43 (`.dockerignore`) si David decide halarla ese día.
+2. **Puesta en `staging`: hecha el 28 nov, salvo tres cosas** `(bitácora 2026-11-28)`. Hecho: consulta de correos con mayúsculas en la base de
+   `staging` (0); `CORS_ORIGINS` con el origen del frontend y `JWT_SECRET_KEY` rotada en la Web App de `staging`; PR #108 `develop` → `staging`
+   (`150d68f`), con las tres migraciones aplicadas por el CD; comando de bootstrap de BE-34, una vez; login del superadmin y registro de un
+   turista con correo real desde el cliente desplegado (el enlace apunta al frontend de `staging`; cierra la revisión visual de BE-33 D).
+   **Queda:** (a) **dump de `staging` para `B-RESERVAS m2`**; (b) `grep` de `role` en el cliente Flutter (cierra la nota de BE-02); (c)
+   `CORS_ORIGINS` en las Web Apps de `develop` y `main` (decisión 5 de `docs/deuda/SEC1/`), sin comprobar. BE-43 (`.dockerignore`) si David
+   decide halarla. **Para promover a `main`, cuando toque:** repetir en esa base la consulta de BE-51
+   (`SELECT count(*) FROM users WHERE email <> lower(email);` debe dar 0), rotar su `JWT_SECRET_KEY` si es compartida, correr el bootstrap
+   (el `DATABASE_URL` lleva `ssl=`, no `sslmode=`; el comando va después del nombre de la imagen) y resolver antes lo de `(backlog BE-67)`:
+   `main` tiene un commit que `develop` no tiene y habrá conflicto en tres documentos.
 3. **`B-RESERVAS`** (m1 decide BE-31: `sqlite_where` espejo en el `Index`; la suite sobre Postgres sigue en `B-FUTURO`). Sus
    rutas nacen registradas en `PROTECTED_ROUTES` o `PUBLIC_ROUTES`. Luego el orden de PLAN §3. `B-PAGOS m2` añade el
    conmutador Fake/Wompi como un campo de `Settings`.
