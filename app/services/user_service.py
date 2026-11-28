@@ -1,35 +1,100 @@
-import jwt
-from fastapi import HTTPException, status, BackgroundTasks
+from datetime import UTC, datetime, timedelta
+from typing import NamedTuple
 
-from app.core.email import send_verification_email
+import jwt
+
+from app.core.config import get_settings
+from app.core.exceptions import (
+    AccountNotActiveError,
+    AlreadyExistsError,
+    InvalidCredentialsError,
+    InvalidVerificationTokenError,
+    NotFoundError,
+)
+from app.core.security import (
+    EMAIL_VERIFICATION_SCOPE,
+    create_access_token,
+    create_verification_token,
+    get_password_hash,
+    verify_password,
+)
 from app.models.audit import AuditAction
-from app.repositories.user_repository import UserRepository
-from app.schemas.user import UserCreate, UserLogin, UserUpdate, UserCreateByAdmin
 from app.models.user import User, UserRole
-from app.core.security import get_password_hash, verify_password, create_access_token, SECRET_KEY, ALGORITHM, \
-    create_verification_token
+from app.repositories.user_repository import UserRepository
 from app.schemas.token import TokenResponse
-from app.services.audit_service import AuditService
+from app.schemas.user import UserCreate, UserCreateByAdmin, UserLogin, UserUpdate
+from app.services.audit_service import AuditService, changed_fields
+from app.services.user_access_policy import UserAccessPolicy
+
+
+class RegistrationResult(NamedTuple):
+    """Outcome of the tourist registration pipeline.
+
+    Bundles the persisted account with its email-verification token so
+    the transport layer decides when and how to dispatch the activation email,
+    while the service keeps owning the token generation business rule.
+
+    Attributes:
+        user (User): The newly persisted, still-inactive account.
+        verification_token (str): The signed email-verification JWT.
+    """
+
+    user: User
+    verification_token: str
+
+
+class VerificationResend(NamedTuple):
+    """A new email-verification link for an account that still waits for one (BE-64).
+
+    The service picks the account and signs the token; the transport layer schedules the
+    email, as it does after a registration.
+
+    Attributes:
+        user (User): The tourist the link is for.
+        verification_token (str): The signed email-verification JWT.
+    """
+
+    user: User
+    verification_token: str
 
 
 class UserService:
-    """
-    Encapsulates business logic and rules, validations, and the operational logic of User entity.
-    """
-    def __init__(self, user_repo: UserRepository, audit_service: AuditService):
+    """Encapsulates the business rules, validations and operational logic of the User entity."""
+
+    def __init__(
+        self,
+        user_repo: UserRepository,
+        audit_service: AuditService,
+        user_access_policy: UserAccessPolicy,
+    ):
         self.user_repo = user_repo
         self.audit_service = audit_service
+        self.user_access_policy = user_access_policy
 
-    async def register_tourist(self, user_data: UserCreate, background_tasks: BackgroundTasks, base_url: str) -> User:
+    async def register_tourist(self, user_data: UserCreate) -> RegistrationResult:
+        """Registers a new tourist account and produces its verification token.
+
+        The email dispatch is deliberately excluded: scheduling work belongs
+        to the transport layer (the router's BackgroundTasks), while the
+        service decides what to send (the token) and persists the account.
+        Registration counts as the first link sent: it stamps verification_sent_at, so a
+        resend waits the configured interval (ADR-0023).
+
+        Args:
+            user_data (UserCreate): Validated payload describing the new account.
+
+        Returns:
+            RegistrationResult: The persisted inactive account plus its
+                email-verification token.
+
+        Raises:
+            AlreadyExistsError: When the email or cedula is already registered.
+        """
         existing_user = await self.user_repo.get_user_by_email_or_cedula(
-            email=user_data.email,
-            cedula=user_data.cedula
+            email=user_data.email, cedula=user_data.cedula
         )
         if existing_user:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Este usuario ya se encuentra registrado."
-            )
+            raise AlreadyExistsError("Este usuario ya se encuentra registrado.")
 
         new_user = User(
             cedula=user_data.cedula,
@@ -40,7 +105,8 @@ class UserService:
             password_hash=get_password_hash(user_data.password),
             role=UserRole.tourist,
             data_consent=user_data.data_consent,
-            is_active=False
+            is_active=False,
+            verification_sent_at=datetime.now(UTC),
         )
 
         # 1. Persist the inactive user
@@ -48,156 +114,223 @@ class UserService:
 
         # 2.  Log Registry (registration)
         await self.audit_service.log_transaction(
-            entity_name="User", entity_id=saved_user.cedula,
-            action=AuditAction.CREATE, performed_by=saved_user.cedula
+            entity_name="User",
+            entity_id=saved_user.cedula,
+            action=AuditAction.CREATE,
+            performed_by=saved_user.cedula,
         )
 
-        # 3. Generate the single-use token
+        # 3. Generate the verification token (the transport decides when it is emailed)
         token = create_verification_token(saved_user.email)
 
-        # 4. Dispatch the email in the background to prevent blocking the HTTP response
-        background_tasks.add_task(
-            send_verification_email,
-            email_to=saved_user.email,
-            first_name=saved_user.first_name,
-            token=token,
-            base_url=base_url
+        return RegistrationResult(user=saved_user, verification_token=token)
+
+    async def verify_email_account(self, token: str) -> bool:
+        """Decodes the verification token and verifies the account's email, once.
+
+        The link has one effect per account, not per token: the token is never stored and
+        the email_verified_at mark decides. With the mark empty, the link fills it and
+        activates the account if it is inactive, whatever happened in between: an account
+        that never used its link finishes its registration, also after a recovery. With
+        the mark filled, the link changes nothing, so it never undoes a deactivation by an
+        admin (ADR-0022).
+        The activation is audited as the same UPDATE of is_active an admin would write,
+        with the account as its own author. The mark is not audited, so filling it on an
+        account already active writes no row; a soft-deleted account is never reached
+        (ADR-0021).
+
+        Args:
+            token (str): Email-verification JWT issued during registration.
+
+        Returns:
+            bool: True when this link verified the email; False when it was already
+                verified and nothing changed. The router words each case (ADR-0024).
+
+        Raises:
+            InvalidVerificationTokenError: Token corrupted, expired or
+                carrying an unexpected scope.
+            NotFoundError: No non-deleted account matches the token subject.
+        """
+        settings = get_settings()
+        try:
+            payload = jwt.decode(token, settings.jwt_secret_key, algorithms=[settings.algorithm])
+        except jwt.ExpiredSignatureError as err:
+            raise InvalidVerificationTokenError(
+                "El enlace de verificación ha expirado. Por favor solicite uno nuevo."
+            ) from err
+        except jwt.InvalidTokenError as err:
+            raise InvalidVerificationTokenError(
+                "Token de verificación inválido o corrupto."
+            ) from err
+
+        email: str | None = payload.get("sub")
+        scope: str | None = payload.get("scope")
+
+        if email is None or scope != EMAIL_VERIFICATION_SCOPE:
+            raise InvalidVerificationTokenError("Token de verificación inválido.")
+
+        user = await self.user_repo.get_non_deleted_user_by_email(email)
+
+        if user is None:
+            raise NotFoundError("Usuario no encontrado.")
+
+        if user.email_verified_at is not None:
+            return False
+
+        changes = changed_fields(user, {"is_active": True})
+        user.email_verified_at = datetime.now(UTC)
+        user.is_active = True
+        await self.user_repo.save_user(user)
+        if changes:
+            await self.audit_service.log_transaction(
+                entity_name="User",
+                entity_id=user.cedula,
+                action=AuditAction.UPDATE,
+                performed_by=user.cedula,
+                changes=changes,
+            )
+
+        return True
+
+    async def resend_verification_link(self, email: str) -> VerificationResend | None:
+        """Issues a new email-verification link when the account may receive one now.
+
+        Only a non-deleted tourist whose email is not verified yet receives it, active or
+        inactive, and only once the resend interval has passed since its last link,
+        registration included. Any other address gets None, and the caller answers the same
+        either way, so the answer does not tell whether an account exists (ADR-0023). The
+        send time is operational data: stamping it writes no audit row.
+
+        Args:
+            email (str): Lowercased address the link is asked for.
+
+        Returns:
+            VerificationResend | None: The account and its new token, or None when no link
+                is due.
+        """
+        now = datetime.now(UTC)
+        interval = timedelta(seconds=get_settings().verification_resend_interval_seconds)
+        user = await self.user_repo.get_tourist_due_a_verification_link(
+            email, sent_before=now - interval
+        )
+        if user is None:
+            return None
+
+        user.verification_sent_at = now
+        await self.user_repo.save_user(user)
+        return VerificationResend(
+            user=user, verification_token=create_verification_token(user.email)
         )
 
-        return saved_user
-
-
-    async def verify_email_account(self, token: str) -> dict:
-        """
-        Decodes the verification token and activates the user account.
-        """
-        try:
-            payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-            email: str = payload.get("sub")
-            scope: str = payload.get("scope")
-
-            if email is None or scope != "email_verification":
-                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Token de verificación inválido.")
-
-        except jwt.ExpiredSignatureError:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="El enlace de verificación ha expirado. Por favor solicite uno nuevo.")
-        except jwt.InvalidTokenError:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Token de verificación inválido o corrupto.")
-
-        activation_success = await self.user_repo.activate_user(email)
-
-        if not activation_success:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuario no encontrado.")
-
-        return {"success": True, "message": "Cuenta verificada exitosamente. Ya puede iniciar sesión."}
-
-
     async def authenticate_user(self, credentials: UserLogin) -> TokenResponse:
+        """Authenticates credentials and issues an access token.
+
+        Args:
+            credentials (UserLogin): Validated email/password payload.
+
+        Returns:
+            TokenResponse: Signed bearer token granting access.
+
+        Raises:
+            InvalidCredentialsError: Unknown email or password mismatch.
+            AccountNotActiveError: Account pending email verification.
+        """
         user = await self.user_repo.get_non_deleted_user_by_email(credentials.email)
 
         if not user or not verify_password(credentials.password, user.password_hash):
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Revise su correo y contraseña",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
+            raise InvalidCredentialsError("Revise su correo y contraseña")
 
         if not user.is_active:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Debe verificar su cuenta. Revise su correo electrónico.",
-            )
+            raise AccountNotActiveError("Debe verificar su cuenta. Revise su correo electrónico.")
 
-        token_payload = {
-            "sub": user.email,
-            "role": user.role.value
-        }
+        token_payload = {"sub": user.email, "role": user.role.value}
 
         generated_token = create_access_token(data=token_payload)
         return TokenResponse(access_token=generated_token, token_type="bearer")
 
-    async def delete_user_account(self, target_cedula: str, current_user: User) -> dict:
-        """
-        Orchestrates the soft deletion of a user account enforcing RBAC.
-        Only an Administrator or the owner of the account can trigger this action.
+    async def delete_user_account(self, target_cedula: str, current_user: User) -> User:
+        """Orchestrates the soft deletion of a user account enforcing hierarchical ABAC.
+
+        Authorization follows a pure hierarchical invariant: the action is
+        allowed when the actor deletes their own account or when the actor's
+        role rank is strictly greater than the target's role rank. No actor
+        other than a tourist deletes their own account (ADR-0017, ADR-0019).
+
+        Args:
+            target_cedula (str): The primary identifier of the account to delete.
+            current_user (User): The authenticated user attempting the deletion.
+
+        Returns:
+            User: The account just soft-deleted; the router words the confirmation (ADR-0024).
+
+        Raises:
+            NotFoundError: 404 Not Found if the target doesn't exist.
+            AuthorizationError: 403 Forbidden if the hierarchical invariant fails
+                or an actor other than a tourist deletes their own account.
         """
         soft_deleted_user = await self.user_repo.get_user_by_cedula(target_cedula)
 
-        # 1. RBAC Security Check #1
-        if current_user.role != UserRole.admin and current_user.cedula != target_cedula:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Privilegios insuficientes. No tiene autorización para eliminar esta cuenta."
-            )
-
-
-        # 2 RBAC Security Check #2
-        if soft_deleted_user.role in [UserRole.superadmin, UserRole.admin] and current_user.role != UserRole.superadmin:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Violación de jerarquía: Un administrador no puede eliminar cuentas de su mismo o mayor nivel."
-            )
-
-        # 3. Handle specific 404
+        # 1. Handle specific 404 before any role evaluation to prevent AttributeError on None
         if not soft_deleted_user:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="El usuario especificado no existe o ya ha sido eliminado del sistema."
+            raise NotFoundError(
+                "El usuario especificado no existe o ya ha sido eliminado del sistema."
             )
 
-        # 4. Soft-deletion delegated to repository layer
+        # 2. ABAC Hierarchical Invariant: higher rank OR a tourist's own account; ADR-0019
+        self.user_access_policy.assert_can_delete(current_user, soft_deleted_user)
+
+        # 3. Soft-deletion delegated to repository layer
         await self.user_repo.soft_delete_user(target_cedula)
 
-        # 5. Log Registry (soft-deletion)
+        # 4. Log Registry (soft-deletion)
         await self.audit_service.log_transaction(
-            entity_name="User", entity_id=target_cedula,
-            action=AuditAction.SOFT_DELETE, performed_by=current_user.cedula
+            entity_name="User",
+            entity_id=target_cedula,
+            action=AuditAction.SOFT_DELETE,
+            performed_by=current_user.cedula,
         )
 
-        return {
-            "success": True,
-            "message": f"La cuenta vinculada a {soft_deleted_user.email}, con C.C. {target_cedula} ha sido eliminada exitosamente."
-        }
+        return soft_deleted_user
 
     async def get_all_registered_users(self, current_user: User) -> list[User]:
-        """
-        Retrieves the user directory enforcing hierarchical visibility rules.
+        """Retrieves the user directory enforcing hierarchical visibility rules.
 
-        Superadmins retrieve the entire user base. Regular admins retrieve
-        the user base excluding superadmin accounts to prevent unauthorized
-        visibility into higher-tier governance.
+        Authorization is enforced at the routing boundary (admin-tier
+        dependency); this method only applies data-scoping rules: superadmins
+        retrieve the entire user base while standard admins receive the
+        directory without superadmin entities.
 
         Args:
-            current_user (User): The authenticated user making the request.
+            current_user (User): The authenticated administrator executing the
+                query. Used to derive visibility scoping, not for authorization.
 
         Returns:
-            list[User]: A filtered list of User ORM entities.
-
-        Raises:
-            HTTPException: 403 Forbidden if the requester is a standard tourist.
+            list[User]: The scoped list of active User ORM entities.
         """
-        if current_user.role == UserRole.tourist:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Privilegios insuficientes para acceder al directorio de usuarios."
-            )
-
         users = await self.user_repo.get_all_users()
 
         # RBAC Visibility Filter: Admins cannot see Superadmins
-        if current_user.role == UserRole.admin:
-            users = [u for u in users if u.role != UserRole.superadmin]
+        users = [u for u in users if self.user_access_policy.can_see(current_user.role, u.role)]
 
         return users
 
-    async def update_user_account(self, target_cedula: str, update_data: UserUpdate, current_user: User) -> User:
-        """
-        Executes a partial update on a user entity enforcing strict RBAC precedence rules.
+    async def update_user_account(
+        self, target_cedula: str, update_data: UserUpdate, current_user: User
+    ) -> User:
+        """Executes a partial update on a user entity enforcing hierarchical ABAC.
 
-        Implements a Hybrid RBAC approach:
-        1. Users can self-update their basic profile data.
-        2. Admins can update tourists (Helpdesk pattern) but cannot modify higher tiers.
-        3. Superadmins possess unrestricted update authority.
+        Authorization follows the same mathematical dominance rule used by
+        account deletion: an actor may edit their own account, while third-party
+        updates require the actor's role rank to be strictly greater than the
+        target's role rank. Fail-safe invariants additionally block the role key
+        for non-superadmins and on any self-update, is_active for tourists, and
+        is_active set to false on their own account by any other actor
+        (ADR-0017, ADR-0019).
+        One exception to the rank rule: a superadmin may reactivate another
+        superadmin outside the recycle bin, sending is_active true and nothing
+        else (ADR-0018).
+        Only the fields whose value changes are audited, as old and new values;
+        a request that changes nothing writes no audit row (ADR-0021).
 
         Args:
             target_cedula (str): The primary identifier of the account to update.
@@ -208,77 +341,55 @@ class UserService:
             User: The refreshed User ORM entity after persistence.
 
         Raises:
-            HTTPException: 404 Not Found if target doesn't exist.
-            HTTPException: 403 Forbidden if RBAC precedence rules are violated.
+            NotFoundError: 404 Not Found if target doesn't exist.
+            AuthorizationError: 403 Forbidden if the hierarchical ABAC invariant or
+                any fail-safe field invariant is violated.
         """
         target_user = await self.user_repo.get_user_by_cedula(target_cedula, include_deleted=True)
 
         if not target_user:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="El usuario especificado no existe en la base de datos."
-            )
+            raise NotFoundError("El usuario especificado no existe en la base de datos.")
 
-        is_self_update = (current_user.cedula == target_cedula)
+        # 1. Compute the mutation set (scalar fields explicitly provided)
+        update_dict = update_data.model_dump(mode="json", exclude_unset=True)
 
-        # 1. Evaluate Hierarchical Precedence
-        if not is_self_update:
-            if current_user.role == UserRole.tourist:
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Privilegios insuficientes. Los turistas no pueden modificar otras cuentas."
-                )
+        # 2. ABAC Hierarchical + Fail-Safe Invariants delegated to the access policy
+        self.user_access_policy.assert_can_update(current_user, target_user, update_dict)
 
-            # An admin attempting to modify another admin or superadmin
-            if current_user.role == UserRole.admin and target_user.role in [UserRole.admin, UserRole.superadmin]:
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Violación de jerarquía: Un administrador no puede modificar cuentas de su mismo o mayor nivel."
-                )
+        # 3. What actually changes, compared with the stored values before any setattr
+        changes = changed_fields(target_user, update_data.model_dump(exclude_unset=True))
 
-        # 2. Payload Sanitization
-        update_dict = update_data.model_dump(mode='json', exclude_unset=True)
-
-        # Defensive sanitization: Ensure self-updating tourists cannot escalate privileges or revive banned accounts
-        if is_self_update and current_user.role == UserRole.tourist:
-            update_dict.pop("role", None)
-            update_dict.pop("is_active", None)
-
-        # 3. Apply Scalar Mutations
+        # 4. Apply Scalar Mutations
         for key, value in update_dict.items():
             setattr(target_user, key, value)
 
-        # 4. Log Registry
-        if update_dict:
+        # 5. Log Registry
+        if changes:
             await self.audit_service.log_transaction(
-                entity_name="User", entity_id=target_cedula,
-                action=AuditAction.UPDATE, performed_by=current_user.cedula, changes=update_dict
+                entity_name="User",
+                entity_id=target_cedula,
+                action=AuditAction.UPDATE,
+                performed_by=current_user.cedula,
+                changes=changes,
             )
 
         return await self.user_repo.save_user(target_user)
 
     async def get_deleted_users(self, current_user: User) -> list[User]:
-        """
-        Retrieves the collection of logically deleted users (Recycle Bin).
+        """Retrieves the collection of logically deleted users (Recycle Bin).
 
-        Enforces hierarchical visibility: Standard admins cannot query deleted
-        Superadmin accounts. Superadmins have unrestricted visibility.
+        Authorization is enforced at the routing boundary (admin-tier
+        dependency); this method only applies data-scoping rules: standard
+        admins cannot query deleted superadmin accounts while superadmins
+        have unrestricted visibility.
 
         Args:
-            current_user (User): The authenticated administrator making the request.
+            current_user (User): The authenticated administrator executing the
+                query. Used to derive visibility scoping, not for authorization.
 
         Returns:
-            list[User]: A filtered list of logically deleted User ORM entities.
-
-        Raises:
-            HTTPException: 403 Forbidden if the requester is a standard tourist.
+            list[User]: The scoped list of logically deleted User ORM entities.
         """
-        if current_user.role == UserRole.tourist:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Privilegios insuficientes para acceder a la papelera de usuarios."
-            )
-
         # Query all users bypassing the default active-only filter
         users = await self.user_repo.get_all_users(include_deleted=True)
 
@@ -286,44 +397,42 @@ class UserService:
         deleted_users = [u for u in users if u.deleted_at is not None]
 
         # RBAC Visibility Filter
-        if current_user.role == UserRole.admin:
-            deleted_users = [u for u in deleted_users if u.role != UserRole.superadmin]
+        deleted_users = [
+            u for u in deleted_users if self.user_access_policy.can_see(current_user.role, u.role)
+        ]
 
         return deleted_users
 
-    async def recover_user_account(self, target_cedula: str, current_user: User) -> dict:
-        """
-        Restores a soft-deleted user account enforcing RBAC precedence.
+    async def recover_user_account(self, target_cedula: str, current_user: User) -> User:
+        """Restores a soft-deleted user account enforcing RBAC precedence.
 
         Recovered accounts are structurally restored but forced into an inactive
         state (is_active=False) by default, requiring explicit administrative
         approval before network access is granted.
+        For a recovered superadmin, that approval is another superadmin sending
+        is_active true (ADR-0018).
+        One exception: an account that never used its email-verification link
+        finishes its registration with it while the link is valid (ADR-0022).
 
         Args:
             target_cedula (str): The primary identifier of the account to recover.
             current_user (User): The authenticated administrator.
 
         Returns:
-            dict: Standardized confirmation payload.
+            User: The recovered account, inactive; the router builds the answer (ADR-0024).
 
         Raises:
-            HTTPException: 404 Not Found if the user is not in the recycle bin.
-            HTTPException: 403 Forbidden if a standard admin attempts to recover a higher-tier account.
+            NotFoundError: 404 Not Found if the user is not in the recycle bin.
+            AuthorizationError: 403 Forbidden if a standard admin attempts to recover a
+                higher-tier account.
         """
         target_user = await self.user_repo.get_user_by_cedula(target_cedula, include_deleted=True)
 
         if not target_user or target_user.deleted_at is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="El usuario no existe o no se encuentra en la papelera."
-            )
+            raise NotFoundError("El usuario no existe o no se encuentra en la papelera.")
 
         # Evaluate Hierarchical Precedence
-        if current_user.role == UserRole.admin and target_user.role in [UserRole.admin, UserRole.superadmin]:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Violación de jerarquía: No tiene autorización para recuperar esta cuenta."
-            )
+        self.user_access_policy.assert_can_recover(current_user, target_user)
 
         # State Mutation
         target_user.deleted_at = None
@@ -331,45 +440,42 @@ class UserService:
         await self.user_repo.save_user(target_user)
 
         await self.audit_service.log_transaction(
-            entity_name="User", entity_id=target_cedula,
-            action=AuditAction.RECOVER, performed_by=current_user.cedula
+            entity_name="User",
+            entity_id=target_cedula,
+            action=AuditAction.RECOVER,
+            performed_by=current_user.cedula,
         )
 
-        return {"success": True, "cc": target_user.cedula, "correo": target_user.email, "nombre": target_user.first_name, "apellido": target_user.last_name, "message": "Usuario recuperado. Se encuentra inactivo por seguridad."}
+        return target_user
 
-    async def create_administrative_account(self, user_data: UserCreateByAdmin, current_user: User) -> User:
-        """
-        Provisions a new administrative account bypassing the public pipeline.
+    async def create_administrative_account(
+        self, user_data: UserCreateByAdmin, current_user: User
+    ) -> User:
+        """Provisions a new administrative account bypassing the public pipeline.
 
-        Strictly limited to the Superadmin tier to prevent unauthorized privilege
-        escalation. The account is created instantly without requiring email verification.
+        The caller is a superadmin: the route's guard decided it (ADR-0012,
+        point 1), so the service checks no role. The account is created
+        instantly without requiring email verification. It is created before its
+        audit entry, so a failed insert leaves no CREATE row (ADR-0021).
 
         Args:
             user_data (UserCreateByAdmin): DTO containing profile and explicit role definitions.
-            current_user (User): The authenticated superadmin executing the creation.
+            current_user (User): The authenticated superadmin executing the creation;
+                recorded as the author of the audit entry.
 
         Returns:
             User: The newly persisted administrative ORM entity.
 
         Raises:
-            HTTPException: 403 Forbidden if the requester is not a superadmin.
-            HTTPException: 400 Bad Request if the cedula or email already exists.
+            AlreadyExistsError: 400 Bad Request if the cedula or email already exists.
         """
-        if current_user.role != UserRole.superadmin:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Violación de jerarquía: Solo un Superusuario puede aprovisionar cuentas administrativas."
-            )
-
         existing_user = await self.user_repo.get_user_by_email_or_cedula(
-            email=user_data.email,
-            cedula=user_data.cedula
+            email=user_data.email, cedula=user_data.cedula
         )
 
         if existing_user:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="El correo electrónico o la cédula ya se encuentran registrados en el sistema."
+            raise AlreadyExistsError(
+                "El correo electrónico o la cédula ya se encuentran registrados en el sistema."
             )
 
         # Instantiation leveraging the specific admin DTO
@@ -382,12 +488,17 @@ class UserService:
             password_hash=get_password_hash(user_data.password),
             role=user_data.role,
             data_consent=user_data.data_consent,
-            is_active=user_data.is_active
+            is_active=user_data.is_active,
         )
+
+        saved_user = await self.user_repo.create_user(new_user)
 
         await self.audit_service.log_transaction(
-            entity_name="User", entity_id=user_data.cedula,
-            action=AuditAction.CREATE, performed_by=current_user.cedula, changes={"role": user_data.role.value}
+            entity_name="User",
+            entity_id=saved_user.cedula,
+            action=AuditAction.CREATE,
+            performed_by=current_user.cedula,
+            changes={"role": user_data.role.value},
         )
 
-        return await self.user_repo.create_user(new_user)
+        return saved_user

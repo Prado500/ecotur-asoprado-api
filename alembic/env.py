@@ -1,10 +1,3 @@
-import os
-from dotenv import load_dotenv
-
-load_dotenv()
-
-
-
 import asyncio
 from logging.config import fileConfig
 
@@ -12,20 +5,17 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
+import app.models  # noqa: F401  # registers every model on Base.metadata for autogenerate
 from alembic import context
-
+from app.core.config import get_database_settings
 from app.db.database import Base
-from app.models.user import User
-from app.models.service import TouristService
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config
 
-database_url = os.getenv("DATABASE_URL")
-if not database_url:
-    raise ValueError("¡ALERTA! No se encontró DATABASE_URL en el archivo .env")
-config.set_main_option("sqlalchemy.url", database_url)
+# Same source as the app (ADR-0013): validated settings; only the database URL is required.
+config.set_main_option("sqlalchemy.url", get_database_settings().database_url)
 
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.
@@ -44,6 +34,7 @@ target_metadata = Base.metadata
 # can be acquired:
 # my_important_option = config.get_main_option("my_important_option")
 # ... etc.
+
 
 def run_migrations_offline() -> None:
     """Run migrations in 'offline' mode.

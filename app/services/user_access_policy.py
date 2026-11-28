@@ -1,0 +1,151 @@
+"""Hierarchical access-control policies for user-account operations."""
+
+from app.core.exceptions import AuthorizationError
+from app.models.user import User, UserRole
+
+
+class UserAccessPolicy:
+    """Encapsulates the pure authorization rules governing user-account operations.
+
+    All guarded mutations follow a hierarchical dominance invariant over role
+    ranks: an actor may update or delete their own account, while third-party
+    operations require a strictly higher rank. Two exceptions on one's own
+    account: nobody changes their own role, and no actor other than a tourist
+    deletes or deactivates it (ADR-0017, ADR-0019), so the number of superadmins
+    never drops and only a superadmin retires an admin account. One exception
+    between peers: a superadmin may reactivate another superadmin outside the
+    recycle bin, sending is_active true and nothing else (ADR-0018).
+    Failures are raised as AuthorizationError domain exceptions so the service
+    layer remains transport-agnostic. Rules that depend only on the actor's role
+    are decided by the HTTP guards, not here (ADR-0012, point 1).
+    """
+
+    _ROLE_RANK = {UserRole.tourist: 0, UserRole.admin: 1, UserRole.superadmin: 2}
+
+    def assert_can_delete(self, actor: User, target: User) -> None:
+        """Enforces the deletion invariant on a user account.
+
+        The actor must delete their own account or strictly outrank the target.
+
+        No actor other than a tourist deletes their own account (ADR-0017, ADR-0019).
+
+        Args:
+            actor (User): The authenticated user attempting the deletion.
+            target (User): The account to be deleted.
+
+        Raises:
+            AuthorizationError: When the actor neither deletes their own
+                account nor outranks the target, or when an actor other than
+                a tourist deletes their own account.
+        """
+        is_self_deletion = actor.cedula == target.cedula
+        actor_outranks_target = self._ROLE_RANK[actor.role] > self._ROLE_RANK[target.role]
+
+        if not is_self_deletion and not actor_outranks_target:
+            raise AuthorizationError(
+                "Privilegios insuficientes o violación de jerarquía. "
+                "No tiene autorización para eliminar esta cuenta."
+            )
+
+        if is_self_deletion and actor.role != UserRole.tourist:
+            raise AuthorizationError(
+                "Una cuenta administrativa no puede eliminarse a sí misma. "
+                "Solicítelo a un superadministrador."
+            )
+
+    def assert_can_update(self, actor: User, target: User, update_dict: dict) -> None:
+        """Enforces the invariants of a partial update on a user account.
+
+        The target must be the actor's own account or one of strictly lower rank,
+        except a peer superadmin outside the recycle bin when a superadmin sends
+        is_active true and nothing else (ADR-0018).
+        Fail-safe guards then reject the role key for non-superadmins and on any
+        self-update, the is_active key for tourists, and is_active set to false
+        on their own account by any other actor (ADR-0017, ADR-0019). The role
+        guards read the key, not its value: resending the current role is
+        rejected too. The last guard reads the value: is_active true on one's own
+        account passes.
+
+        Args:
+            actor (User): The authenticated user attempting the mutation.
+            target (User): The account to be updated.
+            update_dict (dict): The set of explicitly provided scalar fields.
+
+        Raises:
+            AuthorizationError: When the hierarchical invariant or any
+                fail-safe field invariant is violated.
+        """
+        is_self_update = actor.cedula == target.cedula
+        # ADR-0018: a superadmin may reactivate a peer outside the recycle bin, nothing else.
+        is_peer_reactivation = (
+            actor.role == UserRole.superadmin
+            and target.role == UserRole.superadmin
+            and target.deleted_at is None
+            and set(update_dict) == {"is_active"}
+            and update_dict["is_active"] is True
+        )
+
+        if (
+            not is_self_update
+            and not is_peer_reactivation
+            and self._ROLE_RANK[actor.role] <= self._ROLE_RANK[target.role]
+        ):
+            raise AuthorizationError(
+                "Violación de jerarquía: No tiene privilegios para modificar a este usuario."
+            )
+
+        if "role" in update_dict and actor.role != UserRole.superadmin:
+            raise AuthorizationError(
+                "Violación de jerarquía: Solo un superadministrador puede modificar roles."
+            )
+
+        if is_self_update and "role" in update_dict:
+            raise AuthorizationError("Violación de jerarquía: No puede modificar su propio rol.")
+
+        if "is_active" in update_dict and actor.role == UserRole.tourist:
+            raise AuthorizationError(
+                "Privilegios insuficientes. "
+                "No tiene permisos para modificar el estado de la cuenta."
+            )
+
+        if (
+            is_self_update
+            and actor.role != UserRole.tourist
+            and update_dict.get("is_active") is False
+        ):
+            raise AuthorizationError(
+                "Una cuenta administrativa no puede desactivarse a sí misma. "
+                "Solicítelo a un superadministrador."
+            )
+
+    def assert_can_recover(self, actor: User, target: User) -> None:
+        """Enforces recovery precedence over soft-deleted accounts.
+
+        Standard admins cannot restore accounts of equal or higher tier.
+
+        Args:
+            actor (User): The authenticated administrator executing the recovery.
+            target (User): The soft-deleted account to be restored.
+
+        Raises:
+            AuthorizationError: When a standard admin attempts to recover an
+                admin or superadmin account.
+        """
+        if actor.role == UserRole.admin and target.role in [UserRole.admin, UserRole.superadmin]:
+            raise AuthorizationError(
+                "Violación de jerarquía: No tiene autorización para recuperar esta cuenta."
+            )
+
+    def can_see(self, viewer_role: UserRole, subject_role: UserRole) -> bool:
+        """Determines whether a viewer role may see a subject role in directory listings.
+
+        Args:
+            viewer_role (UserRole): Role of the authenticated actor requesting
+                the listing.
+            subject_role (UserRole): Role of the entity being listed.
+
+        Returns:
+            bool: True when the subject is visible to the viewer; False when
+                obscured (standard admins cannot see superadmins).
+        """
+        return not (viewer_role == UserRole.admin and subject_role == UserRole.superadmin)

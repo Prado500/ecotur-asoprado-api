@@ -1,17 +1,41 @@
-README.md ENG sp 4 release
-
-
-# Ecotur-ASOPRADO API - Backend Architecture (v0.2.0)
+# Ecotur-ASOPRADO API - Backend Architecture (v0.3.0)
 
 ##  Project Context
 
 This repository hosts the transactional backend for **Ecotur-ASOPRADO**, a web and mobile digital ecosystem developed as a degree project to diversify and manage the tourist offerings of the land adaptation district of Prado, Tolima. The architecture was designed under the **Clean Architecture** standard, prioritizing scalability, asynchronous performance, and information security.
 
+###  Scope & Evolution: From v0.2.0 to v0.3.0 (28 Nov 2026)
+
+Minor release under [Semantic Versioning](https://semver.org/). The project is still in initial development (`0.y.z`), so the minor number goes up with each release, also when a contract changes. Each decision below has its record in `docs/adr/`.
+
+**New**
+
+* **`POST /usuarios/reenviar-verificacion`** (public): a tourist who has not verified their email asks for a new link. It always answers 200 with the same body, whether or not an email is sent, and waits at least 60 seconds between two links (ADR-0023).
+* **First superadmin by operator command:** `python -m app.cli.bootstrap_superadmin`, run once per environment. It is not an HTTP route and does not run at start-up (ADR-0015).
+* **Configuration validated at start-up:** one `Settings` class reads every environment variable. Five are required (`DATABASE_URL`, `JWT_SECRET_KEY`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `AZURE_STORAGE_CONNECTION_STRING`); if one is missing the app does not start (ADR-0013).
+* **Every route of the routers declares its response schema** in the OpenAPI. Services return domain data and routers build the answer (ADR-0024).
+
+**Changed contracts**
+
+* **Email verification:** the `users` table has a new column, `email_verified_at`, which stores the date and time when the tourist verified their email; it is empty until they open the link. The first time the link is opened, the API fills that column, activates the account and answers 200 with "Cuenta verificada exitosamente. Ya puede iniciar sesión.". If the same link is opened again before it expires (15 minutes), the API finds the column filled, does not modify the account and answers 200 with "Su correo ya fue verificado.". Before v0.3.0, that second click activated the account again, even if an administrator had deactivated it after the first one (ADR-0022).
+* **Audit log:** an update records only the fields that changed, as `{"field": {"old": ..., "new": ...}}`, and a request that changes nothing leaves no row. Rows written before keep the previous format (ADR-0021).
+* **Partial updates:** an explicit `null` on a field whose column does not admit it answers 422; it was 409 (ADR-0020).
+* **Administrative accounts** cannot delete or deactivate themselves: 403, it was 200. A superadmin can reactivate another superadmin, and nothing else between peers (ADR-0017, ADR-0018, ADR-0019).
+* **`POST /usuarios/admin`** has a superadmin guard: an admin gets 403 before the body is validated (ADR-0012).
+* **Only access tokens open protected routes;** an email-verification token is rejected with 401.
+* **Emails** are stored and returned in lowercase, and the database enforces it (ADR-0016).
+* **Package prices** are written with two decimals in every answer (`"50000.00"`).
+* **Images:** `PUT /servicios/{id}` answers 400 when an image URL is outside the project's CDN, and storage failures answer 400, 415 or 503 instead of a generic 500 (ADR-0006).
+
+**Database:** three migrations since v0.2.0: `b51f3c9e2a64` (lowercase emails; it stops if a stored email has uppercase letters), `e50a7c3d9b12` (`email_verified_at`) and `a64d0c2e7f15` (`verification_sent_at`).
+
+**Quality:** `scripts/check.py` (ruff format, ruff, mypy, import-linter, docs coherence, pytest with coverage) runs in CI with nothing tolerated, and every dependency version is pinned in `constraints.txt` (ADR-0014). At this release: 866 tests, 98.74 % coverage.
+
 ###  Scope & Evolution: From v0.1.0 to v0.2.0
 
 This major release consolidates the transition from the base MVP (Sprint 1) to a robust, enterprise-grade architecture (Sprint 4) encompassing Data Governance, Cloud Storage, and advanced Role-Based Access Control (RBAC).
 
-* **HU-10 (Identity Verification):** Implementation of mandatory national ID (Cédula) validation for tourists. The system now enforces a Zero-Trust onboarding flow where accounts are created as `is_active=False`. Activation requires verification via a single-use ephemeral JWT dispatched asynchronously via email.
+* **HU-10 (Identity Verification):** Implementation of mandatory national ID (Cédula) validation for tourists. The system now enforces a Zero-Trust onboarding flow where accounts are created as `is_active=False`. Activation requires verification via an ephemeral JWT (15 minutes) dispatched asynchronously via email; since v0.3.0, opening the same link again changes nothing, see above.
 * **HU-11 (Data Governance & Soft Delete):** Eradicated physical `DELETE` statements from the database to maintain historical reservation integrity. Implemented a strict Soft Delete pattern (`is_active`, `deleted_at`) with dedicated REST operations for a Recycle Bin and hierarchical account recovery.
 * **HU-12 (Multimedia Cloud CDN):** Transitioned from plaintext URL storage to an Asynchronous Media Staging architecture. The system now receives binary chunks (`multipart/form-data`) in an ephemeral Azure Blob container, returning staging URLs to the frontend. A concurrent I/O reconciliation algorithm executes "Copy & Delete" patterns to promote blobs to permanent storage via strict JSON contracts (`application/json`).
 
@@ -24,7 +48,7 @@ This major release consolidates the transition from the base MVP (Sprint 1) to a
 
 ##  Architectural Decisions & Component Interrelation
 
-The `v0.2.0` architecture strictly enforces the **Separation of Concerns (SoC)** through modern Python packaging (`pyproject.toml`) and Inversion of Control (IoC):
+The architecture strictly enforces the **Separation of Concerns (SoC)** through modern Python packaging (`pyproject.toml`) and Inversion of Control (IoC):
 
 1. **Slim Controllers (`app/api/routers/`)**: Endpoints are decoupled from the database. They receive HTTP requests, parse tokens, and immediately delegate payloads to the Service layer.
 2. **Business Logic Layer (`app/services/`)**: Validates complex domain rules. For instance, the `UserService` enforces a 3-tier Hybrid RBAC algorithm (Superadmin -> Admin -> Tourist) ensuring strict precedence policies for U+D operations.
@@ -43,6 +67,7 @@ The `v0.2.0` architecture strictly enforces the **Separation of Concerns (SoC)**
  ┣ 📂 alembic/           # Database version control and scripts
  ┣ 📂 app/               # Main application source code
  ┃ ┣ 📂 api/             # Routers (Slim Controllers) and Dependency Injection
+ ┃ ┣ 📂 cli/             # Operator commands run with `python -m` (a second adapter next to HTTP)
  ┃ ┣ 📂 core/            # Global configs, security (JWT), storage clients, and emails
  ┃ ┣ 📂 db/              # Central metadata directory (SQLAlchemy 2.0 DeclarativeBase)
  ┃ ┣ 📂 models/          # Entities and relational mapping (ORM)
@@ -50,10 +75,13 @@ The `v0.2.0` architecture strictly enforces the **Separation of Concerns (SoC)**
  ┃ ┣ 📂 schemas/         # Input/output validators and DTOs (Pydantic)
  ┃ ┣ 📂 services/        # Business Logic Layer and transactional rules
  ┃ ┗ 📜 main.py          # FastAPI application entry point with global exception handlers
+ ┣ 📂 docs/              # Context, plan, backlog, decision records (ADR) and daily logs
+ ┣ 📂 scripts/           # Quality gate (`check.py`) and docs coherence check
  ┣ 📂 tests/             # Automated Pytest suite (Async Mocks, SQLite In-Memory)
- ┣ 📜 .python-version    # Strict project runtime declaration (3.11)
+ ┣ 📜 .python-version    # Strict project runtime declaration (3.14, ADR-0004)
  ┣ 📜 alembic.ini        # Native migration engine config
  ┣ 📜 docker-compose.yml # Local services orchestration (API + DB)
+ ┣ 📜 constraints.txt    # Exact version of every installed dependency (ADR-0014)
  ┣ 📜 Dockerfile         # Container image build recipe
  ┣ 📜 pyproject.toml     # Modern dependency management and configuration (PEP 518)
  ┗ 📜 .env.example       # Secure environment variables template
@@ -74,7 +102,7 @@ The `v0.2.0` architecture strictly enforces the **Separation of Concerns (SoC)**
 
 ##  Tech Stack
 
-* **Language:** Python 3.11+
+* **Language:** Python 3.14 — a single version across local, CI and production (`docs/adr/0004`)
 
 
 * **Framework:** FastAPI (Asynchronous)
@@ -94,6 +122,7 @@ The `v0.2.0` architecture strictly enforces the **Separation of Concerns (SoC)**
 
 * **Cloud Storage:** Azure Blob Storage SDK (`azure-storage-blob`)
 * **Testing:** Pytest, pytest-asyncio, httpx, aiosqlite
+* **Quality gate:** `scripts/check.py` runs ruff, mypy, import-linter, the docs check and pytest-cov from one entry point, always with the Python of the virtual environment (`pip install -e ".[test,dev]" -c constraints.txt`). Project rules for humans and agents live in `AGENTS.md`; state, plan, backlog and decisions in `docs/`.
 * **Containers:** Docker & Docker Compose
 
 
@@ -127,6 +156,9 @@ docker-compose exec web alembic upgrade head
 
 ```
 
+**4. Ignore the formatting commits in `git blame` (optional)**
+Run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once per clone, so `git blame` skips the mass-formatting commits listed in that file (PR #70) and points at the real author of each line.
+
 ---
 
 ##  Main Endpoints and Payloads
@@ -137,6 +169,7 @@ docker-compose exec web alembic upgrade head
 
 
 * **`POST /usuarios/login`**: Returns HTTP 403 if the user is inactive or HTTP 401 for invalid credentials.
+* **`POST /usuarios/reenviar-verificacion`**: Asks for a new verification link; always answers 200 with the same body.
 * **`GET /servicios/`**: Public catalog (automatically omits soft-deleted services via ORM filters).
 
 **Payload Example (`/usuarios/registro`):**

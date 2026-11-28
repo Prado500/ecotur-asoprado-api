@@ -1,69 +1,119 @@
+from typing import Annotated
+
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import Settings, get_settings
+from app.core.security import ACCESS_TOKEN_SCOPE
 from app.core.storage import AzureStorageClient
 from app.db.database import get_db
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.repositories.audit_repository import AuditRepository
-from app.schemas.token import TokenData
-from app.core.security import SECRET_KEY, ALGORITHM
-
-# Repository injection
-from app.repositories.user_repository import UserRepository
 from app.repositories.service_repository import ServiceRepository
+from app.repositories.user_repository import UserRepository
+from app.schemas.token import TokenData
 from app.services.audit_service import AuditService
-
-# Service injection
-from app.services.user_service import UserService
 from app.services.tourist_services_service import TouristServicesService
+from app.services.user_access_policy import UserAccessPolicy
+from app.services.user_service import UserService
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="usuarios/login")
 
 # --- DEPENDENCY FACTORY (Inversion of Control) ---
 
+
 def get_user_repository(db: AsyncSession = Depends(get_db)) -> UserRepository:
     return UserRepository(db)
 
+
 def get_tourist_services_repository(db: AsyncSession = Depends(get_db)) -> ServiceRepository:
     return ServiceRepository(db)
+
 
 def get_audit_repository(db: AsyncSession = Depends(get_db)) -> AuditRepository:
     return AuditRepository(db)
 
 
-def get_audit_service(audit_repo: AuditRepository = Depends(get_audit_repository)) -> AuditService:
+def get_user_access_policy() -> UserAccessPolicy:
+    return UserAccessPolicy()
+
+
+def get_audit_service(
+    audit_repo: AuditRepository = Depends(get_audit_repository),
+) -> AuditService:
     return AuditService(audit_repo)
 
+
 def get_user_service(
-        user_repo: UserRepository = Depends(get_user_repository),
-        audit_service: AuditService = Depends(get_audit_service)
+    user_repo: UserRepository = Depends(get_user_repository),
+    audit_service: AuditService = Depends(get_audit_service),
+    user_access_policy: UserAccessPolicy = Depends(get_user_access_policy),
 ) -> UserService:
-    return UserService(user_repo, audit_service)
+    return UserService(user_repo, audit_service, user_access_policy)
+
 
 # --- AZURE BLOB STORAGE DEPENDENCY HANDLING --- #
 
-def get_storage_client() -> AzureStorageClient:
-    return AzureStorageClient()
+
+def get_storage_client(settings: Settings = Depends(get_settings)) -> AzureStorageClient:
+    """Builds the Azure Blob Storage adapter from the injected settings.
+
+    The adapter reads no configuration of its own (ADR-0013): the connection string and both
+    container names come from Settings, so overriding get_settings changes them.
+
+    Args:
+        settings (Settings): Application settings; supplies the connection string and the
+            permanent and temporal container names.
+
+    Returns:
+        AzureStorageClient: Adapter bound to the configured account and containers.
+    """
+    return AzureStorageClient(
+        connection_string=settings.azure_storage_connection_string,
+        container_name=settings.azure_container_name,
+        temporal_container_name=settings.azure_temporal_container_name,
+    )
+
+
 def get_service_service(
-        service_repo: ServiceRepository = Depends(get_tourist_services_repository),
-        audit_service: AuditService = Depends(get_audit_service),
-        storage_client: AzureStorageClient = Depends(get_storage_client)
+    service_repo: ServiceRepository = Depends(get_tourist_services_repository),
+    audit_service: AuditService = Depends(get_audit_service),
+    storage_client: AzureStorageClient = Depends(get_storage_client),
 ) -> TouristServicesService:
     return TouristServicesService(service_repo, audit_service, storage_client)
 
+
 # --- ENDPOINT ACCESS CONTROL ---
 
-async def get_current_user(
-        token: str = Depends(oauth2_scheme),
-        user_repo: UserRepository = Depends(get_user_repository)
-) -> User:
-    """
-    Decodes the given JWT token, verifies payload consistency, lifespan status (unexpired or expired)
-    and user enabling (only active users are allowed).
 
-    It's injected with a UserRepository instance for user-state consulting against the persistence layer.
+async def get_current_user(
+    token: str = Depends(oauth2_scheme),
+    user_repo: UserRepository = Depends(get_user_repository),
+    settings: Settings = Depends(get_settings),
+) -> User:
+    """Decodes the given JWT token and resolves the active user it identifies.
+
+    Verifies signature, payload consistency, lifespan status (unexpired or expired) and user
+    enabling (only active users are allowed). The signature is checked with the injected
+    settings, so a test or a key rotation that overrides get_settings is honoured.
+
+    Only an access token is a bearer: the scope claim must be ACCESS_TOKEN_SCOPE. An email
+    verification token, signed with the same key, or a token with no scope gets the same 401
+    as a corrupt one, as verify_email_account refuses an access token.
+
+    Args:
+        token (str): Bearer token extracted by the OAuth2 scheme.
+        user_repo (UserRepository): Repository used to consult the user state.
+        settings (Settings): Application settings; supplies the JWT key and algorithm.
+
+    Returns:
+        User: The active, non-deleted user named by the token subject.
+
+    Raises:
+        HTTPException: 401 when the token is expired, corrupt, wrongly signed, has no
+            subject, is not an access token, or names no active user.
     """
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -72,28 +122,78 @@ async def get_current_user(
     )
 
     try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        email: str = payload.get("sub")
-        if email is None:
+        payload = jwt.decode(token, settings.jwt_secret_key, algorithms=[settings.algorithm])
+        email: str | None = payload.get("sub")
+        scope: str | None = payload.get("scope")
+        if email is None or scope != ACCESS_TOKEN_SCOPE:
             raise credentials_exception
 
         token_data = TokenData(email=email)
-    except jwt.ExpiredSignatureError:
+    except jwt.ExpiredSignatureError as err:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Su sesión ha expirado. Por favor, inicie sesión nuevamente.",
             headers={"WWW-Authenticate": "Bearer"},
-        )
-    except jwt.InvalidTokenError:
-        raise credentials_exception
+        ) from err
+    except jwt.InvalidTokenError as err:
+        raise credentials_exception from err
 
     # UserRepository is delegated to run the query
-    usuario = await user_repo.get_non_deleted_user_by_email(token_data.email)
+    user = await user_repo.get_non_deleted_user_by_email(token_data.email)
 
-    if usuario is None or not usuario.is_active:
+    if user is None or not user.is_active:
         raise credentials_exception
 
-    return usuario
+    return user
 
 
+async def get_current_admin_user(current_user: User = Depends(get_current_user)) -> User:
+    """Validates if the provided user possesses administrative privileges.
 
+    This method acts as a Role-Based Access Control (RBAC) gatekeeper
+    to prevent unauthorized access to resources that should only be available for admin or
+    superadmin users.
+
+    Args:
+    current_user (User): The user entity extracted from the current JWT session.
+
+    Raises:
+    HTTPException: 403 Forbidden if the user's role is not 'admin' or 'superadmin' .
+    """
+    if current_user.role not in [UserRole.admin, UserRole.superadmin]:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Privilegios insuficientes."
+        )
+    return current_user
+
+
+async def get_current_superadmin_user(current_user: User = Depends(get_current_user)) -> User:
+    """Lets only superadmins through: the role guard of superadmin-only routes.
+
+    Built on get_current_user, not on the admin guard, so the superadmin rule is checked
+    once and on its own (ADR-0012, points 1 and 3). As a route dependency it runs before
+    body validation: any other role gets 403 whatever the body.
+
+    Args:
+        current_user (User): The active user resolved from the JWT session.
+
+    Returns:
+        User: The same user, once known to be a superadmin.
+
+    Raises:
+        HTTPException: 403 Forbidden if the user's role is not 'superadmin'.
+    """
+    if current_user.role != UserRole.superadmin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Privilegios insuficientes."
+        )
+    return current_user
+
+
+# --- IDENTITY ALIASES (ADR-0012, point 5) ---
+# The single way a handler receives the caller under a guard: the alias names the guard, so
+# the signature says with which right the route acts.
+
+UserDep = Annotated[User, Depends(get_current_user)]
+AdminDep = Annotated[User, Depends(get_current_admin_user)]
+SuperadminDep = Annotated[User, Depends(get_current_superadmin_user)]

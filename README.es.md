@@ -1,16 +1,41 @@
-README.md ESP sp 4 release
-
-#  Ecotur-ASOPRADO API - Arquitectura Backend (v0.2.0)
+#  Ecotur-ASOPRADO API - Arquitectura Backend (v0.3.0)
 
 ##  Contexto del Proyecto
 
 Este repositorio aloja el backend transaccional para **Ecotur-ASOPRADO**, un ecosistema digital web y móvil desarrollado como trabajo de grado para diversificar y gestionar la oferta turística del distrito de adecuación de tierras de Prado, Tolima. La arquitectura fue diseñada bajo el estándar de **Clean Architecture** (Arquitectura Limpia), priorizando la escalabilidad, el rendimiento asíncrono y la seguridad de la información.
 
+###  Alcance y Evolución: De v0.2.0 a v0.3.0 (28 nov 2026)
+
+*Release* menor según [Semantic Versioning](https://semver.org/). El proyecto sigue en desarrollo inicial (`0.y.z`), así que con cada publicación sube el número del medio, también cuando cambia un contrato. Cada decisión de abajo tiene su registro en `docs/adr/`.
+
+**Nuevo**
+
+* **`POST /usuarios/reenviar-verificacion`** (pública): un turista que no ha verificado su correo pide otro enlace. Responde siempre 200 con el mismo cuerpo, salga o no un correo, y entre dos enlaces pasan al menos 60 segundos (ADR-0023).
+* **Primer superadmin por comando de operador:** `python -m app.cli.bootstrap_superadmin`, una vez por entorno. No es una ruta HTTP ni corre al arrancar (ADR-0015).
+* **Configuración validada al arrancar:** una clase `Settings` lee todas las variables de entorno. Cinco son obligatorias (`DATABASE_URL`, `JWT_SECRET_KEY`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `AZURE_STORAGE_CONNECTION_STRING`); si falta una, la aplicación no arranca (ADR-0013).
+* **Toda ruta de los enrutadores declara su schema de respuesta** en el OpenAPI. Los servicios devuelven datos del dominio y los enrutadores arman la respuesta (ADR-0024).
+
+**Contratos que cambiaron**
+
+* **Verificación de correo:** la tabla `users` tiene una columna nueva, `email_verified_at`, que guarda la fecha y la hora en que el turista verificó su correo; está vacía hasta que abre el enlace. Al abrirlo por primera vez, la API llena esa columna, activa la cuenta y responde 200 con "Cuenta verificada exitosamente. Ya puede iniciar sesión.". Si el mismo enlace se abre de nuevo antes de que caduque (15 minutos), la API encuentra la columna llena, no modifica la cuenta y responde 200 con "Su correo ya fue verificado.". Antes de v0.3.0, ese segundo clic volvía a activar la cuenta, aunque un administrador la hubiera desactivado después del primero (ADR-0022).
+* **Auditoría:** una modificación registra solo los campos que cambiaron, como `{"campo": {"old": ..., "new": ...}}`, y una petición que no cambia nada no deja fila. Las filas anteriores conservan el formato previo (ADR-0021).
+* **Actualizaciones parciales:** un `null` explícito en un campo cuya columna no lo admite responde 422; antes, 409 (ADR-0020).
+* **Las cuentas administrativas** no pueden borrarse ni desactivarse a sí mismas: 403; antes, 200. Un superadmin puede reactivar a otro superadmin, y nada más entre pares (ADR-0017, ADR-0018, ADR-0019).
+* **`POST /usuarios/admin`** lleva un guard de superadmin: un admin recibe 403 antes de que se valide el cuerpo (ADR-0012).
+* **Solo un token de acceso abre una ruta protegida;** un token de verificación de correo se rechaza con 401.
+* **Los correos** se guardan y se devuelven en minúsculas, y la base de datos lo exige (ADR-0016).
+* **El precio de un paquete** se escribe con dos decimales en todas las respuestas (`"50000.00"`).
+* **Imágenes:** `PUT /servicios/{id}` responde 400 cuando una URL de imagen es ajena al CDN del proyecto, y los fallos de almacenamiento responden 400, 415 o 503 en lugar de un 500 genérico (ADR-0006).
+
+**Base de datos:** tres migraciones desde v0.2.0: `b51f3c9e2a64` (correos en minúsculas; se detiene si algún correo guardado tiene mayúsculas), `e50a7c3d9b12` (`email_verified_at`) y `a64d0c2e7f15` (`verification_sent_at`).
+
+**Calidad:** `scripts/check.py` (ruff format, ruff, mypy, import-linter, coherencia de documentos, pytest con cobertura) corre en el CI sin tolerar nada, y la versión de cada dependencia está fijada en `constraints.txt` (ADR-0014). En esta publicación: 866 tests, 98,74 % de cobertura.
+
 ###  Alcance y Evolución: De v0.1.0 a v0.2.0
 
 Este *release* mayor consolida la transición desde el MVP base (Sprint 1) hacia una arquitectura robusta y de grado empresarial (Sprint 4) que abarca la Gobernanza de Datos, Almacenamiento en la Nube (Cloud Storage) y un Control de Acceso Basado en Roles (RBAC) avanzado.
 
-* **HU-10 (Verificación de Identidad):** Implementación de validación obligatoria de Cédula de Ciudadanía para turistas. El sistema ahora impone un flujo de *onboarding* Zero-Trust (Cero Confianza) donde las cuentas nacen por defecto con `is_active=False`. La activación requiere verificación a través de un JWT efímero de un solo uso despachado asíncronamente vía correo electrónico.
+* **HU-10 (Verificación de Identidad):** Implementación de validación obligatoria de Cédula de Ciudadanía para turistas. El sistema ahora impone un flujo de *onboarding* Zero-Trust (Cero Confianza) donde las cuentas nacen por defecto con `is_active=False`. La activación requiere verificación a través de un JWT efímero (15 minutos) despachado asíncronamente vía correo electrónico; desde v0.3.0, abrir otra vez el mismo enlace no cambia nada, ver arriba.
 * **HU-11 (Gobernanza de Datos y Borrado Lógico):** Erradicación de sentencias físicas `DELETE` de la base de datos para mantener la integridad histórica de las reservas. Se implementó un patrón estricto de Borrado Lógico (Soft Delete) mediante los campos `is_active` y `deleted_at`, junto con operaciones REST dedicadas para una Papelera de Reciclaje y recuperación jerárquica de cuentas.
 * **HU-12 (CDN Cloud Multimedia):** Transición del almacenamiento de URLs en texto plano a una arquitectura de *Asynchronous Media Staging* (Almacenamiento Temporal de Medios Asíncrono). El sistema ahora recibe fragmentos binarios (`multipart/form-data`) en un contenedor efímero de Azure Blob Storage, devolviendo URLs temporales al frontend. Un algoritmo de reconciliación de I/O concurrente ejecuta patrones de "Copiar y Borrar" (Copy & Delete) para promover los *blobs* al almacenamiento permanente mediante contratos JSON estrictos (`application/json`).
 
@@ -23,7 +48,7 @@ Este *release* mayor consolida la transición desde el MVP base (Sprint 1) hacia
 
 ## Decisiones Arquitectónicas e Interrelación de Componentes
 
-La arquitectura `v0.2.0` impone estrictamente la **Separación de Responsabilidades (SoC)** a través del empaquetado moderno de Python (`pyproject.toml`) y la Inversión de Control (IoC):
+La arquitectura impone estrictamente la **Separación de Responsabilidades (SoC)** a través del empaquetado moderno de Python (`pyproject.toml`) y la Inversión de Control (IoC):
 
 1. **Slim Controllers (`app/api/routers/`)**: Los enrutadores están totalmente desacoplados de la base de datos. Reciben las peticiones HTTP, parsean los tokens y delegan inmediatamente los *payloads* a la capa de Servicios.
 2. **Capa de Lógica de Negocio (`app/services/`)**: Centraliza y valida las reglas de dominio complejas. Por ejemplo, el `UserService` aplica un algoritmo RBAC Híbrido de 3 niveles (Superadmin -> Admin -> Turista) garantizando políticas de precedencia estrictas para operaciones de actualización y borrado (U+D).
@@ -42,6 +67,7 @@ La arquitectura `v0.2.0` impone estrictamente la **Separación de Responsabilida
  ┣ 📂 alembic/           # Scripts y control de versiones de la base de datos
  ┣ 📂 app/               # Código fuente principal de la aplicación
  ┃ ┣ 📂 api/             # Enrutadores (Slim Controllers) e Inyección de Dependencias
+ ┃ ┣ 📂 cli/             # Comandos de operador que se ejecutan con `python -m` (segundo adaptador junto al HTTP)
  ┃ ┣ 📂 core/            # Configuraciones globales, seguridad (JWT), clientes de almacenamiento y correos
  ┃ ┣ 📂 db/              # Directorio central de metadatos (SQLAlchemy 2.0 DeclarativeBase)
  ┃ ┣ 📂 models/          # Entidades y mapeo relacional (ORM)
@@ -49,10 +75,13 @@ La arquitectura `v0.2.0` impone estrictamente la **Separación de Responsabilida
  ┃ ┣ 📂 schemas/         # Validadores de entrada/salida y DTOs (Pydantic)
  ┃ ┣ 📂 services/        # Capa de Lógica de Negocio y reglas transaccionales
  ┃ ┗ 📜 main.py          # Punto de entrada de FastAPI con manejadores de excepciones globales
+ ┣ 📂 docs/              # Contexto, plan, backlog, registros de decisiones (ADR) y bitácoras
+ ┣ 📂 scripts/           # Compuerta de calidad (`check.py`) y verificación de coherencia documental
  ┣ 📂 tests/             # Batería de pruebas Pytest (Mocks Asíncronos, SQLite en memoria)
- ┣ 📜 .python-version    # Declaración estricta del runtime del proyecto (3.11)
+ ┣ 📜 .python-version    # Declaración estricta del runtime del proyecto (3.14, ADR-0004)
  ┣ 📜 alembic.ini        # Configuración nativa del motor de migraciones
  ┣ 📜 docker-compose.yml # Orquestación de servicios locales (API + DB)
+ ┣ 📜 constraints.txt    # Versión exacta de cada dependencia instalada (ADR-0014)
  ┣ 📜 Dockerfile         # Receta de construcción de la imagen del contenedor
  ┣ 📜 pyproject.toml     # Gestión moderna de dependencias y configuración (PEP 518)
  ┗ 📜 .env.example       # Plantilla de variables de entorno seguras
@@ -73,7 +102,7 @@ La arquitectura `v0.2.0` impone estrictamente la **Separación de Responsabilida
 
 ## Stack Tecnológico
 
-* **Lenguaje:** Python 3.11+
+* **Lenguaje:** Python 3.14 — una sola versión en local, CI y producción (`docs/adr/0004`)
 
 
 * **Framework:** FastAPI (Asíncrono)
@@ -93,6 +122,7 @@ La arquitectura `v0.2.0` impone estrictamente la **Separación de Responsabilida
 
 * **Almacenamiento Cloud:** Azure Blob Storage SDK (`azure-storage-blob`)
 * **Testing/QA:** Pytest, pytest-asyncio, httpx, aiosqlite
+* **Compuerta de calidad:** `scripts/check.py` ejecuta ruff, mypy, import-linter, la verificación de documentos y pytest-cov desde un solo punto, siempre con el Python del entorno virtual (`pip install -e ".[test,dev]" -c constraints.txt`). Las reglas del proyecto para humanos y agentes viven en `AGENTS.md`; estado, plan, backlog y decisiones en `docs/`.
 * **Contenedores:** Docker & Docker Compose
 
 
@@ -136,6 +166,7 @@ docker-compose exec web alembic upgrade head
 
 
 * **`POST /usuarios/login`**: Retorna HTTP 403 si el usuario está inactivo, o HTTP 401 si las credenciales son inválidas.
+* **`POST /usuarios/reenviar-verificacion`**: Pide un nuevo enlace de verificación; responde siempre 200 con el mismo cuerpo.
 * **`GET /servicios/`**: Catálogo público (omite automáticamente los servicios borrados lógicamente mediante filtros del ORM).
 
 **Ejemplo de Payload (`/usuarios/registro`):**
