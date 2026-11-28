@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-65/plan.md",
-  "current_target": "Fase_B",
+  "current_target": "Fase_C",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -8,8 +8,8 @@
       "description": "ADR-0024: services return domain data and routers build the answer (Anexo A)."
     },
     "Fase_B": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "14dfe06",
       "description": "Package routes: ServiceMessageResponse, three service functions return None, the router builds the four bodies and declares response_model (Anexo B)."
     },
     "Fase_C": {
@@ -23,6 +23,6 @@
     "partial",
     "completed"
   ],
-  "last_handoff": "Fase_A completada (4f64dc4): ADR-0024 = Anexo A literal con fecha 28 nov 2026; compuerta exit 0, 845 passed, 98.73%, 4 kept; E0.4 no aplicó.",
+  "last_handoff": "Fase_B completada (14dfe06): Anexo B literal; RED 11 failed/845 passed; compuerta exit 0, 856 passed, 98.74%, 4 kept, ruff 0, mypy 0 en 70; MB1-MB7 muertos; E0.4 no aplicó.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
