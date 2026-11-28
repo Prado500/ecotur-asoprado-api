@@ -117,3 +117,17 @@ estuviera publicado, porque alguien lo está usando y quiere saber qué se arreg
   versiones fijadas de las dependencias, ADR-0014; el número solo lo nombra.)
 - ¿Dónde vive el número? (En cuatro sitios: `pyproject.toml:7`, `app/main.py:26` y `:207`, y
   `tests/test_main.py:11`. Que sean cuatro copias a mano es una deuda sin fila el día de esta ficha.)
+
+## Después: lo que David decidió el mismo día (ADR-0025)
+
+Las tres preguntas de "Qué queda por decidir" tienen respuesta, y están en ADR-0025:
+
+1. **Prepublicar es promover a `staging`; publicar es llevar la versión a `main`.** La sesión Mentor había propuesto
+   llamar "publicar" a lo primero; David lo corrigió: `staging` es preproducción.
+2. **`develop` usa la manera (b):** tras prepublicar `0.3.0` pasó a `0.4.0.dev0`. Es la grafía de Python
+   (`X.Y.Z.devN`); `0.4.0-dev` es la de SemVer y nombra lo mismo.
+3. **El número de `develop` es una previsión.** El definitivo se decide en el PR de versión, mirando lo acumulado:
+   si desde `0.3.0` solo hubiera arreglos, la versión sería `0.3.1` aunque `develop` dijera `0.4.0.dev0`.
+4. **Un arreglo sube el parche** (`0.3.0` → `0.3.1`). Va por `develop` → `staging` → `main`; si `develop` lleva
+   trabajo adelantado que no debe viajar con él, se hace en una rama desde `staging`, va a `main` y después se repite
+   en `develop`.

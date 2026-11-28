@@ -23,7 +23,7 @@ from app.core.exceptions import (
 app = FastAPI(
     title="Ecotur-ASOPRADO API",
     description="API RESTful asíncrona para la gestión de paquetes turísticos",
-    version="0.3.0",
+    version="0.4.0.dev0",
 )
 
 
@@ -204,4 +204,4 @@ app.include_router(audit.router, prefix="/auditoria", tags=["Auditoría"])
 
 @app.get("/", tags=["Health Check"])
 async def root():
-    return {"status": "ok", "message": "Ecotur-ASOPRADO API (v0.3.0) está en línea"}
+    return {"status": "ok", "message": "Ecotur-ASOPRADO API (v0.4.0.dev0) está en línea"}
