@@ -151,6 +151,10 @@ el fallo que AF-05 corrigió.
 - Permitido: `git add <archivos concretos>`, `git commit`, `git status/log/diff`. Nunca `git add -A` ni `git add .`.
 - Prohibido (y bloqueado por permisos): `git push`, `git pull`, `git merge`, `git rebase`, `git checkout`/`switch`
   de rama, `git reset --hard`. El humano sincroniza el repositorio y abre los PR (skill `pr-author`).
+- **Versión del proyecto (ADR-0025):** SemVer con la grafía de Python. `develop` lleva la versión siguiente con
+  sufijo de desarrollo (`0.4.0.dev0`); el número definitivo se fija en un PR `chore(release)` justo antes de
+  prepublicar (promover a `staging`), y se publica al promover `staging` a `main`. Un commit que cambia un contrato
+  (ruta, código, cuerpo, comando de `app/cli/`) lleva `!` o `BREAKING CHANGE`. Ningún agente cambia el número.
 
 ## 10. Requerimientos nuevos
 Las features se reciben en sintaxis EARS (Ubiquitous, Event-driven, State-driven, Unwanted, Optional) y se
