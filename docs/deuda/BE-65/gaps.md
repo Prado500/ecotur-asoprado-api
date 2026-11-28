@@ -27,3 +27,47 @@ Sin hallazgos. Evidencia de lo comprobado:
   (import-linter evaluó contratos).
 - Tests RED: no aplica (fase solo de documentación, plan Fase A). No es la última fase: la Verificación final queda
   para la auditoría de la Fase C.
+
+## Auditoría Fase B — 2026-11-28
+**Veredicto Fase B: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Evidencia de lo comprobado:
+
+- Árbol de trabajo: `git status --short` sin salida antes y después de correr la compuerta. HEAD `a64087b`.
+- Commit de la fase `14dfe06` (`git show --stat`): exactamente los 4 archivos de la fase (`app/api/routers/service.py`,
+  `app/schemas/service.py`, `app/services/tourist_services_service.py`, `tests/test_services.py`), `147 insertions(+),
+  43 deletions(-)`. Mensaje: `diff` entre el bloque **Commit** de la Fase B (`plan.md:211-231`) y
+  `git log -1 --format=%B 14dfe06` sin la línea `Co-Authored-By` → sin diferencias (exit 0).
+- Cambios exactos: el Anexo B (`plan.md:477-833`) aplicado con `git apply` (`--check` limpio) sobre una copia
+  `git archive fd210fe` de los 4 archivos da archivos idénticos a `git show 14dfe06:<archivo>` en los 4
+  (`diff --strip-trailing-cr -q` sin salida). Los 4 en LF (`git ls-files --eol` → `i/lf w/lf`).
+- Tests (RED primero): reproducido en una copia `git archive fd210fe` con solo `git apply --include='tests/*'` del
+  Anexo B (`import app` → la copia): `11 failed, 845 passed, 29 warnings`, igual al plan y al handoff. En el árbol:
+  `pytest tests/test_services.py -k be65` → `11 passed` (los cinco tests exigidos, 11 casos).
+- Criterio de aceptación: compuerta (abajo) con `856 passed`, `98.74%`, mypy `70 source files`, `4 kept`;
+  `grep … app/api/routers/service.py | grep -c response_model` → `10` de `10` decoradores;
+  `grep -nE "\) -> dict:" app/services/tourist_services_service.py` → solo `207: … image_uploader …`;
+  `grep -cE '"success": True' app/services/tourist_services_service.py` → `0`; comando 6 de la Verificación final
+  para los cuatro textos de B → cuatro líneas `1 1 0 0`. Mutantes re-medidos por el auditor en copias de `14dfe06`
+  (`tests/test_services.py`): MB1 `2 failed` (`[activate-inactive]`, `[activate-active]`), MB3 `1 failed`
+  (`…_declares_its_response_schema[delete]`), MB5 `1 failed` (`…_documents_three_required_keys_in_order`), MB7
+  `3 failed` (los tres del plan); coinciden con la tabla del plan y del handoff. MB2, MB4 y MB6 no se re-midieron
+  (el handoff los da muertos con la suite completa).
+- Fuera de alcance respetado: `git diff 9e1cfe7..HEAD --stat -- app/main.py app/schemas/message.py app/models alembic
+  app/repositories tests/test_route_guards.py tests/conftest.py` → sin salida; `git diff fd210fe 14dfe06 --
+  tests/test_services.py | grep -c "^-[^-]"` → `0` (ningún test existente editado); `image_uploader` intacto.
+- Commit de registro `a64087b`: `handoff-Fase_B.md` (nuevo) y `progress.json`. `progress.json`: `Fase_B` →
+  `completed` con `commit: "14dfe06"` (hash real), `current_target` → `Fase_C`, `last_handoff` actualizado,
+  `edit_rules` intacto, `Fase_A` sin cambios. JSON válido.
+- Compuerta re-ejecutada por el auditor (`./venv/Scripts/python.exe scripts/check.py`, sin `--soft`): exit 0 ·
+  `75 files already formatted` · `All checks passed!` · `Success: no issues found in 70 source files` ·
+  `Analyzed 57 files, 152 dependencies.` · `Contracts: 4 kept, 0 broken.` · `TOTAL 1105 10 160 6 98.74%` ·
+  `856 passed, 29 warnings in 32.08s` · `Compuerta superada.` Igual a la fila "B GREEN" del plan y a la salida del
+  handoff; frente a la línea base (845 · 98.73 % · 4 kept · ruff 0 · mypy 0) ningún indicador empeora. Sobre lo
+  tocado: `ruff check` de los 4 → `All checks passed!`; `ruff format --check` → `4 files already formatted`; `mypy` de
+  los 3 de `app/` → `Success: no issues found in 3 source files`. E0, punto 4, no aplicó (import-linter evaluó
+  contratos).
+- AGENTS: `ServiceMessageResponse` hereda de `MessageResponse` (DTO de salida, sin validadores; A9); sin excepciones de
+  dominio nuevas; los tests nuevos no usan mocks y afirman el texto a través de las constantes del router, nunca un
+  literal en español (§5); docstrings Google Style en la clase nueva. No es la última fase: la Verificación final
+  completa queda para la auditoría de la Fase C.
