@@ -134,7 +134,9 @@ el fallo que AF-05 corrigió.
   `handoff-<fase>.md`, `gaps.md`. **El estado del ítem es lo que existe en esa carpeta**; no hay índice aparte.
   Una fila del backlog puede saldarse como fase del ítem de otra cuando la verificación de este la midió y comparten
   archivos (BE-01 con P1 y A7; AF-12 con AF-13): la fila lo dice (`Hecho (PR #N, fase X de <ID>)`), la carpeta es una y
-  el PR es uno.
+  el PR es uno. Mientras está pendiente, la fila lo dice ya en su columna de decisión (`Entra · B-x (dentro de <ID>,
+  sin plan propio)`) y PLAN §2b la nombra, en la celda de ítems de su bloque, en un grupo separado de los ítems con
+  plan propio. Se escribe el mismo día en que se decide, no en el cierre.
 - Etapas y quién las ejecuta (Claude Code: subagentes en `.claude/agents/`; comandos en `.claude/commands/`):
   1. `/deuda-verificar <ID>` → `deuda-verificador` confirma o desmiente contra **todo** el repo (grep global
      obligatorio antes de cualquier veredicto) y corre la compuerta como línea base.
