@@ -151,3 +151,117 @@ cada repositorio y la auditoría hacen `commit()`; A3 solo en el código nuevo) 
 `sqlite_where`. El renombrado `max_capacity` → `party_size` es cambio de contrato (`!`, ADR-0025): migración nueva con
 `alter_column`, nunca editar `a0f621304d75`; conviene aislarlo en su propia fase. Fuera de alcance: pagos (BE-16),
 historial (BE-17), métricas (BE-18), suite sobre Postgres (B-FUTURO) y el `commit()` de los repositorios existentes.
+
+## Adenda — decisiones de David antes de planear (30 nov 2026, escrita entre las 15:49 y las 15:57, sesión Mentor)
+
+Resuelve lo que la conclusión deja abierto y **cambia su alcance**: donde la "Conclusión para el planificador" y esta
+adenda difieran, rige la adenda. El planificador toma como dadas las líneas que dicen "Decidido"; donde dice
+"propón", espera alternativas medidas y la elección la aprueba David en el plan; lo demás (fases, tests, commits) es
+suyo. Regla del verificador: no reescribir, añadir. **Veredicto aceptado: confirmada. Línea base aceptada:**
+`aa60d86`, compuerta completa en verde (866 passed · 98,74 % · ruff 0 en 75 · mypy 0 en 70 · 4 kept).
+
+Contraste de la sesión Mentor contra el código de `7e582c2`, sin correcciones de hecho en lo citado:
+`app/main.py:100-115`, `:121-132` y `:153`; `app/repositories/service_repository.py:58-72`; las 27 líneas de tests y
+las seis de `app/` con `max_capacity`; los seis `commit()` de `app/repositories/`. El rincón 5 es más ancho de lo
+que dice: `app/api/routers/service.py` tiene diez rutas y ninguna es `GET /servicios/{id}`, ni pública ni de admin.
+**No contrastado:** nada del cliente Flutter (no está conectado a la sesión).
+
+**Dos correcciones a esta verificación:**
+- **El rincón 2 no se aplica.** ADR-0010, punto 4, dice que el tipo SQL se omite cuando el tipo de Python lo
+  determina (`int`, `bool`): la columna renombrada sigue con `mapped_column()` sin tipo, como `id`
+  (`app/models/service.py:35`), e `is_available` no se toca. La frase de AGENTS §3 ("tipo SQL explícito en cada
+  `mapped_column`") es la copia que diverge de su dueño; AGENTS lo edita David.
+- **El "Fuera de alcance" de la conclusión (líneas 152-153) lo sustituye la decisión 1.**
+
+### Decisiones
+
+1. **Decidido (David, 15:49): BE-19 se parte en dos y este ítem lleva solo el esquema.**
+   - **Entra:** el renombrado de `max_capacity` a `party_size` (modelo, schemas, `app/main.py:49`, tests y columna);
+     las columnas nuevas de `tourist_services` (`availability_mode`, `min_lead_days`); las tablas
+     `service_availability_windows` y `reservations`, con sus modelos, sus enums y el índice único parcial; la
+     migración; los inventarios que los modelos nuevos rompen (`app/models/__init__.py`,
+     `tests/test_models_registry.py`, `tests/test_models_schema.py`); el addendum de la decisión 7.
+   - **No entra:** ninguna ruta, schema de reserva, repositorio ni servicio de reservas; ninguna excepción de
+     dominio nueva; la Unit of Work; el guard de turista. Todo eso es `(backlog BE-70)`. Tampoco la consulta de
+     disponibilidad `(backlog BE-17)`, ni el registro de las franjas por un admin `(backlog BE-73)`, ni ninguna
+     cancelación: las de ASOPRADO son `(backlog BE-71)` y las del turista `(backlog BE-72)`. Si hace falta
+     `GET /servicios/{id}` se decide al construir la pantalla del cliente (David, 16:45).
+   - En este ítem **ningún DTO gana campos**: `availability_mode`, `min_lead_days` y las franjas existen en la base
+     y en los modelos y nadie los lee ni los escribe por HTTP todavía. El único cambio de contrato es el de la
+     decisión 3.
+2. **Decidido (David, 14:29): nombres.** Tablas en inglés, como las que existen: `reservations` y
+   `service_availability_windows`. Clave foránea al paquete: `service_id`, como la de `service_images`
+   (`app/models/service.py:62`); al usuario: `user_id`. Donde ADR-0002 escribe `Package`, `package_id`,
+   `PackageAvailabilityWindow` o `uq_reservation_active_package_date`, el código dice `TouristService`,
+   `service_id`, el modelo de `service_availability_windows` y un índice nombrado con `service`. Los nombres de los
+   modelos y del índice, del planificador. Las rutas nuevas, cuando existan (BE-70, BE-17), irán en español.
+3. **Decidido (David, 14:29 y 15:09): `party_size` sustituye a `max_capacity` en todas partes, también en la clave
+   del JSON** de `/servicios` (sin alias: los alias son de `(backlog P2)`, decisión de BE-65). **Es un cambio de
+   contrato:** el commit que lo introduce lleva `!` (ADR-0025) y un cliente sin actualizar deja de crear y de leer
+   paquetes `(backlog FE-21)`. La validación del campo no cambia (`gt=0`, `le=30`). Va aislado en su propia fase.
+   La columna se renombra con `alter_column`, nunca con borrar y crear: las bases desplegadas tienen paquetes.
+4. **Decidido (David, 14:29 y 15:09): la antelación mínima es de 1 día y nunca 0.** `min_lead_days` nace con valor
+   1 en todos los paquetes, los que existen y los nuevos, y nadie la edita por ahora. **Propón** cómo garantiza la
+   base que no baje de 1 (ADR-0002: la invariante vive también en la base).
+5. **Decidido (David, 15:09): las franjas de disponibilidad entran en el backend de este bloque;** lo que va
+   después es la pantalla. Aquí, solo su tabla y `availability_mode`. **Decidido (David, 16:17): los paquetes que ya
+   existen quedan en `always`** (reservables cualquier día), y son los únicos; en `staging` no debe quedar ninguno
+   así, aunque haya que borrar sus paquetes y crearlos de nuevo (hoy `staging` no tiene ningún paquete conocido,
+   bitácora `2026-11-30`). **Decidido (David, 16:45): un paquete nuevo nace sin fechas:** en `date_ranges` y sin
+   ninguna franja, así que no se puede reservar hasta que alguien registre las suyas `(backlog BE-73)`. La
+   migración distingue las dos cosas: las filas que encuentra pasan a `always`; las que se creen después nacen en
+   `date_ranges`. **Propón** cómo (valor de relleno frente a valor por defecto) y mídelo en las dos direcciones.
+   Corre igual en todas las bases: antes de promover a `staging` o a `main` David cuenta sus paquetes (aviso 1).
+6. **Decidido (BE-31, 9 nov; medido el 30 nov): el índice único parcial lleva `postgresql_where` y `sqlite_where`
+   con la misma condición** (estado `pending` o `confirmed`), sobre el paquete y la fecha. Medido por la sesión
+   Mentor fuera del repo (SQLAlchemy 2.0.48, aiosqlite 0.22.1, asyncpg 0.31.0; SQLite 3.53.1 y PostgreSQL 16.2;
+   modelos de réplica): el DDL es el mismo texto en los dos motores (`CREATE UNIQUE INDEX … ON reservations
+   (service_id, reservation_date) WHERE status IN ('pending', 'confirmed')`) y los dos rechazan una segunda fila
+   viva y aceptan una tras `cancelled` o `expired`. El DDL de PostgreSQL lo congela `tests/test_models_schema.py`.
+7. **Decidido (David, 14:29): la diferencia de nombres con ADR-0002 se resuelve con un addendum a ADR-0002**
+   (ADR-0009: dice cómo se llaman las cosas, no cambia la decisión). Lo dicta el plan y lo escribe una fase. El ADR
+   nuevo sobre quién reserva es de BE-70, y el de quién cancela, de BE-71 y BE-72; ninguno es de este ítem.
+8. **Decidido (David, 15:33): la suite sigue sobre SQLite** y lo que SQLite no ve lo prueba David a mano contra su
+   PostgreSQL local antes del PR, con pasos escritos en el plan. Para este ítem, los del aviso 1.
+9. **Decidido (David, 16:45): borrar un paquete o un usuario nunca borra sus reservas** (el MVP usa borrado
+   lógico). **Y, con sus palabras:** "a nivel de bd sí me hace sentido que un paquete o usuario se diferencie de
+   otro por el uid […] pero a la hora de mostrar la info debe ir la cédula". Por tanto `user_id` apunta a
+   `users.id` (la clave primaria), como `service_images.service_id` apunta a `tourist_services.id`; mostrar y
+   buscar por cédula es asunto de los DTO y las rutas de `(backlog BE-17)`, no de este ítem. **Confirmado por David
+   (18:24).** **Propón** el `ON DELETE` de cada clave
+   foránea nueva; el de las franjas puede seguir al de `service_images`.
+10. **Dicho por David (17:59): un paquete puede ofrecerse en fechas sueltas, que no están seguidas** (su ejemplo: el
+    12, el 15 y el 19 de un mes y el 3 del siguiente), y no solo en franjas. La tabla de franjas de este ítem tiene
+    que poder guardarlas. **Propuesta de la sesión Mentor, confirmada por David (18:24):** una
+    fecha suelta es una franja cuyo primer y último día son el mismo. **Propón** la restricción de la tabla (que el
+    final no sea anterior al inicio) y si la base impide o no dos franjas del mismo paquete que se solapen. Cómo las
+    registra un admin es `(backlog BE-73)`, no este ítem.
+
+### Avisos para planear y ejecutar
+
+1. **Toca `app/models/` y `alembic/`: David tiene su PostgreSQL local (16.14) encendido antes de planear.** Los
+   pasos contra una base real los corre David, no un agente, escritos en `cmd` y con el resultado esperado al lado:
+   `alembic current` y `alembic check` antes y después; el conteo de paquetes con su valor antes y después del
+   renombrado; la migración contra un volcado de `staging` tomado ese día y restaurado en un contenedor
+   `postgres:16` (comando en la bitácora `2026-11-28`); la presencia del índice con su `WHERE` y de cada restricción
+   en la base; dos `INSERT` seguidos sobre el mismo paquete y fecha, con la salida literal `(backlog BE-31)`; y,
+   tras migrar, el modo de disponibilidad de cada paquete que ya existía y el de uno creado después (decisión 5).
+2. **Las tres comprobaciones de la migración** `(PLAN §2b)`: el renombrado es un `alter_column` (dicho de memoria
+   por la sesión Mentor, sin leerlo hoy: `--autogenerate` no detecta un cambio de nombre y propone borrar y crear;
+   confírmalo en Context7); el `WHERE` del índice parcial está en el SQL; y corre contra el volcado de `staging`.
+3. **`alembic check` no compara restricciones `CHECK`** (ADR-0016): si la decisión 4 usa una, su presencia se
+   comprueba en `pg_constraint`, y en SQLite pide `batch_alter_table`.
+4. **Enums nuevos con `name=`** (ADR-0010). En PostgreSQL son tipos que la migración crea y que su `downgrade`
+   borra; mide las dos direcciones.
+5. **La suite no activa las claves foráneas de SQLite** (ningún `PRAGMA foreign_keys` en `tests/` ni en
+   `conftest.py`): medido el 30 nov, una fila con un `service_id` inexistente se acepta en SQLite como corre la
+   suite y se rechaza con el `PRAGMA` y en PostgreSQL. **Mide en una copia cuántos de los 866 tests caen con
+   `PRAGMA foreign_keys=ON` y propón** si entra como fase de este ítem o queda como residual con fila.
+6. **Las filas de auditoría anteriores llevan la clave `max_capacity`** y no se migran (precedente: ADR-0021, punto
+   7). Declara en el plan qué muestra el historial después del renombrado.
+7. **Mide en copias `git archive`**, nunca sobre el árbol; los mutantes, también en copias (E1 de BE-38). El plan
+   llega medido: RED y GREEN de cada fase y la compuerta entera.
+8. **Una migración escrita a mano la reescribe el hook de formato** `(backlog AF-18)`. Si Windows bloquea la
+   librería de import-linter, el ítem lleva una enmienda como la E1 de BE-50 `(backlog AF-17)`.
+9. **Ningún agente cambia el número de versión** (ADR-0025); el `!` va en el commit del renombrado y basta.
+10. La viñeta de AGENTS §3, si el plan propone una, la commitea David después de la última auditoría.
