@@ -1,0 +1,44 @@
+{
+  "plan_file": "docs/deuda/BE-19/plan.md",
+  "current_target": "Fase_A",
+  "phases": {
+    "Fase_A": {
+      "status": "pending",
+      "commit": null,
+      "description": "Addendum to ADR-0002: the names the code uses and how each rule of the model lives in the database (Anexo A)."
+    },
+    "Fase_B": {
+      "status": "pending",
+      "commit": null,
+      "description": "Column max_capacity renamed to party_size by migration b19a1c0f3e21 (RENAME, never drop and add); max_capacity stays one commit as a synonym; David's M0 before and M1 after."
+    },
+    "Fase_C": {
+      "status": "pending",
+      "commit": null,
+      "description": "Breaking change (!): the /servicios JSON says party_size; synonym removed; 422 label; three tests pin the break."
+    },
+    "Fase_D": {
+      "status": "pending",
+      "commit": null,
+      "description": "README.md and README.es.md show party_size in the /servicios payload example."
+    },
+    "Fase_E": {
+      "status": "pending",
+      "commit": null,
+      "description": "PRAGMA foreign_keys=ON on the suite's SQLite engine, with four contract tests."
+    },
+    "Fase_F": {
+      "status": "pending",
+      "commit": null,
+      "description": "availability_mode (existing rows always, new rows date_ranges), min_lead_days with CHECK >= 1, service_availability_windows; migration b19b2d4e6a10; David's M2 after."
+    },
+    "Fase_G": {
+      "status": "pending",
+      "commit": null,
+      "description": "reservations table, reservation_status type, partial unique index on both dialects, RESTRICT keys; migration b19c3f5a7b32; David's M3 and M4 before the PR."
+    }
+  },
+  "allowed_statuses": ["pending", "partial", "completed"],
+  "last_handoff": "Estado inicial. Plan propuesto y sin aprobar: nada se ejecuta hasta el sí de David.",
+  "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
+}
