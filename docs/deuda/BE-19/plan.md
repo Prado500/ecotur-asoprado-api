@@ -3,8 +3,9 @@
 > Fuente: `docs/deuda/BE-19/verificacion.md` (confirmada; rigen la "Adenda" de David del 30 nov, decisiones 1–10 y
 > avisos 1–10, y la "Adenda 2"). Base: HEAD **`01f8ca6`** de `item/be-19` (el encargo decía `9aefaa5`; encima hay
 > `db8d4fe` y `01f8ca6`, que solo tocan `docs/CONTEXT.md`, `docs/PLAN.md`, `docs/backlog.md` y la bitácora del 1 dic, y
-> el último confirma "BE-19 stays as its addendum says"). **Estado: propuesto, sin aprobar.** Nada se ejecuta hasta el
-> sí de David. ADR: un addendum a ADR-0002 (Anexo A), con `<FECHA DE APROBACIÓN>` por rellenar.
+> el último confirma "BE-19 stays as its addendum says"). **Estado: aprobado por David el 1 dic 2026, 15:12, con E0
+> (sección "Enmiendas aprobadas", al final).** ADR: un addendum a ADR-0002 (Anexo A) y ADR-0026 (Anexo A2); los
+> escribe la fase A.
 
 ## Qué se midió y qué no
 
@@ -317,26 +318,34 @@ DTO; el segundo índice de la Adenda 2 (P5); la Unit of Work; el cliente; la ver
 
 ## Fases
 
-### Fase A — Addendum de ADR-0002: nombres y reglas en la base (la más pequeña)
-- **Archivos (1):** `docs/adr/0002-modelo-de-reservas.md`.
-- **Cambios exactos:** añadir al final el texto del Anexo A, con la fecha de aprobación en los dos marcadores. Nada
-  más del ADR cambia.
+### Fase A — Addendum de ADR-0002 y ADR-0026 (la más pequeña; reescrita por E0, punto 2)
+- **Archivos (2):** `docs/adr/0002-modelo-de-reservas.md`,
+  `docs/adr/0026-un-paquete-nace-sin-fechas-y-borrar-nunca-borra-reservas.md` (nuevo).
+- **Cambios exactos:** añadir al final de ADR-0002 el texto del Anexo A, y crear ADR-0026 con el texto del Anexo A2.
+  Los dos se copian literales: ya llevan la fecha (E0, punto 3). Nada más de ADR-0002 cambia.
 - **Tests (RED primero):** no aplica (documentación). Comprobación: `git diff --stat` muestra solo líneas añadidas en
-  ese archivo; `./venv/Scripts/python.exe scripts/check.py --no-tests` en verde.
-- **Criterio de aceptación:** el diff es exactamente el Anexo A con las fechas; `check_docs` sigue coherente.
+  ADR-0002 y `git status` un archivo nuevo en `docs/adr/`; `./venv/Scripts/python.exe scripts/check.py --no-tests`
+  en verde.
+- **Criterio de aceptación:** lo añadido a ADR-0002 es exactamente el Anexo A y ADR-0026 es exactamente el Anexo A2;
+  `check_docs` sigue coherente.
 - **Fuera de alcance:** el ADR de quién reserva (BE-70) y los de quién cancela (BE-71, BE-72); CONTEXT y backlog.
 - **Commit:**
   ```
-  docs(adr): name the booking schema after the code in an ADR-0002 addendum
+  docs(adr): fix the names of the booking schema and add ADR-0026
 
   ADR-0002 speaks of Package, package_id and PackageAvailabilityWindow;
   the code has TouristService and service_id. BE-19 builds the schema,
-  so the names it uses are fixed first, together with how each rule of
-  the model lives in the database: the partial unique index with the
-  same WHERE on PostgreSQL and SQLite, min_lead_days never below one,
-  existing packages left in always and new ones born in date_ranges,
-  single dates as one-day windows, and reservations that outlive the
-  deletion of their package or user (ON DELETE RESTRICT).
+  so an addendum to ADR-0002 fixes the names first, together with how
+  the rules that ADR already holds live in the database: the partial
+  unique index with the same WHERE on PostgreSQL and SQLite,
+  min_lead_days never below one, single dates as one-day windows and
+  expires_at never empty.
+
+  Two rules that ADR-0002 did not cover go to a new ADR, because an
+  addendum cannot widen a decision (ADR-0009, point 3): a new package
+  is born in date_ranges with no window while the existing ones stay
+  in always, and deleting a package or a user never deletes its
+  reservations (ON DELETE RESTRICT).
 
   The decision of ADR-0002 does not change (ADR-0009, point 2).
 
@@ -623,7 +632,7 @@ la fase. Si una no coincide, se detiene y se avisa.
 | `Q "INSERT INTO reservations (service_id, user_id, reservation_date, status, total_amount, party_size_snapshot, expires_at) SELECT (SELECT min(id) FROM tourist_services), (SELECT min(id) FROM users), DATE '2027-06-20', 'pending', 50000, 2, now() + interval '30 minutes';"` | `INSERT 0 1` |
 | el mismo `INSERT` otra vez | **`ERROR: duplicate key value violates unique constraint "uq_reservation_active_service_date"`** y `DETAIL: Key (service_id, reservation_date)=(…, 2027-06-20) already exists.` `(backlog BE-31)` |
 | `Q "UPDATE reservations SET status = 'cancelled';"` y el mismo `INSERT` | `UPDATE 1` y **`INSERT 0 1`** (la cancelada libera la fecha) |
-| `Q "DELETE FROM tourist_services WHERE id = (SELECT min(id) FROM tourist_services);"` | **`ERROR: update or delete on table "tourist_services" violates foreign key constraint … on table "reservations"`** |
+| `Q "BEGIN; DELETE FROM tourist_services WHERE id = (SELECT min(id) FROM tourist_services); ROLLBACK;"` | **`ERROR: update or delete on table "tourist_services" violates foreign key constraint … on table "reservations"`**. Va dentro de una transacción que se deshace (E0, punto 5): no borra nada en ningún caso. Si en vez del error saliera `ROLLBACK`, la clave no protege: se detiene y se avisa |
 | `Q "DELETE FROM reservations;"` | `DELETE 2` (deja la tabla vacía) |
 | `venv\Scripts\python.exe -m alembic check` | `No new upgrade operations detected.` |
 | `venv\Scripts\python.exe -m alembic downgrade a64d0c2e7f15` | tres `Running downgrade …` (G, F, B) |
@@ -684,7 +693,7 @@ git diff 01f8ca6 HEAD -- alembic/versions/a0f621304d75_init_esquema_inicial_limp
 grep -rn "PRAGMA foreign_keys" app tests --include=*.py | wc -l
 # 12. noqa de D2 → 6 (eran 4)
 grep -rn "noqa: UP042" app | wc -l
-# 13. Alcance → 21 archivos: los 20 del diff entre copias y docs/adr/0002-modelo-de-reservas.md
+# 13. Alcance → 22 archivos: los 20 del diff entre copias, docs/adr/0002-modelo-de-reservas.md y ADR-0026 (E0, punto 2)
 git diff --name-only 01f8ca6 HEAD -- app alembic tests README.md README.es.md docs/adr | wc -l
 # 14. Compuerta → exit 0; 912 passed; cobertura ≥ 98,74 % (medido 98,78 %); ruff 0 en 79; mypy 0 en 74; 4 kept
 ./venv/Scripts/python.exe scripts/check.py
@@ -706,7 +715,7 @@ Y los pasos M0–M4 de David, con su salida en la bitácora.
   (`ix_<tabla>_id`), que duplica el índice de la clave primaria; las dos tablas nuevas siguen la costumbre por
   coherencia. Destino sugerido: fila nueva en `B-FUTURO`, Baja, si David la quiere.
 - **R5 — Viñeta de AGENTS §3 (aviso 10):** propuesta, la commitea David tras la última auditoría: "**Reservas
-  (ADR-0002 y su addendum):** el índice único parcial lleva `postgresql_where` y `sqlite_where` con la misma
+  (ADR-0002, su addendum y ADR-0026):** el índice único parcial lleva `postgresql_where` y `sqlite_where` con la misma
   condición; las claves de `reservations` son `ON DELETE RESTRICT`; la suite corre con `PRAGMA foreign_keys=ON`."
 - **R6 — `alembic check` con el `WHERE` del índice contra PostgreSQL** no se midió (solo SQLite); M3 lo cubre. Si
   diera operaciones, es hallazgo para la auditoría, no para corregir de paso.
@@ -733,17 +742,25 @@ lo que se usa se midió en las copias.
 - SQLite · `PRAGMA foreign_keys`: https://www.sqlite.org/foreignkeys.html; índices parciales:
   https://www.sqlite.org/partialindex.html
 
-## Anexo A — texto del addendum de ADR-0002 (fase A)
+## Anexo A — texto del addendum de ADR-0002 (fase A; reescrito por E0, punto 2)
 
-Se añade al final de `docs/adr/0002-modelo-de-reservas.md`, sin tocar nada de lo anterior (ADR-0009, punto 1). Los
-dos marcadores `<…>` los rellena la fase A con la fecha de aprobación de este plan.
+Se añade al final de `docs/adr/0002-modelo-de-reservas.md`, sin tocar nada de lo anterior (ADR-0009, punto 1). La
+fecha ya está escrita (E0, punto 3): la fase A lo copia literal.
 
 ```markdown
 
-## Addendum — <FECHA DE APROBACIÓN> (David, al aprobar el plan de BE-19; bitácora `<AAAA-MM-DD>`)
+---
 
-Dice cómo se llaman en el código las piezas de este ADR y cómo vive en la base cada regla del modelo. No cambia la
-decisión (ADR-0009, punto 2). Si un punto anterior y este addendum difieren, rige el addendum.
+## Addendum — 1 dic 2026 (David, al aprobar el plan de BE-19; bitácora `2026-12-01`)
+
+**Esto es un addendum (ADR-0009), no parte del texto original del ADR.** Lo decidió David el 1 dic 2026, al aprobar
+el plan de BE-19 (`docs/deuda/BE-19/plan.md`, E0). Empieza en la línea horizontal de arriba y termina en la línea
+que dice "Fin del addendum". Nada de lo que hay por encima de esa línea horizontal cambia con él.
+
+Dice cómo se llaman en el código las piezas de este ADR y cómo vive en la base cada regla que este ADR ya contiene.
+No cambia la decisión (ADR-0009, punto 2). Si un punto anterior y este addendum difieren, rige el addendum. Lo que
+este ADR no trataba (en qué modo nace un paquete; qué pasa con una reserva cuando se borra su paquete o su usuario)
+no está aquí: es ADR-0026.
 
 1. **Nombres.** El `Package` de este ADR es `TouristService` (tabla `tourist_services`, rutas `/servicios`);
    `PackageAvailabilityWindow` es `ServiceAvailabilityWindow` (tabla `service_availability_windows`), y `Reservation`
@@ -758,20 +775,95 @@ decisión (ADR-0009, punto 2). Si un punto anterior y este addendum difieren, ri
    `(backlog BE-31)`.
 3. **Antelación mínima.** `min_lead_days` no admite vacío, vale 1 si nadie dice otra cosa y la base rechaza un valor
    menor que 1 (`ck_tourist_services_min_lead_days_at_least_one`: `CHECK (min_lead_days >= 1)`).
-4. **Modo de disponibilidad.** Los paquetes que existían cuando llegó este esquema quedaron en `always`. Uno creado
-   después nace en `date_ranges`, que es el valor por defecto de la columna, y sin franjas: no se puede reservar
-   hasta que alguien registre las suyas `(backlog BE-73)`.
-5. **Franjas.** Cuentan los dos extremos; una fecha suelta es una franja cuyo primer y último día son el mismo. La
+4. **Franjas.** Cuentan los dos extremos; una fecha suelta es una franja cuyo primer y último día son el mismo. La
    base rechaza una franja que termina antes de empezar (`ck_service_availability_windows_end_not_before_start`:
    `CHECK (end_date >= start_date)`) y admite que dos franjas del mismo paquete se solapen: un día está disponible
-   si alguna lo cubre. Borrar el paquete borra sus franjas (`ON DELETE CASCADE`, como sus imágenes).
-6. **Borrar un paquete o un usuario nunca borra sus reservas.** Las dos claves foráneas de `reservations` son
-   `ON DELETE RESTRICT`: la base rechaza ese borrado. El MVP usa borrado lógico.
-7. **`expires_at` no admite vacío.** Toda reserva nace `pending` con su ventana de pago, y la hora en que vencía se
+   si alguna lo cubre.
+5. **`expires_at` no admite vacío.** Toda reserva nace `pending` con su ventana de pago, y la hora en que vencía se
    conserva cuando cambia de estado. `created_at` y `updated_at` los llena la base.
 
 Evidencia: `docs/deuda/BE-19/plan.md` (medido en copias del repositorio; SQL de PostgreSQL generado sin base) y la
-salida de los pasos de David contra PostgreSQL 16 en la bitácora del día.
+salida de los pasos que David corre contra PostgreSQL 16, en la bitácora del día en que los ejecuta.
+
+*Fin del addendum del 1 dic 2026.*
+```
+
+## Anexo A2 — texto de ADR-0026 (fase A; añadido por E0, punto 2)
+
+Archivo nuevo `docs/adr/0026-un-paquete-nace-sin-fechas-y-borrar-nunca-borra-reservas.md`, con este texto literal.
+
+```markdown
+# ADR-0026 — Un paquete nuevo nace sin fechas, y borrar un paquete o un usuario nunca borra sus reservas
+
+- **Estado:** aceptado (David, 1 dic 2026, al aprobar el plan de BE-19 con E0)
+- **Propuesta:** sesión Mentor (1 dic 2026), con los dos puntos que `plan-redactor` había escrito para el addendum de
+  ADR-0002 y las decisiones 5 y 9 de David en la adenda de la verificación (30 nov 2026)
+- **Ubicación en el repo:** `docs/adr/0026-un-paquete-nace-sin-fechas-y-borrar-nunca-borra-reservas.md`
+- **Origen:** backlog BE-19; `docs/deuda/BE-19/verificacion.md` (adenda, decisiones 5 y 9); `docs/deuda/BE-19/plan.md`
+  (P2, P3 y E0). Relación: ADR-0002 (lo complementa: no cambia ni contradice ninguno de sus puntos), ADR-0009 (punto
+  3: un addendum no amplía el alcance de un ADR; por eso esto no va en el addendum de ADR-0002), ADR-0018
+  (precedente: un caso que el ADR anterior no trataba es un ADR nuevo), backlog BE-73 (registrar las franjas).
+
+## Contexto
+
+ADR-0002 define dos modos de disponibilidad, `always` y `date_ranges`, y no dice en cuál nace un paquete. Tampoco dice
+qué pasa con una reserva si se borra la fila de su paquete o la de su usuario. BE-19 crea el esquema y tiene que
+escribir las dos cosas en la base. Hasta BE-19 todo paquete se podía reservar cualquier día, porque no existía otra
+cosa. La aplicación borra de forma lógica (`deleted_at`): ningún código de `app/` borra filas de paquetes ni de
+usuarios.
+
+## Decisión
+
+1. **Un paquete nuevo nace en `date_ranges` y sin franjas:** no se puede reservar ningún día hasta que alguien
+   registre sus fechas `(backlog BE-73)`. `date_ranges` es el valor por defecto de la columna en la base.
+2. **Los paquetes que existían cuando llegó el esquema quedan en `always`,** y son los únicos: la migración
+   `b19b2d4e6a10` pone en `always` toda fila que encuentra, en cualquier base.
+3. **Borrar la fila de un paquete o de un usuario nunca borra sus reservas.** Las dos claves foráneas de
+   `reservations` son `ON DELETE RESTRICT`: la base rechaza el borrado de un paquete o de un usuario que tenga alguna
+   reserva, en cualquier estado.
+4. **Las franjas y las imágenes de un paquete sí se borran con él** (`ON DELETE CASCADE`): no valen nada sin su
+   paquete.
+
+## Consecuencias
+
+- Un paquete no se vende por descuido: quien lo crea tiene que decir cuándo se ofrece. Hasta BE-73, un paquete nuevo
+  no se puede reservar y sus fechas solo se registran por SQL.
+- Antes de promover a un entorno la migración `b19b2d4e6a10` se cuentan sus paquetes: los que encuentre quedan
+  reservables cualquier día. David no quiere ninguno así en `staging`.
+- Una reserva conserva siempre a qué paquete y a qué usuario pertenece: lo necesitan su consulta
+  `(backlog BE-17)` y la revisión de una reclamación.
+- **Lo que `RESTRICT` no hace** (observación de David, 1 dic 2026): no impide borrar la fila de un paquete o de un
+  usuario que no tenga reservas, y las imágenes y las franjas de ese paquete se van con él. La regla protege a la
+  reserva, no al paquete. Que nada se borre de verdad es una regla de la aplicación (borrado lógico), no de la base.
+- Impedir en la base todo borrado físico pediría que la cuenta con la que la aplicación se conecta no tuviera
+  permiso para borrar. No se midió ni se adopta en el MVP `(backlog BE-79)`: ninguna ruta borra filas, y quien entra
+  a la base con la cuenta de administración puede deshacer cualquier defensa que viva en ella.
+
+## Alternativas consideradas
+
+1. **Que un paquete nuevo nazca en `always`.** Rechazada por David: un paquete recién creado quedaría a la venta
+   todos los días sin que nadie lo hubiera decidido.
+2. **Dejar en `date_ranges` también los paquetes que ya existían.** No elegida (decisión 5 de la adenda): dejarían
+   de poder reservarse al migrar.
+3. **`ON DELETE CASCADE` en las claves de `reservations`.** Rechazada: un borrado por SQL se llevaría reservas,
+   también las pagadas, sin dejar rastro.
+4. **`ON DELETE SET NULL`.** Rechazada: la reserva perdería de quién y de qué era, y las dos claves tendrían que
+   admitir vacío.
+5. **No escribir `ON DELETE`.** No elegida: no dice la intención; el esquema congelado de la suite distingue las dos
+   formas.
+6. **Escribir estas reglas en el addendum de ADR-0002** (propuesta inicial del plan). Rechazada por David: ADR-0009,
+   punto 3.
+
+## Evidencia
+
+- `docs/deuda/BE-19/plan.md`, medido por `plan-redactor` en copias del repositorio (SQLite, con las claves foráneas
+  activas): tras la migración, los paquetes previos quedan `('always', 1)` y uno insertado después
+  `('date_ranges', 1)`; borrar la fila de un paquete o de un usuario con una reserva da `IntegrityError` y deja las
+  dos filas; borrar un paquete borra sus franjas. Mutantes MF1, MF3, MF7, MG5, MG6 y MG9, muertos.
+- Sesión Mentor (1 dic 2026, Linux, copias del repositorio): los Anexos del plan aplican y la compuerta final da
+  `912 passed`; `grep` de `session.delete` y `db.delete` en `app/`, sin ninguna línea.
+- En PostgreSQL 16 no se midió al escribir este ADR: lo miden los pasos M2 y M3 del plan, que corre David, con su
+  salida en la bitácora del día en que los ejecuta.
 ```
 
 ## Anexos B a G — cambios exactos de cada fase
@@ -1472,8 +1564,8 @@ new file mode 100644
 +
 +    A package created from now on is born in date_ranges with no window, so nobody can book it
 +    until its dates are registered (backlog BE-73); the packages this migration finds stay
-+    bookable any day, so the UPDATE sets every one of them to always (ADR-0002, addendum of
-+    BE-19). min_lead_days is 1 in every row, old and new, and a CHECK keeps it from going
++    bookable any day, so the UPDATE sets every one of them to always (ADR-0026).
++    min_lead_days is 1 in every row, old and new, and a CHECK keeps it from going
 +    below 1. batch_alter_table emits plain ALTER TABLE statements on PostgreSQL; on SQLite,
 +    where the suite runs this function, the CHECK makes it rebuild the table.
 +    """
@@ -2530,3 +2622,59 @@ new file mode 100644
 +    assert "DROP TABLE reservations;" in sql
 +    assert "DROP TYPE reservation_status;" in sql
 ```
+
+## Enmiendas aprobadas
+
+### E0 — 1 dic 2026 (decisiones de David a las 15:12 y a las 15:36 sobre la revisión de la sesión Mentor)
+
+El plan queda **aprobado** con esta enmienda (David, 15:12: "si de p1 a p9, y sobre p10 vamos con b, por el nuevo
+adr"). Cambia la fase A (dos archivos en vez de uno), el Anexo A, dos líneas de un docstring del Anexo F, un comando
+de los pasos de David y el comando 13 de la Verificación final; ningún test, ninguna cifra de la compuerta y ningún
+otro comando cambia. `progress.json` no se toca (la descripción de `Fase_A` nombra solo el addendum: es informativa).
+Los cambios están hechos en el propio texto del plan, para que el ejecutor los lea donde busca; esta enmienda los
+declara. Donde el plan y esta enmienda difieran, rige la enmienda.
+
+1. **P1 a P9, aprobadas como las recomienda el plan.** P1 (a), P2 (a), P3, P4 (a), P5 (el segundo índice lo crea
+   `(backlog BE-70)`), P6 (fase E), P7, P8 (el renombrado en dos fases) y P9 en bloque.
+2. **P10: opción (b), un ADR nuevo** (David: "vamos con b, por el nuevo adr"). El addendum de ADR-0002 lleva los
+   nombres y cómo vive en la base cada regla que ese ADR ya contenía (índice, antelación, franjas, `expires_at`). Las
+   dos reglas que ADR-0002 no trataba salen del addendum y van a **ADR-0026**: un paquete nuevo nace en `date_ranges`
+   y sin franjas mientras los existentes quedan en `always`, y borrar un paquete o un usuario nunca borra sus
+   reservas. Razón: ADR-0009, punto 3 (un addendum no amplía el alcance), y el precedente de ADR-0018. Escrito por la
+   sesión Mentor en el propio plan: el bloque "Fase A" (dos archivos, mensaje de commit nuevo), el Anexo A (cinco
+   puntos en vez de siete) y el Anexo A2 (ADR-0026, que recoge además la observación de David de las 15:12 sobre lo
+   que `RESTRICT` no hace). En el Anexo F, el docstring de `upgrade()` de la migración `b19b2d4e6a10` decía
+   "(ADR-0002, addendum of BE-19)" y dice "(ADR-0026)": dos líneas, el mismo número de líneas del archivo. El
+   comando 13 de la Verificación final pasa de 21 a 22 archivos. La viñeta propuesta en R5 nombra también ADR-0026.
+3. **Fecha:** el addendum y ADR-0026 llevan `1 dic 2026` y la bitácora `2026-12-01`, ya escritas en los Anexos A y
+   A2. La fase A no sustituye ningún marcador.
+4. **Si Windows bloquea la librería de import-linter** `(backlog AF-17)`; el plan lo nombra en "No medido", punto 11.
+   Solo si al correr la compuerta el paso import-linter falla con `ImportError: DLL load failed while importing
+   _rustgrimp` (política de Application Control), y solo en esta máquina: la compuerta se corre con `--soft imports` y
+   la fase se acepta si se cumplen las cuatro condiciones de la E1 de BE-50 (`docs/deuda/BE-50/plan.md`, E1): salida
+   0; RESUMEN impreso; el único paso en rojo es import-linter; y su salida contiene ese `ImportError`. Si el paso
+   llega a evaluar contratos, se exige `Contracts: 4 kept, 0 broken.` sin `--soft`. El handoff copia la salida
+   literal. Los contratos del commit de esa fase los mide la sesión Mentor en Linux antes de la fase siguiente, y el
+   CI del PR con la compuerta estricta. Si el bloqueo no aparece, este punto no aplica y la compuerta se corre como
+   dice AGENTS §6.
+5. **Paso M3 de David: el `DELETE` de comprobación sobre `tourist_services` va entre `BEGIN` y `ROLLBACK`.** Tal como
+   venía, si la clave foránea no protegiera, el comando borraría un paquete de la base local de David con sus
+   imágenes. Propuesto por la sesión Mentor a las 14:50; David no lo respondió con esas palabras: lo confirma al
+   leer esta enmienda o lo quita. **Dicho de memoria, sin medir** (la sesión no tiene un PostgreSQL): `psql -c` con
+   varias sentencias respeta un `BEGIN` y un `ROLLBACK` escritos en la cadena; con el error esperado, la transacción
+   queda abortada y se deshace al cerrar la conexión.
+6. **Contraste de la sesión Mentor (1 dic), sin correcciones de dictado:** en copias `git archive 01f8ca6` en Linux
+   (CPython 3.14.10, dependencias de `constraints.txt`), con los Anexos B a G aplicados en orden con `git apply`:
+   `pytest -q` tras B `870 passed`, tras C `873 passed`, tras E `877 passed`, tras F `893 passed`; compuerta final
+   `912 passed` · 98,78 % · ruff 0 en 79 · mypy 0 en 74 · 4 kept; SQL de PostgreSQL fuera de línea con las líneas
+   del Análisis, punto 4. Con los cambios de esta enmienda aplicados (el docstring del Anexo F y los dos archivos de
+   la fase A), la compuerta final se volvió a correr: resultado en la bitácora `2026-12-01`. No medidos por la
+   sesión Mentor: los RED de cada fase, los 25 mutantes, los `downgrade`, nada en Windows y nada contra PostgreSQL.
+7. **El addendum va delimitado de forma explícita** (David, 15:36: "quiero que de aquí en adelante los addendum sean
+   cuidadosamente delimitados, porque si no es una simple adición al ADR"). En el Anexo A: una línea horizontal antes
+   del título; el título con la fecha, quién y la bitácora (ADR-0009, punto 1); un primer párrafo que dice que es un
+   addendum, quién lo decidió y cuándo, dónde empieza y dónde termina, y que nada de lo que hay encima cambia; y una
+   última línea, "Fin del addendum del 1 dic 2026.". La regla para los addenda que vengan se escribe como addendum de
+   ADR-0009 **después de mezclar este ítem**, no en esta rama: el comando 13 de la Verificación final cuenta los
+   archivos de `docs/adr` (lección de BE-64). ADR-0026 cita además la fila nueva `(backlog BE-79)` (mínimo privilegio
+   en la base, decisión de David de las 15:36).
