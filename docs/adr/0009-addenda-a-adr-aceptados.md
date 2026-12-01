@@ -39,3 +39,34 @@ AF-01). Una regla usada dos veces sin ADR es una convención que vive en la memo
 - Las sesiones pueden afinar un ADR el mismo día de aplicarlo sin reabrir la decisión (es lo que pasó dos veces con
   ADR-0008), con un formato fijo que `scripts/check_docs.py` podría verificar más adelante (encabezado y cita a la bitácora).
 - Coste: distinguir "cómo" de "qué" exige juicio; en caso de duda, es ADR nuevo.
+
+---
+
+## Addendum — 1 dic 2026 (David, sesión Mentor; bitácora `2026-12-01`)
+
+**Esto es un addendum (ADR-0009), no parte del texto original del ADR.** Lo decidió David el 1 dic 2026, al revisar
+el addendum que el plan de BE-19 dictaba para ADR-0002. Empieza en la línea horizontal de arriba y termina en la
+línea que dice "Fin del addendum". Nada de lo que hay por encima de esa línea horizontal cambia con él.
+
+Dice cómo se cumple el punto 1 de la decisión ("un addendum es una sección fechada y firmada al final del ADR"). No
+cambia lo que un addendum puede y no puede hacer (puntos 2 y 3). Si el punto 1 y este addendum difieren, rige el
+addendum.
+
+Desde hoy, todo addendum se delimita así, para que quien lea un ADR distinga sin dudar el texto que se aceptó de lo
+que se le añadió después:
+
+1. **Una línea horizontal (`---`) antes del título,** con una línea en blanco delante.
+2. **El título de siempre:** `## Addendum — D mmm AAAA (quién; bitácora AAAA-MM-DD)`.
+3. **Un primer párrafo que lo declara:** que es un addendum y no texto original del ADR; quién lo decidió, cuándo y
+   en qué ocasión (el plan, la revisión o la conversación de la que sale); dónde empieza y dónde termina; y que nada
+   de lo que hay por encima cambia con él.
+4. **Qué hace:** qué punto aclara, corrige o dice cómo se cumple, y que no cambia la decisión (punto 2).
+5. **Una última línea:** `*Fin del addendum del D mmm AAAA.*`
+6. **Lo que el ADR no trataba no va en un addendum** (punto 3): si al escribirlo aparece una regla nueva, sale a un
+   ADR propio y el addendum lo nombra. Primer caso: el addendum de ADR-0002 y ADR-0026, del mismo día.
+
+Los addenda anteriores a hoy (dos en ADR-0008 y uno en ADR-0012, ADR-0013 y ADR-0018) no se reescriben: llevan el
+título fechado y firmado del punto 1 y se leen con él. Razón de David: sin una delimitación explícita, un addendum
+es una simple adición al ADR, y un ADR aceptado no se modifica: recibe un addendum o se supersede.
+
+*Fin del addendum del 1 dic 2026.*

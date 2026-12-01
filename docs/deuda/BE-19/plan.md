@@ -4,7 +4,7 @@
 > avisos 1–10, y la "Adenda 2"). Base: HEAD **`01f8ca6`** de `item/be-19` (el encargo decía `9aefaa5`; encima hay
 > `db8d4fe` y `01f8ca6`, que solo tocan `docs/CONTEXT.md`, `docs/PLAN.md`, `docs/backlog.md` y la bitácora del 1 dic, y
 > el último confirma "BE-19 stays as its addendum says"). **Estado: aprobado por David el 1 dic 2026, 15:12, con E0
-> (sección "Enmiendas aprobadas", al final).** ADR: un addendum a ADR-0002 (Anexo A) y ADR-0026 (Anexo A2); los
+> y E1 (sección "Enmiendas aprobadas", al final).** ADR: un addendum a ADR-0002 (Anexo A) y ADR-0026 (Anexo A2); los
 > escribe la fase A.
 
 ## Qué se midió y qué no
@@ -693,7 +693,8 @@ git diff 01f8ca6 HEAD -- alembic/versions/a0f621304d75_init_esquema_inicial_limp
 grep -rn "PRAGMA foreign_keys" app tests --include=*.py | wc -l
 # 12. noqa de D2 → 6 (eran 4)
 grep -rn "noqa: UP042" app | wc -l
-# 13. Alcance → 22 archivos: los 20 del diff entre copias, docs/adr/0002-modelo-de-reservas.md y ADR-0026 (E0, punto 2)
+# 13. Alcance → 23 archivos: los 20 del diff entre copias, docs/adr/0002-modelo-de-reservas.md, ADR-0026 (E0, punto 2)
+#     y docs/adr/0009-addenda-a-adr-aceptados.md (E1)
 git diff --name-only 01f8ca6 HEAD -- app alembic tests README.md README.es.md docs/adr | wc -l
 # 14. Compuerta → exit 0; 912 passed; cobertura ≥ 98,74 % (medido 98,78 %); ruff 0 en 79; mypy 0 en 74; 4 kept
 ./venv/Scripts/python.exe scripts/check.py
@@ -2659,8 +2660,8 @@ declara. Donde el plan y esta enmienda difieran, rige la enmienda.
    dice AGENTS §6.
 5. **Paso M3 de David: el `DELETE` de comprobación sobre `tourist_services` va entre `BEGIN` y `ROLLBACK`.** Tal como
    venía, si la clave foránea no protegiera, el comando borraría un paquete de la base local de David con sus
-   imágenes. Propuesto por la sesión Mentor a las 14:50; David no lo respondió con esas palabras: lo confirma al
-   leer esta enmienda o lo quita. **Dicho de memoria, sin medir** (la sesión no tiene un PostgreSQL): `psql -c` con
+   imágenes. Propuesto por la sesión Mentor a las 14:50 y **confirmado por David (1 dic, 16:32)**, tras leer esta
+   enmienda. **Dicho de memoria, sin medir** (la sesión no tiene un PostgreSQL): `psql -c` con
    varias sentencias respeta un `BEGIN` y un `ROLLBACK` escritos en la cadena; con el error esperado, la transacción
    queda abortada y se deshace al cerrar la conexión.
 6. **Contraste de la sesión Mentor (1 dic), sin correcciones de dictado:** en copias `git archive 01f8ca6` en Linux
@@ -2678,3 +2679,17 @@ declara. Donde el plan y esta enmienda difieran, rige la enmienda.
    ADR-0009 **después de mezclar este ítem**, no en esta rama: el comando 13 de la Verificación final cuenta los
    archivos de `docs/adr` (lección de BE-64). ADR-0026 cita además la fila nueva `(backlog BE-79)` (mínimo privilegio
    en la base, decisión de David de las 15:36).
+
+### E1 — 1 dic 2026 (decisión de David a las 16:33; antes de ejecutar ninguna fase)
+
+David decide escribir ya, en esta rama, el addendum de ADR-0009 que E0 (punto 7) dejaba para después de mezclar
+("el adendum al adr 009 escribamoslo ya"). No es de ninguna fase: lo escribió la sesión Mentor en
+`docs/adr/0009-addenda-a-adr-aceptados.md` y lo commitea David antes de la fase A, en un commit que no es de ninguna
+fase. Donde E0 y esta enmienda difieran, rige esta. `progress.json` no se toca.
+
+1. **Comando 13 de la Verificación final: 23 archivos** (los 22 de E0 y
+   `docs/adr/0009-addenda-a-adr-aceptados.md`). El comentario del comando ya lo dice.
+2. **La fase A no cambia:** sus dos archivos siguen siendo ADR-0002 y ADR-0026, y su auditoría contrasta el commit
+   de la fase, no el de este addendum.
+3. **El addendum de ADR-0002 (Anexo A) ya tiene la forma que el de ADR-0009 fija** (línea horizontal, título, primer
+   párrafo que lo declara, última línea): no cambia.
