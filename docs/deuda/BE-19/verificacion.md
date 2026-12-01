@@ -265,3 +265,12 @@ que dice: `app/api/routers/service.py` tiene diez rutas y ninguna es `GET /servi
    librería de import-linter, el ítem lleva una enmienda como la E1 de BE-50 `(backlog AF-17)`.
 9. **Ningún agente cambia el número de versión** (ADR-0025); el `!` va en el commit del renombrado y basta.
 10. La viñeta de AGENTS §3, si el plan propone una, la commitea David después de la última auditoría.
+
+## Adenda 2 — una regla de BE-70 que puede tocar esta tabla (30 nov 2026, 19:30, sesión Mentor)
+
+No cambia ninguna decisión de la adenda anterior. David decidió a las 19:29, para `(backlog BE-70)`, que **un turista
+tiene como mucho una reserva sin pagar a la vez**, en toda la plataforma. Si esa regla la garantiza también la base
+(ADR-0002), el índice sería de la tabla `reservations`, que crea este ítem. **Propón** si entra en la migración de
+este ítem (un segundo índice único parcial, por usuario, sobre las reservas `pending`) o si lo añade BE-70 junto a
+la regla, y con qué coste en cada caso. Ten presente el hueco anotado en esa fila: una `pending` vencida sigue
+diciendo `pending` hasta que algo la vence. David lo aprueba en el plan.
