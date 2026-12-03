@@ -207,7 +207,7 @@ Run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once per clone, so 
   "description": "Detalle exhaustivo de la experiencia de ecoturismo...",
   "category": "recreacional",
   "base_price": 85000.00,
-  "max_capacity": 15,
+  "party_size": 15,
   "is_available": true,
   "image_urls": [
     "https://ecoturasopradocdn.blob.core.windows.net/temp-ecotur-images/uuid-1.jpg",
