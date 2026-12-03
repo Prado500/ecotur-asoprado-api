@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-19/plan.md",
-  "current_target": "Fase_G",
+  "current_target": null,
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -33,12 +33,12 @@
       "description": "availability_mode (existing rows always, new rows date_ranges), min_lead_days with CHECK >= 1, service_availability_windows; migration b19b2d4e6a10; David's M2 after."
     },
     "Fase_G": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "4b6caba",
       "description": "reservations table, reservation_status type, partial unique index on both dialects, RESTRICT keys; migration b19c3f5a7b32; David's M3 and M4 before the PR."
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase F completada en 63badab (feat(services)): Anexo F aplicado con git apply (RED solo tests: 5 failed, 874 passed, 1 error); MF1-MF9 muertos en copias con los conteos del plan; SQL fuera de linea igual al Analisis punto 4; compuerta exit 0, 893 passed, 98.76 %, mypy 72, 77 files, 4 kept. Siguiente: M2 de David (bitacora) y luego Fase G.",
+  "last_handoff": "Fase G completada en 4b6caba (feat(reservations)): Anexo G aplicado con git apply (RED solo tests: 5 failed, 891 passed, 1 error); MG1-MG9, ME1G y MREG muertos con los conteos del plan; SQL fuera de linea igual al Analisis punto 4; compuerta exit 0, 912 passed, 98.78 %, mypy 0 en 74, 79 files, 4 kept. Verificacion final: 1-12 y 14 con los valores del plan; 13 da 22 y no 23 (el plan cuenta 20 archivos de codigo donde sus propias listas de fases suman 19; ver handoff). Ultima fase: current_target null. Siguiente: auditoria de G, M3 y M4 de David antes del PR.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
