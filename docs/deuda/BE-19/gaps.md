@@ -118,3 +118,59 @@ _alembic_tmp_tourist_services.party_size` en los tres de SQLite, más el test de
 Python lo determina) y el plan lo declara. Ninguna excepción, ruta, DTO ni import de capa nuevos. El test de migración
 no usa mocks, no afirma sobre texto en español (los nombres de `STORED` son datos comparados consigo mismos) y lleva
 docstrings. M1 de David queda indicado en `handoff-Fase_B.md`, Residuales 2 (no es de la fase; no se cuenta).
+
+## Auditoría Fase C — 2026-12-03
+**Veredicto Fase C: PASS (0 bloqueantes, 1 opcionales).**
+[OPCIONAL] — Fase C — El handoff atribuye el doble de almacenamiento a `conftest.py`; vive en el propio módulo de tests. Imprecisión del relato, sin efecto en el código ni en los tests (el doble es `create_autospec(AzureStorageClient, instance=True)`, como exige AGENTS §5); no exige corrección — evidencia: `handoff-Fase_C.md:128` ("el `storage_double` de `conftest.py`"); `tests/test_services.py:369-374` (`def storage_double()` … `create_autospec(AzureStorageClient, instance=True)`); `grep "def storage_double" tests/conftest.py` → sin coincidencias.
+
+**Árbol y commits.** `git status --short` limpio. `f0eeb44` (fase) y `bbea736` (progreso + handoff) sobre `ba88ba2`.
+`git diff --name-only ba88ba2 bbea736` → los 5 archivos de la Fase C más `handoff-Fase_C.md` y `progress.json`; ninguno
+de otra fase (los README, de la D, sin tocar).
+
+**`progress.json`.** JSON válido. `Fase_C`: `completed`, `commit` `f0eeb44` (real: `git show --stat f0eeb44` → 5
+archivos, 78 inserciones, 36 borrados). `current_target`: `Fase_C` → `Fase_D`. `last_handoff` actualizado. `edit_rules`
+sin cambios (`git diff ba88ba2 bbea736 -- docs/deuda/BE-19/progress.json` solo toca esas tres claves).
+
+**Mensaje de commit.** Plan líneas 411-436 sin la sangría de dos espacios frente a `git log -1 --format=%B f0eeb44`:
+idénticos (única diferencia, la línea vacía final que añade `%B`). Lleva `feat(services)!` y el pie `BREAKING CHANGE:`
+(AGENTS §9, ADR-0025). Versión intacta: `git diff --stat ba88ba2 f0eeb44 -- pyproject.toml constraints.txt` vacío;
+`pyproject.toml:7` y `app/main.py:26` siguen en `0.4.0.dev0`.
+
+**Diff = Anexo C.** Plan líneas 1100-1377 (la valla ```` ```diff ````) aplicadas con `git apply -v` sobre
+`git archive ba88ba2` en el scratchpad: los 5 parches limpios; `diff -rq --strip-trailing-cr` contra `git archive
+f0eeb44` → sin diferencias. Cada punto de "Cambios exactos" está: sinónimo e import de `synonym` fuera
+(`app/models/service.py`), las 4 líneas de `app/schemas/service.py` (42, 89, 106, 133), la etiqueta de `app/main.py:49`,
+el renombrado en `tests/test_audit.py:27` y en `tests/test_services.py`, el `parametrize` en una línea y los tres
+`test_be19_*` al final. `git ls-files --eol` → `i/lf w/lf` en los 5; `git diff --check ba88ba2 f0eeb44` sin salida.
+
+**Compuerta del auditor** (`./venv/Scripts/python.exe scripts/check.py`, completa, sin `--soft`) · exit 0:
+`76 files already formatted` · `All checks passed!` · `Success: no issues found in 71 source files` · `Analyzed 57
+files, 152 dependencies.` · `Contracts: 4 kept, 0 broken.` · `Documentación coherente …` · `TOTAL 1114 10 160 6
+98.74%` · `873 passed, 30 warnings in 37.62s` · `Compuerta superada.` Sin bloqueo de Application Control (E0 punto 4 no
+aplica). Igual a lo que pegó el ejecutor y al criterio de aceptación (873 passed, ≥ 98,74 %, mypy 71). El aviso nuevo
+(29 → 30) es el `StarletteDeprecationWarning` de `HTTP_422_UNPROCESSABLE_ENTITY` que el plan prevé (backlog S5).
+
+**Cobertura 98,75 % (B) → 98,74 % (C): no es hallazgo.** La línea base del ítem es la de `verificacion.md:134`
+(98,74 %), y el plan aprobó para C "≥ 98,74 % (medido 98,74 %)". La bajada es aritmética: sale una sentencia cubierta
+(el sinónimo, 1115 → 1114) y las no cubiertas siguen siendo 10 en las mismas líneas; ninguna línea nueva queda sin
+cubrir. AGENTS §6 compara el PR contra su base (`develop`, 98,74 %), no fase contra fase.
+
+**RED** (copia `git archive ba88ba2` + solo `tests/*` del Anexo C; `import app` → la copia): `30 failed, 843 passed`,
+los mismos 30 `FAILED` que el handoff (27 que ya existían + los 3 `test_be19_*`). Igual al plan.
+
+**Mutantes** (copias `git archive f0eeb44`, suite completa, `import app` → la copia): MC1 (`ServiceUpdate` con
+`max_capacity` en la línea 133) → `7 failed, 866 passed`, los mismos 7 del handoff: muerto. MC2 (`app/main.py:49` con
+`"max_capacity": "capacidad máxima"`) → `873 passed`: vivo, declarado por el plan (solo cambia un texto en español,
+AGENTS §5).
+
+**`max_capacity` tras C.** `git ls-files app | xargs grep -n max_capacity` → 0. Fuera de `docs/`: `README.md:210` y
+`README.es.md:207` (fase D), `a0f621304d75` (1, histórica), `b19a1c0f3e21` (5), `tests/test_migration_party_size.py`
+(8) y `tests/test_services.py` (8, líneas 1324-1367: comentario, docstrings y los payloads que envían la clave vieja a
+propósito). `grep -rn "max_capacity" app tests alembic --include=*.py | wc -l` → 22, la cifra del comando 1 de la
+Verificación final. En `docs/` quedan menciones históricas (ADR-0020 aceptado, bitácoras, planes de otros ítems).
+
+**AGENTS.** Ninguna excepción, ruta, repositorio ni import de capa nuevos; DTO de salida siguen sobre `BaseModel` sin
+heredar de los de entrada (A9). Tests nuevos: nombres y docstrings en inglés; aserciones sobre código HTTP, `raw_field`,
+conjunto de claves, estado (`refresh` + valor, `_assert_nothing_persisted`, auditoría vacía) y el doble con
+`assert_not_awaited()`; ninguna sobre texto en español. M1 de David registrado en `docs/bitacora/2026-12-03.md:155`
+(precondición de C).
