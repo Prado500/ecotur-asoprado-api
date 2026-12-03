@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-19/plan.md",
-  "current_target": "Fase_B",
+  "current_target": "Fase_C",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -8,8 +8,8 @@
       "description": "Addendum to ADR-0002: the names the code uses and how each rule of the model lives in the database (Anexo A)."
     },
     "Fase_B": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "2e9eb0f",
       "description": "Column max_capacity renamed to party_size by migration b19a1c0f3e21 (RENAME, never drop and add); max_capacity stays one commit as a synonym; David's M0 before and M1 after."
     },
     "Fase_C": {
@@ -39,6 +39,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase A completada en 1478ef8 (plan aprobado por David el 1 dic con E0 y E1): addendum de ADR-0002 (Anexo A) y ADR-0026 (Anexo A2) copiados byte a byte; compuerta --no-tests en verde. Siguiente: M0 de David y luego Fase B.",
+  "last_handoff": "Fase B completada en 2e9eb0f: Anexo B aplicado con git apply (RED 7 failed, 860 passed, 3 errors; compuerta exit 0, 870 passed, 98.75 %, mypy 71, 76 files, 4 kept); SQL fuera de linea con el RENAME y sin DROP COLUMN; MB1 y MB2 muertos en copias. Siguiente: M1 de David contra PostgreSQL y luego Fase C.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
