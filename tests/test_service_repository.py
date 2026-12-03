@@ -29,7 +29,7 @@ def _package(**overrides: Any) -> TouristService:
     values: dict[str, Any] = {
         "name": "Paquete De Prueba Automatizada",
         "base_price": Decimal("50000.00"),
-        "max_capacity": 15,
+        "party_size": 15,
         "category": ServiceCategory.agroturismo,
         "is_available": True,
     }
