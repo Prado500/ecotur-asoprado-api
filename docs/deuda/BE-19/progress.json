@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-19/plan.md",
-  "current_target": "Fase_F",
+  "current_target": "Fase_G",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -28,8 +28,8 @@
       "description": "PRAGMA foreign_keys=ON on the suite's SQLite engine, with four contract tests."
     },
     "Fase_F": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "63badab",
       "description": "availability_mode (existing rows always, new rows date_ranges), min_lead_days with CHECK >= 1, service_availability_windows; migration b19b2d4e6a10; David's M2 after."
     },
     "Fase_G": {
@@ -39,6 +39,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase E completada en 7af048a (test(fixtures)): Anexo E aplicado con git apply (RED solo test_fixtures_contract.py: 3 failed, 874 passed; GREEN conftest.py); ME1 muerto en copia (3 failed, 874 passed); compuerta exit 0, 877 passed, 98.74 %, mypy 71, 76 files, 4 kept. Siguiente: Fase F (disponibilidad); M2 de David va despues de F.",
+  "last_handoff": "Fase F completada en 63badab (feat(services)): Anexo F aplicado con git apply (RED solo tests: 5 failed, 874 passed, 1 error); MF1-MF9 muertos en copias con los conteos del plan; SQL fuera de linea igual al Analisis punto 4; compuerta exit 0, 893 passed, 98.76 %, mypy 72, 77 files, 4 kept. Siguiente: M2 de David (bitacora) y luego Fase G.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
