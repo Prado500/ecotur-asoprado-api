@@ -1,9 +1,12 @@
 """Contract tests for the shared doubles and sessions of tests/conftest.py."""
 
+from decimal import Decimal
 from typing import Any
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_storage_client
 from app.api.routers import user as user_router
@@ -11,6 +14,7 @@ from app.core.email import send_verification_email as real_send_verification_ema
 from app.core.storage import AzureStorageClient
 from app.db.database import get_db
 from app.main import app
+from app.models.service import ServiceImage, TouristService
 from app.models.user import User
 
 CDN_PREFIX = "https://ecoturasopradocdn2026.blob.core.windows.net/"
@@ -107,3 +111,69 @@ async def test_app_commit_is_visible_to_the_test(client, db_session, make_user):
     result = await db_session.execute(select(User).where(User.cedula == user.cedula))
     rows = result.scalars().all()
     assert [row.email for row in rows] == [user.email]
+
+
+# === BE-19: the suite's SQLite enforces foreign keys, as PostgreSQL does ===
+
+
+def _package() -> TouristService:
+    """Builds a transient package with valid values, not attached to any session."""
+    return TouristService(
+        name="Paquete De Prueba Automatizada", base_price=Decimal("50000.00"), party_size=15
+    )
+
+
+async def _image_count(db_session: AsyncSession) -> int:
+    """Counts the rows of service_images as the test's session sees them."""
+    result = await db_session.execute(select(func.count()).select_from(ServiceImage))
+    return result.scalar_one()
+
+
+async def test_be19_an_image_of_a_stored_package_is_accepted(db_session):
+    """Happy path: a row whose foreign key points at a stored package is stored."""
+    package = _package()
+    db_session.add(package)
+    await db_session.commit()
+
+    db_session.add(ServiceImage(service_id=package.id, image_url=PERM))
+    await db_session.commit()
+
+    assert await _image_count(db_session) == 1
+
+
+async def test_be19_the_test_session_refuses_an_image_of_a_missing_package(db_session):
+    """Unhappy path: the test's own session rejects a key that points at no row."""
+    db_session.add(ServiceImage(service_id=999, image_url=PERM))
+
+    with pytest.raises(IntegrityError):
+        await db_session.commit()
+
+    await db_session.rollback()
+    assert await _image_count(db_session) == 0
+
+
+async def test_be19_an_app_session_refuses_an_image_of_a_missing_package(client, db_session):
+    """Unhappy path: the session a request receives rejects it too (ADR-0011)."""
+    request = app.dependency_overrides[get_db]()
+    app_session = await anext(request)
+    app_session.add(ServiceImage(service_id=999, image_url=PERM))
+
+    with pytest.raises(IntegrityError):
+        await app_session.commit()
+
+    await request.aclose()
+    assert await _image_count(db_session) == 0
+
+
+async def test_be19_deleting_a_package_row_deletes_its_images_in_the_database(db_session):
+    """Edge case: ON DELETE CASCADE runs in the database, with no ORM cascade involved."""
+    package = _package()
+    db_session.add(package)
+    await db_session.commit()
+    db_session.add(ServiceImage(service_id=package.id, image_url=PERM))
+    await db_session.commit()
+
+    await db_session.execute(delete(TouristService).where(TouristService.id == package.id))
+    await db_session.commit()
+
+    assert await _image_count(db_session) == 0
