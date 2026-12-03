@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-19/plan.md",
-  "current_target": "Fase_E",
+  "current_target": "Fase_F",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -23,8 +23,8 @@
       "description": "README.md and README.es.md show party_size in the /servicios payload example."
     },
     "Fase_E": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "7af048a",
       "description": "PRAGMA foreign_keys=ON on the suite's SQLite engine, with four contract tests."
     },
     "Fase_F": {
@@ -39,6 +39,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase D completada en 2ce1e2b (docs(readme)): Anexo D aplicado con git apply (2 archivos, 1 línea cada uno); grep max_capacity en README.md README.es.md -> 0; compuerta exit 0, 873 passed, 98.74 %, mypy 71, 76 files, 4 kept. Siguiente: Fase E (PRAGMA foreign_keys en la suite).",
+  "last_handoff": "Fase E completada en 7af048a (test(fixtures)): Anexo E aplicado con git apply (RED solo test_fixtures_contract.py: 3 failed, 874 passed; GREEN conftest.py); ME1 muerto en copia (3 failed, 874 passed); compuerta exit 0, 877 passed, 98.74 %, mypy 71, 76 files, 4 kept. Siguiente: Fase F (disponibilidad); M2 de David va despues de F.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
