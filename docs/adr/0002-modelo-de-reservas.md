@@ -99,3 +99,41 @@ nunca bloquea el índice único.
 
 ## Fuera de alcance de este ADR
 Pasarela de pago (ADR de pagos, pendiente), notificaciones, agendamiento por horas, cupos parciales.
+
+---
+
+## Addendum — 1 dic 2026 (David, al aprobar el plan de BE-19; bitácora `2026-12-01`)
+
+**Esto es un addendum (ADR-0009), no parte del texto original del ADR.** Lo decidió David el 1 dic 2026, al aprobar
+el plan de BE-19 (`docs/deuda/BE-19/plan.md`, E0). Empieza en la línea horizontal de arriba y termina en la línea
+que dice "Fin del addendum". Nada de lo que hay por encima de esa línea horizontal cambia con él.
+
+Dice cómo se llaman en el código las piezas de este ADR y cómo vive en la base cada regla que este ADR ya contiene.
+No cambia la decisión (ADR-0009, punto 2). Si un punto anterior y este addendum difieren, rige el addendum. Lo que
+este ADR no trataba (en qué modo nace un paquete; qué pasa con una reserva cuando se borra su paquete o su usuario)
+no está aquí: es ADR-0026.
+
+1. **Nombres.** El `Package` de este ADR es `TouristService` (tabla `tourist_services`, rutas `/servicios`);
+   `PackageAvailabilityWindow` es `ServiceAvailabilityWindow` (tabla `service_availability_windows`), y `Reservation`
+   vive en la tabla `reservations`. Las claves foráneas se llaman `service_id`, como la de `service_images`, y
+   `user_id`, que apunta a `users.id`; mostrar y buscar por cédula es cosa de los DTO y de las rutas. El índice
+   `uq_reservation_active_package_date` se llama `uq_reservation_active_service_date`. Los tipos enumerados de
+   PostgreSQL son `availability_mode` y `reservation_status`. `max_capacity` se llama `party_size` en la columna, en
+   el modelo y en el JSON de `/servicios`. Las rutas nuevas irán en español, como sus vecinas: el
+   `GET /packages/{id}/availability` de este ADR recibe su nombre en `(backlog BE-17)`.
+2. **El índice parcial lleva la misma condición en PostgreSQL y en SQLite** (`postgresql_where` y `sqlite_where`:
+   `status IN ('pending', 'confirmed')`), así que la suite, que corre sobre SQLite, aplica la misma regla
+   `(backlog BE-31)`.
+3. **Antelación mínima.** `min_lead_days` no admite vacío, vale 1 si nadie dice otra cosa y la base rechaza un valor
+   menor que 1 (`ck_tourist_services_min_lead_days_at_least_one`: `CHECK (min_lead_days >= 1)`).
+4. **Franjas.** Cuentan los dos extremos; una fecha suelta es una franja cuyo primer y último día son el mismo. La
+   base rechaza una franja que termina antes de empezar (`ck_service_availability_windows_end_not_before_start`:
+   `CHECK (end_date >= start_date)`) y admite que dos franjas del mismo paquete se solapen: un día está disponible
+   si alguna lo cubre.
+5. **`expires_at` no admite vacío.** Toda reserva nace `pending` con su ventana de pago, y la hora en que vencía se
+   conserva cuando cambia de estado. `created_at` y `updated_at` los llena la base.
+
+Evidencia: `docs/deuda/BE-19/plan.md` (medido en copias del repositorio; SQL de PostgreSQL generado sin base) y la
+salida de los pasos que David corre contra PostgreSQL 16, en la bitácora del día en que los ejecuta.
+
+*Fin del addendum del 1 dic 2026.*
