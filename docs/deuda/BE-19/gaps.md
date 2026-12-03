@@ -210,3 +210,73 @@ la línea base de `verificacion.md` (866 · 98,74 % · 4 kept · ruff 0 · mypy 
 
 **AGENTS.** La fase no toca ningún `.py`: sin capas, excepciones, rutas ni tests que revisar. No es la última fase
 (quedan E, F y G): la "Verificación final" del plan no se ejecuta aquí.
+
+## Auditoría Fase E — 2026-12-03
+**Veredicto Fase E: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos.
+
+**Árbol y commits.** `git status --short` limpio, antes y después de la compuerta. `7af048a` (fase) y `3a3d1b1`
+(progreso + handoff) sobre `cf139f8`. `git diff --name-only cf139f8 7af048a` → `tests/conftest.py`,
+`tests/test_fixtures_contract.py` (los 2 del bloque "Fase E"); `git diff --name-only 7af048a 3a3d1b1` →
+`handoff-Fase_E.md` y `progress.json`. Ningún archivo de otra fase; `app/` y los motores de los tests de migración sin
+tocar (fuera de alcance).
+
+**`progress.json`.** JSON válido (`json.load` sin error). `Fase_E`: `pending`/`null` → `completed`/`7af048a` (real:
+`git show --stat 7af048a` → 2 archivos, 90 inserciones, 1 borrado). `current_target`: `Fase_E` → `Fase_F`.
+`last_handoff` actualizado. `edit_rules` igual que en `cf139f8` (`git show 3a3d1b1 -- docs/deuda/BE-19/progress.json`
+solo toca esas tres claves).
+
+**Mensaje de commit.** Plan líneas 466-485 sin la sangría de dos espacios frente a `git log -1 --format=%B 7af048a`:
+idénticos (única diferencia, la línea vacía final que añade `%B`). Sin `!`: solo cambia la suite, ningún contrato.
+
+**Diff = Anexo E.** Plan líneas 1408-1530 (dentro de la valla ```` ```diff ```` de 1407/1531) aplicadas con
+`git apply -v` sobre `git archive cf139f8` en el scratchpad: los dos parches limpios; `diff --strip-trailing-cr`
+contra `git show 7af048a:<archivo>` → idénticos en los dos (los CR los añade `git archive`). `git ls-files --eol` →
+`i/lf w/lf attr/text=auto eol=lf` en los dos; `git diff --check cf139f8 7af048a` sin salida. Cada punto de "Cambios
+exactos" está: oyente `@event.listens_for(engine_test.sync_engine, "connect")` con `PRAGMA foreign_keys=ON`
+(`tests/conftest.py:30-44`; `engine_test` en `:25`) y los cuatro tests `test_be19_*` en
+`tests/test_fixtures_contract.py`.
+
+**Ubicación de los helpers (lo que el handoff afirma).** Comprobado: `_package()` en
+`tests/test_fixtures_contract.py:119` y `_image_count()` en `:126`, locales del módulo; `git grep -n -E "def
+_package\b|def _image_count" 7af048a -- tests/conftest.py` → sin coincidencias (exit 1). `PERM` ya existía en `:22`.
+El handoff acierta (a diferencia del doble de la fase C).
+
+**Compuerta del auditor** (`./venv/Scripts/python.exe scripts/check.py`, completa, sin `--soft`) · exit 0:
+`76 files already formatted` · `All checks passed!` · `Success: no issues found in 71 source files` · `Analyzed 57
+files, 152 dependencies.` · `Contracts: 4 kept, 0 broken.` · `Documentación coherente …` · `TOTAL 1114 10 160 6
+98.74%` · `877 passed, 30 warnings in 33.74s` · `Compuerta superada.` Sin bloqueo de Application Control (E0 punto 4
+no aplica). Igual a lo que pegó el ejecutor y al criterio de aceptación (877 passed, ≥ 98,74 %, mypy 71, 76 files,
+4 kept); frente a la línea base de `verificacion.md` (866 · 98,74 % · 4 kept · ruff 0 · mypy 0), cobertura y
+contratos iguales. Archivos tocados por separado: `ruff check` → `All checks passed!`; `ruff format --check` →
+`2 files already formatted`; `mypy` → `Success: no issues found in 2 source files`.
+
+**Aviso 5 (0 de 866 caen con el `PRAGMA`).** Se sostiene sobre el estado de la fase: los 873 tests previos a E pasan
+todos con el `PRAGMA` activo (877 = 873 + los 4 nuevos); no cae ninguno.
+
+**RED** (copia `git archive cf139f8` + solo el diff de `tests/test_fixtures_contract.py` del Anexo; `import app` → la
+copia): `3 failed, 874 passed`, con `Failed: DID NOT RAISE <class 'sqlalchemy.exc.IntegrityError'>` (×2) y
+`assert 1 == 0`; los tres `FAILED` son `test_be19_the_test_session_refuses_an_image_of_a_missing_package`,
+`test_be19_an_app_session_refuses_an_image_of_a_missing_package` y
+`test_be19_deleting_a_package_row_deletes_its_images_in_the_database`. Igual al plan y al handoff. El cuarto (camino
+feliz) pasa en RED y en GREEN, como corresponde.
+
+**Mutante ME1** (copia `git archive 7af048a`, borrada la línea `cursor.execute("PRAGMA foreign_keys=ON")`; `grep -c`
+1 → 0; `import app` → la copia; suite completa): `3 failed, 874 passed`, los mismos tres tests. Muerto.
+
+**Alcance del oyente.** `grep -rn "foreign_keys" --include=*.py` (sin `venv`) → solo `tests/conftest.py:31` y `:43`
+(más `column.foreign_keys` de `test_models_schema.py:49`, que no es el `PRAGMA`): comando 11 de la Verificación final
+en 1. Sonda en una copia de `7af048a` (test temporal fuera del repo): `PRAGMA foreign_keys` = 1 en `engine_test`, 0 en
+un `create_engine("sqlite://")` nuevo y 0 en un `create_async_engine("sqlite+aiosqlite:///:memory:")` nuevo. El
+oyente está atado a la instancia `engine_test.sync_engine`, no a la clase `Engine`: los motores propios de los tests de
+migración siguen sin claves foráneas, como pide P6 y el Análisis, punto 5 (c).
+
+**AGENTS.** Ninguna excepción, ruta, capa ni archivo de `app/`. Tests nuevos: sin mocks (no hay infraestructura
+externa); usan los fixtures `db_session` y `client` de `conftest.py` y el override de `get_db` (sesión de la app ≠
+sesión del test, ADR-0011), con `commit()` antes de leer; no construyen usuarios ni tokens; el paquete con el helper
+local que el propio Anexo define (P9: fábricas de paquete locales a sus tests). Aserciones sobre el tipo de excepción
+(`IntegrityError`) y el conteo de filas en la base; ninguna sobre texto en español (el `name` del paquete es dato de
+entrada). Nombres, docstrings y comentarios en inglés; el oyente lleva docstring Google con `Args`. El reparto 1 feliz
++ 2 de fallo + 1 de borde es el que fija el Anexo E aprobado ("cuatro tests de contrato", P6). No es la última fase
+(quedan F y G): la "Verificación final" del plan no se ejecuta aquí.
