@@ -1,10 +1,10 @@
 {
   "plan_file": "docs/deuda/BE-19/plan.md",
-  "current_target": "Fase_A",
+  "current_target": "Fase_B",
   "phases": {
     "Fase_A": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "1478ef8",
       "description": "Addendum to ADR-0002: the names the code uses and how each rule of the model lives in the database (Anexo A)."
     },
     "Fase_B": {
@@ -39,6 +39,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Estado inicial. Plan propuesto y sin aprobar: nada se ejecuta hasta el sí de David.",
+  "last_handoff": "Fase A completada en 1478ef8 (plan aprobado por David el 1 dic con E0 y E1): addendum de ADR-0002 (Anexo A) y ADR-0026 (Anexo A2) copiados byte a byte; compuerta --no-tests en verde. Siguiente: M0 de David y luego Fase B.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
