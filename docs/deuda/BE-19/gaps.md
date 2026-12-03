@@ -65,3 +65,56 @@ Compuerta superada.
 ```
 
 **Verificación final.** No aplica: la fase A no es la última del plan.
+
+## Auditoría Fase B — 2026-12-03
+**Veredicto Fase B: PASS (0 bloqueantes, 1 opcionales).**
+[OPCIONAL] — Fase B — La migración nueva no pasa `ruff` si se le pasa por ruta explícita: 5 errores (UP035, I001, 3 × UP007) y `ruff format` la reformatearía. No es bloqueante: `alembic/versions` está excluido por configuración (`pyproject.toml:61`, `extend-exclude`), con `--force-exclude` (que respeta esa configuración) sale `All checks passed!`, la migración previa `a64d0c2e7f15` da los mismos 5 errores, el plan aprobado manda el texto del Anexo B byte a byte y la compuerta no mide ese directorio. Es la misma situación que `(backlog AF-18)` ya registra (opcional de la auditoría de la fase B de BE-50); no exige corrección en la fase — evidencia: `ruff check --output-format concise alembic/versions/b19a1c0f3e21_tourist_services_party_size.py` → `UP035` 8:1, `I001` 8:1, `UP007` 15:16, 16:16, 17:13; `ruff check --force-exclude <misma ruta>` → `All checks passed!`; `ruff check alembic/versions/a64d0c2e7f15_users_verification_sent_at.py` → `Found 5 errors.`; `handoff-Fase_B.md`, Residuales 1.
+
+### Evidencia
+
+**Árbol y commits.** `git log --oneline -3`: `a025fd2 docs(progress): record BE-19 Fase_B completion`, `2e9eb0f
+refactor(services): rename the max_capacity column to party_size`, `32269b5 docs(bitacora): log phase A of BE-19,
+David's M0 and the mypy block`. `git status --short` → sin salida, antes y después de la compuerta. Padre de la fase:
+`git show -s --format=%P 2e9eb0f` → `32269b5…`. `git diff --name-only 32269b5 HEAD` → los 5 archivos de la fase más
+`docs/deuda/BE-19/handoff-Fase_B.md` y `progress.json` (de `a025fd2`).
+
+**`progress.json`.** JSON válido. `Fase_B`: `completed`, `commit` `2e9eb0f` (real: `git show --stat 2e9eb0f` → 5
+archivos, 175 inserciones, 4 borrados). `current_target`: `Fase_B` → `Fase_C`. `last_handoff` actualizado. `edit_rules`
+sin cambios (`git diff 32269b5 a025fd2 -- docs/deuda/BE-19/progress.json` solo toca esas tres claves).
+
+**Mensaje de commit.** El bloque "Commit" de la Fase B del plan, sin la sangría de dos espacios, frente a
+`git log -1 --format=%B 2e9eb0f`: idénticos (la única diferencia es la línea vacía final que añade `%B`).
+
+**Diff = Anexo B.** El bloque ```` ```diff ```` del Anexo B, extraído del plan y aplicado con `git apply` sobre
+`git archive 32269b5` en el scratchpad: los 5 parches se aplican limpios, y el `git hash-object` de cada archivo
+resultante (LF) es igual a `git rev-parse 2e9eb0f:<archivo>` en los 5 (migración `a93b658`, modelo `fdcc994`, test de
+migración `a98fe3c`, `test_models_schema.py` `1ca236f`, `test_service_repository.py` `217ec8e`). Archivos tocados = los
+5 que nombra la Fase B; ninguno de la fase C (`app/schemas/service.py`, `app/main.py`, `tests/test_services.py`,
+`tests/test_audit.py` sin cambios). `git ls-files --eol` → `i/lf w/lf`.
+
+**Compuerta del auditor** (`./venv/Scripts/python.exe scripts/check.py`, completa, sin `--soft`) · exit 0:
+`76 files already formatted` · `All checks passed!` · `Success: no issues found in 71 source files` · `Analyzed 57
+files, 152 dependencies.` · `Contracts: 4 kept, 0 broken.` · `Documentación coherente …` · `TOTAL 1115 10 160 6
+98.75%` · `870 passed, 29 warnings in 37.03s` · `Compuerta superada.` Contra la línea base de `verificacion.md:133-137`
+(866 passed · 98,74 % · ruff 0 en 75 · mypy 0 en 70 · 4 kept): sube en tests y cobertura, mismos contratos, ruff y mypy
+en 0. Igual al criterio de aceptación y a lo que pegó el ejecutor. Sin bloqueo de Application Control (E0 punto 4 no
+aplica). Archivos de la fase: `ruff check` y `ruff format --check` limpios en los 4 de `app/` y `tests/`; `mypy` sobre
+los 5 → `Success: no issues found in 5 source files`.
+
+**RED** (copia `git archive 32269b5` + solo `tests/*` del Anexo B; `import app` → la copia): `7 failed, 860 passed, 29
+warnings, 3 errors`, con los mismos 7 `FAILED` y 3 `ERROR` que el handoff. Igual al plan.
+
+**SQL de PostgreSQL fuera de línea** (Git Bash, URL ficticia, sin base): `alembic upgrade a64d0c2e7f15:b19a1c0f3e21
+--sql` → exit 0, contiene `ALTER TABLE tourist_services RENAME max_capacity TO party_size;` y ningún `DROP COLUMN`;
+`alembic downgrade b19a1c0f3e21:a64d0c2e7f15 --sql` → `ALTER TABLE tourist_services RENAME party_size TO
+max_capacity;`. `alembic heads` → `b19a1c0f3e21 (head)`; solo `b19a1c0f3e21` desciende de `a64d0c2e7f15`.
+
+**Mutantes** (copias `git archive 2e9eb0f`, suite completa, `import app` → la copia): MB1 (`upgrade()` con
+`add_column` + `drop_column`) → `4 failed, 866 passed` (`NOT NULL constraint failed:
+_alembic_tmp_tourist_services.party_size` en los tres de SQLite, más el test del SQL); MB2 (`downgrade()` vacío) →
+`4 failed, 866 passed`. Los dos muertos, con las cifras del plan.
+
+**AGENTS.** `party_size: Mapped[int] = mapped_column()` sin tipo SQL explícito: lo permite ADR-0010 punto 4 (el tipo
+Python lo determina) y el plan lo declara. Ninguna excepción, ruta, DTO ni import de capa nuevos. El test de migración
+no usa mocks, no afirma sobre texto en español (los nombres de `STORED` son datos comparados consigo mismos) y lleva
+docstrings. M1 de David queda indicado en `handoff-Fase_B.md`, Residuales 2 (no es de la fase; no se cuenta).
