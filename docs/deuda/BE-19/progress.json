@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-19/plan.md",
-  "current_target": "Fase_C",
+  "current_target": "Fase_D",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -13,8 +13,8 @@
       "description": "Column max_capacity renamed to party_size by migration b19a1c0f3e21 (RENAME, never drop and add); max_capacity stays one commit as a synonym; David's M0 before and M1 after."
     },
     "Fase_C": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "f0eeb44",
       "description": "Breaking change (!): the /servicios JSON says party_size; synonym removed; 422 label; three tests pin the break."
     },
     "Fase_D": {
@@ -39,6 +39,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase B completada en 2e9eb0f: Anexo B aplicado con git apply (RED 7 failed, 860 passed, 3 errors; compuerta exit 0, 870 passed, 98.75 %, mypy 71, 76 files, 4 kept); SQL fuera de linea con el RENAME y sin DROP COLUMN; MB1 y MB2 muertos en copias. Siguiente: M1 de David contra PostgreSQL y luego Fase C.",
+  "last_handoff": "Fase C completada en f0eeb44 (feat(services)!): Anexo C aplicado con git apply (RED 30 failed, 843 passed; compuerta exit 0, 873 passed, 98.74 %, mypy 71, 76 files, 4 kept); grep max_capacity en app -> 0; MC1 muerto (7 failed), MC2 vivo y declarado. Siguiente: Fase D (README).",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
