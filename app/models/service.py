@@ -3,7 +3,7 @@ from datetime import datetime
 from decimal import Decimal
 
 from sqlalchemy import DateTime, Enum, ForeignKey, Numeric, String, Text
-from sqlalchemy.orm import Mapped, mapped_column, relationship, synonym
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
 from app.db.database import Base
@@ -40,9 +40,6 @@ class TouristService(Base):
     )
     base_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     party_size: Mapped[int] = mapped_column()
-    # Only until the next commit, which renames the key of the /servicios JSON (BE-19): the
-    # schemas and the service still read and write max_capacity.
-    max_capacity: Mapped[int] = synonym("party_size")
     is_available: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
