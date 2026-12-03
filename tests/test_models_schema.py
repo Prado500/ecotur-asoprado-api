@@ -10,7 +10,8 @@ from typing import Any, NamedTuple
 
 import pytest
 from sqlalchemy import CheckConstraint, Column, ColumnDefault, DefaultClause, Enum, inspect
-from sqlalchemy.dialects import postgresql
+from sqlalchemy.dialects import postgresql, sqlite
+from sqlalchemy.schema import CreateIndex
 
 import app.models  # noqa: F401  # registers every table on Base.metadata
 from app.db.database import Base
@@ -33,6 +34,7 @@ class FrozenColumn(NamedTuple):
     server_default: str | None = None
     default: object = None
     foreign_key: tuple[str, str | None] | None = None
+    onupdate: str | None = None
 
 
 def _describe(column: Column[Any]) -> FrozenColumn:
@@ -47,6 +49,7 @@ def _describe(column: Column[Any]) -> FrozenColumn:
     server_default = column.server_default
     default = column.default
     foreign_key = next(iter(column.foreign_keys), None)
+    onupdate = column.onupdate
     return FrozenColumn(
         sql_type=column.type.compile(dialect=PG),
         nullable=bool(column.nullable),
@@ -60,6 +63,7 @@ def _describe(column: Column[Any]) -> FrozenColumn:
         foreign_key=(
             (foreign_key.target_fullname, foreign_key.ondelete) if foreign_key is not None else None
         ),
+        onupdate=str(onupdate.arg) if isinstance(onupdate, ColumnDefault) else None,
     )
 
 
@@ -106,6 +110,18 @@ EXPECTED: dict[str, dict[str, FrozenColumn]] = {
         "start_date": FrozenColumn("DATE"),
         "end_date": FrozenColumn("DATE"),
     },
+    "reservations": {
+        "id": FrozenColumn("INTEGER", primary_key=True, indexed=True),
+        "service_id": FrozenColumn("INTEGER", foreign_key=("tourist_services.id", "RESTRICT")),
+        "user_id": FrozenColumn("INTEGER", foreign_key=("users.id", "RESTRICT")),
+        "reservation_date": FrozenColumn("DATE"),
+        "status": FrozenColumn("reservation_status"),
+        "total_amount": FrozenColumn("NUMERIC(10, 2)"),
+        "party_size_snapshot": FrozenColumn("INTEGER"),
+        "expires_at": FrozenColumn(TZ),
+        "created_at": FrozenColumn(TZ, server_default="now()"),
+        "updated_at": FrozenColumn(TZ, server_default="now()", onupdate="now()"),
+    },
     "audit_logs": {
         "id": FrozenColumn("INTEGER", primary_key=True, indexed=True),
         "entity_name": FrozenColumn("VARCHAR(50)", indexed=True),
@@ -121,6 +137,7 @@ EXPECTED_ENUMS: dict[str, list[str]] = {
     "user_role": ["superadmin", "admin", "tourist"],
     "servicecategory": ["agroturismo", "recreacional", "metalmecanico", "otro"],
     "availability_mode": ["always", "date_ranges"],
+    "reservation_status": ["pending", "confirmed", "cancelled", "expired"],
     "audit_action_enum": ["CREATE", "UPDATE", "SOFT_DELETE", "RECOVER", "ACTIVATE", "DEACTIVATE"],
 }
 
@@ -133,6 +150,13 @@ EXPECTED_CHECKS: dict[str, dict[str, str]] = {
         "ck_service_availability_windows_end_not_before_start": "end_date >= start_date"
     },
 }
+
+# ADR-0002: one live reservation per service and date. Both dialects get the same WHERE, so the
+# suite on SQLite enforces the index PostgreSQL has (BE-31).
+EXPECTED_LIVE_RESERVATION_INDEX = (
+    "CREATE UNIQUE INDEX uq_reservation_active_service_date ON reservations "
+    "(service_id, reservation_date) WHERE status IN ('pending', 'confirmed')"
+)
 
 
 def test_metadata_holds_exactly_the_frozen_tables() -> None:
@@ -156,6 +180,15 @@ def test_enum_types_keep_their_postgres_names_and_labels() -> None:
                 found[column.type.name] = list(column.type.enums)
 
     assert found == EXPECTED_ENUMS
+
+
+@pytest.mark.parametrize("dialect", [PG, sqlite.dialect()], ids=["postgresql", "sqlite"])
+def test_live_reservation_index_compiles_with_its_where(dialect: Any) -> None:
+    indexes = {str(index.name): index for index in Base.metadata.tables["reservations"].indexes}
+
+    ddl = CreateIndex(indexes["uq_reservation_active_service_date"]).compile(dialect=dialect)
+
+    assert str(ddl) == EXPECTED_LIVE_RESERVATION_INDEX
 
 
 def test_check_constraints_keep_their_names_and_conditions() -> None:

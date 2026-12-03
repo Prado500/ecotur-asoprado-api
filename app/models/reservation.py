@@ -1,0 +1,70 @@
+import enum
+from datetime import date, datetime
+from decimal import Decimal
+
+from sqlalchemy import DateTime, Enum, ForeignKey, Index, Numeric, text
+from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.sql import func
+
+from app.db.database import Base
+
+# A reservation holds its service and date while it is pending or confirmed (ADR-0002). The same
+# text goes to both dialects, so the suite on SQLite enforces what PostgreSQL does (BE-31).
+_HOLDS_ITS_DATE = "status IN ('pending', 'confirmed')"
+
+
+class ReservationStatus(str, enum.Enum):  # noqa: UP042 (backlog D2)
+    """Enumeration of the states of a reservation (ADR-0002).
+
+    Stored in PostgreSQL as the native ENUM type ``reservation_status``.
+
+    Attributes:
+        pending: Created and waiting for its payment until ``expires_at``.
+        confirmed: Paid.
+        cancelled: Cancelled by its tourist or by ASOPRADO.
+        expired: Its payment window passed without a payment.
+    """
+
+    pending = "pending"
+    confirmed = "confirmed"
+    cancelled = "cancelled"
+    expired = "expired"
+
+
+class Reservation(Base):
+    """SQLAlchemy domain model for one tourist service booked on one date by one user.
+
+    ADR-0002: a service can be booked at most once per date. The partial unique index
+    ``uq_reservation_active_service_date`` lets the database refuse a second pending or
+    confirmed reservation of the same service and date, while cancelled and expired ones free
+    the date. The price and the party size are copied when booking, so a later change to the
+    service does not change the reservation. Deleting a service or a user never deletes its
+    reservations: both foreign keys are ``ON DELETE RESTRICT`` (BE-19).
+    """
+
+    __tablename__ = "reservations"
+    __table_args__ = (
+        Index(
+            "uq_reservation_active_service_date",
+            "service_id",
+            "reservation_date",
+            unique=True,
+            postgresql_where=text(_HOLDS_ITS_DATE),
+            sqlite_where=text(_HOLDS_ITS_DATE),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    service_id: Mapped[int] = mapped_column(ForeignKey("tourist_services.id", ondelete="RESTRICT"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    reservation_date: Mapped[date] = mapped_column()
+    status: Mapped[ReservationStatus] = mapped_column(
+        Enum(ReservationStatus, name="reservation_status")
+    )
+    total_amount: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    party_size_snapshot: Mapped[int] = mapped_column()
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
