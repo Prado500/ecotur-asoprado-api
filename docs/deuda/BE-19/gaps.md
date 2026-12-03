@@ -280,3 +280,82 @@ local que el propio Anexo define (P9: fábricas de paquete locales a sus tests).
 entrada). Nombres, docstrings y comentarios en inglés; el oyente lleva docstring Google con `Args`. El reparto 1 feliz
 + 2 de fallo + 1 de borde es el que fija el Anexo E aprobado ("cuatro tests de contrato", P6). No es la última fase
 (quedan F y G): la "Verificación final" del plan no se ejecuta aquí.
+
+## Auditoría Fase F — 2026-12-03
+**Veredicto Fase F: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. (La migración nueva da los mismos 5 errores de `ruff` por ruta explícita que el opcional de la fase B;
+`alembic/versions` está en `extend-exclude`, `pyproject.toml:61`, y con `--force-exclude` sale limpia. Ya registrado en
+la fase B y en `(backlog AF-18)`; no se repite.) El paso M2 de David (PostgreSQL, después del commit) no es de la fase.
+
+**Árbol y commits.** `git status --short` limpio, antes y después de la compuerta. `63badab` (fase) y `7049200`
+(progreso + handoff) sobre `191014d`. `git diff --stat 191014d 63badab` → 5 archivos, `457 insertions(+), 6
+deletions(-)`: la migración `b19b2d4e6a10`, `app/models/__init__.py`, `app/models/service.py`,
+`tests/test_models_schema.py`, `tests/test_service_availability_schema.py` (los 5 del bloque "Fase F");
+`git diff --name-only 63badab 7049200` → `handoff-Fase_F.md` y `progress.json`. Ningún archivo de otra fase.
+
+**`progress.json`.** JSON válido (`json.load` sin error). `Fase_F`: `pending`/`null` → `completed`/`63badab` (real:
+`git show --stat 63badab` → los 5 archivos). `current_target`: `Fase_F` → `Fase_G`. `last_handoff` actualizado.
+`edit_rules` igual que en `191014d` (`git show 7049200 -- docs/deuda/BE-19/progress.json` solo toca esas tres claves).
+
+**Mensaje de commit.** Plan líneas 507-530 sin la sangría de dos espacios frente a `git log -1 --format=%B 63badab`
+sin la línea vacía final: `diff` sin salida (idénticos). Sin `!`: ninguna ruta ni DTO cambia (fuera de alcance, BE-73).
+
+**Diff = Anexo F.** Plan líneas 1536-2077 (dentro de la valla ```` ```diff ```` de 1535/2078) aplicadas con
+`git apply -v` sobre `git archive 191014d` en el scratchpad: los 5 parches limpios; `diff -r --strip-trailing-cr`
+contra `git archive 63badab` → sin diferencias en todo el árbol. `git apply -R --check` del Anexo sobre el árbol de
+trabajo → exit 0. `git ls-files --eol` → `i/lf w/lf attr/text=auto eol=lf` en los 5; `git diff --check 191014d
+63badab` sin salida. Incluye el docstring de `upgrade()` con "(ADR-0026)" que fija E0, punto 2.
+
+**SQL de PostgreSQL fuera de línea** (`DATABASE_URL=postgresql+asyncpg://x:x@localhost:1/x … alembic upgrade
+b19a1c0f3e21:b19b2d4e6a10 --sql`, exit 0): `CREATE TYPE availability_mode AS ENUM ('always', 'date_ranges');` →
+`ADD COLUMN availability_mode availability_mode DEFAULT 'date_ranges' NOT NULL;` → `ADD COLUMN min_lead_days INTEGER
+DEFAULT '1' NOT NULL;` → `ADD CONSTRAINT ck_tourist_services_min_lead_days_at_least_one CHECK (min_lead_days >= 1);`
+→ `UPDATE tourist_services SET availability_mode = 'always';` → `CREATE TABLE service_availability_windows (…
+CONSTRAINT ck_service_availability_windows_end_not_before_start CHECK (end_date >= start_date), FOREIGN
+KEY(service_id) REFERENCES tourist_services (id) ON DELETE CASCADE)`. Igual al Análisis, punto 4, y al handoff. El
+`downgrade … --sql` termina en `DROP TYPE availability_mode;`. `alembic heads` → `b19b2d4e6a10 (head)`; una sola
+migración desciende de `b19a1c0f3e21`.
+
+**Paridad modelo ↔ migración (SQLite).** Base creada con los modelos de `191014d` y sellada en `b19a1c0f3e21`
+(`alembic check` → `No new upgrade operations detected.`); con el código de `63badab`: `check` → `FAILED: Target
+database is not up to date.`; `upgrade head` → `Running upgrade b19a1c0f3e21 -> b19b2d4e6a10`; `current` →
+`b19b2d4e6a10 (head)`; `check` → `No new upgrade operations detected.`; `downgrade b19a1c0f3e21` → `Running
+downgrade …`.
+
+**Compuerta del auditor** (`./venv/Scripts/python.exe scripts/check.py`, completa, sin `--soft`) · exit 0:
+`77 files already formatted` · `All checks passed!` · `Success: no issues found in 72 source files` · `Analyzed 57
+files, 152 dependencies.` · `Contracts: 4 kept, 0 broken.` · `Documentación coherente …` · `TOTAL 1127 10 160 6
+98.76%` · `893 passed, 30 warnings in 38.92s` · `Compuerta superada.` Sin bloqueo de Application Control ni en mypy
+ni en import-linter (E0 punto 4 y la decisión del 3 dic sobre mypy no aplican). Igual a lo que pegó el ejecutor y al
+criterio de aceptación (893 passed, ≥ 98,74 % (98,76 %), mypy 72, 77 files, 4 kept); frente a la línea base de
+`verificacion.md` (866 · 98,74 % · 4 kept · ruff 0 · mypy 0), cobertura sube y contratos iguales. Archivos tocados
+por separado: `ruff check --force-exclude` → `All checks passed!`; `ruff format --check --force-exclude` → `4 files
+already formatted` (la migración, excluida); `mypy` de los 5 → `Success: no issues found in 5 source files`.
+
+**RED** (copia `git archive 191014d` + solo el diff de tests del Anexo; `import app` → la copia;
+`pytest -q --continue-on-collection-errors`): `5 failed, 874 passed, 30 warnings, 1 error`; los 5 `FAILED` de
+`test_models_schema.py` (tablas, columnas de `service_availability_windows` y de `tourist_services`, enums, CHECK) y
+`ERROR tests/test_service_availability_schema.py` por `ImportError: cannot import name 'AvailabilityMode'`. Igual al
+plan y al handoff.
+
+**Mutantes re-medidos** (una copia `git archive 63badab` por mutante, reemplazo exacto con ancla única, `import app`
+→ la copia, suite completa): MF1 (sin el `UPDATE`) `3 failed, 890 passed`; MF2 (`server_default='always'` y
+`alter_column(… server_default='date_ranges')` en el mismo `batch_alter_table`, sin `UPDATE`) `3 failed, 890
+passed`; MF5 (sin la `CHECK` en la migración) `3 failed, 890 passed`; MF9 (sin `AVAILABILITY_MODE.create`) `1
+failed, 892 passed`. Los tests que caen son los que nombra el plan (Análisis, punto 7) en los cuatro. MF3, MF4, MF6,
+MF7 y MF8 no se re-midieron; los da el handoff con los conteos del plan.
+
+**Alcance.** `grep -rnE "availability_mode|min_lead_days|AvailabilityWindow|AvailabilityMode"` en `app/schemas`,
+`app/services`, `app/repositories`, `app/api`, `app/core`, `app/cli` y `app/main.py` → 0 líneas: ningún DTO ni ruta
+los conoce (BE-73). Sin relación ORM a las franjas (`relationship` solo en `images`/`service`). `app.models.__all__`
+→ `['AuditLog', 'ServiceAvailabilityWindow', 'ServiceImage', 'TouristService', 'User']`. `noqa: UP042` en `app` → 5
+(4 → 5; 6 tras G, R3).
+
+**AGENTS.** Invariantes en la base (ADR-0002): `CHECK` de `min_lead_days`, `CHECK` de las franjas y `ON DELETE
+CASCADE`, en modelo y migración, congelados por `test_models_schema.py`. Modelos en estilo 2.0: nulabilidad solo por
+anotación (ningún `nullable=` en `app/models/service.py`), `Enum` con `name=`, sin tipo SQL donde el tipo Python lo
+determina (ADR-0010 punto 4; P9). Modelo nuevo exportado en `__all__` (`test_models_registry.py` en verde). Sin
+excepciones, rutas ni capas nuevas. Tests: sin mocks (no hay infraestructura externa), sin usuarios ni tokens,
+fábricas de paquete locales (P9); aserciones sobre `IntegrityError`, valores, conteos y líneas del SQL generado;
+ninguna sobre texto en español. No es la última fase (queda G): la "Verificación final" del plan no se ejecuta aquí.
