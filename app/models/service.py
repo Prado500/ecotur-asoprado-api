@@ -1,8 +1,8 @@
 import enum
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import DateTime, Enum, ForeignKey, Numeric, String, Text
+from sqlalchemy import CheckConstraint, DateTime, Enum, ForeignKey, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
@@ -21,6 +21,20 @@ class ServiceCategory(str, enum.Enum):  # noqa: UP042 (backlog D2)
     otro = "otro"
 
 
+class AvailabilityMode(str, enum.Enum):  # noqa: UP042 (backlog D2)
+    """Enumeration of the days on which a tourist service can be booked (ADR-0002).
+
+    Stored in PostgreSQL as the native ENUM type ``availability_mode``.
+
+    Attributes:
+        always: Any day, once the minimum lead time has passed.
+        date_ranges: Only the days that one of its availability windows covers.
+    """
+
+    always = "always"
+    date_ranges = "date_ranges"
+
+
 class TouristService(Base):
     """SQLAlchemy domain model for a tourist service offered on the platform.
 
@@ -28,9 +42,18 @@ class TouristService(Base):
     (``delete-orphan`` cascade) and in the database (``ON DELETE CASCADE`` foreign key).
     They load in the order they were stored (by id), so the first one is the primary
     image and the same list reads the same on every database (ADR-0021).
+
+    A new package is born in ``date_ranges`` with no window, so it cannot be booked until its
+    dates are registered (backlog BE-73); the packages stored before BE-19 were migrated to
+    ``always``. The minimum lead time is at least one day, and the database enforces it.
     """
 
     __tablename__ = "tourist_services"
+    __table_args__ = (
+        CheckConstraint(
+            "min_lead_days >= 1", name="ck_tourist_services_min_lead_days_at_least_one"
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
     name: Mapped[str] = mapped_column(String(150))
@@ -40,6 +63,11 @@ class TouristService(Base):
     )
     base_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     party_size: Mapped[int] = mapped_column()
+    availability_mode: Mapped[AvailabilityMode] = mapped_column(
+        Enum(AvailabilityMode, name="availability_mode"),
+        server_default=AvailabilityMode.date_ranges.value,
+    )
+    min_lead_days: Mapped[int] = mapped_column(server_default="1")
     is_available: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
@@ -67,3 +95,25 @@ class ServiceImage(Base):
     )
 
     service: Mapped[TouristService] = relationship(back_populates="images")
+
+
+class ServiceAvailabilityWindow(Base):
+    """SQLAlchemy domain model for a span of days on which a tourist service can be booked.
+
+    Read only when the service is in ``date_ranges`` (ADR-0002). Both ends are included, so a
+    single date is a window whose first and last days are the same; windows of one service may
+    overlap, and a day is open if any of them covers it. Deleting the service deletes its
+    windows in the database (``ON DELETE CASCADE``), as it does its images.
+    """
+
+    __tablename__ = "service_availability_windows"
+    __table_args__ = (
+        CheckConstraint(
+            "end_date >= start_date", name="ck_service_availability_windows_end_not_before_start"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    service_id: Mapped[int] = mapped_column(ForeignKey("tourist_services.id", ondelete="CASCADE"))
+    start_date: Mapped[date] = mapped_column()
+    end_date: Mapped[date] = mapped_column()

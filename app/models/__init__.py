@@ -5,7 +5,13 @@ imported here and listed in ``__all__``; otherwise autogenerate does not see its
 """
 
 from app.models.audit import AuditLog
-from app.models.service import ServiceImage, TouristService
+from app.models.service import ServiceAvailabilityWindow, ServiceImage, TouristService
 from app.models.user import User
 
-__all__ = ["AuditLog", "ServiceImage", "TouristService", "User"]
+__all__ = [
+    "AuditLog",
+    "ServiceAvailabilityWindow",
+    "ServiceImage",
+    "TouristService",
+    "User",
+]

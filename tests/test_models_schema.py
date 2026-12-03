@@ -9,10 +9,10 @@ PostgreSQL sees them and not as SQLite does.
 from typing import Any, NamedTuple
 
 import pytest
-from sqlalchemy import Column, ColumnDefault, DefaultClause, Enum, inspect
+from sqlalchemy import CheckConstraint, Column, ColumnDefault, DefaultClause, Enum, inspect
 from sqlalchemy.dialects import postgresql
 
-import app.models  # noqa: F401  # registers the four tables on Base.metadata
+import app.models  # noqa: F401  # registers every table on Base.metadata
 from app.db.database import Base
 from app.models.service import ServiceCategory, ServiceImage, TouristService
 from app.models.user import UserRole
@@ -87,6 +87,8 @@ EXPECTED: dict[str, dict[str, FrozenColumn]] = {
         "category": FrozenColumn("servicecategory", default=ServiceCategory.otro),
         "base_price": FrozenColumn("NUMERIC(10, 2)"),
         "party_size": FrozenColumn("INTEGER"),
+        "availability_mode": FrozenColumn("availability_mode", server_default="date_ranges"),
+        "min_lead_days": FrozenColumn("INTEGER", server_default="1"),
         "is_available": FrozenColumn("BOOLEAN", default=False),
         "created_at": FrozenColumn(TZ, nullable=True, server_default="now()"),
         "deleted_at": FrozenColumn(TZ, nullable=True),
@@ -97,6 +99,12 @@ EXPECTED: dict[str, dict[str, FrozenColumn]] = {
         "image_url": FrozenColumn("TEXT"),
         "is_primary": FrozenColumn("BOOLEAN", nullable=True, default=False),
         "created_at": FrozenColumn(TZ, nullable=True, server_default="now()"),
+    },
+    "service_availability_windows": {
+        "id": FrozenColumn("INTEGER", primary_key=True, indexed=True),
+        "service_id": FrozenColumn("INTEGER", foreign_key=("tourist_services.id", "CASCADE")),
+        "start_date": FrozenColumn("DATE"),
+        "end_date": FrozenColumn("DATE"),
     },
     "audit_logs": {
         "id": FrozenColumn("INTEGER", primary_key=True, indexed=True),
@@ -112,7 +120,18 @@ EXPECTED: dict[str, dict[str, FrozenColumn]] = {
 EXPECTED_ENUMS: dict[str, list[str]] = {
     "user_role": ["superadmin", "admin", "tourist"],
     "servicecategory": ["agroturismo", "recreacional", "metalmecanico", "otro"],
+    "availability_mode": ["always", "date_ranges"],
     "audit_action_enum": ["CREATE", "UPDATE", "SOFT_DELETE", "RECOVER", "ACTIVATE", "DEACTIVATE"],
+}
+
+# The CHECK constraints, by table: alembic check does not compare them (ADR-0016), so this test
+# and pg_constraint on PostgreSQL are what notice one that goes missing.
+EXPECTED_CHECKS: dict[str, dict[str, str]] = {
+    "users": {"ck_users_email_lowercase": "email = lower(email)"},
+    "tourist_services": {"ck_tourist_services_min_lead_days_at_least_one": "min_lead_days >= 1"},
+    "service_availability_windows": {
+        "ck_service_availability_windows_end_not_before_start": "end_date >= start_date"
+    },
 }
 
 
@@ -137,6 +156,16 @@ def test_enum_types_keep_their_postgres_names_and_labels() -> None:
                 found[column.type.name] = list(column.type.enums)
 
     assert found == EXPECTED_ENUMS
+
+
+def test_check_constraints_keep_their_names_and_conditions() -> None:
+    found: dict[str, dict[str, str]] = {}
+    for table in Base.metadata.tables.values():
+        for constraint in table.constraints:
+            if isinstance(constraint, CheckConstraint):
+                found.setdefault(table.name, {})[str(constraint.name)] = str(constraint.sqltext)
+
+    assert found == EXPECTED_CHECKS
 
 
 def test_service_relationships_keep_target_direction_and_cascade() -> None:
