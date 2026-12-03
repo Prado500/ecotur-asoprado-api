@@ -174,3 +174,39 @@ heredar de los de entrada (A9). Tests nuevos: nombres y docstrings en inglés; a
 conjunto de claves, estado (`refresh` + valor, `_assert_nothing_persisted`, auditoría vacía) y el doble con
 `assert_not_awaited()`; ninguna sobre texto en español. M1 de David registrado en `docs/bitacora/2026-12-03.md:155`
 (precondición de C).
+
+## Auditoría Fase D — 2026-12-03
+**Veredicto Fase D: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos.
+
+**Árbol y commits.** `git status --short` limpio, antes y después de la compuerta. `2ce1e2b` (fase) y `def42df`
+(progreso + handoff) sobre `7932225`. `git diff --stat 7932225 2ce1e2b` → `README.es.md | 2 +-` · `README.md | 2 +-`;
+`git diff --stat 2ce1e2b def42df` → `handoff-Fase_D.md` y `progress.json`. Ningún archivo de otra fase.
+
+**`progress.json`.** JSON válido (`json.load` sin error). `Fase_D`: `pending`/`null` → `completed`/`2ce1e2b` (real:
+`git show --stat 2ce1e2b` → 2 archivos, 2 inserciones, 2 borrados). `current_target`: `Fase_D` → `Fase_E`.
+`last_handoff` actualizado. `edit_rules` igual que en `7932225` (`git show def42df -- docs/deuda/BE-19/progress.json`
+solo toca esas tres claves).
+
+**Mensaje de commit.** Plan líneas 448-453 sin la sangría de dos espacios frente a `git log -1 --format=%B 2ce1e2b`
+sin las líneas vacías finales: `diff` sin salida (idénticos). Sin `!`: la fase no cambia contrato (el cambio fue C).
+
+**Diff = Anexo D.** Plan líneas 1383-1402 (la valla ```` ```diff ````) aplicadas con `git apply --check -v` y
+`git apply` sobre `git archive 7932225 README.md README.es.md` en el scratchpad: los dos parches limpios; con los CR
+que añade `git archive` (autocrlf) quitados, `cmp` contra `git show 2ce1e2b:<archivo>` → idénticos en los dos.
+`"party_size": 15,` en `README.md:210` y `README.es.md:207`. `git ls-files --eol` → `i/lf w/lf attr/text=auto eol=lf`
+en los dos (0 líneas con CR antes y después); `git diff --check 7932225 2ce1e2b` sin salida.
+
+**Comprobación del plan.** `grep -n "max_capacity" README.md README.es.md` → sin salida, exit 1 (0 líneas).
+`grep -n -i "capacity\|capacidad\|party" README.md README.es.md` → solo las dos líneas de `party_size`.
+
+**Compuerta del auditor** (`./venv/Scripts/python.exe scripts/check.py`, completa, sin `--soft`) · exit 0:
+`76 files already formatted` · `All checks passed!` · `Success: no issues found in 71 source files` · `Analyzed 57
+files, 152 dependencies.` · `Contracts: 4 kept, 0 broken.` · `Documentación coherente …` · `TOTAL 1114 10 160 6
+98.74%` · `873 passed, 30 warnings in 34.42s` · `Compuerta superada.` Sin bloqueo de Application Control (E0 punto 4
+no aplica). Igual a lo que pegó el ejecutor, a la fase C y al criterio de aceptación (873 passed, sin cambios); frente a
+la línea base de `verificacion.md` (866 · 98,74 % · 4 kept · ruff 0 · mypy 0), cobertura y contratos iguales.
+
+**AGENTS.** La fase no toca ningún `.py`: sin capas, excepciones, rutas ni tests que revisar. No es la última fase
+(quedan E, F y G): la "Verificación final" del plan no se ejecuta aquí.
