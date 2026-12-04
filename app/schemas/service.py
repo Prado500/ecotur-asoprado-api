@@ -39,7 +39,7 @@ class ServiceBase(BaseModel):
         description="Precio base en COP. No puede ser inferior a $40,000",
     )
 
-    max_capacity: int = Field(..., gt=0, le=30, description="Capacidad máxima de turistas")
+    party_size: int = Field(..., gt=0, le=30, description="Personas que cubre el paquete")
     is_available: bool = Field(default=False)
 
     # === TITLE DATA HYGIENE ===
@@ -86,7 +86,7 @@ class ServiceListResponse(BaseModel):
     description: str | None = None
     category: ServiceCategory = ServiceCategory.otro
     base_price: Decimal
-    max_capacity: int
+    party_size: int
     is_available: bool = False
     id: int
     images: list[ServiceImageResponse] = []
@@ -103,7 +103,7 @@ class ServiceDetailResponse(BaseModel):
     description: str | None = None
     category: ServiceCategory = ServiceCategory.otro
     base_price: Decimal
-    max_capacity: int
+    party_size: int
     is_available: bool = False
     id: int
     created_at: datetime
@@ -130,7 +130,7 @@ class ServiceUpdate(BaseModel):
     base_price: Annotated[Decimal | None, NoExplicitNull] = Field(
         None, ge=40000, max_digits=10, decimal_places=2
     )
-    max_capacity: Annotated[int | None, NoExplicitNull] = Field(None, gt=0, le=30)
+    party_size: Annotated[int | None, NoExplicitNull] = Field(None, gt=0, le=30)
     is_available: Annotated[bool | None, NoExplicitNull] = None
     image_urls: list[HttpUrl] | None = Field(None, max_length=10)
 

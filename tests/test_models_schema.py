@@ -9,10 +9,11 @@ PostgreSQL sees them and not as SQLite does.
 from typing import Any, NamedTuple
 
 import pytest
-from sqlalchemy import Column, ColumnDefault, DefaultClause, Enum, inspect
-from sqlalchemy.dialects import postgresql
+from sqlalchemy import CheckConstraint, Column, ColumnDefault, DefaultClause, Enum, inspect
+from sqlalchemy.dialects import postgresql, sqlite
+from sqlalchemy.schema import CreateIndex
 
-import app.models  # noqa: F401  # registers the four tables on Base.metadata
+import app.models  # noqa: F401  # registers every table on Base.metadata
 from app.db.database import Base
 from app.models.service import ServiceCategory, ServiceImage, TouristService
 from app.models.user import UserRole
@@ -33,6 +34,7 @@ class FrozenColumn(NamedTuple):
     server_default: str | None = None
     default: object = None
     foreign_key: tuple[str, str | None] | None = None
+    onupdate: str | None = None
 
 
 def _describe(column: Column[Any]) -> FrozenColumn:
@@ -47,6 +49,7 @@ def _describe(column: Column[Any]) -> FrozenColumn:
     server_default = column.server_default
     default = column.default
     foreign_key = next(iter(column.foreign_keys), None)
+    onupdate = column.onupdate
     return FrozenColumn(
         sql_type=column.type.compile(dialect=PG),
         nullable=bool(column.nullable),
@@ -60,6 +63,7 @@ def _describe(column: Column[Any]) -> FrozenColumn:
         foreign_key=(
             (foreign_key.target_fullname, foreign_key.ondelete) if foreign_key is not None else None
         ),
+        onupdate=str(onupdate.arg) if isinstance(onupdate, ColumnDefault) else None,
     )
 
 
@@ -86,7 +90,9 @@ EXPECTED: dict[str, dict[str, FrozenColumn]] = {
         "description": FrozenColumn("TEXT", nullable=True),
         "category": FrozenColumn("servicecategory", default=ServiceCategory.otro),
         "base_price": FrozenColumn("NUMERIC(10, 2)"),
-        "max_capacity": FrozenColumn("INTEGER"),
+        "party_size": FrozenColumn("INTEGER"),
+        "availability_mode": FrozenColumn("availability_mode", server_default="date_ranges"),
+        "min_lead_days": FrozenColumn("INTEGER", server_default="1"),
         "is_available": FrozenColumn("BOOLEAN", default=False),
         "created_at": FrozenColumn(TZ, nullable=True, server_default="now()"),
         "deleted_at": FrozenColumn(TZ, nullable=True),
@@ -97,6 +103,24 @@ EXPECTED: dict[str, dict[str, FrozenColumn]] = {
         "image_url": FrozenColumn("TEXT"),
         "is_primary": FrozenColumn("BOOLEAN", nullable=True, default=False),
         "created_at": FrozenColumn(TZ, nullable=True, server_default="now()"),
+    },
+    "service_availability_windows": {
+        "id": FrozenColumn("INTEGER", primary_key=True, indexed=True),
+        "service_id": FrozenColumn("INTEGER", foreign_key=("tourist_services.id", "CASCADE")),
+        "start_date": FrozenColumn("DATE"),
+        "end_date": FrozenColumn("DATE"),
+    },
+    "reservations": {
+        "id": FrozenColumn("INTEGER", primary_key=True, indexed=True),
+        "service_id": FrozenColumn("INTEGER", foreign_key=("tourist_services.id", "RESTRICT")),
+        "user_id": FrozenColumn("INTEGER", foreign_key=("users.id", "RESTRICT")),
+        "reservation_date": FrozenColumn("DATE"),
+        "status": FrozenColumn("reservation_status"),
+        "total_amount": FrozenColumn("NUMERIC(10, 2)"),
+        "party_size_snapshot": FrozenColumn("INTEGER"),
+        "expires_at": FrozenColumn(TZ),
+        "created_at": FrozenColumn(TZ, server_default="now()"),
+        "updated_at": FrozenColumn(TZ, server_default="now()", onupdate="now()"),
     },
     "audit_logs": {
         "id": FrozenColumn("INTEGER", primary_key=True, indexed=True),
@@ -112,8 +136,27 @@ EXPECTED: dict[str, dict[str, FrozenColumn]] = {
 EXPECTED_ENUMS: dict[str, list[str]] = {
     "user_role": ["superadmin", "admin", "tourist"],
     "servicecategory": ["agroturismo", "recreacional", "metalmecanico", "otro"],
+    "availability_mode": ["always", "date_ranges"],
+    "reservation_status": ["pending", "confirmed", "cancelled", "expired"],
     "audit_action_enum": ["CREATE", "UPDATE", "SOFT_DELETE", "RECOVER", "ACTIVATE", "DEACTIVATE"],
 }
+
+# The CHECK constraints, by table: alembic check does not compare them (ADR-0016), so this test
+# and pg_constraint on PostgreSQL are what notice one that goes missing.
+EXPECTED_CHECKS: dict[str, dict[str, str]] = {
+    "users": {"ck_users_email_lowercase": "email = lower(email)"},
+    "tourist_services": {"ck_tourist_services_min_lead_days_at_least_one": "min_lead_days >= 1"},
+    "service_availability_windows": {
+        "ck_service_availability_windows_end_not_before_start": "end_date >= start_date"
+    },
+}
+
+# ADR-0002: one live reservation per service and date. Both dialects get the same WHERE, so the
+# suite on SQLite enforces the index PostgreSQL has (BE-31).
+EXPECTED_LIVE_RESERVATION_INDEX = (
+    "CREATE UNIQUE INDEX uq_reservation_active_service_date ON reservations "
+    "(service_id, reservation_date) WHERE status IN ('pending', 'confirmed')"
+)
 
 
 def test_metadata_holds_exactly_the_frozen_tables() -> None:
@@ -137,6 +180,25 @@ def test_enum_types_keep_their_postgres_names_and_labels() -> None:
                 found[column.type.name] = list(column.type.enums)
 
     assert found == EXPECTED_ENUMS
+
+
+@pytest.mark.parametrize("dialect", [PG, sqlite.dialect()], ids=["postgresql", "sqlite"])
+def test_live_reservation_index_compiles_with_its_where(dialect: Any) -> None:
+    indexes = {str(index.name): index for index in Base.metadata.tables["reservations"].indexes}
+
+    ddl = CreateIndex(indexes["uq_reservation_active_service_date"]).compile(dialect=dialect)
+
+    assert str(ddl) == EXPECTED_LIVE_RESERVATION_INDEX
+
+
+def test_check_constraints_keep_their_names_and_conditions() -> None:
+    found: dict[str, dict[str, str]] = {}
+    for table in Base.metadata.tables.values():
+        for constraint in table.constraints:
+            if isinstance(constraint, CheckConstraint):
+                found.setdefault(table.name, {})[str(constraint.name)] = str(constraint.sqltext)
+
+    assert found == EXPECTED_CHECKS
 
 
 def test_service_relationships_keep_target_direction_and_cascade() -> None:

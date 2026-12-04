@@ -46,7 +46,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         "data_consent": "aceptación de términos",
         "name": "nombre del paquete",
         "base_price": "precio base",
-        "max_capacity": "capacidad máxima",
+        "party_size": "tamaño del grupo",
     }
 
     for error in exc.errors():

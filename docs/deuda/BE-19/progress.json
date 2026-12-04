@@ -1,0 +1,44 @@
+{
+  "plan_file": "docs/deuda/BE-19/plan.md",
+  "current_target": null,
+  "phases": {
+    "Fase_A": {
+      "status": "completed",
+      "commit": "1478ef8",
+      "description": "Addendum to ADR-0002: the names the code uses and how each rule of the model lives in the database (Anexo A)."
+    },
+    "Fase_B": {
+      "status": "completed",
+      "commit": "2e9eb0f",
+      "description": "Column max_capacity renamed to party_size by migration b19a1c0f3e21 (RENAME, never drop and add); max_capacity stays one commit as a synonym; David's M0 before and M1 after."
+    },
+    "Fase_C": {
+      "status": "completed",
+      "commit": "f0eeb44",
+      "description": "Breaking change (!): the /servicios JSON says party_size; synonym removed; 422 label; three tests pin the break."
+    },
+    "Fase_D": {
+      "status": "completed",
+      "commit": "2ce1e2b",
+      "description": "README.md and README.es.md show party_size in the /servicios payload example."
+    },
+    "Fase_E": {
+      "status": "completed",
+      "commit": "7af048a",
+      "description": "PRAGMA foreign_keys=ON on the suite's SQLite engine, with four contract tests."
+    },
+    "Fase_F": {
+      "status": "completed",
+      "commit": "63badab",
+      "description": "availability_mode (existing rows always, new rows date_ranges), min_lead_days with CHECK >= 1, service_availability_windows; migration b19b2d4e6a10; David's M2 after."
+    },
+    "Fase_G": {
+      "status": "completed",
+      "commit": "4b6caba",
+      "description": "reservations table, reservation_status type, partial unique index on both dialects, RESTRICT keys; migration b19c3f5a7b32; David's M3 and M4 before the PR."
+    }
+  },
+  "allowed_statuses": ["pending", "partial", "completed"],
+  "last_handoff": "Fase G completada en 4b6caba (feat(reservations)): Anexo G aplicado con git apply (RED solo tests: 5 failed, 891 passed, 1 error); MG1-MG9, ME1G y MREG muertos con los conteos del plan; SQL fuera de linea igual al Analisis punto 4; compuerta exit 0, 912 passed, 98.78 %, mypy 0 en 74, 79 files, 4 kept. Verificacion final: 1-12 y 14 con los valores del plan; 13 da 22 y no 23 (el plan cuenta 20 archivos de codigo donde sus propias listas de fases suman 19; ver handoff). Ultima fase: current_target null. Siguiente: auditoria de G, M3 y M4 de David antes del PR.",
+  "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
+}

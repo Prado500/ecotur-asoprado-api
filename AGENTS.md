@@ -78,6 +78,9 @@ sobreingeniería. Explicas el trade-off de cada decisión no trivial. Dices las 
 - **Reenvío del enlace (ADR-0023):** solo lo recibe un turista no borrado con `email_verified_at` vacía, activo o no;
   entre dos enlaces pasan `VERIFICATION_RESEND_INTERVAL_SECONDS` (`users.verification_sent_at`, que escriben el
   registro y el reenvío, sin fila de auditoría); `POST /usuarios/reenviar-verificacion` responde siempre lo mismo.
+- **Reservas (ADR-0002, su addendum y ADR-0026):** el índice único parcial lleva `postgresql_where` y
+  `sqlite_where` con la misma condición; las claves de `reservations` son `ON DELETE RESTRICT`; la suite corre
+  con `PRAGMA foreign_keys=ON`.
 - Invariantes de negocio críticas viven también en la base de datos (índices únicos, FK, CHECK), no solo
   en Python (ADR-0002).
 - SOLID, KISS, DRY, YAGNI. Código aburrido y predecible. Nada de generalidad especulativa.
@@ -134,7 +137,9 @@ el fallo que AF-05 corrigió.
   `handoff-<fase>.md`, `gaps.md`. **El estado del ítem es lo que existe en esa carpeta**; no hay índice aparte.
   Una fila del backlog puede saldarse como fase del ítem de otra cuando la verificación de este la midió y comparten
   archivos (BE-01 con P1 y A7; AF-12 con AF-13): la fila lo dice (`Hecho (PR #N, fase X de <ID>)`), la carpeta es una y
-  el PR es uno.
+  el PR es uno. Mientras está pendiente, la fila lo dice ya en su columna de decisión (`Entra · B-x (dentro de <ID>,
+  sin plan propio)`) y PLAN §2b la nombra, en la celda de ítems de su bloque, en un grupo separado de los ítems con
+  plan propio. Se escribe el mismo día en que se decide, no en el cierre.
 - Etapas y quién las ejecuta (Claude Code: subagentes en `.claude/agents/`; comandos en `.claude/commands/`):
   1. `/deuda-verificar <ID>` → `deuda-verificador` confirma o desmiente contra **todo** el repo (grep global
      obligatorio antes de cualquier veredicto) y corre la compuerta como línea base.

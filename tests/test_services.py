@@ -61,7 +61,7 @@ async def test_package(db_session) -> TouristService:
         ),
         category=ServiceCategory.agroturismo,
         base_price=50000.00,
-        max_capacity=15,
+        party_size=15,
         is_available=True,
     )
     db_session.add(service)
@@ -141,7 +141,7 @@ async def test_update_package_details(client, admin_headers, test_package, db_se
     """
     update_payload: dict[str, Any] = {
         "name": "Paquete Modificado Exitosamente",
-        "max_capacity": 25,
+        "party_size": 25,
         "image_urls": [
             "https://ecoturasopradocdn2026.blob.core.windows.net/ecotur-images/ejemplo.jpg"
         ],
@@ -156,14 +156,14 @@ async def test_update_package_details(client, admin_headers, test_package, db_se
     assert update_response.status_code == 200
     response_data = update_response.json()
     assert response_data["name"] == update_payload["name"]
-    assert response_data["max_capacity"] == update_payload["max_capacity"]
+    assert response_data["party_size"] == update_payload["party_size"]
     assert len(response_data["images"]) == 1
     assert response_data["images"][0]["image_url"] == update_payload["image_urls"][0]
 
     # 3. ASSERT: Verify database persistence
     await db_session.refresh(test_package)
     assert test_package.name == "Paquete Modificado Exitosamente"
-    assert test_package.max_capacity == 25
+    assert test_package.party_size == 25
 
 
 async def test_upload_images_staging_endpoint(client, admin_headers):
@@ -359,7 +359,7 @@ def _create_payload(image_urls: list[str]) -> dict:
         "category": "otro",
         "description": "Cuerpo valido para probar la clasificacion de URLs de imagen.",
         "base_price": 50000,
-        "max_capacity": 10,
+        "party_size": 10,
         "is_available": True,
         "image_urls": image_urls,
     }
@@ -484,7 +484,7 @@ async def test_create_package_promotes_temporal_url(
                 "description": "Cuerpo valido para probar la clasificacion de URLs de imagen.",
                 "category": "otro",
                 "base_price": "50000.00",
-                "max_capacity": 10,
+                "party_size": 10,
                 "is_available": True,
                 "image_urls": [PERMANENT_URL],
             },
@@ -609,7 +609,7 @@ LIST_RESPONSE_KEYS = {
     "description",
     "category",
     "base_price",
-    "max_capacity",
+    "party_size",
     "is_available",
     "id",
     "images",
@@ -630,7 +630,7 @@ async def _persist_package(db_session, **overrides) -> TouristService:
     values: dict = {
         "name": "Paquete De Prueba Automatizada",
         "base_price": Decimal("50000.00"),
-        "max_capacity": 15,
+        "party_size": 15,
         "category": ServiceCategory.agroturismo,
         "is_available": True,
     }
@@ -648,7 +648,7 @@ async def _persist_package(db_session, **overrides) -> TouristService:
         ("name", "Tour corto"),
         ("name", "Paquete " + "a" * 70),
         ("base_price", Decimal("1000.00")),
-        ("max_capacity", 50),
+        ("party_size", 50),
         ("description", "d" * 1001),
         ("name", "Ruta Cafetera DeLaCruz"),
     ],
@@ -695,7 +695,7 @@ async def test_public_catalog_survives_one_off_rule_package(client, db_session):
 
 async def test_inactive_column_returns_off_rule_package(client, db_session, admin_headers):
     """The inactive Kanban column returns an off-rule package as stored."""
-    package = await _persist_package(db_session, is_available=False, max_capacity=50)
+    package = await _persist_package(db_session, is_available=False, party_size=50)
 
     response = await client.get("/servicios/admin/inactivos", headers=admin_headers)
 
@@ -703,7 +703,7 @@ async def test_inactive_column_returns_off_rule_package(client, db_session, admi
     body = response.json()
     assert len(body) == 1
     assert body[0]["id"] == package.id
-    assert body[0]["max_capacity"] == 50
+    assert body[0]["party_size"] == 50
 
 
 async def test_deleted_column_returns_off_rule_package(client, db_session, admin_headers):
@@ -731,15 +731,15 @@ async def test_update_on_off_rule_package_returns_200_with_persisted_change(
     package = await _persist_package(db_session, name="Tour corto")
 
     response = await client.put(
-        f"/servicios/{package.id}", json={"max_capacity": 10}, headers=admin_headers
+        f"/servicios/{package.id}", json={"party_size": 10}, headers=admin_headers
     )
 
     assert response.status_code == 200
     body = response.json()
     assert body["name"] == "Tour corto"
-    assert body["max_capacity"] == 10
+    assert body["party_size"] == 10
     await db_session.refresh(package)
-    assert package.max_capacity == 10
+    assert package.party_size == 10
     assert package.name == "Tour corto"
 
 
@@ -761,14 +761,14 @@ async def test_update_still_rejects_capacity_over_limit(client, db_session, admi
     package = await _persist_package(db_session)
 
     response = await client.put(
-        f"/servicios/{package.id}", json={"max_capacity": 50}, headers=admin_headers
+        f"/servicios/{package.id}", json={"party_size": 50}, headers=admin_headers
     )
 
     assert response.status_code == 422
     body = response.json()
-    assert [error["raw_field"] for error in body["detalle"]] == ["max_capacity"]
+    assert [error["raw_field"] for error in body["detalle"]] == ["party_size"]
     await db_session.refresh(package)
-    assert package.max_capacity == 15
+    assert package.party_size == 15
 
 
 async def test_create_still_title_cases_name(client, db_session, admin_headers, storage_double):
@@ -793,9 +793,7 @@ async def test_create_still_title_cases_name(client, db_session, admin_headers, 
 # image_urls: null keeps the images.
 
 
-@pytest.mark.parametrize(
-    "field", ["name", "category", "base_price", "max_capacity", "is_available"]
-)
+@pytest.mark.parametrize("field", ["name", "category", "base_price", "party_size", "is_available"])
 async def test_be37_null_on_not_null_package_field_returns_422_without_side_effects(
     client, db_session, admin_headers, storage_double, field
 ):
@@ -921,7 +919,7 @@ def _columns(package: TouristService) -> tuple:
         package.description,
         package.category,
         package.base_price,
-        package.max_capacity,
+        package.party_size,
         package.is_available,
     )
 
@@ -1022,17 +1020,17 @@ async def test_be38_partial_package_change_audits_only_the_changed_field(
 
     response = await client.put(
         f"/servicios/{package.id}",
-        json={"name": "Paquete De Prueba Automatizada", "max_capacity": 20},
+        json={"name": "Paquete De Prueba Automatizada", "party_size": 20},
         headers=admin_headers,
     )
 
     assert response.status_code == 200
-    assert response.json()["max_capacity"] == 20
+    assert response.json()["party_size"] == 20
     await db_session.refresh(package)
-    assert package.max_capacity == 20
+    assert package.party_size == 20
     audits = await _audit_rows(db_session)
     assert [(a.action, a.entity_id, a.changes) for a in audits] == [
-        (AuditAction.UPDATE, str(package.id), {"max_capacity": {"old": 15, "new": 20}})
+        (AuditAction.UPDATE, str(package.id), {"party_size": {"old": 15, "new": 20}})
     ]
 
 
@@ -1185,7 +1183,7 @@ def test_be38_schema_keeps_rejecting_a_third_decimal() -> None:
     create_payload = {
         "name": "Caminata por el sendero ecologico",
         "base_price": "50000.555",
-        "max_capacity": "10",
+        "party_size": "10",
     }
     for schema, payload in (
         (ServiceCreate, create_payload),
@@ -1321,3 +1319,50 @@ async def test_be65_service_message_response_documents_three_required_keys_in_or
         ("UID", "integer"),
     ]
     assert sorted(schema["required"]) == ["UID", "message", "success"]
+
+
+# === BE-19: the package JSON says party_size, and max_capacity is gone (ADR-0002) ===
+# A breaking change: a client that still sends max_capacity cannot create a package, and on an
+# update the old key is ignored, like any unknown key.
+
+
+async def test_be19_create_with_the_old_key_is_422_and_stores_nothing(
+    client, db_session, admin_headers, storage_double
+):
+    """Unhappy path: a body with max_capacity and no party_size is a 422 with no side effect."""
+    payload = _create_payload([TEMP_URL])
+    payload["max_capacity"] = payload.pop("party_size")
+
+    response = await client.post("/servicios/", json=payload, headers=admin_headers)
+
+    assert response.status_code == 422
+    assert [error["raw_field"] for error in response.json()["detalle"]] == ["party_size"]
+    await _assert_nothing_persisted(db_session)
+    storage_double.promote_to_permanent.assert_not_awaited()
+
+
+async def test_be19_update_with_only_the_old_key_changes_nothing(client, db_session, admin_headers):
+    """Edge case: an update with only max_capacity is ignored; nothing changes or is audited."""
+    package = await _persist_package(db_session)
+
+    response = await client.put(
+        f"/servicios/{package.id}", json={"max_capacity": 10}, headers=admin_headers
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert set(body) == DETAIL_RESPONSE_KEYS
+    assert body["party_size"] == 15
+    await db_session.refresh(package)
+    assert package.party_size == 15
+    assert await _audit_rows(db_session) == []
+
+
+async def test_be19_every_package_schema_publishes_party_size_only(client):
+    """Edge case: the OpenAPI of the four package schemas names party_size, never max_capacity."""
+    schemas = (await client.get("/openapi.json")).json()["components"]["schemas"]
+
+    for name in ("ServiceCreate", "ServiceUpdate", "ServiceListResponse", "ServiceDetailResponse"):
+        properties = schemas[name]["properties"]
+        assert ("party_size" in properties, "max_capacity" in properties) == (True, False), name
+    assert "party_size" in schemas["ServiceCreate"]["required"]

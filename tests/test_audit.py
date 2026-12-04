@@ -24,7 +24,7 @@ async def test_audit_trail_creation_and_retrieval(client, persist_user, make_aut
         "category": "otro",
         "description": "Prueba con JSON puro sin multipart",
         "base_price": 50000,
-        "max_capacity": 10,
+        "party_size": 10,
         "is_available": True,
         "image_urls": [
             "https://ecoturasopradocdn2026.blob.core.windows.net/temp-ecotur-images/test.jpg"

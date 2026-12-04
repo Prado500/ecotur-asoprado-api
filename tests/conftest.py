@@ -7,6 +7,7 @@ import jwt
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
@@ -24,6 +25,24 @@ DATABASE_URL_TEST = "sqlite+aiosqlite:///:memory:"
 engine_test = create_async_engine(
     DATABASE_URL_TEST, poolclass=StaticPool, connect_args={"check_same_thread": False}
 )
+
+
+@event.listens_for(engine_test.sync_engine, "connect")
+def enforce_foreign_keys(dbapi_connection: Any, _connection_record: Any) -> None:
+    """Turns on foreign-key enforcement on each connection of the suite's SQLite engine.
+
+    SQLite ignores FOREIGN KEY clauses unless the connection asks for them; PostgreSQL always
+    enforces them. With this, a key that points at no row and an ON DELETE rule behave in the
+    suite as they do in production (BE-19).
+
+    Args:
+        dbapi_connection: The driver connection SQLAlchemy has just opened.
+        _connection_record: SQLAlchemy's pool record for that connection; unused.
+    """
+    cursor = dbapi_connection.cursor()
+    cursor.execute("PRAGMA foreign_keys=ON")
+    cursor.close()
+
 
 TestingSessionLocal = async_sessionmaker(
     bind=engine_test,
