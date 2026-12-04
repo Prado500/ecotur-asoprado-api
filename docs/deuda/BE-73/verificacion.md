@@ -157,3 +157,101 @@ para las franjas (rincón 1). Riesgos: cambio de contrato JSON de dos rutas de a
 `!`, ADR-0025, y FE-21 ya está roto contra `develop`); unas 34 llamadas de tests a esas rutas; primer lector de
 `reservations` sin repositorio previo (decidir dónde vive esa consulta sin adelantar BE-70); orden de commits heredado de
 A3 al reescribir franjas; y el docstring del modelo y el test de esquema que hoy dicen que las franjas pueden solaparse.
+
+## Adenda — decisiones de David antes de planear (4 dic 2026, cerrada a las 18:01; sesión Mentor)
+
+Esta adenda rige donde difiera del resto del archivo y de la fila BE-73. **Está cerrada:** David decidió su último
+punto a las 18:01 (decisión 11) y `/deuda-planear BE-73` puede lanzarse.
+Las decisiones son de David (4 dic, 17:03, 17:31 y 18:01; bitácora `2026-12-04`), cada una tomada con un caso delante; lo que dice
+la sesión Mentor va marcado como suyo.
+
+### Decisiones
+
+1. **Un admin puede elegir `always`** para un paquete, al crearlo y al editarlo.
+2. **El modo es obligatorio al crear un paquete, y si el modo es `date_ranges` las franjas también: ningún paquete
+   nace "por defecto".** Razón de David: "dejar que un paquete se cree 'por defecto' es asumir algo que tal vez el
+   admin o gerente no pidió. Una API es un contrato". Contra la recomendación de la sesión, que proponía los dos
+   campos opcionales. Con la decisión 7, un alta en `date_ranges` sin ninguna franja se rechaza.
+3. **Dos franjas del mismo paquete que se pisan se rechazan**, no se funden (cierra lo que la fila dejaba al
+   planificador: "rechazarlas o fundirlas"). Razón de David: un paquete se reserva como mucho una vez por día, así
+   que dos franjas sobre las mismas fechas no tienen sentido.
+4. **Al pasar un paquete a `always`, sus franjas se borran.** Razón de David: son dos modalidades distintas y no
+   coexisten, tampoco con las franjas "dormidas". Consecuencia dicha por la sesión, por confirmar: una petición que
+   trae franjas junto con `always` se rechaza.
+5. **Ninguna franja empieza ni termina en el pasado:** el backend lo rechaza (y el calendario del cliente bloqueará
+   las fechas pasadas). Razón de David: nadie puede reservar una fecha pasada. Contra la recomendación de la sesión,
+   que proponía aceptar cualquier fecha. "Pasado" se mide con la fecha de Colombia (decisión de David del 30 nov
+   para `(backlog BE-70)`); dicho por la sesión, por confirmar. Cómo se aplica en una edición lo dice la decisión 11.
+6. **Un paquete en `date_ranges` tiene siempre al menos una franja; no existe el estado "activo, en `date_ranges` y
+   sin franjas" por el alta ni por la edición.** David: "o se decide que nace con franjas y entonces se colocan sí o
+   sí las franjas y estas van mirando siempre hacia el futuro, o se decide que nace con `always`. Pero no 'por
+   defecto con date_ranges'".
+7. **Fuera del ítem, sin cambio:** `min_lead_days` (decisión 4 de la adenda de BE-19); una fecha suelta es una
+   franja de un solo día.
+8. **La lista de franjas se edita de una sola forma** (17:31): el `PUT /servicios/{id}` trae la lista como debe
+   quedar y esa lista reemplaza a la guardada; ampliar es reenviarla con una franja más, y recortar, con una menos
+   o más corta. No hay rutas propias para añadir o quitar una franja. **Toda edición de las franjas deja una fila
+   de auditoría** con la lista anterior y la nueva (ADR-0021).
+9. **La respuesta del recorte no es de este ítem** (17:31): qué reservas quedaron en fechas que ya no se ofrecen se
+   construye en `(backlog BE-70)`, con sus tests, cuando puedan existir reservas desde la aplicación. Hasta
+   entonces, y de forma provisional, un recorte cambia las franjas, no toca ninguna reserva y responde solo con el
+   paquete. Lo provisional termina en BE-70 (nota en su fila). Este ítem no lee la tabla `reservations` (rincón 3).
+10. **Toda franja está delimitada de principio a fin** (17:31): no existe una franja sin fecha final. Dicho por la
+    sesión, leído en el código: la base ya lo exige, porque `start_date` y `end_date` no admiten vacío
+    (`app/models/service.py:118-119`); el DTO de entrada los pide los dos.
+
+### Lo que estas decisiones cambian de ADR-0026 (dicho por la sesión Mentor)
+
+ADR-0026, punto 1, dice: "Un paquete nuevo nace en `date_ranges` y sin franjas: no se puede reservar ningún día
+hasta que alguien registre sus fechas". Las decisiones 2 y 6 cambian ese punto: desde BE-73 quien crea el paquete
+elige el modo y, en `date_ranges`, registra al menos una franja en la misma petición. Es un cambio de decisión, no
+una aclaración: pide un **ADR nuevo que supersede el punto 1 de ADR-0026** (ADR-0009, punto 3), que dicta el plan.
+El punto 2 (los paquetes que ya existían quedan en `always`), el 3 y el 4 no cambian. El valor por defecto de la
+columna (`date_ranges`) puede quedarse como está: solo lo usaría una fila insertada por SQL; lo propone el
+planificador. David recordaba el ADR como escrito solo para los seis paquetes que ya existían; su texto cubre también
+los nuevos (punto 1), y es ese punto el que hoy cambia.
+
+**Cambio de contrato:** `POST /servicios` pasa a exigir un campo que hoy no recibe. El commit que lo introduzca lleva
+`!` (ADR-0025) y los 11 tests que hoy llaman a `POST /servicios/` cambian su cuerpo. El cliente ya no crea paquetes
+contra `develop` desde el PR #111 `(backlog FE-21)`.
+
+### Decisión 11 — la regla del pasado se escribe sobre las fechas (David, 18:01)
+
+11. **Ninguna petición abre una fecha pasada.** La decisión 5 se aplica comparando las fechas que ofrece la lista
+    nueva con las que ofrecía la guardada: solo se juzgan las fechas que la petición añade, y ninguna de ellas puede
+    ser anterior a hoy (fecha de Colombia). En un alta no hay nada guardado, así que todas las fechas son nuevas y
+    ninguna franja puede empezar ni terminar en el pasado. En una edición, una franja que ya estaba guardada y se
+    reenvía igual, o más corta, no abre ninguna fecha y se acepta aunque haya empezado antes de hoy. Casos que David
+    tuvo delante, con el paquete en `[1–31 dic]` y hoy 15 de diciembre:
+
+    | Petición | Fechas que abre | Resultado |
+    |---|---|---|
+    | Alta de un paquete con `[1–31 dic]` | del 1 al 31; del 1 al 14 ya pasaron | rechazada |
+    | Reenviar `[1–31 dic]` y añadir `[5–10 ene]` | del 5 al 10 de enero | aceptada |
+    | Recortar `[1–31 dic]` a `[1–20 dic]` | ninguna | aceptada |
+    | Estirar `[1–31 dic]` a `[25 nov–31 dic]` | del 25 al 30 de noviembre | rechazada |
+    | Añadir una franja `[1–10 dic]` | del 1 al 10, ya pasaron | rechazada |
+
+    Elegida por David frente a tres salidas que él mismo planteó: una ruta `POST` propia para las franjas (no
+    resuelve recortar una franja a medias y añade rutas); permitir franjas que empiezan en el pasado (reabre la
+    decisión 5); y declarar el comportamiento para que el cliente lo bloquee (el contrato es la API). Si hoy mismo se
+    puede abrir (la antelación mínima impide reservarlo, no ofrecerlo), lo propone el planificador.
+
+    **Fuentes leídas por la sesión Mentor el 4 dic, en extractos de una búsqueda web y no en la página entera; el
+    planificador las lee él antes de citarlas en un ADR** (regla del 14 nov): Kubernetes, KEP-4008 "CRD Validation
+    Ratcheting" (https://www.kubernetes.dev/resources/keps/4008/): una actualización se acepta si lo que no valida
+    está en una parte que no cambió; el propio KEP excluye lo anidado en listas que cambian como una unidad, así que
+    comparar por fechas es trabajo de este ítem. RFC 9110, sección 9.3.4: `PUT` reemplaza el estado del recurso.
+    Booking.com, API de disponibilidad (https://developers.booking.com/connectivity/docs/b_xml-availability.md):
+    rechaza fechas pasadas (admite hasta un día atrás, en una zona horaria fija), tiene un error para fechas que se
+    pisan y un tope hacia el futuro; trabaja por fechas, no reemplazando una lista. **Sin decidir, para que lo
+    proponga el planificador:** un tope hacia el futuro y un máximo de franjas por paquete.
+
+### Avisos para planear y ejecutar
+
+1. El ítem toca `app/models/` si el paquete gana una relación a sus franjas: `alembic check` de David antes y
+   después, contra su PostgreSQL local (`ecotur_postgres`, puerto 5432), ADR-0010, punto 7. En su Windows un
+   PostgreSQL instalado escucha en el 5433 (bitácora `2026-12-04`).
+2. La petición de medir en copias viaja con `/deuda-planear` (regla del 19 nov).
+3. Un campo de lista no entra "sin más" en `TouristService(**…)` ni en la fila `CREATE` (rincón 1): se trata aparte,
+   como `image_urls`.
