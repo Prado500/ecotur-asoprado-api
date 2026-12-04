@@ -78,6 +78,9 @@ sobreingeniería. Explicas el trade-off de cada decisión no trivial. Dices las 
 - **Reenvío del enlace (ADR-0023):** solo lo recibe un turista no borrado con `email_verified_at` vacía, activo o no;
   entre dos enlaces pasan `VERIFICATION_RESEND_INTERVAL_SECONDS` (`users.verification_sent_at`, que escriben el
   registro y el reenvío, sin fila de auditoría); `POST /usuarios/reenviar-verificacion` responde siempre lo mismo.
+- **Reservas (ADR-0002, su addendum y ADR-0026):** el índice único parcial lleva `postgresql_where` y
+  `sqlite_where` con la misma condición; las claves de `reservations` son `ON DELETE RESTRICT`; la suite corre
+  con `PRAGMA foreign_keys=ON`.
 - Invariantes de negocio críticas viven también en la base de datos (índices únicos, FK, CHECK), no solo
   en Python (ADR-0002).
 - SOLID, KISS, DRY, YAGNI. Código aburrido y predecible. Nada de generalidad especulativa.
