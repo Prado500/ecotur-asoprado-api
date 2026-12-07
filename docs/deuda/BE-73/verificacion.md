@@ -255,3 +255,81 @@ contra `develop` desde el PR #111 `(backlog FE-21)`.
 2. La petición de medir en copias viaja con `/deuda-planear` (regla del 19 nov).
 3. Un campo de lista no entra "sin más" en `TouristService(**…)` ni en la fila `CREATE` (rincón 1): se trata aparte,
    como `image_urls`.
+
+## Adenda 2 — decisiones de David sobre las propuestas del plan (5 dic 2026) y precisiones del 7 dic (escrita el 7 dic; sesión Mentor)
+
+Esta adenda rige donde difiera de la adenda del 4 dic, del resto de este archivo, de la fila BE-73 del backlog y de
+`docs/deuda/BE-73/plan.md` tal como llegó (`6a2b6b8`). Las decisiones son de David (5 dic, 17:20, 17:46, 18:23 y
+19:04, bitácora `2026-12-05`; 7 dic, 11:07, bitácora `2026-12-07`), cada una tomada con un caso delante; lo que dice
+la sesión Mentor va marcado como suyo. El plan de `6a2b6b8` está medido y sin aprobar: vuelve a `plan-redactor`, por
+mensaje directo y no con `/deuda-planear`, para que mida lo que aquí cambia (P6 y P9) y añada el paso manual de David.
+
+### Decisiones sobre las propuestas P1 a P10 del plan
+
+| Propuesta | Decisión de David | Frente a lo que mide el plan de `6a2b6b8` |
+|---|---|---|
+| P1, tope hacia el futuro | (a) Ninguna petición abre un día posterior a hoy más 365 días, contados desde el día de la petición y no desde la creación del paquete. Un paquete en `always` no tiene franjas ni tope hasta que cambie de modo | igual |
+| P2, máximo de franjas | (a) 366 por paquete | igual |
+| P3, abrir hoy | (a) Sí: hoy se puede ofrecer; reservar para hoy lo impide la antelación mínima | igual |
+| P4, códigos | (a) Un JSON mal formado es 422; uno bien formado que contraviene una regla de negocio es 400, sin excepción nueva | igual |
+| P5, franjas en el alta | (a) La clave de las franjas puede faltar; `date_ranges` sin franjas o con `[]` es 400, en el alta y en la edición, comprobado en un solo sitio (el servicio) | igual |
+| **P6, edición de un paquete en `date_ranges` sin franjas** | **(b) Toda edición exige que el paquete quede válido:** uno en `date_ranges` sin franjas no se edita en nada mientras la petición no lo deje válido | **cambia:** el plan medía (a) |
+| P7, valor por defecto de la columna | (a) Se queda en este ítem; quitarlo es `(backlog BE-81)` | igual |
+| P8, "hoy" | (a) La fecha de Colombia, en UTC−5 fijo | igual |
+| **P9, dónde se ven el modo y las franjas** | **(b) También en los listados de paquetes,** además de las respuestas del alta, de la edición y de la papelera | **cambia:** el plan medía (a) |
+| P10 | (a) Una petición que trae franjas con `always` se rechaza con 400; pasar de `always` a `date_ranges` es posible, deja fila de auditoría y exige las franjas en la misma petición. (b) Como la mide el plan (punto 5 de más abajo) | igual |
+
+**Razón de David para P6 (b)** (5 dic, 18:23): no creó ningún paquete entre el PR #111 y este ítem, y no quiere una
+excepción a su propia regla ("un paquete solo existe con date ranges siempre y cuando tenga configuradas fechas
+válidas") por paquetes que no existen. **Precisado por David el 7 dic (11:07):** los paquetes que estén en
+`date_ranges` sin franjas **los borra él**; son todos de prueba, también los de `main`, y no le interesa "abrir
+puertas para salvar paquetes de pruebas". Que ningún paquete nazca en `date_ranges` sin franjas está por encima de
+arreglar paquetes desechables.
+
+**Razón de David para P9 (b)** (5 dic, 17:20): esa lista es la que usa el cliente para sus tres vistas de
+administración (eliminados, por activar y activos) y para pintar el catálogo; el catálogo usará las franjas en el
+calendario donde reserva el turista, y un admin tiene que verlas "en el mismo sitio donde se editan las fechas".
+Dicho por la sesión: como la edición es por reemplazo (decisión 8), quien edita tiene que poder leer la lista que
+reenvía, y con la opción (a) solo la veía quien acababa de crear o editar el paquete.
+
+**Paso manual de David contra PostgreSQL, después de la fase E, la última de código** (5 dic, 18:23): sí. Dicho por
+la sesión: el plan de `6a2b6b8` declara como no medido que PostgreSQL acepte el `DELETE` y el `INSERT` de las
+franjas en el mismo commit y el valor del tipo `availability_mode` escrito desde Python; sus pasos P0 y P1 solo
+corren `alembic`.
+
+### Razón de la decisión 1 de la adenda del 4 dic (David, 7 dic, 11:07)
+
+La adenda del 4 dic no la traía. Un admin puede elegir el modo al crear y cambiarlo al editar porque así ocurre con
+todos los atributos de un paquete, y hasta hoy no se ha identificado ninguna razón de peso para que un dato del
+paquete se pueda configurar al crearlo y no al editarlo.
+
+### Lo que esta adenda cierra o corrige de la adenda del 4 dic
+
+1. **Decisión 4,** "consecuencia dicha por la sesión, por confirmar: una petición que trae franjas junto con
+   `always` se rechaza": confirmada por David (P10 a).
+2. **Decisión 5,** "'pasado' se mide con la fecha de Colombia; dicho por la sesión, por confirmar": confirmada por
+   David (P8 a).
+3. **Decisión 11,** "si hoy mismo se puede abrir, lo propone el planificador": decidido, sí (P3 a). "Sin decidir, para
+   que lo proponga el planificador: un tope hacia el futuro y un máximo de franjas por paquete": decididos (P1 a y
+   P2 a).
+4. **"Lo que estas decisiones cambian de ADR-0026",** "el valor por defecto de la columna puede quedarse como está;
+   lo propone el planificador": decidido, se queda (P7 a).
+5. **Decisión 11, fila 5 de su tabla** ("añadir una franja `[1–10 dic]`" a un paquete en `[1–31 dic]`, "del 1 al 10,
+   ya pasaron", rechazada): la razón escrita era de la sesión y está mal. La lista nueva sería `[1–31 dic]` y
+   `[1–10 dic]`, que se pisan: se rechaza con 422 por la decisión 3, antes de mirar fechas. A un paquete que no
+   ofrece esos días (por ejemplo, en `[20–31 dic]`), añadir `[1–10 dic]` se rechaza con 400 por la regla del pasado
+   (P10 b, hallado por `plan-redactor` el 5 dic).
+6. **Decisión 11, fuentes:** la frase "tiene un error para fechas que se pisan", sobre Booking.com, era de un
+   extracto y está mal: sus errores de fechas que se pisan son de precios, no de disponibilidad (leído en la página
+   entera por `plan-redactor` el 5 dic; `plan.md`, Anexo A, Evidencia).
+
+### Leído por la sesión Mentor en el código el 7 dic, para el planificador (no son decisiones)
+
+- **P9 (b) toca también el repositorio.** Los dos listados usan `ServiceListResponse`
+  (`app/api/routers/service.py:40`, `GET /servicios/`, y `:118`, `GET /servicios/admin/inactivos`) y sus consultas
+  son `get_all_active_services` y `get_inactive_services` (`app/repositories/service_repository.py:28` y `:38`),
+  que no cargan las franjas; `plan.md:292` las excluía porque su DTO no las leía.
+- **P6 (b) convierte en regla lo que el plan medía como mutante** (`plan.md:226`, ME7, "comprueba siempre"): los 22
+  tests que lo mataban, 21 de ellos de `tests/test_services.py`, editan paquetes en `date_ranges` sin franjas.
+- Las notas de las filas BE-17 (los listados ya llevan modo y franjas) y FE-21 (el cliente envía el modo) se
+  escriben cuando vuelva el plan.
