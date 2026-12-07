@@ -38,14 +38,15 @@ class AvailabilityMode(str, enum.Enum):  # noqa: UP042 (backlog D2)
 class TouristService(Base):
     """SQLAlchemy domain model for a tourist service offered on the platform.
 
-    Owns its images: deleting a service removes them both in the ORM
-    (``delete-orphan`` cascade) and in the database (``ON DELETE CASCADE`` foreign key).
-    They load in the order they were stored (by id), so the first one is the primary
-    image and the same list reads the same on every database (ADR-0021).
+    Owns its images and its availability windows: deleting a service removes them both in the
+    ORM (``delete-orphan`` cascade) and in the database (``ON DELETE CASCADE`` foreign key).
+    The images load in the order they were stored (by id), so the first one is the primary
+    image and the same list reads the same on every database (ADR-0021); the windows load by
+    their first day.
 
-    A new package is born in ``date_ranges`` with no window, so it cannot be booked until its
-    dates are registered (backlog BE-73); the packages stored before BE-19 were migrated to
-    ``always``. The minimum lead time is at least one day, and the database enforces it.
+    ``date_ranges`` is the column's default, the mode of a row inserted without one; the
+    packages stored before BE-19 were migrated to ``always`` (ADR-0026). The minimum lead
+    time is at least one day, and the database enforces it.
     """
 
     __tablename__ = "tourist_services"
@@ -79,6 +80,10 @@ class TouristService(Base):
         cascade="all, delete-orphan",
         order_by=lambda: ServiceImage.id,
     )
+    availability_windows: Mapped[list[ServiceAvailabilityWindow]] = relationship(
+        cascade="all, delete-orphan",
+        order_by=lambda: ServiceAvailabilityWindow.start_date,
+    )
 
 
 class ServiceImage(Base):
@@ -101,9 +106,10 @@ class ServiceAvailabilityWindow(Base):
     """SQLAlchemy domain model for a span of days on which a tourist service can be booked.
 
     Read only when the service is in ``date_ranges`` (ADR-0002). Both ends are included, so a
-    single date is a window whose first and last days are the same; windows of one service may
-    overlap, and a day is open if any of them covers it. Deleting the service deletes its
-    windows in the database (``ON DELETE CASCADE``), as it does its images.
+    single date is a window whose first and last days are the same. The database lets two
+    windows of one service overlap, and a day is open if any of them covers it (ADR-0002,
+    addendum, point 4); the application never stores two that overlap (ADR-0027). Deleting the
+    service deletes its windows, in the ORM and in the database, as it does its images.
     """
 
     __tablename__ = "service_availability_windows"

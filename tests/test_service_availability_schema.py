@@ -108,7 +108,11 @@ async def test_a_window_of_a_missing_package_is_refused(db_session):
 
 
 async def test_single_dates_and_overlapping_windows_are_stored(db_session):
-    """Edge case: a single date is a one-day window, and two windows of a package may overlap."""
+    """Edge case: a single date is a one-day window, and the database stores two that overlap.
+
+    The application never sends two overlapping windows of one package (ADR-0027); the rule
+    lives in the application only, so this one still holds in the database.
+    """
     package = await _stored_package(db_session)
     spans = [(JUNE_12, JUNE_12), (JUNE_15, JUNE_15), (JUNE_7, JUNE_16)]
     db_session.add_all(
