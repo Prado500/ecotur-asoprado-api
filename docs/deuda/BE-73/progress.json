@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-73/plan.md",
-  "current_target": "Fase_B",
+  "current_target": "Fase_C",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -8,8 +8,8 @@
       "description": "ADR-0027 (Anexo A), which supersedes point 1 of ADR-0026, and the status line of ADR-0026."
     },
     "Fase_B": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "baa0f7f",
       "description": "TouristService.availability_windows (delete-orphan, by first day) and its selectinload in the six repository methods that read packages, the two lists included (P9 b); no schema change; David's P0 before and P1 after."
     },
     "Fase_C": {
@@ -34,6 +34,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase_A completed in d557df5: ADR-0027 is Anexo A literal with <fecha> = 7 dic 2026 (E0.1), ADR-0026 changes only its status line; gate exit 0, 912 passed, 98.78%, 4 kept, same as the baseline. Next: Fase_B (P0 already run, E0.3).",
+  "last_handoff": "Fase_B completed in baa0f7f: Anexo B applied literal (RED 9 failed, 912 passed; GREEN gate exit 0, 921 passed, 98.78%, mypy 74, 4 kept); MB1-MB8 dead with the plan's counts. Next: David's P1 (alembic heads/check), then Fase_C.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
