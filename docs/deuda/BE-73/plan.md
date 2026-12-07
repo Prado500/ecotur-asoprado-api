@@ -1,70 +1,84 @@
 # PLAN — BE-73: Registrar el modo de disponibilidad y las franjas de un paquete al crearlo y al editarlo
 
 > Fuente: `docs/deuda/BE-73/verificacion.md` (confirmada; **rige su adenda "decisiones de David antes de planear",
-> once puntos, cerrada el 4 dic a las 18:01**, donde difiera de la fila BE-73 del backlog). Base: HEAD **`17a944c`**
-> de `item/be-73` (develop `b481654` + la verificación y su adenda). **Estado: pendiente de aprobación.** ADR:
-> **ADR-0027** (Anexo A), que supersede el punto 1 de ADR-0026; lo escribe la fase A.
+> once puntos, cerrada el 4 dic a las 18:01**, donde difiera de la fila BE-73 del backlog, **y sobre esa adenda y sobre
+> este plan rige su Adenda 2**, escrita el 7 dic: las decisiones de David sobre P1–P10 y el paso P2). Base: HEAD
+> **`1ba134a`** de `item/be-73` (develop `b481654` + la verificación y sus dos adendas; `app/`, `tests/` y los README,
+> iguales que en `17a944c`, la base de la primera versión). **Estado: pendiente de aprobación.** Enmienda del 7 dic
+> sobre `6a2b6b8`: P6 (b), P9 (b) y el paso P2. ADR: **ADR-0027** (Anexo A), que supersede el punto 1 de ADR-0026; lo
+> escribe la fase A.
 
 ## Qué se midió y qué no
 
-Todo en copias `git archive HEAD` (`17a944c`) en el scratchpad de la sesión
-(`C:\Users\dalde\AppData\Local\Temp\claude\s\068720794918\scratchpad`): una carpeta por fase, acumulando las
-anteriores (el estado en que `fase-ejecutor` ejecutará cada una), una por RED y **una por mutante**; nunca sobre el
-árbol de trabajo. Intérprete: `C:\projects\ecotur-asoprado\venv\Scripts\python.exe` por ruta (CPython 3.14.3,
-Windows), con cwd = la copia. **Comprobado antes de medir:** dentro de pytest, `app.__file__` →
-`…\scratchpad\be73-base\app\__init__.py` (test sonda), y `scripts/check.py` imprime `Raíz del repo: …\scratchpad\…`.
+**Enmienda del 7 dic** (P6 b, P9 b y el paso P2; Adenda 2 de la verificación), medida entera de nuevo. Todo en copias
+`git archive HEAD` (**`1ba134a`**; `app/`, `tests/` y los README son los de `17a944c`, sobre la que se midió la primera
+versión el 5 dic) en el scratchpad de la sesión (`C:\Users\dalde\AppData\Local\Temp\claude\s\141858275354\scratchpad`):
+una carpeta por fase, acumulando las anteriores (el estado en que `fase-ejecutor` ejecutará cada una), una por RED y
+**una por mutante**; nunca sobre el árbol de trabajo. Intérprete: `C:\projects\ecotur-asoprado\venv\Scripts\python.exe`
+por ruta (CPython 3.14.3, Windows), con cwd = la copia. **Comprobado antes de medir:** dentro de pytest, `app.__file__`
+→ `…\scratchpad\D\app\__init__.py` (test sonda), y `scripts/check.py` imprime `Raíz del repo: …\scratchpad\…`.
 Versiones del venv: SQLAlchemy 2.0.48, pydantic 2.12.5, FastAPI 0.135.1, Starlette 1.3.1, Alembic 1.18.4, pytest
-9.0.2, aiosqlite 0.22.1, SQLite 3.50.4. Los Anexos B–F son el diff entre copias consecutivas. **Comprobado:** los
-cinco bloques, extraídos de este mismo `plan.md`, se aplican en una copia limpia de `17a944c` con `git apply
---include="tests/*"` y luego `--exclude="tests/*"`, en orden B–F, sin error; con `git -c core.autocrlf=false apply`
-dejan los archivos idénticos byte a byte a la copia final. Sin esa opción, fuera de un repositorio, git no lee
-`.gitattributes` (`eol=lf`) y el `autocrlf=true` de esta máquina escribe CRLF; la compuerta sobre esa copia con CRLF es
-la fila "F" (mismo resultado). Dentro del repositorio rige `eol=lf`.
+9.0.2, aiosqlite 0.22.1, SQLite 3.50.4. Los Anexos B–F son el diff entre copias consecutivas; C y F salen idénticos
+byte a byte a los de `6a2b6b8`. **Comprobado:** los cinco bloques, extraídos de este mismo `plan.md`, se aplican en una
+copia limpia de `1ba134a` con `git apply --include="tests/*"` y luego `--exclude="tests/*"`, en orden B–F, sin error;
+con `git -c core.autocrlf=false apply` dejan los archivos idénticos byte a byte a la copia final. Sin esa opción,
+fuera de un repositorio, git no lee `.gitattributes` (`eol=lf`) y el `autocrlf=true` de esta máquina escribe CRLF; la
+compuerta sobre esa copia con CRLF es la fila "F" (mismo resultado). Dentro del repositorio rige `eol=lf`.
 
 | Corrida | Comando | Resultado literal |
 |---|---|---|
-| Línea base (copia limpia de `17a944c`) | `scripts/check.py` | exit 0 · `79 files already formatted` · `All checks passed!` · `Success: no issues found in 74 source files` · `Contracts: 4 kept, 0 broken.` · `Documentación coherente` · `912 passed, 30 warnings` · `TOTAL 1154 10 160 6 98.78%` · `Compuerta superada.` (**igual que la verificación**) |
-| B RED (solo los tests de B) | `pytest -q` | `7 failed, 912 passed`: 5 con `AttributeError: 'TouristService' object has no attribute 'availability_windows'` y 2 aserciones (la fila no se inserta; la lista vieja sigue) |
-| B GREEN | `scripts/check.py` | exit 0 · `79 files` · mypy `74 source files` · `4 kept` · `919 passed, 30 warnings` · `TOTAL 1155 10 160 6 98.78%` |
-| C RED | `pytest -q` | `Interrupted: 1 error during collection` (`ImportError: cannot import name 'availability_rules' from 'app.services'`); con `--continue-on-collection-errors`: `919 passed, 1 error` |
-| C GREEN | `scripts/check.py` | exit 0 · `81 files` · mypy `76` · `Analyzed 59 files, 162 dependencies.` · `4 kept` · `941 passed, 30 warnings` · `TOTAL 1196 10 180 6 98.84%` |
-| D RED | `pytest -q` | `21 failed, 938 passed`: los 18 tests nuevos de `tests/test_package_availability.py` y 3 de `tests/test_services.py` (`test_deleted_column_returns_off_rule_package`, `test_be19_update_with_only_the_old_key_changes_nothing`: claves de la respuesta; `test_create_package_promotes_temporal_url`: la fila `CREATE`). `tests/test_audit.py` pasa en RED: Pydantic ignora la clave que aún no existe |
-| D GREEN | `scripts/check.py` | exit 0 · `82 files` · mypy `77` · `Analyzed 60 files, 165 dependencies.` · `4 kept` · `959 passed, 37 warnings` · `TOTAL 1226 10 184 6 98.87%`. Los 7 avisos nuevos son el `StarletteDeprecationWarning` de `HTTP_422_UNPROCESSABLE_ENTITY` `(backlog S5)` de los 7 casos 422 nuevos |
-| E RED | `pytest -q` | `14 failed, 961 passed`: 14 de los 16 tests nuevos. Pasan sobre D, como deben, los dos que fijan lo que **no** cambia: `test_resending_the_same_windows_in_another_order_changes_nothing` y `test_an_update_that_names_no_availability_leaves_an_old_package_as_it_is` |
-| E GREEN | `scripts/check.py` | exit 0 · `82 files` · mypy `77` · `4 kept` · `975 passed, 40 warnings` · `TOTAL 1244 10 192 6 98.89%` (3 avisos más: los 3 casos 422 de la edición) |
-| **F = estado final** (copia limpia + parches B–F) | `scripts/check.py` | exit 0 · `82 files already formatted` · `All checks passed!` · `Success: no issues found in 77 source files` · `Analyzed 60 files, 165 dependencies.` · `Contracts: 4 kept, 0 broken.` · `Documentación coherente` · `975 passed, 40 warnings` · `TOTAL 1244 10 192 6 98.89%` · `Compuerta superada.` `app/services/availability_rules.py` al 100 %; en `tourist_services_service.py` siguen sin cubrir solo los dos `raise` de más de 10 imágenes que ya no cubría la línea base (ahora líneas 76 y 341) |
-| Paridad modelo ↔ migraciones en SQLite | base creada con `Base.metadata.create_all` de los modelos de `17a944c`, `alembic stamp head`; luego `alembic check` con el código de `17a944c` y con el de la copia final | `b19c3f5a7b32 (head)` y, las dos veces, `No new upgrade operations detected.`: la relación nueva no cambia el esquema |
-| Comando de la URL de la base (paso P0 de David) | con `DATABASE_URL=postgresql+asyncpg://u:secreto@localhost:5432/ecotur_db` | imprime `localhost 5432 ecotur_db`, sin la contraseña |
-| Mutantes | `pytest -q` completo, una copia por mutante, sobre el estado de su fase | 43 mutantes (B 6, C 12, D 12, E 13): **42 muertos, 1 vivo declarado** (ME13, un texto en español). Tabla en el Análisis, punto 8 |
+| Línea base (copia limpia de `1ba134a`) | `scripts/check.py` | exit 0 · `79 files already formatted` · `All checks passed!` · `Success: no issues found in 74 source files` · `Analyzed 58 files, 158 dependencies.` · `Contracts: 4 kept, 0 broken.` · `Documentación coherente` · `912 passed, 30 warnings` · `TOTAL 1154 10 160 6 98.78%` · `Compuerta superada.` (**igual que la verificación**). La primera corrida dio exit 1 solo por import-linter: `ImportError: DLL load failed while importing _rustgrimp: An Application Control policy has blocked this file.` `(backlog AF-17)`; la segunda, la de esta fila, cargó |
+| B RED (solo los tests de B) | `pytest -q` | `9 failed, 912 passed`: los 9 tests nuevos de `tests/test_service_repository.py` (7 con `AttributeError: 'TouristService' object has no attribute 'availability_windows'` y 2 aserciones: la fila no se inserta; la lista vieja sigue) |
+| B GREEN | `scripts/check.py` | exit 0 · `79 files` · mypy `74 source files` · `Analyzed 58 files, 158 dependencies.` · `4 kept` · `921 passed, 30 warnings` · `TOTAL 1155 10 160 6 98.78%` |
+| C RED | `pytest -q` | `Interrupted: 1 error during collection` (`ImportError: cannot import name 'availability_rules' from 'app.services'`); con `--continue-on-collection-errors`: `921 passed, 1 error` |
+| C GREEN | `scripts/check.py` | exit 0 · `81 files` · mypy `76` · `Analyzed 59 files, 162 dependencies.` · `4 kept` · `943 passed, 30 warnings` · `TOTAL 1196 10 180 6 98.84%` |
+| D RED | `pytest -q` | `28 failed, 934 passed`: los 19 tests nuevos de `tests/test_package_availability.py` y 9 de `tests/test_services.py` (los 6 de `test_public_catalog_returns_stored_package_verbatim` y `test_deleted_column_returns_off_rule_package`, `test_be19_update_with_only_the_old_key_changes_nothing`: claves de la respuesta; `test_create_package_promotes_temporal_url`: la fila `CREATE`). `tests/test_audit.py` pasa en RED: Pydantic ignora la clave que aún no existe |
+| D GREEN | `scripts/check.py` | exit 0 · `82 files` · mypy `77` · `Analyzed 60 files, 165 dependencies.` · `4 kept` · `962 passed, 37 warnings` · `TOTAL 1227 10 184 6 98.87%`. Los 7 avisos nuevos son el `StarletteDeprecationWarning` de `HTTP_422_UNPROCESSABLE_ENTITY` `(backlog S5)` de los 7 casos 422 nuevos |
+| E RED | `pytest -q` | `17 failed, 963 passed`: 17 de los 18 tests nuevos. Pasa sobre D, como debe, el que fija lo que **no** cambia: `test_resending_the_same_windows_in_another_order_changes_nothing`. Los cambios de `tests/test_services.py` (sembrar en `always`) pasan sobre D |
+| E GREEN | `scripts/check.py` | exit 0 · `82 files` · mypy `77` · `4 kept` · `980 passed, 40 warnings` · `TOTAL 1244 10 190 6 98.88%` (3 avisos más: los 3 casos 422 de la edición) |
+| **F = estado final** (copia limpia + parches B–F extraídos de este `plan.md`) | `scripts/check.py` | exit 0 · `82 files already formatted` · `All checks passed!` · `Success: no issues found in 77 source files` · `Analyzed 60 files, 165 dependencies.` · `Contracts: 4 kept, 0 broken.` · `Documentación coherente` · `980 passed, 40 warnings` · `TOTAL 1244 10 190 6 98.88%` · `Compuerta superada.`, igual en la copia con CRLF y en la de LF. `app/services/availability_rules.py` al 100 %; en `tourist_services_service.py` siguen sin cubrir solo los dos `raise` de más de 10 imágenes que ya no cubría la línea base (ahora líneas 76 y 340) |
+| P6 (b) sobre el plan de `6a2b6b8` | la regla aplicada a la copia de E antes de tocar sus tests, `pytest -q` | `22 failed, 956 passed`: el test que fijaba P6 (a) y 21 de `tests/test_services.py` (todos editan el fixture `test_package` o un paquete de `_persist_package`, sembrados sin modo); con las dos semillas en `always`, `tests/test_services.py` vuelve a `84 passed` |
+| Paridad modelo ↔ migraciones en SQLite | de la primera medición (5 dic), sin repetir: el Anexo B de esta enmienda no cambia `app/models/` | `b19c3f5a7b32 (head)` y, las dos veces, `No new upgrade operations detected.`: la relación nueva no cambia el esquema |
+| Comando de la URL de la base (pasos P0 y P2.1) | P0, de la primera medición; P2.1 (la misma consulta en trozos de `set`), con `DATABASE_URL=postgresql+asyncpg://u:secreto@localhost:5432/ecotur_db`, desde un `.bat` con `cmd /c` | imprime `localhost 5432 ecotur_db`, sin la contraseña |
+| Paso P2 en `cmd` contra SQLite (sonda) | copia de F con `uvicorn` y un admin sembrado; los bloques `set`/`curl` de P2.5 a P2.9 en un `.bat` (`cmd /c`), con `TOKEN` e `ID` escritos por la sonda | login `{"access_token":"eyJ…","token_type":"bearer"}`; alta `HTTP/1.1 201 Created` con la franja `2027-03-01`–`2027-03-10`; `PUT` `HTTP/1.1 200 OK` con las dos franjas; "por activar" con el paquete y sus dos franjas. En la base: la franja vieja borrada, dos nuevas con otros `id`, el modo `date_ranges`, y dos filas de auditoría (`CREATE` con la franja; `UPDATE` con `old` y `new`) |
+| P11 y P12 (sonda; no son tests del plan) | test aparte en una copia de F | ver "Propuestas nuevas" |
+| Mutantes | `pytest -q` completo, una copia por mutante, sobre el estado de su fase | 47 mutantes (B 8, C 12, D 14, E 13): **46 muertos, 1 vivo declarado** (ME13, un texto en español). Los 43 de `6a2b6b8` se repitieron sobre los estados nuevos; ME1 y ME7 cambian de definición (la comprobación de la edición ya no tiene condición) y MB7, MB8, MD13 y MD14 son nuevos (P9 b). Tabla en el Análisis, punto 8 |
 | Verificación final | comandos 1–16 sobre la copia final | los valores que se dan abajo (los de `git` no: las copias no tienen `.git`; el 15 se midió con `diff -rq` entre la copia base y la final) |
-| Fuentes de la decisión 11 | `curl` de las tres páginas, leídas enteras | KEP-4008, RFC 9110 §9.3.4 y la página de disponibilidad de Booking.com, más su página de errores. Lo citado en el Anexo A es literal de esas páginas |
+| Fuentes de la decisión 11 | de la primera medición (5 dic): `curl` de las tres páginas, leídas enteras | KEP-4008, RFC 9110 §9.3.4 y la página de disponibilidad de Booking.com, más su página de errores. Lo citado en el Anexo A es literal de esas páginas |
 
 **No medido, y por qué:** (1) **Nada contra un PostgreSQL real.** El ítem no trae migración; la relación nueva no
 cambia el esquema (medido en SQLite, fila de arriba) y el `alembic check` contra el PostgreSQL de David lo corren
-los pasos P0 y P1. Que PostgreSQL acepte el `DELETE` y el `INSERT` de las franjas en el mismo commit y el valor del
-enum `availability_mode` escrito desde Python no se ejecutó en PostgreSQL. (2) Context7 no conectó en esta sesión
-(`CONNECT_TIMEOUT`): ninguna API se contrastó con su documentación; lo que el plan usa de Pydantic, SQLAlchemy y
-FastAPI se midió en las copias, y los enlaces de "Referencias" son de memoria. (3) La fase A: el ADR no se escribió en
-las copias (`docs/adr` queda fuera de `check_docs`). (4) Los comandos con `git` de la Verificación final (las copias
-no tienen `.git`). (5) La skill `test-sanitizer`. (6) El cliente Flutter `(backlog FE-21)`. (7) El hook de formato:
-las copias no lo ejecutan; los Anexos ya salen formateados (`ruff format --check` en verde). (8) Una corrida real con
-el reloj del sistema en Colombia: los tests fijan hoy en el 15 dic 2026; el paso de UTC a Colombia se midió con dos
-instantes fijos (04:59 y 05:00 UTC). (9) `import-linter` cargó en todas las corridas `(backlog AF-17)`.
+los pasos P0 y P1. Que PostgreSQL acepte el `DELETE` y el `INSERT` de las franjas en el mismo commit, el valor del
+enum `availability_mode` escrito desde Python y la auditoría en `jsonb` los comprueba el paso P2 de David; este plan
+solo midió sus comandos contra SQLite. Las salidas de `psql` (`Q`) y que `doskey` expanda `%ID%` son de memoria. (2)
+Context7 no conectó en ninguna de las dos sesiones (`CONNECT_TIMEOUT`): ninguna API se contrastó con su documentación;
+lo que el plan usa de Pydantic, SQLAlchemy y FastAPI se midió en las copias, y los enlaces de "Referencias" son de
+memoria. (3) La fase A: el ADR no se escribió en las copias (`docs/adr` queda fuera de `check_docs`). (4) Los comandos
+con `git` de la Verificación final (las copias no tienen `.git`). (5) La skill `test-sanitizer`. (6) El cliente Flutter
+`(backlog FE-21)`. (7) El hook de formato: las copias no lo ejecutan; los Anexos ya salen formateados (`ruff format
+--check` en verde). (8) Una corrida real con el reloj del sistema en Colombia: los tests fijan hoy en el 15 dic 2026; el
+paso de UTC a Colombia se midió con dos instantes fijos (04:59 y 05:00 UTC). (9) `import-linter`: bloqueado por Windows
+en la primera corrida de la línea base y cargado en todas las demás `(backlog AF-17)`. (10) El paso P2 en una ventana
+interactiva de `cmd`: la sonda corrió los mismos bloques desde un `.bat`, sin `set /p` interactivo (la entrada llegó por
+`stdin`) y sin pegar `TOKEN` ni `ID` a mano.
 
 ## Resumen para aprobación
 
 Seis fases. (A) **ADR-0027**, que supersede el punto 1 de ADR-0026: quien crea un paquete elige su modo y, en
-`date_ranges`, sus franjas. (B) El paquete conoce sus franjas (relación ORM, se cargan con él y se reemplazan
-enteras); sin migración. (C) Las reglas, en un módulo puro con tests unitarios: `always` sin franjas, `date_ranges`
-con al menos una, y **ninguna petición abre un día anterior a hoy (fecha de Colombia) ni a más de 365 días**; solo se
-juzgan los días que la petición añade (decisión 11). (D) **Cambio de contrato, commit con `!`:** `POST /servicios/`
-exige `availability_mode`; las franjas no se pisan; la respuesta y la fila `CREATE` muestran modo y franjas.
-(E) `PUT /servicios/{id}` reemplaza la lista, pasar a `always` borra las franjas, y la auditoría guarda la lista
-anterior y la nueva. (F) Los dos README. Medido: 912 → 975 tests, 98,78 % → 98,89 %; 43 mutantes, 42 muertos y 1 vivo declarado.
+`date_ranges`, sus franjas. (B) El paquete conoce sus franjas (relación ORM, se cargan con él en todas las lecturas,
+también los dos listados, y se reemplazan enteras); sin migración. (C) Las reglas, en un módulo puro con tests
+unitarios: `always` sin franjas, `date_ranges` con al menos una, y **ninguna petición abre un día anterior a hoy (fecha
+de Colombia) ni a más de 365 días**; solo se juzgan los días que la petición añade (decisión 11). (D) **Cambio de
+contrato, commit con `!`:** `POST /servicios/` exige `availability_mode`; las franjas no se pisan; la respuesta, los
+dos listados y la fila `CREATE` muestran modo y franjas (P9 b). (E) `PUT /servicios/{id}` reemplaza la lista, pasar a
+`always` borra las franjas, **toda edición exige que el paquete quede válido** (P6 b; también commit con `!`) y la
+auditoría guarda la lista anterior y la nueva; después, el paso P2 de David escribe y reemplaza una franja en su
+PostgreSQL. (F) Los dos README. Medido: 912 → 980 tests, 98,78 % → 98,88 %; 47 mutantes, 46 muertos y 1 vivo declarado.
 **Riesgo principal:** cambio de contrato de dos rutas de admin (el cliente ya no crea paquetes contra `develop`,
-FE-21) y nada probado en PostgreSQL más allá del `alembic check` de David. **No se toca:** reservas (la respuesta del
-recorte es de BE-70), `min_lead_days`, la consulta de disponibilidad (BE-17), el catálogo público, los `commit()` de
-los repositorios (A3), migraciones, la versión. **David decide:** P1–P10 (abajo), cada una con la recomendada medida.
+FE-21) y de las respuestas de los listados; PostgreSQL solo lo prueban los pasos de David (P0, P1 y P2). **No se
+toca:** reservas (la respuesta del recorte es de BE-70), `min_lead_days`, la consulta de disponibilidad (BE-17), las
+rutas sin cuerpo que cambian un paquete (P11), los `commit()` de los repositorios (A3), migraciones, la versión.
+**David decidió P1–P10** (Adenda 2; abajo). **Decide ahora:** P11 y P12, nuevas, cada una con la recomendada medida.
 
 ## Objetivo y decisiones bloqueadas
 
@@ -86,63 +100,94 @@ de la adenda garantizadas por la API, auditadas y sin abrir nunca una fecha pasa
 9. **Toda franja tiene principio y fin;** el DTO pide los dos (decisión 10).
 10. **ADR nuevo que supersede el punto 1 de ADR-0026** (adenda, "lo que estas decisiones cambian"), Anexo A.
 11. **Ningún agente cambia la versión** (ADR-0025). Sin migración: el esquema de BE-19 no cambia.
+12. **P1–P10, decididas por David** (Adenda 2): tope de 365 días desde el día de la petición; como mucho 366 franjas;
+    hoy se puede abrir; forma 422 y regla de negocio 400, sin excepción nueva; la clave de las franjas puede faltar y
+    `date_ranges` sin franjas es 400; el valor por defecto de la columna se queda (quitarlo es `(backlog BE-81)`); hoy
+    en UTC−5 fijo; franjas con `always`, 400. Detalle en la sección siguiente.
+13. **Toda edición exige que el paquete quede válido** (P6 b): uno en `date_ranges` sin franjas no se edita en nada
+    mientras la petición no lo deje válido. Ninguna regla ni excepción para reparar esos paquetes: los borra David.
+    Cambia la respuesta de `PUT` para ellos: el commit de E también lleva `!` (ADR-0025).
+14. **El modo y las franjas se ven también en los dos listados** (P9 b): `ServiceListResponse` los lleva, y
+    `get_all_active_services` y `get_inactive_services` cargan las franjas.
+15. **Paso P2 de David contra PostgreSQL después de la fase E**, la última de código: una franja se escribe y se
+    reemplaza en un PostgreSQL real, sin destruir lo que comprueba.
 
-## Propuestas para David (con lo medido)
+## Decisiones de David sobre las propuestas (Adenda 2 de la verificación, 5 y 7 dic)
 
-Lo que la adenda deja al planificador. La recomendada va en negrita y es la que miden los Anexos; si David elige
-otra, la fase afectada se reescribe en una enmienda y se vuelve a medir.
+David decidió las diez con un caso delante (`verificacion.md`, Adenda 2, que rige sobre este plan). Ocho son la opción
+que medía la primera versión de este plan (`6a2b6b8`); **P6 y P9 no**, y esta enmienda las mide. Lo que sigue registra
+cada decisión y lo que la mide.
 
-- **P1 — Tope hacia el futuro.** **(a) 365 días desde hoy: una petición no abre ningún día posterior a hoy + 365.**
-  Medido: abrir hasta el 15 dic 2027 con hoy en el 15 dic 2026 se acepta; un día más, 400; MC2 y MC12 mueren. Se
-  juzga como el pasado, solo sobre los días que la petición añade. (b) Sin tope: un año mal escrito deja el paquete
-  a la venta décadas. (c) 5 años, como Booking.com ("up to 5 years in future"). (d) 730 días. Booking recomienda
-  ofrecer "at least 12 months ahead": (a) es exactamente eso, y obliga a editar el paquete cada año.
-- **P2 — Máximo de franjas por paquete.** **(a) 366, una fecha suelta por cada día que una petición puede abrir
-  (hoy y los 365 siguientes); el DTO lo rechaza con 422.** Medido: 366 fechas sueltas se aceptan; 367, 422; MD6
-  muere. (b) Sin máximo: el reemplazo de la lista y la comprobación de solapes crecen sin límite. (c) Un número
-  menor (p. ej. 50, como las imágenes tienen 10): cortaría el caso "un día sí y otro no durante un año".
-- **P3 — ¿Se puede abrir hoy?** **(a) Sí.** La decisión 11 dice "ninguna de ellas puede ser anterior a hoy", y la
-  antelación mínima (`min_lead_days`, 1) impide reservar hoy, no ofrecerlo. Medido: una fecha suelta hoy se acepta
-  (unitario y HTTP); MC1 muere. (b) No: sumaría la antelación a la regla de ofrecer, que la decisión 7 deja fuera.
-- **P4 — Códigos y dónde vive cada regla.** **(a) Lo que solo depende del cuerpo (franja al revés, dos que comparten
-  un día, más de 366, modo ausente o desconocido, `null`) es 422 en el DTO; lo que depende de hoy o de lo guardado
-  (modo y franjas que no van juntos, un día fuera de rango) es 400 con `BusinessRuleViolationError`, que ya existe y
-  ya está en `_DOMAIN_ERROR_STATUS`.** Sin excepción nueva. (b) Una excepción nueva (p. ej. `InvalidAvailabilityError`)
-  con su entrada en `_DOMAIN_ERROR_STATUS`: el cliente recibe lo mismo. (c) 409, que RFC 9110 sugiere para un `PUT`
-  incoherente con el recurso: el proyecto no usa 409 para reglas de negocio (ADR-0003).
-- **P5 — Franjas en el alta.** **(a) Opcionales con `[]` por defecto; en `date_ranges` sin franjas el servicio
-  responde 400.** Con `always` no hay que enviar nada más que el modo. Medido: los dos casos (lista vacía y lista
-  ausente) dan 400. (b) Obligatorias siempre, también `[]` con `always`.
-- **P6 — Los paquetes que ya están en `date_ranges` sin franjas** (los creados en `develop` entre BE-19 y BE-73).
-  **(a) Solo se comprueba el modo y las franjas cuando la edición los nombra; un `PUT` que solo cambia, por ejemplo,
-  la capacidad, se acepta.** Medido: el mutante ME7, que comprueba siempre, hace fallar **22** tests, 21 de ellos de
-  `tests/test_services.py` que editan paquetes así. (b) Toda edición exige que el paquete quede válido: esos paquetes
-  no se podrían editar en nada hasta darles franjas.
-- **P7 — Valor por defecto de la columna.** **(a) Se queda `date_ranges`** (la adenda lo deja al planificador): solo
-  lo recibe una fila insertada por SQL; cambiarlo pide una migración que este ítem no tiene. (b) Quitarlo o cambiarlo,
-  con migración y pasos de David en PostgreSQL.
-- **P8 — "Hoy" en Colombia** (la adenda lo da como dicho por la sesión, por confirmar). **(a) Fecha de Colombia en UTC−5
-  fijo**, como `scripts/check_docs.py:583`. Medido: a las 04:59 UTC del 16 dic es 15 dic; a las 05:00, 16; MC6 muere.
-  (b) `ZoneInfo("America/Bogota")`: en el Windows de David falla sin el paquete `tzdata` (medido en el venv:
-  `ZoneInfoNotFoundError: 'No time zone found with key America/Bogota'`), que habría que añadir a `pyproject.toml` y a
-  `constraints.txt`.
-- **P9 — Dónde se muestran modo y franjas.** **(a) Solo en `ServiceDetailResponse`: respuesta del alta, de la edición
-  y de la papelera.** (b) También en `ServiceListResponse` (catálogo público y "por activar"): es lo que el turista
-  verá, y eso es `(backlog BE-17)`.
-- **P10 — Dos puntos que la adenda deja "por confirmar" y una fila de su tabla.** **(a) Una petición que trae franjas
-  con `always` se rechaza con 400** (consecuencia de la decisión 4 dicha por la sesión). (b) **La fila 5 de la tabla de
-  la decisión 11** ("Añadir una franja `[1–10 dic]`" a un paquete en `[1–31 dic]`): la lista nueva sería
+- **P1 — Tope hacia el futuro: (a).** Ninguna petición abre un día posterior a hoy + 365, contados desde el día de la
+  petición y no desde la creación del paquete; un paquete en `always` no tiene franjas ni tope hasta que cambie de
+  modo. Se juzga como el pasado, solo sobre los días que la petición añade. Medido: abrir hasta el 15 dic 2027 con hoy
+  en el 15 dic 2026 se acepta; un día más, 400; MC2 y MC12 mueren.
+- **P2 — Máximo de franjas: (a) 366** por paquete, una fecha suelta por cada día que una petición puede abrir (hoy y
+  los 365 siguientes); el DTO lo rechaza con 422. Medido: 366 fechas sueltas se aceptan; 367, 422; MD6 muere.
+- **P3 — Abrir hoy: (a) sí.** Hoy se puede ofrecer; reservar para hoy lo impide la antelación mínima (`min_lead_days`).
+  Medido: una fecha suelta hoy se acepta (unitario y HTTP); MC1 muere.
+- **P4 — Códigos: (a).** Un JSON mal formado es 422 (en el DTO: franja al revés, dos que comparten un día, más de 366,
+  modo ausente o desconocido, `null`); uno bien formado que contraviene una regla de negocio es 400 con
+  `BusinessRuleViolationError`, que ya existe y ya está en `_DOMAIN_ERROR_STATUS`. Sin excepción nueva.
+- **P5 — Franjas en el alta: (a).** La clave de las franjas puede faltar (`[]` por defecto); `date_ranges` sin franjas
+  o con `[]` es 400, en el alta y en la edición, comprobado en un solo sitio (el servicio). Medido: en el alta, lista
+  vacía y lista ausente dan 400; en la edición, `date-ranges-left-without-windows`.
+- **P6 — Edición de un paquete en `date_ranges` sin franjas: (b), contra lo que medía `6a2b6b8`.** Toda edición exige
+  que el paquete quede válido: uno en `date_ranges` sin franjas no se edita en nada mientras la petición no lo deje
+  válido; la que lo deja válido, con franjas o pasando a `always`, se acepta entera (David, 7 dic, 11:37). Lo que en
+  `6a2b6b8` era el mutante ME7 ("comprueba siempre") es la regla. Ninguna regla ni excepción para reparar esos
+  paquetes: los borra David, y el 7 dic la base local y la de `develop` no tenían ninguno (bitácora `2026-12-07`).
+  Medido: `p6-a-package-left-without-windows` (400, nada cambia) y
+  `test_an_update_that_leaves_the_package_valid_is_accepted_whole` (los dos casos, 200); los 21 tests de
+  `tests/test_services.py` que editaban un paquete sembrado sin modo parten ahora de uno en `always` (fase E); el
+  mutante que vuelve a la opción (a) (ME7) muere.
+- **P7 — Valor por defecto de la columna: (a) se queda** en este ítem; quitarlo es `(backlog BE-81)`.
+- **P8 — "Hoy": (a) la fecha de Colombia en UTC−5 fijo**, como `scripts/check_docs.py:583`. Medido: a las 04:59 UTC
+  del 16 dic es 15 dic; a las 05:00, 16; MC6 muere. `ZoneInfo("America/Bogota")` falla en el Windows de David sin el
+  paquete `tzdata` (medido en el venv: `ZoneInfoNotFoundError: 'No time zone found with key America/Bogota'`).
+- **P9 — Dónde se ven el modo y las franjas: (b), contra lo que medía `6a2b6b8`.** También en `ServiceListResponse`,
+  la respuesta de los dos listados (`GET /servicios/`, el catálogo público, y `GET /servicios/admin/inactivos`, "por
+  activar"), además de `ServiceDetailResponse` (alta, edición y papelera). Los dos listados del repositorio
+  (`get_all_active_services` y `get_inactive_services`) cargan las franjas (fase B). Medido: MB7, MB8, MD13 y MD14
+  mueren; `test_both_package_lists_show_the_mode_and_the_windows`.
+- **P10 — (a)** una petición que trae franjas con `always` se rechaza con 400; pasar de `always` a `date_ranges` es
+  posible, deja fila de auditoría y exige las franjas en la misma petición. **(b)** La fila 5 de la tabla de la
+  decisión 11 ("Añadir una franja `[1–10 dic]`" a un paquete en `[1–31 dic]`): la lista nueva sería
   `[1–31 dic], [1–10 dic]`, que se pisan; se rechaza con 422 por la decisión 3 antes de mirar fechas. A un paquete que
   no ofrece esos días (p. ej. en `[20–31 dic]`), añadir `[1–10 dic]` se rechaza con 400 por la regla del pasado. Las
   dos lecturas están medidas: la segunda es `d11-add-a-window-that-already-passed` (unitario y HTTP) y la primera, la
   regla de solapes (`windows-share-a-day`, MD4).
+
+## Propuestas nuevas para David (7 dic)
+
+Dos dudas que aparecieron al medir P6 (b). Las dos tratan estados que, después de este ítem, solo deja una fila escrita
+por SQL. La recomendada va en negrita y es la que miden los Anexos; si David elige otra, se enmienda y se vuelve a
+medir.
+
+- **P11 — Las rutas que cambian un paquete sin cuerpo.** P6 (b) dice "toda edición"; este plan la aplica a
+  `PUT /servicios/{id}`, la única ruta que recibe el modo y las franjas (lo que era ME7). `PATCH …/activar`,
+  `PATCH …/desactivar`, `DELETE /servicios/{id}` y `PATCH …/recuperar` no comprueban nada. Caso: un paquete en
+  `date_ranges` sin franjas e inactivo; `PATCH …/activar` lo publica en el catálogo sin ningún día reservable, el
+  estado que la decisión 6 prohíbe "por el alta ni por la edición". Medido en una sonda sobre la copia final (no es
+  test del plan), con el paquete sembrado por ORM: `PATCH …/activar` → 200, y `GET /servicios/` → 200 con ese paquete,
+  `is_available` `true`, `date_ranges` y `[]`. **(a) Como está: solo el `PUT` comprueba.** Ese estado solo lo deja
+  el SQL, David borra esos paquetes, y su regla es sobre la edición. (b) `activar` también exige un paquete válido
+  (400): un cambio más en `toggle_package_status`, sus tests y una frase en ADR-0027.
+- **P12 — Un paquete en `always` con franjas.** Con P6 (b), cualquier `PUT` sobre él, aunque solo cambie la capacidad,
+  calcula el estado final sin franjas (decisión 4: `always` y las franjas no conviven) y las borra, con su fila de
+  auditoría. Medido en la misma sonda, con la franja `[20–31 dic]` sembrada por ORM: `PUT {"party_size": 6}` → 200
+  con `availability_windows` `[]`, ninguna fila en `service_availability_windows` y una fila `UPDATE` con `party_size`
+  y `availability_windows: {old: [20–31 dic], new: []}`. **(a) Como está:** cae de la decisión 4, no es una regla
+  nueva. (b) Rechazar con 400 esa edición hasta que la petición envíe `[]`: sería una regla escrita para un estado que
+  solo deja el SQL, lo que David no quiere (P6).
 
 ## Análisis del redactor
 
 1. **Qué cambia y por qué.** El esquema existe (BE-19) y nadie lo escribe. El ítem añade: una relación
    `TouristService.availability_windows` (ORM, `delete-orphan`, por primer día), que el repositorio carga donde la
    respuesta o la edición la leen; un módulo puro de reglas (`app/services/availability_rules.py`); los campos en
-   `ServiceCreate`, `ServiceUpdate` y `ServiceDetailResponse`; y el uso en `create_tourist_package` y
+   `ServiceCreate`, `ServiceUpdate`, `ServiceListResponse` y `ServiceDetailResponse` (P9 b); y el uso en
+   `create_tourist_package` y
    `update_package_details`. El rincón 1 de la verificación se resuelve como `image_urls`: las franjas se excluyen de
    `model_dump` (si no, el alta revienta con `AttributeError: 'dict' object has no attribute '_sa_instance_state'`:
    mutante MD11), se construyen como filas y se auditan
@@ -154,22 +199,29 @@ otra, la fase afectada se reescribe en una enmienda y se vuelve a medir.
    (unitarios con hoy = 15 dic 2026 como parámetro; HTTP con el reloj fijado en el mismo día). Juntar franjas que se
    tocan importa: `[1–10]` y `[11–31]` guardadas, reenviadas como `[1–31]`, no abren nada (MC3); con un hueco el 11, sí
    (MC4).
-3. **Qué comprueba la edición.** Si la petición nombra el modo o las franjas: el modo
+3. **Qué comprueba la edición: toda petición, nombre o no el modo y las franjas (P6 b).** El modo
    final es el enviado o el guardado; las franjas finales son las enviadas, o ninguna si el modo final es `always`
    (decisión 4), o las guardadas. Sobre ese estado final corre la misma `check_availability` que en el alta, con lo
-   guardado como base. Si no los nombra, no se comprueba nada (P6). Todo antes de `setattr`, de borrar imágenes y de
+   guardado como base. Un paquete válido pasa con cualquier petición que no abra días fuera del rango (reenviar lo
+   guardado no abre nada); uno en `date_ranges` sin franjas no pasa mientras la petición no le dé franjas o lo pase a
+   `always`. Todo antes de `setattr`, de borrar imágenes y de
    promoverlas (MD8 y ME8 mueren: los tests de 400 llevan una imagen y comprueban que nada se promovió ni borró).
-4. **Orden de fases y dependencias.** A (el ADR) no depende de nada. B antes de D y E: `ServiceDetailResponse` lee
-   las franjas, y sin la carga del repositorio la lectura perezosa en asíncrono da `MissingGreenlet` (MB1–MB4). C antes
-   de D y E: las dos importan `check_availability` y `colombia_today`. D antes de E: E reutiliza `AvailabilityWindow`,
-   `_sorted_without_overlap`, `_spans`, `_window_rows` y `_audited_windows`, que nacen en D. F al final: describe el
-   contrato de D y E.
+4. **Orden de fases y dependencias.** A (el ADR) no depende de nada. B antes de D y E: `ServiceListResponse` y
+   `ServiceDetailResponse` leen las franjas, y sin la carga del repositorio la lectura perezosa en asíncrono da
+   `MissingGreenlet` (MB1–MB4, MB7 y MB8). C antes de D y E: las dos importan `check_availability` y
+   `colombia_today`. D antes de E: E reutiliza `AvailabilityWindow`, `_sorted_without_overlap`, `_spans`,
+   `_window_rows` y `_audited_windows`, que nacen en D. F al final: describe el contrato de D y E.
 5. **Tests que congelan comportamiento relacionado.** `tests/test_services.py`: `_create_payload` (11 `POST`) pasa a
-   enviar `"availability_mode": "always"`; `DETAIL_RESPONSE_KEYS` gana las dos claves (los 2 tests que lo leen);
+   enviar `"availability_mode": "always"`; `LIST_RESPONSE_KEYS` gana las dos claves y, con ella,
+   `DETAIL_RESPONSE_KEYS`, que la incluye (P9 b; los 8 tests que leen una de las dos);
    `test_create_package_promotes_temporal_url` fija la fila `CREATE` entera y gana `availability_mode` y
    `availability_windows`; `test_be38_schema_keeps_rejecting_a_third_decimal` valida `ServiceCreate` y gana el modo
    (si no, el error tendría dos `loc`). `tests/test_audit.py:34`: un `POST` más. Los tests de BE-38 que piden "sin
-   fila de auditoría" siguen verdes: un `PUT` que no nombra franjas no las cambia. `tests/test_models_schema.py`
+   fila de auditoría" siguen verdes: un `PUT` que no nombra franjas no las cambia. **P6 (b):** 21 tests de
+   `tests/test_services.py` editan el fixture `test_package` o un paquete de `_persist_package`, sembrados sin modo,
+   es decir en `date_ranges` sin franjas por el valor por defecto de la columna; con la regla, los 21 responderían
+   400. Las dos semillas pasan a `always` (fase E) y parten de un paquete válido, como pide la Adenda 2.
+   `tests/test_models_schema.py`
    (esquema congelado) no cambia: la relación no es esquema. `tests/test_service_availability_schema.py:110` sigue
    siendo verdad en la base; solo cambia su docstring (rincón 2). `tests/test_route_guards.py`: sin rutas nuevas; los
    `POST`/`PUT` con `_EMPTY_BODY` siguen pasando.
@@ -178,11 +230,15 @@ otra, la fase afectada se reescribe en una enmienda y se vuelve a medir.
    las franjas. En el alta, paquete, imágenes y franjas van en un commit y la auditoría en otro, después: si la
    auditoría fallara, el paquete quedaría guardado sin fila. Es el hueco conocido de `(backlog A3)`, que se cierra en
    BE-70; este ítem no lo agranda ni lo toca.
-7. **Riesgos.** (a) Cambio de contrato de `POST /servicios/` (422 sin modo): commit con `!` y `BREAKING CHANGE`. El
+7. **Riesgos.** (a) Cambio de contrato de `POST /servicios/` (422 sin modo): commit con `!` y `BREAKING CHANGE`; y
+   de `PUT /servicios/{id}` (P6 b: 400 a una edición que no deja el paquete válido, aunque no nombre el modo ni las
+   franjas, donde hoy responde 200): el commit de E también lleva `!` (ADR-0025, punto 8). El
    cliente ya está roto contra `develop` (FE-21) y ahora necesita además el modo y las franjas. (b) PostgreSQL: sin
-   migración; P0/P1 de David. (c) El reloj: la regla depende de `datetime.now`; los tests lo fijan en un solo sitio
-   (`availability_rules.utc_now`, como `scripts/check_docs.py:_utc_now`), y la suite no depende de la fecha real: el
-   resto de tests crea paquetes en `always`. (d) Una franja solapada metida por SQL: se muestra, y reenviarla da 422.
+   migración; P0/P1 de David, y P2, que escribe y reemplaza una franja por la API. (c) El reloj: la regla depende de
+   `datetime.now`; los tests lo fijan en un solo sitio (`availability_rules.utc_now`, como
+   `scripts/check_docs.py:_utc_now`), y la suite no depende de la fecha real: el resto de tests crea paquetes en
+   `always`. (d) Una franja solapada metida por SQL: se muestra, y reenviarla da 422. (e) Cada listado hace una
+   consulta más (el `selectinload` de las franjas), también el catálogo público.
 8. **Mutantes** (cada uno en su copia, suite completa, sobre el estado de su fase):
 
 | Mutante | Fase · archivo | Cambio | Resultado | Lo mata (entre otros) |
@@ -192,7 +248,9 @@ otra, la fase afectada se reescribe en una enmienda y se vuelve a medir.
 | MB3 | B · repositorio | `get_service_by_id` sin cargarlas | muerto, `3 failed` | `test_get_service_by_id_loads_the_windows_by_their_first_day` |
 | MB4 | B · repositorio | `save_service` sin cargarlas | muerto, `1 failed` | `test_save_service_returns_the_row_with_its_windows_loaded` |
 | MB5 | B · modelo | relación sin `cascade="all, delete-orphan"` | muerto, `1 failed` | `test_save_service_replaces_the_windows_and_deletes_the_rows_that_left` |
-| MB6 | B · modelo | relación sin `order_by` | muerto, `1 failed` | `…loads_the_windows_by_their_first_day` |
+| MB6 | B · modelo | relación sin `order_by` | muerto, `2 failed` | `…loads_the_windows_by_their_first_day`, `test_get_all_active_services_loads_their_windows` |
+| MB7 | B · repositorio | `get_all_active_services` sin cargarlas (P9 b) | muerto, `1 failed` | `test_get_all_active_services_loads_their_windows` |
+| MB8 | B · repositorio | `get_inactive_services` sin cargarlas (P9 b) | muerto, `1 failed` | `test_get_inactive_services_loads_their_windows` |
 | MC1 | C · reglas | `start < first_day` → `<=` (hoy no se puede abrir) | muerto, `2 failed` | `[create-today]` |
 | MC2 | C · reglas | `end > last_day` → `>=` | muerto, `1 failed` | `[create-up-to-the-horizon]` |
 | MC3 | C · reglas | no junta franjas que se tocan (`<= 1` → `<= 0`) | muerto, `1 failed` | `[join-two-touching-windows]` |
@@ -213,34 +271,37 @@ otra, la fase afectada se reescribe en una enmienda y se vuelve a medir.
 | MD6 | D · DTO | máximo 365 franjas | muerto, `1 failed` | `test_create_with_366_single_dates_fills_the_horizon` |
 | MD7 | D · DTO | `ServiceDetailResponse` sin franjas | muerto, `7 failed` | `test_create_in_always_stores_no_window`, `test_deleted_column_returns_off_rule_package` |
 | MD8 | D · servicio | la comprobación después de promover las imágenes | muerto, `5 failed` | los 5 casos 400 del alta (`promote_to_permanent` se llamó) |
-| MD9 | D · servicio | el alta no guarda las franjas | muerto, `4 failed` | `test_create_with_touching_windows_is_accepted` |
+| MD9 | D · servicio | el alta no guarda las franjas | muerto, `5 failed` | `test_create_with_touching_windows_is_accepted` |
 | MD10 | D · DTO | `_sorted_without_overlap` devuelve la lista sin ordenar | muerto, `1 failed` | `test_create_in_date_ranges_stores_answers_and_audits_the_windows` |
-| MD11 | D · servicio | `model_dump` sin excluir las franjas (rincón 1) | muerto, `4 failed` | `test_create_in_date_ranges_stores_answers_and_audits_the_windows` |
+| MD11 | D · servicio | `model_dump` sin excluir las franjas (rincón 1) | muerto, `5 failed` | `test_create_in_date_ranges_stores_answers_and_audits_the_windows` |
 | MD12 | D · DTO | sin la regla "no termina antes de empezar" | muerto, `1 failed` | `[window-ends-before-it-starts]` (la base responde 409) |
-| ME1 | E · servicio | solo se comprueba si viene el modo | muerto, `7 failed` | `[d11-shorten]`, `[windows-on-a-package-in-always]` |
+| MD13 | D · DTO | `ServiceListResponse` sin franjas (P9 b) | muerto, `8 failed` | `test_both_package_lists_show_the_mode_and_the_windows`, los 6 de `test_public_catalog_returns_stored_package_verbatim` |
+| MD14 | D · DTO | `ServiceListResponse` sin modo (P9 b) | muerto, `8 failed` | los mismos 8 que MD13 |
+| ME1 | E · servicio | solo se comprueba si viene el modo | muerto, `5 failed` | `[d11-stretch-into-november]`, `[p6-a-package-left-without-windows]` |
 | ME2 | E · servicio | pasar a `always` no vacía la lista | muerto, `1 failed` | `test_switching_to_always_deletes_the_windows` |
 | ME3 | E · servicio | la edición ignora lo guardado | muerto, `3 failed` | `[d11-shorten]`, `test_shortening_a_window_leaves_its_reservations_as_they_are` |
-| ME4 | E · servicio | audita las franjas aunque no cambien | muerto, `16 failed` | `test_resending_the_same_windows_in_another_order_changes_nothing` y 14 de `tests/test_services.py` que piden "sin fila" (BE-37, BE-38) |
+| ME4 | E · servicio | audita las franjas aunque no cambien | muerto, `15 failed` | `test_resending_the_same_windows_in_another_order_changes_nothing` y 14 de `tests/test_services.py` que piden "sin fila" (BE-37, BE-38) |
 | ME5 | E · DTO | `availability_windows` sin `NoExplicitNull` | muerto, `1 failed` | `[windows-null]` |
 | ME6 | E · DTO | `ServiceUpdate` no ordena ni comprueba la lista | muerto, `2 failed` | `[windows-share-a-day]` de la edición, `…in_another_order…` |
-| ME7 | E · servicio | comprueba siempre, nombre o no el modo y las franjas | muerto, **`22 failed`** | `test_an_update_that_names_no_availability_leaves_an_old_package_as_it_is` y 21 de `tests/test_services.py` (P6) |
-| ME8 | E · servicio | la comprobación después de las imágenes | muerto, `6 failed` | los 6 casos de `test_update_that_breaks_an_availability_rule_is_400_and_changes_nothing` |
-| ME9 | E · servicio | el modo final ignora el enviado | muerto, `4 failed` | `test_switching_to_always_…`, `test_switching_to_date_ranges_…` |
+| ME7 | E · servicio | solo se comprueba si la petición nombra el modo o las franjas (la P6 a que medía `6a2b6b8`; en `6a2b6b8`, ME7 era lo contrario, "comprueba siempre", y hoy es la regla) | muerto, `1 failed` | `[p6-a-package-left-without-windows]`, el único |
+| ME8 | E · servicio | la comprobación después de las imágenes | muerto, `7 failed` | los 7 casos de `test_update_that_breaks_an_availability_rule_is_400_and_changes_nothing` |
+| ME9 | E · servicio | el modo final ignora el enviado | muerto, `5 failed` | `test_switching_to_always_…`, `test_switching_to_date_ranges_…`, `[to-always]` |
 | ME10 | E · servicio | la edición no audita las franjas | muerto, `4 failed` | `[d11-shorten]` de la edición |
-| ME11 | E · servicio | la edición audita pero no reemplaza | muerto, `5 failed` | `test_shortening_a_window_leaves_its_reservations_as_they_are` |
-| ME12 | E · servicio | `model_dump` de la edición sin excluir las franjas | muerto, `5 failed` | `[d11-shorten]` de la edición |
-| ME13 | E · `app/main.py` | sin la entrada `"availability_mode"` de `field_dict` | **vivo, declarado** (`975 passed`) | ninguno: solo cambia un texto en español del 422, que AGENTS §5 prohíbe afirmar |
+| ME11 | E · servicio | la edición audita pero no reemplaza | muerto, `6 failed` | `test_shortening_a_window_leaves_its_reservations_as_they_are` |
+| ME12 | E · servicio | `model_dump` de la edición sin excluir las franjas | muerto, `6 failed` | `[d11-shorten]` de la edición |
+| ME13 | E · `app/main.py` | sin la entrada `"availability_mode"` de `field_dict` | **vivo, declarado** (`980 passed`) | ninguno: solo cambia un texto en español del 422, que AGENTS §5 prohíbe afirmar |
 
-9. **Qué NO se toca.** Ninguna ruta nueva ni cambio de router; `ServiceListResponse` (catálogo y "por activar");
-   `min_lead_days`; la tabla `reservations` (ni se lee); la migración de BE-19, el `CHECK` y los `ON DELETE`; los
-   `commit()` de los repositorios; `_DOMAIN_ERROR_STATUS`; la versión; el cliente; CONTEXT, PLAN y backlog (se
-   escriben en el cierre).
+9. **Qué NO se toca.** Ninguna ruta nueva ni cambio de router; las rutas sin cuerpo que cambian un paquete
+   (`activar`, `desactivar`, papelera y `recuperar`: P11); `min_lead_days`; la tabla `reservations` (ni se lee); la
+   migración de BE-19, el `CHECK` y los `ON DELETE`; los `commit()` de los repositorios; `_DOMAIN_ERROR_STATUS`; la
+   versión; el cliente; CONTEXT, PLAN y backlog (se escriben en el cierre).
 
 ## Regla de alcance
 
-**Sí:** el ADR-0027 y la línea de estado de ADR-0026; la relación y su carga en cuatro métodos del repositorio
-(`create_service`, `get_deleted_services`, `get_service_by_id`, `save_service`); el módulo de reglas; los campos en
-`ServiceCreate`, `ServiceUpdate` y `ServiceDetailResponse`; el alta y la edición; cuatro entradas de `field_dict`; los
+**Sí:** el ADR-0027 y la línea de estado de ADR-0026; la relación y su carga en los seis métodos del repositorio
+que leen paquetes (`create_service`, `get_all_active_services`, `get_inactive_services`, `get_deleted_services`,
+`get_service_by_id`, `save_service`); el módulo de reglas; los campos en `ServiceCreate`, `ServiceUpdate`,
+`ServiceListResponse` y `ServiceDetailResponse`; el alta y la edición; cuatro entradas de `field_dict`; los
 tests; los dos README. **No:** todo lo del punto 9 del Análisis. Lo que aparezca fuera de esto va a Residuales.
 
 ## Fases
@@ -277,8 +338,9 @@ tal cual, sin la línea `~~~~diff` ni la `~~~~` final. La compuerta se corre com
 
   ADR-0027 also records the rules of the windows: they never share a
   day, switching to always deletes them, a PUT replaces the whole list,
-  and no request opens a day before today in Colombia or more than 365
-  days ahead, judging only the days the request adds.
+  no update leaves a package that breaks them, every package answer
+  shows them, and no request opens a day before today in Colombia or
+  more than 365 days ahead, judging only the days the request adds.
 
   Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
   ```
@@ -289,13 +351,13 @@ tal cual, sin la línea `~~~~diff` ni la `~~~~` final. La compuerta se corre com
 - **Antes de empezar:** el paso P0 de David está en la bitácora y coincide con lo esperado.
 - **Cambios exactos:** Anexo B. Relación `availability_windows` (`cascade="all, delete-orphan"`,
   `order_by=start_date`, sin `back_populates`: nadie lee la franja hacia su paquete); `selectinload` de las franjas en
-  `create_service`, `get_deleted_services`, `get_service_by_id` y `save_service` (no en los dos listados: su DTO no
-  las lee); docstrings de los dos modelos (rincón 2: la base admite solapes, la aplicación no los guarda) y del test
-  de esquema.
-- **Tests (RED primero):** 7 tests nuevos al final de `tests/test_service_repository.py`. Esperado: `7 failed, 912
+  `create_service`, `get_all_active_services`, `get_inactive_services`, `get_deleted_services`, `get_service_by_id` y
+  `save_service` (también los dos listados: su DTO las muestra, P9 b); docstrings de los dos modelos (rincón 2: la
+  base admite solapes, la aplicación no los guarda) y del test de esquema.
+- **Tests (RED primero):** 9 tests nuevos al final de `tests/test_service_repository.py`. Esperado: `9 failed, 912
   passed`.
-- **Criterio de aceptación:** compuerta en 0 con `919 passed`, ≥ 98,78 % (medido 98,78 %), mypy 74; MB1–MB6 muertos.
-- **Fuera de alcance:** DTO, servicio y rutas (D, E); los dos listados del repositorio; migraciones (no hay).
+- **Criterio de aceptación:** compuerta en 0 con `921 passed`, ≥ 98,78 % (medido 98,78 %), mypy 74; MB1–MB8 muertos.
+- **Fuera de alcance:** DTO, servicio y rutas (D, E); migraciones (no hay).
 - **Commit:**
   ```
   feat(services): relate a package to its availability windows
@@ -308,13 +370,14 @@ tal cual, sin la línea `~~~~diff` ni la `~~~~` final. La compuerta se corre com
   - app/models/service.py: availability_windows relationship; the
     docstrings say the database admits overlapping windows and the
     application does not store them (ADR-0027).
-  - app/repositories/service_repository.py: create_service,
-    get_deleted_services, get_service_by_id and save_service load the
-    windows, because a lazy load raises MissingGreenlet on an async
-    session. The two catalog lists do not: their schema shows none.
-  - tests: seven repository tests (order, isolation, recycle bin,
-    create, save, replacement deletes the old rows); the schema test
-    that stores overlapping windows explains why it still holds.
+  - app/repositories/service_repository.py: every method that reads
+    packages loads the windows, the two lists included, because a lazy
+    load raises MissingGreenlet on an async session and every package
+    answer will show them.
+  - tests: nine repository tests (order, isolation, both lists,
+    recycle bin, create, save, replacement deletes the old rows); the
+    schema test that stores overlapping windows explains why it still
+    holds.
 
   No schema change: alembic check finds nothing to migrate.
 
@@ -328,7 +391,7 @@ tal cual, sin la línea `~~~~diff` ni la `~~~~` final. La compuerta se corre com
   `_opens_a_day_outside`).
 - **Tests (RED primero):** 22 tests unitarios: la tabla de la decisión 11 (ids `d11-…`) y sus bordes, el modo, y la
   fecha de Colombia en 04:59 y 05:00 UTC. Esperado: `Interrupted: 1 error during collection` (`ImportError`).
-- **Criterio de aceptación:** compuerta en 0 con `941 passed`, ≥ 98,78 % (medido 98,84 %), mypy 76, `4 kept`;
+- **Criterio de aceptación:** compuerta en 0 con `943 passed`, ≥ 98,78 % (medido 98,84 %), mypy 76, `4 kept`;
   `availability_rules.py` al 100 %; MC1–MC12 muertos.
 - **Fuera de alcance:** usar las reglas (D, E); mover `colombia_today` a un módulo común (R4).
 - **Commit:**
@@ -358,11 +421,13 @@ tal cual, sin la línea `~~~~diff` ni la `~~~~` final. La compuerta se corre com
 - **Cambios exactos:** Anexo D. En el DTO: `MAX_AVAILABILITY_WINDOWS = 366`, `AvailabilityWindow` (sin validadores,
   la misma clase entra y sale: regla A9), `_sorted_without_overlap`, y en `ServiceCreate` `availability_mode`
   (obligatorio) y `availability_windows` (`[]` por defecto, `max_length=366`, ordenadas y sin solapes);
-  `ServiceDetailResponse` gana las dos. En el servicio: `_spans`, `_window_rows`, `_audited_windows`; el alta comprueba
-  antes de tocar el CDN, excluye las franjas de `model_dump`, las guarda y las audita.
-- **Tests (RED primero):** los tres archivos de tests. Esperado: `21 failed, 938 passed`.
-- **Criterio de aceptación:** compuerta en 0 con `959 passed`, ≥ 98,84 % (medido 98,87 %), mypy 77; MD1–MD12 muertos.
-- **Fuera de alcance:** la edición (E); `field_dict` (E); el catálogo público (P9); los README (F); la versión.
+  `ServiceListResponse` y `ServiceDetailResponse` ganan las dos (P9 b). En el servicio: `_spans`, `_window_rows`,
+  `_audited_windows`; el alta comprueba antes de tocar el CDN, excluye las franjas de `model_dump`, las guarda y las
+  audita.
+- **Tests (RED primero):** los tres archivos de tests. Esperado: `28 failed, 934 passed`.
+- **Criterio de aceptación:** compuerta en 0 con `962 passed`, ≥ 98,84 % (medido 98,87 %), mypy 77; MD1–MD14 muertos.
+- **Fuera de alcance:** la edición (E); `field_dict` (E); la consulta de disponibilidad (BE-17); los README (F); la
+  versión.
 - **Commit:**
   ```
   feat(services)!: require the availability mode when creating a package
@@ -376,47 +441,54 @@ tal cual, sin la línea `~~~~diff` ni la `~~~~` final. La compuerta se corre com
 
   - app/schemas/service.py: AvailabilityWindow, received and answered
     as it is; ServiceCreate sorts the windows and rejects a backwards
-    or overlapping one with a 422; ServiceDetailResponse shows the mode
-    and the windows.
+    or overlapping one with a 422; ServiceListResponse and
+    ServiceDetailResponse show the mode and the windows, so the lists
+    show what an admin edits.
   - app/services/tourist_services_service.py: the windows are left out
     of model_dump, as image_urls, stored as rows of the package and
     written to the CREATE row with the mode (residual R2 of BE-19).
   - tests: a new module for the availability of a package; every
     existing create sends availability_mode always, and the keys of
-    the detail answer and the CREATE row grow by two.
+    the package answers and the CREATE row grow by two.
 
   BREAKING CHANGE: POST /servicios/ answers 422 without
   availability_mode, and 400 when the mode and the windows break a
-  rule of ADR-0027. Every package answer of POST, PUT and the recycle
-  bin carries availability_mode and availability_windows.
+  rule of ADR-0027. Every package answer of POST, PUT, the recycle
+  bin and the two lists carries availability_mode and
+  availability_windows.
 
   Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
   ```
 
-### Fase E — `PUT /servicios/{id}` reemplaza la lista de franjas
-- **Archivos (4):** `app/schemas/service.py`, `app/services/tourist_services_service.py`, `app/main.py`,
-  `tests/test_package_availability.py`.
+### Fase E — `PUT /servicios/{id}` reemplaza la lista de franjas (cambio de contrato)
+- **Archivos (5):** `app/schemas/service.py`, `app/services/tourist_services_service.py`, `app/main.py`,
+  `tests/test_package_availability.py`, `tests/test_services.py`.
 - **Cambios exactos:** Anexo E. `ServiceUpdate` gana `availability_mode` y `availability_windows`, los dos con
   `NoExplicitNull` (ADR-0020), y el mismo validador de la lista. `update_package_details` decide el estado final
-  (Análisis, punto 3), lo comprueba primero, reemplaza la lista si cambió y la audita entera. `field_dict` gana
-  cuatro nombres en español (`availability_mode`, `availability_windows`, `start_date`, `end_date`).
-- **Tests (RED primero):** 16 tests nuevos al final de `tests/test_package_availability.py`. Esperado: `14 failed,
-  961 passed` (los dos que pasan fijan lo que no cambia).
-- **Criterio de aceptación:** compuerta en 0 con `975 passed`, ≥ 98,87 % (medido 98,89 %), mypy 77; ME1–ME12
+  (Análisis, punto 3), lo comprueba primero y en toda petición (P6 b), reemplaza la lista si cambió y la audita
+  entera. `field_dict` gana cuatro nombres en español (`availability_mode`, `availability_windows`, `start_date`,
+  `end_date`). En `tests/test_services.py`, el fixture `test_package` y `_persist_package` siembran el paquete en
+  `always`: sin modo nacía en `date_ranges` sin franjas, y con P6 (b) sus 21 ediciones responderían 400.
+- **Tests (RED primero):** 18 tests nuevos al final de `tests/test_package_availability.py` y las dos semillas de
+  `tests/test_services.py`. Esperado: `17 failed, 963 passed` (el que pasa fija lo que no cambia).
+- **Criterio de aceptación:** compuerta en 0 con `980 passed`, ≥ 98,87 % (medido 98,88 %), mypy 77; ME1–ME12
   muertos; ME13 vivo y declarado (solo cambia un texto en español, que AGENTS §5 prohíbe afirmar).
-- **Fuera de alcance:** qué reservas quedan fuera tras un recorte (BE-70); las imágenes; los README (F).
+- **Fuera de alcance:** qué reservas quedan fuera tras un recorte (BE-70); las imágenes; las rutas sin cuerpo
+  (P11); los README (F).
+- **Después del commit:** el paso P2 de David contra PostgreSQL (abajo), antes de F.
 - **Commit:**
   ```
-  feat(services): replace the availability windows of a package on update
+  feat(services)!: replace the availability windows of a package on update
 
   PUT /servicios/{id} takes availability_mode and availability_windows.
   The list sent is the list the package keeps: it replaces the stored
   one, and switching to always deletes the windows (decisions 4 and 8
-  of the BE-73 addendum). A request that names the mode or the windows
-  is checked first, before any change or CDN call, with the rules of
-  ADR-0027; a window that already started can be sent again or
-  shortened, and a request that names neither is not checked, so the
-  packages left in date_ranges without windows can still be edited.
+  of the BE-73 addendum). Every request is checked first, before any
+  change or CDN call, with the rules of ADR-0027, whether or not it
+  names the mode or the windows: no update leaves a package that breaks
+  them, and one in date_ranges without windows takes no update until
+  the request makes it valid. A window that already started can be
+  sent again or shortened.
 
   - app/schemas/service.py: both fields reject an explicit null
     (ADR-0020); the list is sorted and checked as on create.
@@ -427,7 +499,15 @@ tal cual, sin la línea `~~~~diff` ni la `~~~~` final. La compuerta se corre com
     reservations were left outside is backlog BE-70.
   - app/main.py: the 422 handler names the four new fields in Spanish.
   - tests: the BE-73 cases of the update, among them the table of
-    decision 11 and a reservation that a shortening leaves untouched.
+    decision 11 and a reservation that a shortening leaves untouched;
+    the packages that tests/test_services.py seeds start in always, a
+    valid package.
+
+  BREAKING CHANGE: PUT /servicios/{id} answers 400 when the package
+  would keep a mode and windows that break ADR-0027, also when the
+  request names neither: a package in date_ranges without windows
+  takes no update until the request gives it windows or switches it
+  to always.
 
   Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
   ```
@@ -437,7 +517,7 @@ tal cual, sin la línea `~~~~diff` ni la `~~~~` final. La compuerta se corre com
 - **Cambios exactos:** Anexo F: dos claves en el ejemplo de `/servicios/` y un párrafo debajo, en cada idioma.
 - **Tests (RED primero):** no aplica (documentación fuera de `check_docs`). Comprobación: `grep -c
   "availability_mode" README.md README.es.md` → `2` y `2`.
-- **Criterio de aceptación:** compuerta en 0 con `975 passed` (sin cambios).
+- **Criterio de aceptación:** compuerta en 0 con `980 passed` (sin cambios).
 - **Fuera de alcance:** las notas de versión del README (las escribe el PR `chore(release)`, ADR-0025).
 - **Commit:**
   ```
@@ -474,6 +554,173 @@ handoff de la fase. Si una no coincide, se detiene y se avisa.
 | `venv\Scripts\python.exe -m alembic heads` | `b19c3f5a7b32 (head)` (ninguna migración nueva) |
 | `venv\Scripts\python.exe -m alembic check` | `No new upgrade operations detected.` (la relación no es esquema) |
 
+**P2 — después del commit de E, antes de F: una franja se escribe y se reemplaza en PostgreSQL** (Adenda 2; lo pidió
+David el 5 dic). Escribe un paquete de prueba por la API, con su franja, la reemplaza con un `PUT` y lee las filas con
+`psql`. No borra nada: el paquete queda inactivo (no sale en el catálogo) y sus filas quedan como prueba; si David
+quiere apartarlo después, la papelera (`DELETE /servicios/{id}`) lo aparta sin borrar ninguna fila (ADR-0026). Dos
+ventanas de `cmd`, las dos en `C:\projects\ecotur-asoprado`. **Medido por este plan** en una copia de la fase F contra
+SQLite, con el mismo `cmd` (`cmd /c` de un `.bat`, sin `doskey`): los bloques de `set`, `python` y `curl`, y sus
+salidas. **De memoria, sin medir:** todo lo que pasa por `Q` (salidas de `psql`: formato de columnas, orden de las
+claves de un `jsonb`) y que `doskey` expanda `%ID%` dentro de `Q`. Las fechas valen si P2 se corre antes del 1 mar
+2027 (ninguna petición abre un día pasado); después, se cambia 2027 por 2028 en todas las fechas de P2.
+
+Ventana 1, la macro de `psql` (la usó David el 7 dic, bitácora `2026-12-07`):
+
+```cmd
+doskey Q=docker exec ecotur_postgres psql -U postgres -d ecotur_db -c $*
+```
+
+**P2.1 — A qué base se conecta la aplicación.** Cada línea añade un trozo a `C`; la última lo ejecuta:
+
+```cmd
+set C=from app.core.config import get_database_settings as s
+set C=%C%; from sqlalchemy.engine import make_url as m
+set C=%C%; u = m(s().database_url)
+set C=%C%; print(u.host, u.port, u.database)
+venv\Scripts\python.exe -c "%C%"
+```
+
+Esperado: `localhost 5432 ecotur_db` (o `127.0.0.1 5432 ecotur_db`), sin la contraseña. **Si dice `5433` u otra base,
+se detiene:** todo lo de abajo escribiría en otro PostgreSQL.
+
+**P2.2 — La base del contenedor es la misma revisión:**
+
+```cmd
+Q "SELECT current_database(), version_num FROM alembic_version;"
+```
+
+Esperado (de memoria): una fila, `ecotur_db | b19c3f5a7b32`.
+
+```cmd
+venv\Scripts\python.exe -m alembic current
+```
+
+Esperado: `b19c3f5a7b32 (head)`. El lazo fuerte entre la aplicación y el contenedor es P2.6: lo que escribe la API
+aparece en `psql`.
+
+**P2.3 — Cuántas franjas hay antes** (se anota el número, `N`):
+
+```cmd
+Q "SELECT count(*) FROM service_availability_windows;"
+```
+
+**P2.4 — La aplicación, en la ventana 2** (se deja abierta hasta P2.9):
+
+```cmd
+venv\Scripts\python.exe -m uvicorn app.main:app --port 8000
+```
+
+Esperado: `Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)`.
+
+**P2.5 — Entrar como admin** (ventana 1). La clave se escribe en la pregunta, no en el comando: no queda en el
+historial de `cmd`. Si lleva `"` o `%`, este bloque no sirve y se entra desde `/docs`.
+
+```cmd
+set /p CORREO=Correo de un admin: 
+set /p CLAVE=Su clave: 
+```
+
+```cmd
+set J={\"email\": \"%CORREO%\", \"password\": \"%CLAVE%\"}
+curl -s http://127.0.0.1:8000/usuarios/login ^
+ -H "Content-Type: application/json" -d "%J%"
+```
+
+Esperado: `{"access_token":"eyJ…","token_type":"bearer"}`. Se copia el valor de `access_token`, sin comillas:
+
+```cmd
+set TOKEN=pegue-aqui-el-access_token
+```
+
+**P2.6 — Crear el paquete con una franja** (el `JSON` se arma en `J`, en trozos):
+
+```cmd
+set J={\"name\": \"Prueba De Franjas En Postgresql\",
+set J=%J% \"base_price\": 50000, \"party_size\": 2,
+set J=%J% \"is_available\": false,
+set J=%J% \"availability_mode\": \"date_ranges\",
+set J=%J% \"availability_windows\": [{\"start_date\":
+set J=%J% \"2027-03-01\", \"end_date\": \"2027-03-10\"}]}
+```
+
+```cmd
+curl -s -i http://127.0.0.1:8000/servicios/ ^
+ -H "Authorization: Bearer %TOKEN%" ^
+ -H "Content-Type: application/json" -d "%J%"
+```
+
+Esperado: `HTTP/1.1 201 Created` y un cuerpo con `"availability_mode":"date_ranges"`,
+`"availability_windows":[{"start_date":"2027-03-01","end_date":"2027-03-10"}]` y `"id":` seguido del número que se
+anota:
+
+```cmd
+set ID=pegue-aqui-el-id
+```
+
+```cmd
+Q "SELECT * FROM service_availability_windows WHERE service_id = %ID%;"
+```
+
+Esperado (de memoria): una fila, `<id de franja> | <ID> | 2027-03-01 | 2027-03-10`; se anota el id de la franja.
+
+```cmd
+Q "SELECT availability_mode FROM tourist_services WHERE id = %ID%;"
+```
+
+Esperado (de memoria): `date_ranges`: el valor del tipo `availability_mode` que escribió Python.
+
+**P2.7 — Reemplazar la franja con dos** (un recorte y una fecha suelta):
+
+```cmd
+set J={\"availability_windows\": [
+set J=%J% {\"start_date\": \"2027-03-01\", \"end_date\": \"2027-03-05\"},
+set J=%J% {\"start_date\": \"2027-03-20\", \"end_date\": \"2027-03-20\"}]}
+```
+
+```cmd
+curl -s -i -X PUT http://127.0.0.1:8000/servicios/%ID% ^
+ -H "Authorization: Bearer %TOKEN%" ^
+ -H "Content-Type: application/json" -d "%J%"
+```
+
+Esperado: `HTTP/1.1 200 OK` y un cuerpo con `"availability_windows":` seguido de
+`[{"start_date":"2027-03-01","end_date":"2027-03-05"},` y `{"start_date":"2027-03-20","end_date":"2027-03-20"}]`.
+
+```cmd
+Q "SELECT * FROM service_availability_windows WHERE service_id = %ID%;"
+```
+
+Esperado (de memoria): **dos filas, `2027-03-01 | 2027-03-05` y `2027-03-20 | 2027-03-20`, y ninguna con el id de
+franja anotado en P2.6**: el `DELETE` de la vieja y el `INSERT` de las nuevas entraron en el mismo `commit`.
+
+```cmd
+Q "SELECT count(*) FROM service_availability_windows;"
+```
+
+Esperado: `N + 2` (nada más se borró).
+
+**P2.8 — La auditoría, en `jsonb`:**
+
+```cmd
+Q "SELECT action, changes->'availability_windows' FROM audit_logs WHERE entity_id = '%ID%';"
+```
+
+Esperado (de memoria; `jsonb` ordena las claves por longitud y luego por orden alfabético): dos filas, `CREATE` con
+`[{"end_date": "2027-03-10", "start_date": "2027-03-01"}]` y `UPDATE` con `{"new": [` las dos franjas nuevas `], "old":
+[` la de P2.6 `]}`. Si sale una fila más, es de otra entidad con el mismo id en texto: se anota.
+
+**P2.9 — El listado "por activar" muestra las franjas** (P9 b, con el controlador `asyncpg`):
+
+```cmd
+curl -s http://127.0.0.1:8000/servicios/admin/inactivos ^
+ -H "Authorization: Bearer %TOKEN%"
+```
+
+Esperado: una lista `JSON`; el paquete de `ID` lleva `"availability_mode":"date_ranges"` y las dos franjas de P2.7.
+Después, `Ctrl+C` en la ventana 2.
+
+Si una salida no coincide, se detiene y se avisa. Cada salida, literal, a la bitácora del día.
+
 ## Verificación final
 
 Desde la raíz del repo, en Git Bash, con todas las fases hechas. Los números cuentan también el texto que este plan
@@ -482,9 +729,9 @@ dicta (docstrings, comentarios, nombres de tests). Medidos en la copia final sal
 ```bash
 # 1. Quién nombra las franjas o el modo fuera del modelo → 22 líneas (eran 2: app/models/__init__.py)
 grep -rn --include=*.py -E "ServiceAvailabilityWindow|service_availability_windows|availability_mode|AvailabilityMode" app | grep -v "^app/models/service.py" | wc -l
-# 2. Los DTO de paquete → 31 líneas (eran 0)
+# 2. Los DTO de paquete → 34 líneas (eran 0)
 grep -n -E "availability_mode|window|start_date|end_date" app/schemas/service.py | wc -l
-# 3. Servicio y repositorio de paquetes → 51 líneas (eran 0)
+# 3. Servicio y repositorio de paquetes → 53 líneas (eran 0)
 grep -n -E "window|availability_mode|start_date|end_date" app/services/tourist_services_service.py app/repositories/service_repository.py | wc -l
 # 4. Relaciones ORM → 3: images, availability_windows y service
 grep -rn --include=*.py "relationship(" app/models
@@ -494,7 +741,7 @@ grep -rln --include=*.py -E "Reservation\b|reservations" app/repositories app/se
 grep -n -E "model_dump\(|TouristService\(\*\*|getattr\(saved" app/services/tourist_services_service.py
 # 7. overlap → 15 líneas: modelo 2, schemas 7, reglas 3, test de esquema 3
 grep -rn -i "overlap" app tests --include=*.py | wc -l
-# 8. Llamadas de tests a POST/PUT /servicios → 58 (eran 50)
+# 8. Llamadas de tests a POST/PUT /servicios → 60 (eran 50)
 grep -rn --include=*.py -E "\"/servicios/\"|f\"/servicios/\{" tests | wc -l
 # 9. A3 fuera de alcance: los commit() de los repositorios no cambian → 6
 grep -rn "commit()" app/repositories | wc -l
@@ -510,20 +757,23 @@ grep -rn --include=*.py -E "@(public_|admin_)?router\.(get|post|put|patch|delete
 grep -rn "min_lead_days" app/schemas app/services app/api | wc -l
 # 15. Alcance → 16 archivos: app 6, tests 6, README 2, docs/adr 2; alembic 0
 git diff --name-only 17a944c..HEAD -- app tests README.md README.es.md docs/adr alembic | wc -l
-# 16. Compuerta → exit 0; 975 passed; cobertura ≥ 98,78 % (medido 98,89 %); 82 files; mypy 0 en 77; 4 kept
+# 16. Compuerta → exit 0; 980 passed; cobertura ≥ 98,78 % (medido 98,88 %); 82 files; mypy 0 en 77; 4 kept
 ./venv/Scripts/python.exe scripts/check.py
 ```
 
 ## Residuales
 
-- **R1 — El catálogo público no muestra modo ni franjas** (`ServiceListResponse`, `app/schemas/service.py`, sin
-  cambio). Es lo que verá el turista; destino: `(backlog BE-17)`, que ya lleva la consulta de disponibilidad.
+- **R1 — Los dos listados ya muestran modo y franjas (P9 b).** Lo que el turista verá en el calendario (qué días
+  quedan libres tras las reservas y la antelación) sigue siendo la consulta de disponibilidad de `(backlog BE-17)`.
+  Sugerencia: nota en la fila BE-17 (los listados ya llevan modo y franjas; Adenda 2).
 - **R2 — AGENTS.md §3, "Reservas (ADR-0002, su addendum y ADR-0026)"**, no nombra ADR-0027. AGENTS solo cambia en un
   PR de David; sugerencia de viñeta: "**Franjas (ADR-0027):** el modo es obligatorio al crear; `date_ranges` con al
-  menos una franja y `always` sin ninguna; las franjas no comparten día; una petición no abre un día anterior a hoy
-  (Colombia) ni a más de 365 días, y solo se juzgan los días que añade."
+  menos una franja y `always` sin ninguna; las franjas no comparten día; toda edición deja el paquete válido; una
+  petición no abre un día anterior a hoy (Colombia) ni a más de 365 días, y solo se juzgan los días que añade."
 - **R3 — El cliente** `(backlog FE-21)`: además de `party_size`, al crear tiene que enviar `availability_mode` y, en
-  `date_ranges`, las franjas; al editar, la lista completa. Sugerencia: nota en la fila FE-21.
+  `date_ranges`, las franjas; al editar, la lista completa, que lee de los listados o de la respuesta del paquete
+  (P9 b); y un paquete que no cumple las reglas no acepta ninguna edición que no lo deje válido (P6 b). Sugerencia:
+  nota en la fila FE-21 (el cliente envía el modo; Adenda 2).
 - **R4 — "Hoy en Colombia" vive en `app/services/availability_rules.py`.** BE-70 lo necesita para la antelación
   (decisión 2 de su fila); su plan decide si lo mueve a un módulo común. Sugerencia: nota en la fila BE-70.
 - **R5 — Los avisos de la suite pasan de 30 a 40:** son el `StarletteDeprecationWarning` de
@@ -548,7 +798,8 @@ git diff --name-only 17a944c..HEAD -- app tests README.md README.es.md docs/adr 
   `tzdata` en Windows · https://docs.python.org/3.14/library/datetime.html#timezone-objects ·
   https://docs.python.org/3.14/library/itertools.html#itertools.pairwise ·
   https://docs.python.org/3.14/library/zoneinfo.html#data-sources
-- Context7 no conectó (`CONNECT_TIMEOUT`): los enlaces son de memoria y el comportamiento se midió en las copias.
+- Context7 no conectó (`CONNECT_TIMEOUT`, el 5 y el 7 dic): los enlaces son de memoria y el comportamiento se
+  midió en las copias. La enmienda no usa ninguna API nueva.
 - Fuentes de la decisión 11, leídas enteras el 5 dic 2026: https://www.kubernetes.dev/resources/keps/4008/ ·
   https://www.rfc-editor.org/rfc/rfc9110#section-9.3.4 ·
   https://developers.booking.com/connectivity/docs/b_xml-availability.md ·
@@ -563,16 +814,16 @@ literal; `<fecha>` se sustituye por la fecha de aprobación (línea **Estado** d
 # ADR-0027 — Un paquete nace con el modo y las franjas que elige quien lo crea, y ninguna petición abre una fecha pasada
 
 - **Estado:** aceptado (David, <fecha>, al aprobar el plan de BE-73)
-- **Propuesta:** Claude, `plan-redactor` (5 dic 2026), sobre la adenda de David a la verificación de BE-73 (4 dic,
-  17:03, 17:31 y 18:01)
+- **Propuesta:** Claude, `plan-redactor` (5 dic 2026, enmendada el 7 dic), sobre la adenda de David a la
+  verificación de BE-73 (4 dic, 17:03, 17:31 y 18:01) y su Adenda 2 (5 dic, 17:20 a 19:04; 7 dic, 11:07 a 11:37)
 - **Ubicación en el repo:** `docs/adr/0027-un-paquete-nace-con-su-modo-y-ninguna-peticion-abre-fechas-pasadas.md`
 - **Supersede parcialmente:** ADR-0026, en su punto 1 ("un paquete nuevo nace en `date_ranges` y sin franjas"). Siguen
   vigentes sus puntos 2, 3 y 4 y el valor por defecto de la columna, `date_ranges`.
-- **Origen:** backlog BE-73; `docs/deuda/BE-73/verificacion.md` (veredicto y adenda, decisiones 1 a 11);
-  `docs/deuda/BE-73/plan.md`. Relación: ADR-0002 y su addendum (el punto 4 describe la base, que sigue admitiendo
-  franjas solapadas), ADR-0009 (punto 3: cambiar una decisión es un ADR nuevo), ADR-0003 (una regla rota es una
-  excepción de dominio que traduce el handler), ADR-0020 (`null` explícito), ADR-0021 (la auditoría registra lo que
-  cambió), ADR-0025 (cambio de contrato).
+- **Origen:** backlog BE-73; `docs/deuda/BE-73/verificacion.md` (veredicto; adenda, decisiones 1 a 11; Adenda 2,
+  decisiones sobre P1 a P10); `docs/deuda/BE-73/plan.md`. Relación: ADR-0002 y su addendum (el punto 4 describe la
+  base, que sigue admitiendo franjas solapadas), ADR-0009 (punto 3: cambiar una decisión es un ADR nuevo), ADR-0003
+  (una regla rota es una excepción de dominio que traduce el handler), ADR-0020 (`null` explícito), ADR-0021 (la
+  auditoría registra lo que cambió), ADR-0025 (cambio de contrato).
 
 ## Contexto
 
@@ -608,21 +859,27 @@ en el pasado impediría reenviarla o recortarla; aceptarla sin más permitiría 
 6. **Las reglas se comprueban antes de cualquier cambio o llamada al CDN.** Las de forma (una franja que termina
    antes de empezar, dos que comparten un día, más de 366, el modo ausente o desconocido) las rechaza el DTO con 422.
    Las que dependen de hoy o de lo guardado (el modo y las franjas que no van juntos, un día fuera del rango) las
-   rechaza el servicio con `BusinessRuleViolationError`, que responde 400 (ADR-0003); no hay excepción nueva. Una
-   edición que no nombra el modo ni las franjas no se comprueba contra ellas.
+   rechaza el servicio con `BusinessRuleViolationError`, que responde 400 (ADR-0003); no hay excepción nueva. Toda
+   edición se comprueba, nombre o no el modo y las franjas: ninguna deja un paquete que no cumple estas reglas, y uno
+   que no las cumple no se edita en nada mientras la petición no lo deje válido.
 7. **Auditoría (ADR-0021).** La fila `CREATE` registra el modo y las franjas guardadas. Una edición que cambia las
    franjas registra la lista anterior y la nueva, por primer día; las mismas franjas en otro orden no son un cambio.
 8. **Recortar una franja no toca ninguna reserva** y responde solo con el paquete. Decir qué reservas quedaron en
    fechas que ya no se ofrecen es de `(backlog BE-70)`; hasta entonces, esto es provisional.
+9. **El modo y las franjas se ven en todas las respuestas de un paquete:** el alta, la edición, la papelera y los dos
+   listados (el catálogo público y "por activar"), las franjas por primer día. Como el `PUT` reemplaza la lista, quien
+   edita la lee donde la edita.
 
 ## Consecuencias
 
-- **Cambio de contrato:** un `POST /servicios/` sin `availability_mode` recibe 422. El commit lleva `!` (ADR-0025).
+- **Cambio de contrato:** un `POST /servicios/` sin `availability_mode` recibe 422, y un `PUT /servicios/{id}` que no
+  deja el paquete válido recibe 400 aunque no nombre el modo ni las franjas. Los dos commits llevan `!` (ADR-0025).
   El cliente ya no crea paquetes contra `develop` desde el PR #111 `(backlog FE-21)`; ahora tiene que enviar también
-  el modo y, en `date_ranges`, las franjas. Las respuestas del alta, de la edición y de la papelera llevan
-  `availability_mode` y `availability_windows`.
-- Los paquetes creados en `develop` entre BE-19 y BE-73 están en `date_ranges` sin franjas. Se pueden seguir
-  editando; para que se puedan reservar, se les envía el modo o las franjas.
+  el modo y, en `date_ranges`, las franjas. Las respuestas del alta, de la edición, de la papelera y de los dos
+  listados llevan `availability_mode` y `availability_windows`; cada listado hace una consulta más, la de las franjas.
+- Un paquete en `date_ranges` sin franjas (después de BE-73 solo lo deja una fila escrita por SQL) no se edita en nada
+  mientras la petición no lo deje válido, con franjas o pasando a `always`. El 7 dic la base local de David y la de
+  `develop` no tenían ninguno; si apareciera, David lo borra (bitácora `2026-12-07`).
 - Con el tope de 365 días, quien quiera ofrecer un paquete más allá de un año vuelve a editarlo cuando se acerque la
   fecha.
 - "Hoy" es UTC−5 fijo, como en `scripts/check_docs.py`: no hace falta una base de zonas horarias, que Windows no trae
@@ -651,13 +908,19 @@ en el pasado impediría reenviarla o recortarla; aceptarla sin más permitiría 
    cuando la representación de un `PUT` no es coherente con el recurso; el proyecto no usa 409 para reglas de negocio.
 10. **Una restricción `EXCLUDE USING gist` en la base contra los solapes.** No elegida, como en BE-19 (su P4): pide la
     extensión `btree_gist` y la suite, que corre en SQLite, no la vería.
+11. **Comprobar solo la edición que nombra el modo o las franjas**, para que los paquetes en `date_ranges` sin franjas
+    se pudieran seguir editando (P6 a del plan). Rechazada por David (5 dic): no quiere una excepción a su propia regla
+    por paquetes de prueba, que borra él.
+12. **El modo y las franjas solo en las respuestas del alta, la edición y la papelera** (P9 a del plan). Rechazada por
+    David (5 dic): los listados son donde el cliente pinta el catálogo y las columnas de administración, y un admin
+    tiene que ver las franjas "en el mismo sitio donde se editan las fechas".
 
 ## Evidencia
 
-- `docs/deuda/BE-73/plan.md`, medido por `plan-redactor` en copias del repositorio (5 dic 2026): la compuerta pasa
-  de 912 a 975 tests y la cobertura de 98,78 % a 98,89 %. Los cinco casos de la tabla de la decisión 11 son tests
-  unitarios de las reglas y tests de `POST` y `PUT /servicios`, con hoy fijado en el 15 dic 2026. Los mutantes de las
-  fases B a E están en el plan.
+- `docs/deuda/BE-73/plan.md`, medido por `plan-redactor` en copias del repositorio (5 dic 2026, y de nuevo el 7 dic
+  con su enmienda): la compuerta pasa de 912 a 980 tests y la cobertura de 98,78 % a 98,88 %. Los cinco
+  casos de la tabla de la decisión 11 son tests unitarios de las reglas y tests de `POST` y `PUT /servicios`, con hoy
+  fijado en el 15 dic 2026. Los mutantes de las fases B a E están en el plan.
 - Fuentes leídas por `plan-redactor` el 5 dic 2026, en la página entera:
   - Kubernetes, KEP-4008 "CRD Validation Ratcheting" (https://www.kubernetes.dev/resources/keps/4008/): "allows
     updates to custom resources that fail validation to succeed if the validation errors were on unchanged
@@ -693,7 +956,7 @@ pasa a ser (la misma `<fecha>`):
 ## Anexos B a F — parches exactos de cada fase
 
 Generados con `git diff --no-index` entre copias consecutivas y comprobados con `git apply` sobre una copia limpia de
-`17a944c` (punto "Qué se midió"). Rutas relativas a la raíz del repo.
+`1ba134a` (punto "Qué se midió"). C y F no cambian respecto de `6a2b6b8`; B, D y E llevan P6 (b) y P9 (b). Rutas relativas a la raíz del repo.
 
 ### Anexo B — fase B (relación y carga)
 
@@ -752,10 +1015,10 @@ index d0d69e9..580580b 100644
  
      __tablename__ = "service_availability_windows"
 diff --git a/app/repositories/service_repository.py b/app/repositories/service_repository.py
-index e9a09d7..5275391 100644
+index e9a09d7..251725a 100644
 --- a/app/repositories/service_repository.py
 +++ b/app/repositories/service_repository.py
-@@ -12,14 +12,17 @@ class ServiceRepository:
+@@ -12,44 +12,56 @@ class ServiceRepository:
          self.db = db
  
      async def create_service(self, service: TouristService) -> TouristService:
@@ -775,7 +1038,36 @@ index e9a09d7..5275391 100644
              .where(TouristService.id == service.id)
          )
          result = await self.db.execute(stmt)
-@@ -46,10 +49,13 @@ class ServiceRepository:
+         return result.scalar_one()
+ 
+     async def get_all_active_services(self) -> list[TouristService]:
+-        """Returns a list of active TouristService entities (is_available = True)."""
++        """Returns the active TouristService entities, with their images and windows loaded."""
+         stmt = (
+             select(TouristService)
+-            .options(selectinload(TouristService.images))
++            .options(
++                selectinload(TouristService.images),
++                selectinload(TouristService.availability_windows),
++            )
+             .where(TouristService.is_available == True, TouristService.deleted_at.is_(None))
+         )
+         result = await self.db.execute(stmt)
+         return list(result.scalars().all())
+ 
+     async def get_inactive_services(self) -> list[TouristService]:
+-        """Returns a list of inactive TouristService entities (is_available = False)."""
++        """Returns the inactive TouristService entities, with their images and windows loaded."""
+         stmt = (
+             select(TouristService)
+-            .options(selectinload(TouristService.images))
++            .options(
++                selectinload(TouristService.images),
++                selectinload(TouristService.availability_windows),
++            )
+             .where(TouristService.is_available == False, TouristService.deleted_at.is_(None))
+         )
+         result = await self.db.execute(stmt)
          return list(result.scalars().all())
  
      async def get_deleted_services(self) -> list[TouristService]:
@@ -791,7 +1083,7 @@ index e9a09d7..5275391 100644
              .where(TouristService.deleted_at.is_not(None))
          )
          result = await self.db.execute(stmt)
-@@ -61,11 +67,15 @@ class ServiceRepository:
+@@ -61,11 +73,15 @@ class ServiceRepository:
          """Returns a TouristService based on its id.
  
          If no 2nd-positional argument is given, it will bring only non-deleted tourist services.
@@ -809,7 +1101,7 @@ index e9a09d7..5275391 100644
              .where(TouristService.id == service_id)
          )
          if not include_deleted:
-@@ -81,7 +91,7 @@ class ServiceRepository:
+@@ -81,7 +97,7 @@ class ServiceRepository:
              service (TouristService): The tracked entity whose changes are committed.
  
          Returns:
@@ -818,7 +1110,7 @@ index e9a09d7..5275391 100644
  
          Raises:
              NoResultFound: The row is gone. It was just committed and nothing deletes rows
-@@ -93,7 +103,10 @@ class ServiceRepository:
+@@ -93,7 +109,10 @@ class ServiceRepository:
          await self.db.commit()
          stmt = (
              select(TouristService)
@@ -848,7 +1140,7 @@ index 6dc6450..805a233 100644
      spans = [(JUNE_12, JUNE_12), (JUNE_15, JUNE_15), (JUNE_7, JUNE_16)]
      db_session.add_all(
 diff --git a/tests/test_service_repository.py b/tests/test_service_repository.py
-index 217ec8e..9a0a7f4 100644
+index 217ec8e..f7907c5 100644
 --- a/tests/test_service_repository.py
 +++ b/tests/test_service_repository.py
 @@ -1,20 +1,25 @@
@@ -881,14 +1173,14 @@ index 217ec8e..9a0a7f4 100644
  from app.repositories.service_repository import ServiceRepository
  
  
-@@ -108,3 +113,122 @@ async def test_save_service_returns_the_row_with_its_images_loaded(
+@@ -108,3 +113,146 @@ async def test_save_service_returns_the_row_with_its_images_loaded(
      saved = await repo.save_service(package)
  
      assert [image.image_url for image in saved.images] == [image_url]
 +
 +
 +# === BE-73: a package loads its availability windows with it (ADR-0027) ===
-+# Every read that feeds ServiceDetailResponse or the update loads them; a lazy load would raise
++# Every read that feeds a package answer or the update loads them; a lazy load would raise
 +# MissingGreenlet. They come by first day, and replacing the list deletes the rows that left it.
 +
 +JUNE_1 = date(2027, 6, 1)
@@ -937,6 +1229,30 @@ index 217ec8e..9a0a7f4 100644
 +
 +    assert found is not None
 +    assert found.availability_windows == []
++
++
++async def test_get_all_active_services_loads_their_windows(
++    db_session: AsyncSession, repo: ServiceRepository
++) -> None:
++    """Edge case: the public catalog answers ServiceListResponse, which reads the windows."""
++    package = await _persist(db_session, _package())
++    await _store_windows(db_session, package.id, [(JUNE_12, JUNE_12), (JUNE_1, JUNE_5)])
++
++    active = await repo.get_all_active_services()
++
++    assert [_spans(row) for row in active] == [[(JUNE_1, JUNE_5), (JUNE_12, JUNE_12)]]
++
++
++async def test_get_inactive_services_loads_their_windows(
++    db_session: AsyncSession, repo: ServiceRepository
++) -> None:
++    """Edge case: the inactive column answers ServiceListResponse too, and reads them."""
++    package = await _persist(db_session, _package(is_available=False))
++    await _store_windows(db_session, package.id, [(JUNE_1, JUNE_5)])
++
++    inactive = await repo.get_inactive_services()
++
++    assert [_spans(row) for row in inactive] == [[(JUNE_1, JUNE_5)]]
 +
 +
 +async def test_get_deleted_services_loads_their_windows(
@@ -1285,7 +1601,7 @@ index 0000000..c2b8308
 
 ~~~~diff
 diff --git a/app/schemas/service.py b/app/schemas/service.py
-index 504e327..384617c 100644
+index 504e327..7b3ae10 100644
 --- a/app/schemas/service.py
 +++ b/app/schemas/service.py
 @@ -1,16 +1,21 @@
@@ -1400,7 +1716,26 @@ index 504e327..384617c 100644
  
  
  class ServiceListResponse(BaseModel):
-@@ -94,9 +166,10 @@ class ServiceListResponse(BaseModel):
+@@ -79,7 +151,9 @@ class ServiceListResponse(BaseModel):
+ 
+     Declared on BaseModel on purpose: it describes what is stored and never re-applies
+     the input rules of ServiceBase (length, price floor, capacity cap, title-case), so
+-    one off-rule package cannot take the public catalog down (backlog A9).
++    one off-rule package cannot take the public catalog down (backlog A9). It shows the
++    mode and the windows the package keeps, by first day, where the client reads and edits
++    them (ADR-0027).
+     """
+ 
+     name: str
+@@ -88,15 +162,18 @@ class ServiceListResponse(BaseModel):
+     base_price: Decimal
+     party_size: int
+     is_available: bool = False
++    availability_mode: AvailabilityMode
++    availability_windows: list[AvailabilityWindow] = []
+     id: int
+     images: list[ServiceImageResponse] = []
+     model_config = ConfigDict(from_attributes=True)
  
  
  class ServiceDetailResponse(BaseModel):
@@ -1413,7 +1748,7 @@ index 504e327..384617c 100644
      """
  
      name: str
-@@ -105,6 +178,8 @@ class ServiceDetailResponse(BaseModel):
+@@ -105,6 +182,8 @@ class ServiceDetailResponse(BaseModel):
      base_price: Decimal
      party_size: int
      is_available: bool = False
@@ -1527,10 +1862,10 @@ index 7775234..a58c38a 100644
          ],
 diff --git a/tests/test_package_availability.py b/tests/test_package_availability.py
 new file mode 100644
-index 0000000..8a54804
+index 0000000..6185a85
 --- /dev/null
 +++ b/tests/test_package_availability.py
-@@ -0,0 +1,280 @@
+@@ -0,0 +1,305 @@
 +"""Integration tests of a package's availability through /servicios (BE-73, ADR-0027).
 +
 +POST /servicios/ requires the mode, and in date_ranges at least one window; the answer and the
@@ -1802,17 +2137,42 @@ index 0000000..8a54804
 +    await _assert_nothing_stored(db_session, storage)
 +
 +
-+async def test_openapi_requires_the_mode_on_create_and_shows_both_on_the_detail(client):
++async def test_both_package_lists_show_the_mode_and_the_windows(
++    client, db_session, admin_headers, storage
++):
++    """Happy path: the catalog and the inactive column show the windows an admin edits."""
++    active = _create_body("date_ranges", [_window(JAN_5, JAN_10), _window(DEC_15, DEC_31)])
++    inactive = {**_create_body("always"), "name": "Ruta Inactiva Del Prado", "is_available": False}
++    for body in (active, inactive):
++        created = await client.post("/servicios/", json=body, headers=admin_headers)
++        assert created.status_code == 201
++
++    catalog = await client.get("/servicios/")
++    column = await client.get("/servicios/admin/inactivos", headers=admin_headers)
++
++    assert (catalog.status_code, column.status_code) == (200, 200)
++    shown = [
++        (item["availability_mode"], item["availability_windows"])
++        for item in [*catalog.json(), *column.json()]
++    ]
++    assert shown == [
++        ("date_ranges", [_window(DEC_15, DEC_31), _window(JAN_5, JAN_10)]),
++        ("always", []),
++    ]
++
++
++async def test_openapi_requires_the_mode_on_create_and_shows_both_on_every_answer(client):
 +    """Edge case: the published contract says what the client must send and what it reads."""
 +    schemas = (await client.get("/openapi.json")).json()["components"]["schemas"]
 +
 +    required = schemas["ServiceCreate"]["required"]
 +    assert ("availability_mode" in required, "availability_windows" in required) == (True, False)
-+    detail = schemas["ServiceDetailResponse"]["properties"]
-+    assert {"availability_mode", "availability_windows"} <= set(detail)
++    for answer in ("ServiceListResponse", "ServiceDetailResponse"):
++        properties = schemas[answer]["properties"]
++        assert {"availability_mode", "availability_windows"} <= set(properties)
 +    assert sorted(schemas["AvailabilityWindow"]["required"]) == ["end_date", "start_date"]
 diff --git a/tests/test_services.py b/tests/test_services.py
-index a238d1e..e990e88 100644
+index a238d1e..3626c35 100644
 --- a/tests/test_services.py
 +++ b/tests/test_services.py
 @@ -362,6 +362,7 @@ def _create_payload(image_urls: list[str]) -> dict:
@@ -1833,21 +2193,16 @@ index a238d1e..e990e88 100644
              },
          )
      ]
-@@ -614,7 +617,12 @@ LIST_RESPONSE_KEYS = {
+@@ -611,6 +614,8 @@ LIST_RESPONSE_KEYS = {
+     "base_price",
+     "party_size",
+     "is_available",
++    "availability_mode",
++    "availability_windows",
      "id",
      "images",
  }
--DETAIL_RESPONSE_KEYS = LIST_RESPONSE_KEYS | {"created_at", "deleted_at"}
-+DETAIL_RESPONSE_KEYS = LIST_RESPONSE_KEYS | {
-+    "created_at",
-+    "deleted_at",
-+    "availability_mode",
-+    "availability_windows",
-+}
- 
- 
- async def _persist_package(db_session, **overrides) -> TouristService:
-@@ -1184,6 +1192,7 @@ def test_be38_schema_keeps_rejecting_a_third_decimal() -> None:
+@@ -1184,6 +1189,7 @@ def test_be38_schema_keeps_rejecting_a_third_decimal() -> None:
          "name": "Caminata por el sendero ecologico",
          "base_price": "50000.555",
          "party_size": "10",
@@ -1876,10 +2231,10 @@ index d012370..44922aa 100644
  
      for error in exc.errors():
 diff --git a/app/schemas/service.py b/app/schemas/service.py
-index 384617c..c66233a 100644
+index 7b3ae10..47421b1 100644
 --- a/app/schemas/service.py
 +++ b/app/schemas/service.py
-@@ -196,7 +196,8 @@ class ServiceUpdate(BaseModel):
+@@ -200,7 +200,8 @@ class ServiceUpdate(BaseModel):
  
      An explicit null is accepted only on description, whose column admits empty, and on
      image_urls, where it leaves the images as they are; on any other field it is a 422
@@ -1889,7 +2244,7 @@ index 384617c..c66233a 100644
      """
  
      name: Annotated[str | None, NoExplicitNull] = Field(None, min_length=20, max_length=65)
-@@ -208,6 +209,10 @@ class ServiceUpdate(BaseModel):
+@@ -212,6 +213,10 @@ class ServiceUpdate(BaseModel):
      party_size: Annotated[int | None, NoExplicitNull] = Field(None, gt=0, le=30)
      is_available: Annotated[bool | None, NoExplicitNull] = None
      image_urls: list[HttpUrl] | None = Field(None, max_length=10)
@@ -1900,7 +2255,7 @@ index 384617c..c66233a 100644
  
      @field_validator("name")
      @classmethod
-@@ -222,6 +227,12 @@ class ServiceUpdate(BaseModel):
+@@ -226,6 +231,12 @@ class ServiceUpdate(BaseModel):
          """Writes the price with the two decimals of its column: 50000 becomes 50000.00."""
          return v.quantize(_CENTS)
  
@@ -1914,7 +2269,7 @@ index 384617c..c66233a 100644
  class ServiceMessageResponse(MessageResponse):
      """Body of the routes that move a package to or from the recycle bin (BE-65).
 diff --git a/app/services/tourist_services_service.py b/app/services/tourist_services_service.py
-index cc94ff6..14fbd65 100644
+index cc94ff6..3b79690 100644
 --- a/app/services/tourist_services_service.py
 +++ b/app/services/tourist_services_service.py
 @@ -5,7 +5,12 @@ from datetime import UTC, datetime
@@ -1935,12 +2290,12 @@ index cc94ff6..14fbd65 100644
          Only the fields whose value changes are audited, as old and new values; the
          images count as the ordered list of stored URLs, with the promoted ones as new.
          A request that changes nothing writes no audit row (ADR-0021).
-+        A request that names the mode or the windows is checked first, before any change or
-+        CDN call: the package keeps a mode and windows that go together, and the request opens
-+        no day before today nor after the offer horizon, while a window that already started
-+        can be sent again or shortened (ADR-0027). The windows sent replace the stored ones;
-+        switching to always deletes them. They are audited whole, old and new, by first day,
-+        and the same windows in another order are no change.
++        Every request is checked first, before any change or CDN call, whether or not it names
++        the mode or the windows: the package keeps a mode and windows that go together, and the
++        request opens no day before today nor after the offer horizon, while a window that
++        already started can be sent again or shortened (ADR-0027). The windows sent replace the
++        stored ones; switching to always deletes them. They are audited whole, old and new, by
++        first day, and the same windows in another order are no change.
  
          Args:
              service_id (int): The target package ID.
@@ -1954,24 +2309,23 @@ index cc94ff6..14fbd65 100644
              InvalidImageUrlError: If an image is neither a temporal nor a permanent CDN blob;
                  raised before any blob is deleted or copied.
              StorageUnavailableError: If the CDN fails while deleting or promoting images.
-@@ -291,12 +303,37 @@ class TouristServicesService:
+@@ -291,12 +303,36 @@ class TouristServicesService:
                  detail="Paquete no encontrado. Está deshabilitado (deleted_at != None) o no exíste."
              )
  
 +        # 0. Availability: the mode and the windows the package will keep, checked first
 +        stored_windows = _spans(service.availability_windows)
 +        windows = stored_windows
-+        if update_data.model_fields_set & {"availability_mode", "availability_windows"}:
-+            mode = (
-+                service.availability_mode
-+                if update_data.availability_mode is None
-+                else update_data.availability_mode
-+            )
-+            if update_data.availability_windows is not None:
-+                windows = _spans(update_data.availability_windows)
-+            elif mode is AvailabilityMode.always:
-+                windows = []
-+            check_availability(mode, stored_windows, windows, colombia_today())
++        mode = (
++            service.availability_mode
++            if update_data.availability_mode is None
++            else update_data.availability_mode
++        )
++        if update_data.availability_windows is not None:
++            windows = _spans(update_data.availability_windows)
++        elif mode is AvailabilityMode.always:
++            windows = []
++        check_availability(mode, stored_windows, windows, colombia_today())
 +
          # 1. Update primitive fields (Scalar Mutation), once what changes is read
 -        update_dict = update_data.model_dump(exclude_unset=True, exclude={"image_urls"})
@@ -1994,7 +2348,7 @@ index cc94ff6..14fbd65 100644
          if update_data.image_urls is not None:
              # 2.1 Verify that there is room for those new images and throw exception if not.
 diff --git a/tests/test_package_availability.py b/tests/test_package_availability.py
-index 8a54804..2388fd5 100644
+index 6185a85..974004e 100644
 --- a/tests/test_package_availability.py
 +++ b/tests/test_package_availability.py
 @@ -1,11 +1,13 @@
@@ -2044,9 +2398,9 @@ index 8a54804..2388fd5 100644
  
  @pytest.fixture(autouse=True)
  def today_is_december_15(monkeypatch: pytest.MonkeyPatch) -> None:
-@@ -278,3 +297,268 @@ async def test_openapi_requires_the_mode_on_create_and_shows_both_on_the_detail(
-     detail = schemas["ServiceDetailResponse"]["properties"]
-     assert {"availability_mode", "availability_windows"} <= set(detail)
+@@ -303,3 +322,286 @@ async def test_openapi_requires_the_mode_on_create_and_shows_both_on_every_answe
+         properties = schemas[answer]["properties"]
+         assert {"availability_mode", "availability_windows"} <= set(properties)
      assert sorted(schemas["AvailabilityWindow"]["required"]) == ["end_date", "start_date"]
 +
 +
@@ -2214,20 +2568,32 @@ index 8a54804..2388fd5 100644
 +    assert await _audit_rows(db_session) == []
 +
 +
-+async def test_an_update_that_names_no_availability_leaves_an_old_package_as_it_is(
-+    client, db_session, admin_headers
++@pytest.mark.parametrize(
++    ("body", "mode", "kept"),
++    [
++        pytest.param(
++            {"availability_windows": [_window(DEC_20, DEC_31)]},
++            AvailabilityMode.date_ranges,
++            [(DEC_20, DEC_31)],
++            id="with-windows",
++        ),
++        pytest.param({"availability_mode": "always"}, AvailabilityMode.always, [], id="to-always"),
++    ],
++)
++async def test_an_update_that_leaves_the_package_valid_is_accepted_whole(
++    client, db_session, admin_headers, body, mode, kept
 +):
-+    """Edge case: a package left in date_ranges without windows before BE-73 can still be
-+    edited; only a request that names the mode or the windows is checked (decision 6)."""
++    """Edge case: a package in date_ranges without windows (after BE-73, only SQL leaves one)
++    takes an update that leaves it valid, the other fields included (P6 b)."""
 +    package = await _stored_package(db_session, AvailabilityMode.date_ranges, [])
 +
-+    response = await _put(client, admin_headers, package.id, {"party_size": 6})
++    response = await _put(client, admin_headers, package.id, {**body, "party_size": 6})
 +
 +    assert response.status_code == 200
-+    assert response.json()["availability_windows"] == []
-+    assert [row.changes for row in await _audit_rows(db_session)] == [
-+        {"party_size": {"old": 4, "new": 6}}
-+    ]
++    assert response.json()["party_size"] == 6
++    assert await _stored_windows(db_session) == [(package.id, s, e) for s, e in kept]
++    await db_session.refresh(package)
++    assert (package.availability_mode, package.party_size) == (mode, 6)
 +
 +
 +@pytest.mark.parametrize(
@@ -2268,6 +2634,12 @@ index 8a54804..2388fd5 100644
 +            [(DEC_15, DEC_31)],
 +            {"availability_mode": "always", "availability_windows": [_window(DEC_15, DEC_31)]},
 +            id="always-with-windows",
++        ),
++        pytest.param(
++            AvailabilityMode.date_ranges,
++            [],
++            {"party_size": 6},
++            id="p6-a-package-left-without-windows",
 +        ),
 +    ],
 +)
@@ -2313,6 +2685,54 @@ index 8a54804..2388fd5 100644
 +    assert [error["raw_field"] for error in response.json()["detalle"]] == [field]
 +    assert await _stored_windows(db_session) == [(package.id, DEC_15, DEC_31)]
 +    assert await _audit_rows(db_session) == []
+diff --git a/tests/test_services.py b/tests/test_services.py
+index 3626c35..89a3b07 100644
+--- a/tests/test_services.py
++++ b/tests/test_services.py
+@@ -25,7 +25,7 @@ from app.core.exceptions import (
+ from app.core.storage import AzureStorageClient, StagedImage
+ from app.main import app
+ from app.models.audit import AuditAction, AuditLog
+-from app.models.service import ServiceCategory, ServiceImage, TouristService
++from app.models.service import AvailabilityMode, ServiceCategory, ServiceImage, TouristService
+ from app.models.user import UserRole
+ from app.schemas.service import ServiceCreate, ServiceUpdate
+ 
+@@ -47,6 +47,8 @@ async def test_package(db_session) -> TouristService:
+     """
+     Seeds a standard, active tourist package into the test database.
+ 
++    It is in always, so an update leaves it valid without windows (ADR-0027).
++
+     Args:
+         db_session: The active SQLAlchemy asynchronous test session.
+ 
+@@ -63,6 +65,7 @@ async def test_package(db_session) -> TouristService:
+         base_price=50000.00,
+         party_size=15,
+         is_available=True,
++        availability_mode=AvailabilityMode.always,
+     )
+     db_session.add(service)
+     await db_session.commit()
+@@ -625,6 +628,9 @@ DETAIL_RESPONSE_KEYS = LIST_RESPONSE_KEYS | {"created_at", "deleted_at"}
+ async def _persist_package(db_session, **overrides) -> TouristService:
+     """Seeds a package through the ORM with valid defaults, bypassing the form DTOs.
+ 
++    The default mode is always, so an update leaves the package valid without windows
++    (ADR-0027).
++
+     Args:
+         db_session: The active SQLAlchemy asynchronous test session.
+         **overrides: Column values that replace the valid defaults.
+@@ -638,6 +644,7 @@ async def _persist_package(db_session, **overrides) -> TouristService:
+         "party_size": 15,
+         "category": ServiceCategory.agroturismo,
+         "is_available": True,
++        "availability_mode": AvailabilityMode.always,
+     }
+     values.update(overrides)
+     package = TouristService(**values)
 ~~~~
 
 ### Anexo F — fase F (README)

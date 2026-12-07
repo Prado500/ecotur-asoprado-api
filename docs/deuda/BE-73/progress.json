@@ -10,7 +10,7 @@
     "Fase_B": {
       "status": "pending",
       "commit": null,
-      "description": "TouristService.availability_windows (delete-orphan, by first day) and its selectinload in four repository methods; no schema change; David's P0 before and P1 after."
+      "description": "TouristService.availability_windows (delete-orphan, by first day) and its selectinload in the six repository methods that read packages, the two lists included (P9 b); no schema change; David's P0 before and P1 after."
     },
     "Fase_C": {
       "status": "pending",
@@ -20,12 +20,12 @@
     "Fase_D": {
       "status": "pending",
       "commit": null,
-      "description": "Breaking change (!): POST /servicios/ requires availability_mode, stores, answers and audits the windows; ServiceDetailResponse shows both."
+      "description": "Breaking change (!): POST /servicios/ requires availability_mode, stores, answers and audits the windows; ServiceListResponse and ServiceDetailResponse show both (P9 b)."
     },
     "Fase_E": {
       "status": "pending",
       "commit": null,
-      "description": "PUT /servicios/{id} replaces the list of windows, switching to always deletes them, the change is audited old and new; field_dict in Spanish."
+      "description": "PUT /servicios/{id} replaces the list of windows, switching to always deletes them, every update must leave a valid package (P6 b), the change is audited old and new; field_dict in Spanish; the seeds of tests/test_services.py start in always; David's P2 against PostgreSQL after it."
     },
     "Fase_F": {
       "status": "pending",
