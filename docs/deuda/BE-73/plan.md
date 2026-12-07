@@ -5,7 +5,7 @@
 > este plan rige su Adenda 2**, escrita el 7 dic: las decisiones de David sobre P1–P10 y el paso P2; **sobre las dos y
 > sobre este plan rige su Adenda 3**, del 7 dic: P11 (b) y P12 (b)). Base: HEAD **`9c4349f`** de `item/be-73` (develop
 > `b481654` + la verificación y sus tres adendas; `app/`, `tests/` y los README, iguales que en `17a944c`, la base de la
-> primera versión). **Estado: pendiente de aprobación.** Enmiendas del 7 dic: sobre `6a2b6b8`, P6 (b), P9 (b) y el paso
+> primera versión). **Estado: aprobado por David el 7 dic 2026, 17:12, con E0 (sección "Enmiendas aprobadas", al final).** Enmiendas del 7 dic: sobre `6a2b6b8`, P6 (b), P9 (b) y el paso
 > P2; sobre `2693b8a`, P11 (b) y P12 (b). ADR: **ADR-0027** (Anexo A), que supersede el punto 1 de ADR-0026; lo
 > escribe la fase A.
 
@@ -3097,3 +3097,25 @@ index 1955d24..1e826d0 100644
  
  ##  Security & Critical Notes
 ~~~~
+
+## Enmiendas aprobadas
+
+### E0 — 7 dic 2026 (aprobación de David a las 17:12, tras el contraste de la sesión Mentor)
+
+El plan queda **aprobado** con esta enmienda (David, 17:12: "ok, entonces apruebo"). No cambia ninguna fase, cifra,
+Anexo ni comando de la Verificación final, y `progress.json` no se toca. Donde el plan y esta enmienda difieran, rige
+la enmienda.
+
+1. **Fecha de ADR-0027 y de la línea de estado de ADR-0026:** en el Anexo A, `<fecha>` es `7 dic 2026`, las dos
+   veces que aparece en los textos que la fase A escribe (una en el de ADR-0027 y una en la línea nueva de
+   ADR-0026). La fase A sustituye ese marcador y nada más.
+2. **Si Windows bloquea una librería compilada de la compuerta** `(backlog AF-17)`. Si un paso de
+   `scripts/check.py` falla con `ImportError: DLL load failed while importing …` por la política de Application
+   Control (el 7 dic le pasó al planificador con `_rustgrimp`, de import-linter, en la primera corrida de la línea
+   base, y cargó en la segunda), la compuerta **se repite**. No se usa `--soft` ni se acepta una fase con ese paso en
+   rojo sin una enmienda nueva de David; si sigue sin cargar, el ejecutor se detiene sin commitear y avisa. El
+   handoff dice cuántas veces se repitió.
+3. **El paso P0 de David ya está corrido** (7 dic, 17:11; salidas en `docs/bitacora/2026-12-07.md`): las cuatro
+   coinciden con lo esperado. La consulta de la URL de la base se corrió en los cuatro trozos de `set C=` que el plan
+   dicta para P2.1, no en la línea única de la tabla de P0; es la misma consulta. Es lo que la fase B pide en "Antes
+   de empezar".
