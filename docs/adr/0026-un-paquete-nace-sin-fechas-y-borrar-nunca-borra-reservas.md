@@ -1,6 +1,7 @@
 # ADR-0026 — Un paquete nuevo nace sin fechas, y borrar un paquete o un usuario nunca borra sus reservas
 
-- **Estado:** aceptado (David, 1 dic 2026, al aprobar el plan de BE-19 con E0)
+- **Estado:** aceptado (David, 1 dic 2026, al aprobar el plan de BE-19 con E0). **Superado parcialmente por ADR-0027**
+  (7 dic 2026): el punto 1 (un paquete nuevo nace en `date_ranges` y sin franjas); los puntos 2, 3 y 4 siguen vigentes.
 - **Propuesta:** sesión Mentor (1 dic 2026), con los dos puntos que `plan-redactor` había escrito para el addendum de
   ADR-0002 y las decisiones 5 y 9 de David en la adenda de la verificación (30 nov 2026)
 - **Ubicación en el repo:** `docs/adr/0026-un-paquete-nace-sin-fechas-y-borrar-nunca-borra-reservas.md`
