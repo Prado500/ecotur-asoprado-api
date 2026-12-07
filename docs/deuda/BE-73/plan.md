@@ -2,13 +2,25 @@
 
 > Fuente: `docs/deuda/BE-73/verificacion.md` (confirmada; **rige su adenda "decisiones de David antes de planear",
 > once puntos, cerrada el 4 dic a las 18:01**, donde difiera de la fila BE-73 del backlog, **y sobre esa adenda y sobre
-> este plan rige su Adenda 2**, escrita el 7 dic: las decisiones de David sobre P1–P10 y el paso P2). Base: HEAD
-> **`1ba134a`** de `item/be-73` (develop `b481654` + la verificación y sus dos adendas; `app/`, `tests/` y los README,
-> iguales que en `17a944c`, la base de la primera versión). **Estado: pendiente de aprobación.** Enmienda del 7 dic
-> sobre `6a2b6b8`: P6 (b), P9 (b) y el paso P2. ADR: **ADR-0027** (Anexo A), que supersede el punto 1 de ADR-0026; lo
+> este plan rige su Adenda 2**, escrita el 7 dic: las decisiones de David sobre P1–P10 y el paso P2; **sobre las dos y
+> sobre este plan rige su Adenda 3**, del 7 dic: P11 (b) y P12 (b)). Base: HEAD **`9c4349f`** de `item/be-73` (develop
+> `b481654` + la verificación y sus tres adendas; `app/`, `tests/` y los README, iguales que en `17a944c`, la base de la
+> primera versión). **Estado: pendiente de aprobación.** Enmiendas del 7 dic: sobre `6a2b6b8`, P6 (b), P9 (b) y el paso
+> P2; sobre `2693b8a`, P11 (b) y P12 (b). ADR: **ADR-0027** (Anexo A), que supersede el punto 1 de ADR-0026; lo
 > escribe la fase A.
 
 ## Qué se midió y qué no
+
+**Segunda enmienda del 7 dic** (P11 b y P12 b; Adenda 3 de la verificación), sobre `2693b8a`: cambian la fase E
+(su Anexo, su RED, su GREEN y sus mutantes) y, con ella, el estado final, y el texto de la fase A (ADR-0027 en el
+Anexo A, y su commit), que no se mide. Medida en copias `git archive HEAD` de
+**`9c4349f`** (`app/`, `tests/` y los README, iguales que en `1ba134a`), en una carpeta nueva del scratchpad
+(`…\scratchpad\m3`), con el mismo método: B, C y D, aplicando los Anexos de `2693b8a`, que no cambian; E y F, de
+nuevo; los 13 mutantes de E de antes y 7 nuevos, cada uno en su copia. Las filas de la línea base, B, C, D, P6 (b), la
+paridad de esquema y P2 son de la medición anterior. **Comprobado antes de medir:** la herramienta que escribe los
+Anexos reproduce byte a byte el Anexo E de `2693b8a` a partir de las copias de D y E de entonces; dentro de pytest,
+`app.__file__` → `…\scratchpad\m3\probe\app\__init__.py` (test sonda), y `scripts/check.py` imprime `Raíz del repo:
+…\scratchpad\m3\E` y `…\m3\F`.
 
 **Enmienda del 7 dic** (P6 b, P9 b y el paso P2; Adenda 2 de la verificación), medida entera de nuevo. Todo en copias
 `git archive HEAD` (**`1ba134a`**; `app/`, `tests/` y los README son los de `17a944c`, sobre la que se midió la primera
@@ -19,8 +31,9 @@ por ruta (CPython 3.14.3, Windows), con cwd = la copia. **Comprobado antes de me
 → `…\scratchpad\D\app\__init__.py` (test sonda), y `scripts/check.py` imprime `Raíz del repo: …\scratchpad\…`.
 Versiones del venv: SQLAlchemy 2.0.48, pydantic 2.12.5, FastAPI 0.135.1, Starlette 1.3.1, Alembic 1.18.4, pytest
 9.0.2, aiosqlite 0.22.1, SQLite 3.50.4. Los Anexos B–F son el diff entre copias consecutivas; C y F salen idénticos
-byte a byte a los de `6a2b6b8`. **Comprobado:** los cinco bloques, extraídos de este mismo `plan.md`, se aplican en una
-copia limpia de `1ba134a` con `git apply --include="tests/*"` y luego `--exclude="tests/*"`, en orden B–F, sin error;
+byte a byte a los de `6a2b6b8`. **Comprobado (de nuevo en la segunda enmienda):** los cinco bloques, extraídos de
+este mismo `plan.md`, se aplican en una copia limpia de `9c4349f` con `git apply --include="tests/*"` y luego
+`--exclude="tests/*"`, en orden B–F, sin error;
 con `git -c core.autocrlf=false apply` dejan los archivos idénticos byte a byte a la copia final. Sin esa opción,
 fuera de un repositorio, git no lee `.gitattributes` (`eol=lf`) y el `autocrlf=true` de esta máquina escribe CRLF; la
 compuerta sobre esa copia con CRLF es la fila "F" (mismo resultado). Dentro del repositorio rige `eol=lf`.
@@ -34,16 +47,17 @@ compuerta sobre esa copia con CRLF es la fila "F" (mismo resultado). Dentro del 
 | C GREEN | `scripts/check.py` | exit 0 · `81 files` · mypy `76` · `Analyzed 59 files, 162 dependencies.` · `4 kept` · `943 passed, 30 warnings` · `TOTAL 1196 10 180 6 98.84%` |
 | D RED | `pytest -q` | `28 failed, 934 passed`: los 19 tests nuevos de `tests/test_package_availability.py` y 9 de `tests/test_services.py` (los 6 de `test_public_catalog_returns_stored_package_verbatim` y `test_deleted_column_returns_off_rule_package`, `test_be19_update_with_only_the_old_key_changes_nothing`: claves de la respuesta; `test_create_package_promotes_temporal_url`: la fila `CREATE`). `tests/test_audit.py` pasa en RED: Pydantic ignora la clave que aún no existe |
 | D GREEN | `scripts/check.py` | exit 0 · `82 files` · mypy `77` · `Analyzed 60 files, 165 dependencies.` · `4 kept` · `962 passed, 37 warnings` · `TOTAL 1227 10 184 6 98.87%`. Los 7 avisos nuevos son el `StarletteDeprecationWarning` de `HTTP_422_UNPROCESSABLE_ENTITY` `(backlog S5)` de los 7 casos 422 nuevos |
-| E RED | `pytest -q` | `17 failed, 963 passed`: 17 de los 18 tests nuevos. Pasa sobre D, como debe, el que fija lo que **no** cambia: `test_resending_the_same_windows_in_another_order_changes_nothing`. Los cambios de `tests/test_services.py` (sembrar en `always`) pasan sobre D |
-| E GREEN | `scripts/check.py` | exit 0 · `82 files` · mypy `77` · `4 kept` · `980 passed, 40 warnings` · `TOTAL 1244 10 190 6 98.88%` (3 avisos más: los 3 casos 422 de la edición) |
-| **F = estado final** (copia limpia + parches B–F extraídos de este `plan.md`) | `scripts/check.py` | exit 0 · `82 files already formatted` · `All checks passed!` · `Success: no issues found in 77 source files` · `Analyzed 60 files, 165 dependencies.` · `Contracts: 4 kept, 0 broken.` · `Documentación coherente` · `980 passed, 40 warnings` · `TOTAL 1244 10 190 6 98.88%` · `Compuerta superada.`, igual en la copia con CRLF y en la de LF. `app/services/availability_rules.py` al 100 %; en `tourist_services_service.py` siguen sin cubrir solo los dos `raise` de más de 10 imágenes que ya no cubría la línea base (ahora líneas 76 y 340) |
+| E RED (segunda enmienda) | `pytest -q` | `25 failed, 967 passed, 37 warnings`: 25 de los 30 tests nuevos. Pasan sobre D, como deben, los 5 que fijan lo que **no** cambia: `test_resending_the_same_windows_in_another_order_changes_nothing`, `[an-empty-list-on-a-valid-package]`, `test_activating_a_package_whose_window_already_started_is_accepted` y los 2 de `test_a_malformed_package_can_be_deactivated_deleted_and_recovered`. Los cambios de `tests/test_services.py` (sembrar en `always`) pasan sobre D |
+| E GREEN (segunda enmienda) | `scripts/check.py` | exit 0 · `82 files` · mypy `77` · `Analyzed 60 files, 165 dependencies.` · `4 kept` · `992 passed, 40 warnings` · `TOTAL 1247 10 192 6 98.89%` (3 avisos más que D: los 3 casos 422 de la edición; los tests de P11 y P12 no añaden ninguno) |
+| **F = estado final** (copia limpia + parches B–F extraídos de este `plan.md`) | `scripts/check.py` | exit 0 · `82 files already formatted` · `All checks passed!` · `Success: no issues found in 77 source files` · `Analyzed 60 files, 165 dependencies.` · `Contracts: 4 kept, 0 broken.` · `Documentación coherente` · `992 passed, 40 warnings` · `TOTAL 1247 10 192 6 98.89%` · `Compuerta superada.`, igual en la copia con CRLF y en la de LF. `app/services/availability_rules.py` al 100 %; en `tourist_services_service.py` siguen sin cubrir solo los dos `raise` de más de 10 imágenes que ya no cubría la línea base (ahora líneas 76 y 352) |
 | P6 (b) sobre el plan de `6a2b6b8` | la regla aplicada a la copia de E antes de tocar sus tests, `pytest -q` | `22 failed, 956 passed`: el test que fijaba P6 (a) y 21 de `tests/test_services.py` (todos editan el fixture `test_package` o un paquete de `_persist_package`, sembrados sin modo); con las dos semillas en `always`, `tests/test_services.py` vuelve a `84 passed` |
 | Paridad modelo ↔ migraciones en SQLite | de la primera medición (5 dic), sin repetir: el Anexo B de esta enmienda no cambia `app/models/` | `b19c3f5a7b32 (head)` y, las dos veces, `No new upgrade operations detected.`: la relación nueva no cambia el esquema |
 | Comando de la URL de la base (pasos P0 y P2.1) | P0, de la primera medición; P2.1 (la misma consulta en trozos de `set`), con `DATABASE_URL=postgresql+asyncpg://u:secreto@localhost:5432/ecotur_db`, desde un `.bat` con `cmd /c` | imprime `localhost 5432 ecotur_db`, sin la contraseña |
 | Paso P2 en `cmd` contra SQLite (sonda) | copia de F con `uvicorn` y un admin sembrado; los bloques `set`/`curl` de P2.5 a P2.9 en un `.bat` (`cmd /c`), con `TOKEN` e `ID` escritos por la sonda | login `{"access_token":"eyJ…","token_type":"bearer"}`; alta `HTTP/1.1 201 Created` con la franja `2027-03-01`–`2027-03-10`; `PUT` `HTTP/1.1 200 OK` con las dos franjas; "por activar" con el paquete y sus dos franjas. En la base: la franja vieja borrada, dos nuevas con otros `id`, el modo `date_ranges`, y dos filas de auditoría (`CREATE` con la franja; `UPDATE` con `old` y `new`) |
-| P11 y P12 (sonda; no son tests del plan) | test aparte en una copia de F | ver "Propuestas nuevas" |
-| Mutantes | `pytest -q` completo, una copia por mutante, sobre el estado de su fase | 47 mutantes (B 8, C 12, D 14, E 13): **46 muertos, 1 vivo declarado** (ME13, un texto en español). Los 43 de `6a2b6b8` se repitieron sobre los estados nuevos; ME1 y ME7 cambian de definición (la comprobación de la edición ya no tiene condición) y MB7, MB8, MD13 y MD14 son nuevos (P9 b). Tabla en el Análisis, punto 8 |
-| Verificación final | comandos 1–16 sobre la copia final | los valores que se dan abajo (los de `git` no: las copias no tienen `.git`; el 15 se midió con `diff -rq` entre la copia base y la final) |
+| P11 (b) y P12 (b), y `PUT {"availability_mode": "date_ranges"}` sobre un paquete en `always` con franjas | tests de la fase E, en la suite | ver "Decisiones de David sobre P11 y P12". La sonda de `2693b8a` (P11 a: `activar` → 200; P12 a: `PUT {"party_size": 6}` → 200 y franjas borradas) ya no describe el plan |
+| Mutantes | `pytest -q` completo, una copia por mutante, sobre el estado de su fase | 54 mutantes (B 8, C 12, D 14, E 20): **53 muertos, 1 vivo declarado** (ME13, un texto en español). Los 34 de B, C y D son de la medición anterior (sus estados no cambian). Los 13 de E se repitieron sobre el estado nuevo: ME2 muta ahora la línea que mira el modo enviado, y cambian de cifra ME1, ME2, ME3, ME4, ME7, ME8, ME9, ME10, ME11 y ME12; ME14–ME20 son nuevos (P11 b y P12 b). Tabla en el Análisis, punto 8 |
+| Verificación final | comandos 1–16 sobre la copia final | los valores que se dan abajo (los de `git` no: las copias no tienen `.git`; el 15 se midió con `diff -rq` entre la copia base y la final). Cambian, respecto de `2693b8a`, el 1 (22 → 23), el 3 (53 → 61), el 8 (60 → 63) y el 16 |
+| `set CLAVE=` (paso P2.5, segunda enmienda) | solo esa línea, en un `.bat` con `cmd /c`, después de `set CLAVE=secreto` | `set CLAVE` imprime `CLAVE=secreto` antes y `Environment variable CLAVE not defined` después |
 | Fuentes de la decisión 11 | de la primera medición (5 dic): `curl` de las tres páginas, leídas enteras | KEP-4008, RFC 9110 §9.3.4 y la página de disponibilidad de Booking.com, más su página de errores. Lo citado en el Anexo A es literal de esas páginas |
 
 **No medido, y por qué:** (1) **Nada contra un PostgreSQL real.** El ítem no trae migración; la relación nueva no
@@ -51,7 +65,7 @@ cambia el esquema (medido en SQLite, fila de arriba) y el `alembic check` contra
 los pasos P0 y P1. Que PostgreSQL acepte el `DELETE` y el `INSERT` de las franjas en el mismo commit, el valor del
 enum `availability_mode` escrito desde Python y la auditoría en `jsonb` los comprueba el paso P2 de David; este plan
 solo midió sus comandos contra SQLite. Las salidas de `psql` (`Q`) y que `doskey` expanda `%ID%` son de memoria. (2)
-Context7 no conectó en ninguna de las dos sesiones (`CONNECT_TIMEOUT`): ninguna API se contrastó con su documentación;
+Context7 no conectó en ninguna de las tres sesiones (`CONNECT_TIMEOUT`): ninguna API se contrastó con su documentación;
 lo que el plan usa de Pydantic, SQLAlchemy y FastAPI se midió en las copias, y los enlaces de "Referencias" son de
 memoria. (3) La fase A: el ADR no se escribió en las copias (`docs/adr` queda fuera de `check_docs`). (4) Los comandos
 con `git` de la Verificación final (las copias no tienen `.git`). (5) La skill `test-sanitizer`. (6) El cliente Flutter
@@ -60,7 +74,10 @@ con `git` de la Verificación final (las copias no tienen `.git`). (5) La skill 
 paso de UTC a Colombia se midió con dos instantes fijos (04:59 y 05:00 UTC). (9) `import-linter`: bloqueado por Windows
 en la primera corrida de la línea base y cargado en todas las demás `(backlog AF-17)`. (10) El paso P2 en una ventana
 interactiva de `cmd`: la sonda corrió los mismos bloques desde un `.bat`, sin `set /p` interactivo (la entrada llegó por
-`stdin`) y sin pegar `TOKEN` ni `ID` a mano.
+`stdin`) y sin pegar `TOKEN` ni `ID` a mano. (11) En la segunda enmienda: las fases B, C y D, sus 34 mutantes y la
+línea base (sus Anexos no cambian; sus filas son de la medición sobre `1ba134a`, con los mismos `app/` y `tests/`); el
+paso P2 sobre la copia final nueva (no usa `activar`, y su `PUT` trae franjas sobre un paquete en `date_ranges`, que P12
+b no cambia), salvo la línea `set CLAVE=`, medida sola.
 
 ## Resumen para aprobación
 
@@ -70,15 +87,17 @@ también los dos listados, y se reemplazan enteras); sin migración. (C) Las reg
 unitarios: `always` sin franjas, `date_ranges` con al menos una, y **ninguna petición abre un día anterior a hoy (fecha
 de Colombia) ni a más de 365 días**; solo se juzgan los días que la petición añade (decisión 11). (D) **Cambio de
 contrato, commit con `!`:** `POST /servicios/` exige `availability_mode`; las franjas no se pisan; la respuesta, los
-dos listados y la fila `CREATE` muestran modo y franjas (P9 b). (E) `PUT /servicios/{id}` reemplaza la lista, pasar a
-`always` borra las franjas, **toda edición exige que el paquete quede válido** (P6 b; también commit con `!`) y la
-auditoría guarda la lista anterior y la nueva; después, el paso P2 de David escribe y reemplaza una franja en su
-PostgreSQL. (F) Los dos README. Medido: 912 → 980 tests, 98,78 % → 98,88 %; 47 mutantes, 46 muertos y 1 vivo declarado.
-**Riesgo principal:** cambio de contrato de dos rutas de admin (el cliente ya no crea paquetes contra `develop`,
-FE-21) y de las respuestas de los listados; PostgreSQL solo lo prueban los pasos de David (P0, P1 y P2). **No se
-toca:** reservas (la respuesta del recorte es de BE-70), `min_lead_days`, la consulta de disponibilidad (BE-17), las
-rutas sin cuerpo que cambian un paquete (P11), los `commit()` de los repositorios (A3), migraciones, la versión.
-**David decidió P1–P10** (Adenda 2; abajo). **Decide ahora:** P11 y P12, nuevas, cada una con la recomendada medida.
+dos listados y la fila `CREATE` muestran modo y franjas (P9 b). (E) `PUT /servicios/{id}` reemplaza la lista, nombrar
+`always` borra las franjas, **toda edición exige que el paquete quede válido** (P6 b; uno en `always` con franjas
+tampoco se repara solo, P12 b), **`activar` rechaza con 400 un paquete mal formado** (P11 b) y la auditoría guarda la
+lista anterior y la nueva; también commit con `!`; después, el paso P2 de David escribe y reemplaza una franja en su
+PostgreSQL. (F) Los dos README. Medido: 912 → 992 tests, 98,78 % → 98,89 %; 54 mutantes, 53 muertos y 1 vivo
+declarado. **Riesgo principal:** cambio de contrato de tres rutas de admin (`POST`, `PUT` y `activar`; el cliente ya
+no crea paquetes contra `develop`, FE-21) y de las respuestas de los listados; PostgreSQL solo lo prueban los pasos de
+David (P0, P1 y P2). **No se toca:** reservas (la respuesta del recorte es de BE-70), `min_lead_days`, la consulta de
+disponibilidad (BE-17), `desactivar`, la papelera y `recuperar` (no comprueban nada, P11 b), las lecturas (leer nunca
+falla), los `commit()` de los repositorios (A3), migraciones, la versión. **David decidió P1–P10** (Adenda 2) **y
+P11–P12** (Adenda 3, las dos en b); no queda ninguna propuesta abierta.
 
 ## Objetivo y decisiones bloqueadas
 
@@ -111,6 +130,14 @@ de la adenda garantizadas por la API, auditadas y sin abrir nunca una fecha pasa
     `get_all_active_services` y `get_inactive_services` cargan las franjas.
 15. **Paso P2 de David contra PostgreSQL después de la fase E**, la última de código: una franja se escribe y se
     reemplaza en un PostgreSQL real, sin destruir lo que comprueba.
+16. **`activar` no publica un paquete mal formado** (P11 b): `PATCH /servicios/{id}/activar` responde 400 si el
+    paquete está en `date_ranges` sin franjas o en `always` con franjas; nada cambia y no hay fila de auditoría.
+    `desactivar`, la papelera y `recuperar` no comprueban nada. Sin excepción nueva. El `BREAKING CHANGE` de E lo
+    nombra.
+17. **Un paquete en `always` con franjas no se repara solo** (P12 b): solo una petición que nombra `always` borra las
+    franjas (decisión 4); cualquier otra que lo deje así es 400. Ninguna regla más: `PUT {"availability_mode":
+    "date_ranges"}` sobre ese paquete sigue la regla general. No cambian la forma de las respuestas (la clave
+    `availability_windows` va siempre; en `always`, `[]`) ni los códigos de P4 y P5.
 
 ## Decisiones de David sobre las propuestas (Adenda 2 de la verificación, 5 y 7 dic)
 
@@ -158,28 +185,49 @@ cada decisión y lo que la mide.
   dos lecturas están medidas: la segunda es `d11-add-a-window-that-already-passed` (unitario y HTTP) y la primera, la
   regla de solapes (`windows-share-a-day`, MD4).
 
-## Propuestas nuevas para David (7 dic)
+## Decisiones de David sobre P11 y P12 (Adenda 3 de la verificación, 7 dic)
 
-Dos dudas que aparecieron al medir P6 (b). Las dos tratan estados que, después de este ítem, solo deja una fila escrita
-por SQL. La recomendada va en negrita y es la que miden los Anexos; si David elige otra, se enmienda y se vuelve a
-medir.
+Las dos propuestas que trajo `2693b8a` trataban estados que, después de este ítem, solo deja una fila escrita por SQL
+("paquete mal formado": en `date_ranges` sin franjas o en `always` con franjas). David eligió (b) en las dos, contra la
+opción que medía `2693b8a` (`verificacion.md`, Adenda 3, que rige sobre este plan); esta enmienda las mide. Leer no
+falla: el DTO de salida no vuelve a aplicar reglas (A9); lo que cambia es que la API no opera sobre ese paquete.
 
-- **P11 — Las rutas que cambian un paquete sin cuerpo.** P6 (b) dice "toda edición"; este plan la aplica a
-  `PUT /servicios/{id}`, la única ruta que recibe el modo y las franjas (lo que era ME7). `PATCH …/activar`,
-  `PATCH …/desactivar`, `DELETE /servicios/{id}` y `PATCH …/recuperar` no comprueban nada. Caso: un paquete en
-  `date_ranges` sin franjas e inactivo; `PATCH …/activar` lo publica en el catálogo sin ningún día reservable, el
-  estado que la decisión 6 prohíbe "por el alta ni por la edición". Medido en una sonda sobre la copia final (no es
-  test del plan), con el paquete sembrado por ORM: `PATCH …/activar` → 200, y `GET /servicios/` → 200 con ese paquete,
-  `is_available` `true`, `date_ranges` y `[]`. **(a) Como está: solo el `PUT` comprueba.** Ese estado solo lo deja
-  el SQL, David borra esos paquetes, y su regla es sobre la edición. (b) `activar` también exige un paquete válido
-  (400): un cambio más en `toggle_package_status`, sus tests y una frase en ADR-0027.
-- **P12 — Un paquete en `always` con franjas.** Con P6 (b), cualquier `PUT` sobre él, aunque solo cambie la capacidad,
-  calcula el estado final sin franjas (decisión 4: `always` y las franjas no conviven) y las borra, con su fila de
-  auditoría. Medido en la misma sonda, con la franja `[20–31 dic]` sembrada por ORM: `PUT {"party_size": 6}` → 200
-  con `availability_windows` `[]`, ninguna fila en `service_availability_windows` y una fila `UPDATE` con `party_size`
-  y `availability_windows: {old: [20–31 dic], new: []}`. **(a) Como está:** cae de la decisión 4, no es una regla
-  nueva. (b) Rechazar con 400 esa edición hasta que la petición envíe `[]`: sería una regla escrita para un estado que
-  solo deja el SQL, lo que David no quiere (P6).
+- **P11 — (b): `activar` rechaza un paquete mal formado.** `PATCH /servicios/{id}/activar` responde 400 con
+  `BusinessRuleViolationError` (sin excepción nueva) y no lo activa: nada cambia y no hay fila de auditoría.
+  `toggle_package_status` pasa el modo y las franjas guardados por la misma `check_availability`, con esas franjas
+  como base y como petición: activar no abre ningún día, así que solo puede rechazarlo la regla del modo y las
+  franjas, y una franja que ya empezó no lo impide. Comprueba en toda llamada a `activar`, también sobre un paquete
+  que ya está activo (la Adenda 3 dice "responde 400 cuando el paquete está mal formado", sin condición).
+  `desactivar`, la papelera y `recuperar` no comprueban nada: retirarlo se permite y recuperarlo lo deja inactivo.
+  Medido: `test_activating_a_malformed_package_is_400_and_changes_nothing` (los dos estados, y uno ya activo),
+  `test_activating_a_package_whose_window_already_started_is_accepted` y
+  `test_a_malformed_package_can_be_deactivated_deleted_and_recovered`; ME15–ME19 mueren.
+- **P12 — (b): un paquete en `always` con franjas no se repara solo.** Solo una petición que nombra `always` vacía la
+  lista (decisión 4); las demás conservan las franjas guardadas, y el estado final se comprueba como en toda edición
+  (P6 b). Los tres casos de la Adenda 3 son tests, con la franja `[20–31 dic]` guardada:
+
+  | Petición | Respuesta medida | Test |
+  |---|---|---|
+  | `PUT {"party_size": 6}` | 400; nada cambia, sin fila | `[p12-a-package-in-always-with-windows]` |
+  | `PUT {"availability_windows": []}` | 200; sin franjas; fila `UPDATE` con `availability_windows: {old: [20–31 dic], new: []}` | `[p12-an-empty-list]` |
+  | `PUT {"availability_mode": "always"}` | 200; igual que la fila anterior (el modo no cambia y no se audita) | `[p12-naming-always]` |
+
+  Un paquete en `always` sin franjas que recibe `[]` sigue como estaba: 200, sin cambio, sin fila
+  (`[an-empty-list-on-a-valid-package]`). Pasar de `date_ranges` a `always` nombrando el modo sigue borrando las
+  franjas (`test_switching_to_always_deletes_the_windows`). ME14 (vuelve a P12 a) muere.
+- **`PUT {"availability_mode": "date_ranges"}` sobre un paquete en `always` con franjas: 200, regla general** (la
+  Adenda 3 pide declararlo; ninguna regla propia). El modo final es el enviado; como la petición no trae franjas ni
+  nombra `always`, las franjas finales son las guardadas. `check_availability` pide al menos una (la hay) y solo
+  juzga los días que la petición añade a las guardadas, que son ninguno. El paquete queda en `date_ranges` con sus
+  franjas, y la fila `UPDATE` registra solo `availability_mode: {old: "always", new: "date_ranges"}`: las franjas
+  no cambiaron. Vale también si las franjas guardadas ya pasaron (`[1–10 dic]`, hoy 15): no abre ningún día, y el
+  paquete queda válido sin días reservables, el caso que la Adenda 3 no cuenta como mal formado. Es la vía que nombró
+  David a las 13:02 ("cambiando el always por date_ranges y que las franjas sigan siendo válidas"). Medido:
+  `test_naming_date_ranges_keeps_the_windows_of_a_package_in_always` (`[windows-ahead]`,
+  `[windows-that-already-passed]`); ME20 (nombrar cualquier modo vacía la lista) muere.
+- **No cambia** (Adenda 3, confirmado por David a las 13:42): P1–P10; la clave `availability_windows` va en todas las
+  respuestas de un paquete, `[]` en `always`; los códigos de P4 (422 la forma, 400 la regla) y P5 (`date_ranges` sin
+  franjas o con `[]`, 400; `[]` se acepta si el paquete queda en `always`).
 
 ## Análisis del redactor
 
@@ -187,8 +235,8 @@ medir.
    `TouristService.availability_windows` (ORM, `delete-orphan`, por primer día), que el repositorio carga donde la
    respuesta o la edición la leen; un módulo puro de reglas (`app/services/availability_rules.py`); los campos en
    `ServiceCreate`, `ServiceUpdate`, `ServiceListResponse` y `ServiceDetailResponse` (P9 b); y el uso en
-   `create_tourist_package` y
-   `update_package_details`. El rincón 1 de la verificación se resuelve como `image_urls`: las franjas se excluyen de
+   `create_tourist_package`,
+   `update_package_details` y `toggle_package_status` (al activar, P11 b). El rincón 1 de la verificación se resuelve como `image_urls`: las franjas se excluyen de
    `model_dump` (si no, el alta revienta con `AttributeError: 'dict' object has no attribute '_sa_instance_state'`:
    mutante MD11), se construyen como filas y se auditan
    aparte; `availability_mode`, que es columna, entra "sin más" en la fila `CREATE` y en `changed_fields`.
@@ -200,12 +248,17 @@ medir.
    tocan importa: `[1–10]` y `[11–31]` guardadas, reenviadas como `[1–31]`, no abren nada (MC3); con un hueco el 11, sí
    (MC4).
 3. **Qué comprueba la edición: toda petición, nombre o no el modo y las franjas (P6 b).** El modo
-   final es el enviado o el guardado; las franjas finales son las enviadas, o ninguna si el modo final es `always`
-   (decisión 4), o las guardadas. Sobre ese estado final corre la misma `check_availability` que en el alta, con lo
-   guardado como base. Un paquete válido pasa con cualquier petición que no abra días fuera del rango (reenviar lo
-   guardado no abre nada); uno en `date_ranges` sin franjas no pasa mientras la petición no le dé franjas o lo pase a
-   `always`. Todo antes de `setattr`, de borrar imágenes y de
+   final es el enviado o el guardado; las franjas finales son las enviadas, o ninguna si la petición nombra `always`
+   (decisión 4), o las guardadas: que el modo guardado sea `always` no las borra (P12 b). Sobre ese estado final corre
+   la misma `check_availability` que en el alta, con lo guardado como base. Un paquete válido pasa con cualquier
+   petición que no abra días fuera del rango (reenviar lo guardado no abre nada); uno en `date_ranges` sin franjas no
+   pasa mientras la petición no le dé franjas o lo pase a `always`, y uno en `always` con franjas, mientras no envíe
+   `[]`, nombre `always` o lo pase a `date_ranges`. Todo antes de `setattr`, de borrar imágenes y de
    promoverlas (MD8 y ME8 mueren: los tests de 400 llevan una imagen y comprueban que nada se promovió ni borró).
+   **`activar` (P11 b)** pasa el modo y las franjas guardados por la misma `check_availability`, con esas franjas
+   como base y como petición, antes de cambiar nada: activar no abre ningún día, así que solo lo rechaza la regla del
+   modo y las franjas, y una franja que ya empezó no lo impide (ME19). Comprueba en toda llamada a `activar`, también
+   con el paquete ya activo (ME17); `desactivar` no comprueba (ME16).
 4. **Orden de fases y dependencias.** A (el ADR) no depende de nada. B antes de D y E: `ServiceListResponse` y
    `ServiceDetailResponse` leen las franjas, y sin la carga del repositorio la lectura perezosa en asíncrono da
    `MissingGreenlet` (MB1–MB4, MB7 y MB8). C antes de D y E: las dos importan `check_availability` y
@@ -224,7 +277,9 @@ medir.
    `tests/test_models_schema.py`
    (esquema congelado) no cambia: la relación no es esquema. `tests/test_service_availability_schema.py:110` sigue
    siendo verdad en la base; solo cambia su docstring (rincón 2). `tests/test_route_guards.py`: sin rutas nuevas; los
-   `POST`/`PUT` con `_EMPTY_BODY` siguen pasando.
+   `POST`/`PUT` con `_EMPTY_BODY` siguen pasando. **P11 (b):** los tests de `activar` de `tests/test_services.py`
+   (`test_deactivate_and_activate_package` y los de BE-38 y BE-65) activan paquetes de esas dos semillas, en `always` y
+   sin franjas: siguen verdes; `tests/test_route_guards.py` llama a `activar` con el id 999 (404).
 6. **Transacción (rincón 4).** En la edición, `audit_service.log_transaction` hace `commit()` en la misma sesión antes
    que `save_service`: ese commit lleva juntos la fila de auditoría, los cambios del paquete y el `DELETE`/`INSERT` de
    las franjas. En el alta, paquete, imágenes y franjas van en un commit y la auditoría en otro, después: si la
@@ -232,7 +287,8 @@ medir.
    BE-70; este ítem no lo agranda ni lo toca.
 7. **Riesgos.** (a) Cambio de contrato de `POST /servicios/` (422 sin modo): commit con `!` y `BREAKING CHANGE`; y
    de `PUT /servicios/{id}` (P6 b: 400 a una edición que no deja el paquete válido, aunque no nombre el modo ni las
-   franjas, donde hoy responde 200): el commit de E también lleva `!` (ADR-0025, punto 8). El
+   franjas, donde hoy responde 200) y de `PATCH /servicios/{id}/activar` (P11 b: 400 a un paquete mal formado, donde
+   hoy responde 200): el commit de E también lleva `!`, y su `BREAKING CHANGE` nombra los dos (ADR-0025, punto 8). El
    cliente ya está roto contra `develop` (FE-21) y ahora necesita además el modo y las franjas. (b) PostgreSQL: sin
    migración; P0/P1 de David, y P2, que escribe y reemplaza una franja por la API. (c) El reloj: la regla depende de
    `datetime.now`; los tests lo fijan en un solo sitio (`availability_rules.utc_now`, como
@@ -277,22 +333,29 @@ medir.
 | MD12 | D · DTO | sin la regla "no termina antes de empezar" | muerto, `1 failed` | `[window-ends-before-it-starts]` (la base responde 409) |
 | MD13 | D · DTO | `ServiceListResponse` sin franjas (P9 b) | muerto, `8 failed` | `test_both_package_lists_show_the_mode_and_the_windows`, los 6 de `test_public_catalog_returns_stored_package_verbatim` |
 | MD14 | D · DTO | `ServiceListResponse` sin modo (P9 b) | muerto, `8 failed` | los mismos 8 que MD13 |
-| ME1 | E · servicio | solo se comprueba si viene el modo | muerto, `5 failed` | `[d11-stretch-into-november]`, `[p6-a-package-left-without-windows]` |
-| ME2 | E · servicio | pasar a `always` no vacía la lista | muerto, `1 failed` | `test_switching_to_always_deletes_the_windows` |
-| ME3 | E · servicio | la edición ignora lo guardado | muerto, `3 failed` | `[d11-shorten]`, `test_shortening_a_window_leaves_its_reservations_as_they_are` |
-| ME4 | E · servicio | audita las franjas aunque no cambien | muerto, `15 failed` | `test_resending_the_same_windows_in_another_order_changes_nothing` y 14 de `tests/test_services.py` que piden "sin fila" (BE-37, BE-38) |
+| ME1 | E · servicio | solo se comprueba si viene el modo | muerto, `6 failed` | `[d11-stretch-into-november]`, `[p6-a-package-left-without-windows]`, `[p12-a-package-in-always-with-windows]` |
+| ME2 | E · servicio | nombrar `always` no vacía la lista | muerto, `2 failed` | `test_switching_to_always_deletes_the_windows`, `[p12-naming-always]` |
+| ME3 | E · servicio | la edición ignora lo guardado | muerto, `4 failed` | `[d11-shorten]`, `test_shortening_a_window_leaves_its_reservations_as_they_are`, `[windows-that-already-passed]` |
+| ME4 | E · servicio | audita las franjas aunque no cambien | muerto, `18 failed` | `test_resending_the_same_windows_in_another_order_changes_nothing`, `[an-empty-list-on-a-valid-package]`, los 2 de `test_naming_date_ranges_…` y 14 de `tests/test_services.py` que piden "sin fila" (BE-37, BE-38) |
 | ME5 | E · DTO | `availability_windows` sin `NoExplicitNull` | muerto, `1 failed` | `[windows-null]` |
 | ME6 | E · DTO | `ServiceUpdate` no ordena ni comprueba la lista | muerto, `2 failed` | `[windows-share-a-day]` de la edición, `…in_another_order…` |
-| ME7 | E · servicio | solo se comprueba si la petición nombra el modo o las franjas (la P6 a que medía `6a2b6b8`; en `6a2b6b8`, ME7 era lo contrario, "comprueba siempre", y hoy es la regla) | muerto, `1 failed` | `[p6-a-package-left-without-windows]`, el único |
-| ME8 | E · servicio | la comprobación después de las imágenes | muerto, `7 failed` | los 7 casos de `test_update_that_breaks_an_availability_rule_is_400_and_changes_nothing` |
-| ME9 | E · servicio | el modo final ignora el enviado | muerto, `5 failed` | `test_switching_to_always_…`, `test_switching_to_date_ranges_…`, `[to-always]` |
-| ME10 | E · servicio | la edición no audita las franjas | muerto, `4 failed` | `[d11-shorten]` de la edición |
-| ME11 | E · servicio | la edición audita pero no reemplaza | muerto, `6 failed` | `test_shortening_a_window_leaves_its_reservations_as_they_are` |
-| ME12 | E · servicio | `model_dump` de la edición sin excluir las franjas | muerto, `6 failed` | `[d11-shorten]` de la edición |
-| ME13 | E · `app/main.py` | sin la entrada `"availability_mode"` de `field_dict` | **vivo, declarado** (`980 passed`) | ninguno: solo cambia un texto en español del 422, que AGENTS §5 prohíbe afirmar |
+| ME7 | E · servicio | solo se comprueba si la petición nombra el modo o las franjas (la P6 a que medía `6a2b6b8`; en `6a2b6b8`, ME7 era lo contrario, "comprueba siempre", y hoy es la regla) | muerto, `2 failed` | `[p6-a-package-left-without-windows]`, `[p12-a-package-in-always-with-windows]` |
+| ME8 | E · servicio | la comprobación después de las imágenes | muerto, `8 failed` | los 8 casos de `test_update_that_breaks_an_availability_rule_is_400_and_changes_nothing` |
+| ME9 | E · servicio | el modo final ignora el enviado | muerto, `7 failed` | `test_switching_to_always_…`, `test_switching_to_date_ranges_…`, `[to-always]`, los 2 de `test_naming_date_ranges_…` |
+| ME10 | E · servicio | la edición no audita las franjas | muerto, `6 failed` | `[d11-shorten]` de la edición, `[p12-an-empty-list]` |
+| ME11 | E · servicio | la edición audita pero no reemplaza | muerto, `8 failed` | `test_shortening_a_window_leaves_its_reservations_as_they_are`, `[p12-naming-always]` |
+| ME12 | E · servicio | `model_dump` de la edición sin excluir las franjas | muerto, `7 failed` | `[d11-shorten]` de la edición, `[p12-an-empty-list]` |
+| ME13 | E · `app/main.py` | sin la entrada `"availability_mode"` de `field_dict` | **vivo, declarado** (`992 passed`) | ninguno: solo cambia un texto en español del 422, que AGENTS §5 prohíbe afirmar |
+| ME14 | E · servicio | vuelve a P12 (a): vacía la lista si el modo **final** es `always` | muerto, `1 failed` | `[p12-a-package-in-always-with-windows]`, el único |
+| ME15 | E · servicio | `activar` no comprueba (P11 a) | muerto, `3 failed` | los 3 casos de `test_activating_a_malformed_package_is_400_and_changes_nothing` |
+| ME16 | E · servicio | `desactivar` también comprueba | muerto, `2 failed` | los 2 de `test_a_malformed_package_can_be_deactivated_deleted_and_recovered` |
+| ME17 | E · servicio | `activar` comprueba solo si el paquete estaba inactivo | muerto, `1 failed` | `[already-active]` |
+| ME18 | E · servicio | `activar` comprueba después de guardar | muerto, `3 failed` | los 3 de `test_activating_a_malformed_…`: dos responden 400 con el paquete ya activo; el activo no se comprueba |
+| ME19 | E · servicio | `activar` juzga las franjas guardadas como nuevas (`check_availability(…, [], windows, …)`) | muerto, `1 failed` | `test_activating_a_package_whose_window_already_started_is_accepted` |
+| ME20 | E · servicio | nombrar cualquier modo vacía la lista | muerto, `2 failed` | los 2 de `test_naming_date_ranges_keeps_the_windows_of_a_package_in_always` |
 
-9. **Qué NO se toca.** Ninguna ruta nueva ni cambio de router; las rutas sin cuerpo que cambian un paquete
-   (`activar`, `desactivar`, papelera y `recuperar`: P11); `min_lead_days`; la tabla `reservations` (ni se lee); la
+9. **Qué NO se toca.** Ninguna ruta nueva ni cambio de router; `desactivar`, la papelera y `recuperar`, que no
+   comprueban nada (P11 b; `activar` comprueba en el servicio); las lecturas, que nunca fallan; `min_lead_days`; la tabla `reservations` (ni se lee); la
    migración de BE-19, el `CHECK` y los `ON DELETE`; los `commit()` de los repositorios; `_DOMAIN_ERROR_STATUS`; la
    versión; el cliente; CONTEXT, PLAN y backlog (se escriben en el cierre).
 
@@ -301,8 +364,9 @@ medir.
 **Sí:** el ADR-0027 y la línea de estado de ADR-0026; la relación y su carga en los seis métodos del repositorio
 que leen paquetes (`create_service`, `get_all_active_services`, `get_inactive_services`, `get_deleted_services`,
 `get_service_by_id`, `save_service`); el módulo de reglas; los campos en `ServiceCreate`, `ServiceUpdate`,
-`ServiceListResponse` y `ServiceDetailResponse`; el alta y la edición; cuatro entradas de `field_dict`; los
-tests; los dos README. **No:** todo lo del punto 9 del Análisis. Lo que aparezca fuera de esto va a Residuales.
+`ServiceListResponse` y `ServiceDetailResponse`; el alta, la edición y la comprobación de `activar` (P11 b);
+cuatro entradas de `field_dict`; los tests; los dos README. **No:** todo lo del punto 9 del Análisis. Lo que
+aparezca fuera de esto va a Residuales.
 
 ## Fases
 
@@ -338,9 +402,10 @@ tal cual, sin la línea `~~~~diff` ni la `~~~~` final. La compuerta se corre com
 
   ADR-0027 also records the rules of the windows: they never share a
   day, switching to always deletes them, a PUT replaces the whole list,
-  no update leaves a package that breaks them, every package answer
-  shows them, and no request opens a day before today in Colombia or
-  more than 365 days ahead, judging only the days the request adds.
+  no update leaves a package that breaks them and no package that
+  breaks them is activated, every package answer shows them, and no
+  request opens a day before today in Colombia or more than 365 days
+  ahead, judging only the days the request adds.
 
   Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
   ```
@@ -460,21 +525,25 @@ tal cual, sin la línea `~~~~diff` ni la `~~~~` final. La compuerta se corre com
   Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
   ```
 
-### Fase E — `PUT /servicios/{id}` reemplaza la lista de franjas (cambio de contrato)
+### Fase E — `PUT /servicios/{id}` reemplaza la lista de franjas y `activar` rechaza un paquete mal formado (cambio de contrato)
 - **Archivos (5):** `app/schemas/service.py`, `app/services/tourist_services_service.py`, `app/main.py`,
   `tests/test_package_availability.py`, `tests/test_services.py`.
 - **Cambios exactos:** Anexo E. `ServiceUpdate` gana `availability_mode` y `availability_windows`, los dos con
   `NoExplicitNull` (ADR-0020), y el mismo validador de la lista. `update_package_details` decide el estado final
-  (Análisis, punto 3), lo comprueba primero y en toda petición (P6 b), reemplaza la lista si cambió y la audita
-  entera. `field_dict` gana cuatro nombres en español (`availability_mode`, `availability_windows`, `start_date`,
+  (Análisis, punto 3: solo una petición que nombra `always` vacía la lista, P12 b), lo comprueba primero y en toda
+  petición (P6 b), reemplaza la lista si cambió y la audita entera. `toggle_package_status`, al activar, comprueba el
+  modo y las franjas guardados con `check_availability` antes de cambiar nada; al desactivar no comprueba (P11 b).
+  `field_dict` gana cuatro nombres en español (`availability_mode`, `availability_windows`, `start_date`,
   `end_date`). En `tests/test_services.py`, el fixture `test_package` y `_persist_package` siembran el paquete en
   `always`: sin modo nacía en `date_ranges` sin franjas, y con P6 (b) sus 21 ediciones responderían 400.
-- **Tests (RED primero):** 18 tests nuevos al final de `tests/test_package_availability.py` y las dos semillas de
-  `tests/test_services.py`. Esperado: `17 failed, 963 passed` (el que pasa fija lo que no cambia).
-- **Criterio de aceptación:** compuerta en 0 con `980 passed`, ≥ 98,87 % (medido 98,88 %), mypy 77; ME1–ME12
-  muertos; ME13 vivo y declarado (solo cambia un texto en español, que AGENTS §5 prohíbe afirmar).
-- **Fuera de alcance:** qué reservas quedan fuera tras un recorte (BE-70); las imágenes; las rutas sin cuerpo
-  (P11); los README (F).
+- **Tests (RED primero):** 30 tests nuevos en `tests/test_package_availability.py` (los 18 de la edición, un caso más
+  en su tabla de 400 y 11 de P11 b y P12 b, al final) y las dos semillas de `tests/test_services.py`. Esperado:
+  `25 failed, 967 passed` (los 5 que pasan fijan lo que no cambia: el reenvío en otro orden, `[]` sobre un paquete en
+  `always` sin franjas, activar un paquete cuya franja ya empezó y los 2 de retirar un paquete mal formado).
+- **Criterio de aceptación:** compuerta en 0 con `992 passed`, ≥ 98,87 % (medido 98,89 %), mypy 77; ME1–ME12 y
+  ME14–ME20 muertos; ME13 vivo y declarado (solo cambia un texto en español, que AGENTS §5 prohíbe afirmar).
+- **Fuera de alcance:** qué reservas quedan fuera tras un recorte (BE-70); las imágenes; `desactivar`, la papelera y
+  `recuperar`, que no comprueban nada (P11 b); las lecturas, que nunca fallan (Adenda 3); los README (F).
 - **Después del commit:** el paso P2 de David contra PostgreSQL (abajo), antes de F.
 - **Commit:**
   ```
@@ -482,13 +551,18 @@ tal cual, sin la línea `~~~~diff` ni la `~~~~` final. La compuerta se corre com
 
   PUT /servicios/{id} takes availability_mode and availability_windows.
   The list sent is the list the package keeps: it replaces the stored
-  one, and switching to always deletes the windows (decisions 4 and 8
-  of the BE-73 addendum). Every request is checked first, before any
-  change or CDN call, with the rules of ADR-0027, whether or not it
-  names the mode or the windows: no update leaves a package that breaks
-  them, and one in date_ranges without windows takes no update until
-  the request makes it valid. A window that already started can be
-  sent again or shortened.
+  one, and a request that names always deletes the windows (decisions
+  4 and 8 of the BE-73 addendum). Every request is checked first,
+  before any change or CDN call, with the rules of ADR-0027, whether
+  or not it names the mode or the windows: no update leaves a package
+  that breaks them, and one that breaks them (in date_ranges without
+  windows, or in always with windows) takes no update until the
+  request makes it valid. A window that already started can be sent
+  again or shortened.
+
+  PATCH /servicios/{id}/activar refuses such a package too, so the API
+  never publishes it; deactivating, the recycle bin and recovering
+  check nothing, so it can always be withdrawn (addendum 3).
 
   - app/schemas/service.py: both fields reject an explicit null
     (ADR-0020); the list is sorted and checked as on create.
@@ -496,18 +570,21 @@ tal cual, sin la línea `~~~~diff` ni la `~~~~` final. La compuerta se corre com
     audited whole, old and new, by first day; the same windows in
     another order are no change (ADR-0021). Shortening a window does
     not touch any reservation and answers only the package; which
-    reservations were left outside is backlog BE-70.
+    reservations were left outside is backlog BE-70. Activating checks
+    the stored mode and windows before changing anything.
   - app/main.py: the 422 handler names the four new fields in Spanish.
   - tests: the BE-73 cases of the update, among them the table of
     decision 11 and a reservation that a shortening leaves untouched;
-    the packages that tests/test_services.py seeds start in always, a
+    the cases of addendum 3 for a package that breaks the rules; the
+    packages that tests/test_services.py seeds start in always, a
     valid package.
 
   BREAKING CHANGE: PUT /servicios/{id} answers 400 when the package
   would keep a mode and windows that break ADR-0027, also when the
-  request names neither: a package in date_ranges without windows
-  takes no update until the request gives it windows or switches it
-  to always.
+  request names neither: a package in date_ranges without windows, or
+  in always with windows, takes no update until the request fixes it.
+  PATCH /servicios/{id}/activar answers 400 for such a package and
+  leaves it as it was.
 
   Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
   ```
@@ -626,7 +703,14 @@ curl -s http://127.0.0.1:8000/usuarios/login ^
  -H "Content-Type: application/json" -d "%J%"
 ```
 
-Esperado: `{"access_token":"eyJ…","token_type":"bearer"}`. Se copia el valor de `access_token`, sin comillas:
+Esperado: `{"access_token":"eyJ…","token_type":"bearer"}`. La clave ya no hace falta y se borra de la ventana (`J`,
+que también la lleva, se reescribe en P2.6):
+
+```cmd
+set CLAVE=
+```
+
+Se copia el valor de `access_token`, sin comillas:
 
 ```cmd
 set TOKEN=pegue-aqui-el-access_token
@@ -727,11 +811,11 @@ Desde la raíz del repo, en Git Bash, con todas las fases hechas. Los números c
 dicta (docstrings, comentarios, nombres de tests). Medidos en la copia final salvo los de `git` (15, 16).
 
 ```bash
-# 1. Quién nombra las franjas o el modo fuera del modelo → 22 líneas (eran 2: app/models/__init__.py)
+# 1. Quién nombra las franjas o el modo fuera del modelo → 23 líneas (eran 2: app/models/__init__.py)
 grep -rn --include=*.py -E "ServiceAvailabilityWindow|service_availability_windows|availability_mode|AvailabilityMode" app | grep -v "^app/models/service.py" | wc -l
 # 2. Los DTO de paquete → 34 líneas (eran 0)
 grep -n -E "availability_mode|window|start_date|end_date" app/schemas/service.py | wc -l
-# 3. Servicio y repositorio de paquetes → 53 líneas (eran 0)
+# 3. Servicio y repositorio de paquetes → 61 líneas (eran 0)
 grep -n -E "window|availability_mode|start_date|end_date" app/services/tourist_services_service.py app/repositories/service_repository.py | wc -l
 # 4. Relaciones ORM → 3: images, availability_windows y service
 grep -rn --include=*.py "relationship(" app/models
@@ -741,7 +825,7 @@ grep -rln --include=*.py -E "Reservation\b|reservations" app/repositories app/se
 grep -n -E "model_dump\(|TouristService\(\*\*|getattr\(saved" app/services/tourist_services_service.py
 # 7. overlap → 15 líneas: modelo 2, schemas 7, reglas 3, test de esquema 3
 grep -rn -i "overlap" app tests --include=*.py | wc -l
-# 8. Llamadas de tests a POST/PUT /servicios → 60 (eran 50)
+# 8. Llamadas de tests a POST/PUT /servicios → 63 (eran 50; 3 son de los tests de P11 b: activar y retirar)
 grep -rn --include=*.py -E "\"/servicios/\"|f\"/servicios/\{" tests | wc -l
 # 9. A3 fuera de alcance: los commit() de los repositorios no cambian → 6
 grep -rn "commit()" app/repositories | wc -l
@@ -757,7 +841,7 @@ grep -rn --include=*.py -E "@(public_|admin_)?router\.(get|post|put|patch|delete
 grep -rn "min_lead_days" app/schemas app/services app/api | wc -l
 # 15. Alcance → 16 archivos: app 6, tests 6, README 2, docs/adr 2; alembic 0
 git diff --name-only 17a944c..HEAD -- app tests README.md README.es.md docs/adr alembic | wc -l
-# 16. Compuerta → exit 0; 980 passed; cobertura ≥ 98,78 % (medido 98,88 %); 82 files; mypy 0 en 77; 4 kept
+# 16. Compuerta → exit 0; 992 passed; cobertura ≥ 98,78 % (medido 98,89 %); 82 files; mypy 0 en 77; 4 kept
 ./venv/Scripts/python.exe scripts/check.py
 ```
 
@@ -765,15 +849,20 @@ git diff --name-only 17a944c..HEAD -- app tests README.md README.es.md docs/adr 
 
 - **R1 — Los dos listados ya muestran modo y franjas (P9 b).** Lo que el turista verá en el calendario (qué días
   quedan libres tras las reservas y la antelación) sigue siendo la consulta de disponibilidad de `(backlog BE-17)`.
-  Sugerencia: nota en la fila BE-17 (los listados ya llevan modo y franjas; Adenda 2).
+  Sugerencia: nota en la fila BE-17 (los listados ya llevan modo y franjas; Adenda 2) y, de la Adenda 3: leer nunca
+  falla, así que un paquete mal formado insertado por SQL ya activo sale en el catálogo tal cual (ninguna lectura
+  comprueba). El otro caso que la Adenda 3 dejaba a BE-17, un paquete válido cuyas franjas ya pasaron todas, ya lo
+  decidió David (7 dic, 14:01: se muestra y el cliente dice "PRÓXIMAMENTE") y está en la fila desde `9c4349f`.
 - **R2 — AGENTS.md §3, "Reservas (ADR-0002, su addendum y ADR-0026)"**, no nombra ADR-0027. AGENTS solo cambia en un
   PR de David; sugerencia de viñeta: "**Franjas (ADR-0027):** el modo es obligatorio al crear; `date_ranges` con al
   menos una franja y `always` sin ninguna; las franjas no comparten día; toda edición deja el paquete válido; una
-  petición no abre un día anterior a hoy (Colombia) ni a más de 365 días, y solo se juzgan los días que añade."
+  petición no abre un día anterior a hoy (Colombia) ni a más de 365 días, y solo se juzgan los días que añade;
+  `activar` no publica un paquete que no cumple estas reglas."
 - **R3 — El cliente** `(backlog FE-21)`: además de `party_size`, al crear tiene que enviar `availability_mode` y, en
   `date_ranges`, las franjas; al editar, la lista completa, que lee de los listados o de la respuesta del paquete
-  (P9 b); y un paquete que no cumple las reglas no acepta ninguna edición que no lo deje válido (P6 b). Sugerencia:
-  nota en la fila FE-21 (el cliente envía el modo; Adenda 2).
+  (P9 b); un paquete que no cumple las reglas no acepta ninguna edición que no lo deje válido (P6 b, P12 b), y
+  `activar` responde 400 si no las cumple (P11 b). Sugerencia: nota en la fila FE-21 (el cliente envía el modo;
+  Adenda 2).
 - **R4 — "Hoy en Colombia" vive en `app/services/availability_rules.py`.** BE-70 lo necesita para la antelación
   (decisión 2 de su fila); su plan decide si lo mueve a un módulo común. Sugerencia: nota en la fila BE-70.
 - **R5 — Los avisos de la suite pasan de 30 a 40:** son el `StarletteDeprecationWarning` de
@@ -783,6 +872,11 @@ git diff --name-only 17a944c..HEAD -- app tests README.md README.es.md docs/adr 
   BE-70.
 - **R7 — Cierre del ítem** (CONTEXT §6/§8, PLAN §2b, backlog BE-73 → Hecho, la nota "provisional hasta BE-70" de la
   decisión 9 en la fila BE-70): los escribe la sesión de cierre antes de mezclar el PR.
+- **R8 — Reservar un paquete mal formado** (Adenda 3, límites). Este ítem impide activarlo y editarlo, no reservarlo,
+  y uno insertado por SQL ya activo sigue en el catálogo. Que no se pueda reservar es de `(backlog BE-70)`. Que la
+  base lo rechace no cabe en un `CHECK`: las dos reglas cruzan tablas y pedirían un disparador de PostgreSQL que la
+  suite sobre SQLite no vería; un `INSERT` sin modo es `(backlog BE-81)`. Sugerencia: nota en la fila BE-70, junto a
+  R4 y a la nota "provisional hasta BE-70" de la decisión 9.
 
 ## Referencias
 
@@ -814,16 +908,17 @@ literal; `<fecha>` se sustituye por la fecha de aprobación (línea **Estado** d
 # ADR-0027 — Un paquete nace con el modo y las franjas que elige quien lo crea, y ninguna petición abre una fecha pasada
 
 - **Estado:** aceptado (David, <fecha>, al aprobar el plan de BE-73)
-- **Propuesta:** Claude, `plan-redactor` (5 dic 2026, enmendada el 7 dic), sobre la adenda de David a la
-  verificación de BE-73 (4 dic, 17:03, 17:31 y 18:01) y su Adenda 2 (5 dic, 17:20 a 19:04; 7 dic, 11:07 a 11:37)
+- **Propuesta:** Claude, `plan-redactor` (5 dic 2026, enmendada dos veces el 7 dic), sobre la adenda de David a la
+  verificación de BE-73 (4 dic, 17:03, 17:31 y 18:01), su Adenda 2 (5 dic, 17:20 a 19:04; 7 dic, 11:07 a 11:37) y su
+  Adenda 3 (7 dic, 12:34 a 13:42)
 - **Ubicación en el repo:** `docs/adr/0027-un-paquete-nace-con-su-modo-y-ninguna-peticion-abre-fechas-pasadas.md`
 - **Supersede parcialmente:** ADR-0026, en su punto 1 ("un paquete nuevo nace en `date_ranges` y sin franjas"). Siguen
   vigentes sus puntos 2, 3 y 4 y el valor por defecto de la columna, `date_ranges`.
 - **Origen:** backlog BE-73; `docs/deuda/BE-73/verificacion.md` (veredicto; adenda, decisiones 1 a 11; Adenda 2,
-  decisiones sobre P1 a P10); `docs/deuda/BE-73/plan.md`. Relación: ADR-0002 y su addendum (el punto 4 describe la
-  base, que sigue admitiendo franjas solapadas), ADR-0009 (punto 3: cambiar una decisión es un ADR nuevo), ADR-0003
-  (una regla rota es una excepción de dominio que traduce el handler), ADR-0020 (`null` explícito), ADR-0021 (la
-  auditoría registra lo que cambió), ADR-0025 (cambio de contrato).
+  decisiones sobre P1 a P10; Adenda 3, P11 y P12); `docs/deuda/BE-73/plan.md`. Relación: ADR-0002 y su addendum (el
+  punto 4 describe la base, que sigue admitiendo franjas solapadas), ADR-0009 (punto 3: cambiar una decisión es un ADR
+  nuevo), ADR-0003 (una regla rota es una excepción de dominio que traduce el handler), ADR-0020 (`null` explícito),
+  ADR-0021 (la auditoría registra lo que cambió), ADR-0025 (cambio de contrato).
 
 ## Contexto
 
@@ -842,8 +937,9 @@ en el pasado impediría reenviarla o recortarla; aceptarla sin más permitiría 
    `availability_mode` es obligatorio en `POST /servicios/`. Un paquete en `always` no lleva franjas y uno en
    `date_ranges` lleva al menos una. El valor por defecto de la columna, `date_ranges`, se queda: solo lo recibe una
    fila insertada por SQL sin modo.
-2. **`always` y las franjas no conviven.** Pasar un paquete a `always` borra sus franjas, y una petición que trae
-   franjas con `always` se rechaza. Ninguna edición deja un paquete en `date_ranges` sin franjas.
+2. **`always` y las franjas no conviven.** Una petición que nombra `always` borra las franjas del paquete, y una que
+   trae franjas con `always` se rechaza. Ninguna edición deja un paquete en `date_ranges` sin franjas ni en `always`
+   con franjas.
 3. **Dos franjas de un paquete no comparten ningún día:** se rechazan, no se funden. Dos franjas seguidas (una
    termina el 20 y la otra empieza el 21) no comparten día. La base sigue admitiendo franjas solapadas (addendum de
    ADR-0002, punto 4): esta regla vive en la aplicación.
@@ -861,7 +957,9 @@ en el pasado impediría reenviarla o recortarla; aceptarla sin más permitiría 
    Las que dependen de hoy o de lo guardado (el modo y las franjas que no van juntos, un día fuera del rango) las
    rechaza el servicio con `BusinessRuleViolationError`, que responde 400 (ADR-0003); no hay excepción nueva. Toda
    edición se comprueba, nombre o no el modo y las franjas: ninguna deja un paquete que no cumple estas reglas, y uno
-   que no las cumple no se edita en nada mientras la petición no lo deje válido.
+   que no las cumple no se edita en nada mientras la petición no lo deje válido. Uno en `always` con franjas no se
+   repara solo: lo deja válido una petición que envía `[]`, nombra `always` o lo pasa a `date_ranges` sin abrir días
+   fuera del rango del punto 4.
 7. **Auditoría (ADR-0021).** La fila `CREATE` registra el modo y las franjas guardadas. Una edición que cambia las
    franjas registra la lista anterior y la nueva, por primer día; las mismas franjas en otro orden no son un cambio.
 8. **Recortar una franja no toca ninguna reserva** y responde solo con el paquete. Decir qué reservas quedaron en
@@ -869,17 +967,30 @@ en el pasado impediría reenviarla o recortarla; aceptarla sin más permitiría 
 9. **El modo y las franjas se ven en todas las respuestas de un paquete:** el alta, la edición, la papelera y los dos
    listados (el catálogo público y "por activar"), las franjas por primer día. Como el `PUT` reemplaza la lista, quien
    edita la lee donde la edita.
+10. **Un paquete que no cumple estas reglas no se activa.** `PATCH /servicios/{id}/activar` responde 400
+    (`BusinessRuleViolationError`) a un paquete en `date_ranges` sin franjas o en `always` con franjas, también si ya
+    está activo, y no cambia nada ni deja fila de auditoría. Activar no abre ningún día, así que el punto 4 no lo
+    juzga. `desactivar`, la papelera y `recuperar` no comprueban nada.
 
 ## Consecuencias
 
-- **Cambio de contrato:** un `POST /servicios/` sin `availability_mode` recibe 422, y un `PUT /servicios/{id}` que no
-  deja el paquete válido recibe 400 aunque no nombre el modo ni las franjas. Los dos commits llevan `!` (ADR-0025).
+- **Cambio de contrato:** un `POST /servicios/` sin `availability_mode` recibe 422, un `PUT /servicios/{id}` que no
+  deja el paquete válido recibe 400 aunque no nombre el modo ni las franjas, y un `PATCH /servicios/{id}/activar`
+  sobre un paquete que no cumple las reglas recibe 400. Los dos commits llevan `!` (ADR-0025).
   El cliente ya no crea paquetes contra `develop` desde el PR #111 `(backlog FE-21)`; ahora tiene que enviar también
   el modo y, en `date_ranges`, las franjas. Las respuestas del alta, de la edición, de la papelera y de los dos
   listados llevan `availability_mode` y `availability_windows`; cada listado hace una consulta más, la de las franjas.
-- Un paquete en `date_ranges` sin franjas (después de BE-73 solo lo deja una fila escrita por SQL) no se edita en nada
-  mientras la petición no lo deje válido, con franjas o pasando a `always`. El 7 dic la base local de David y la de
-  `develop` no tenían ninguno; si apareciera, David lo borra (bitácora `2026-12-07`).
+- Un paquete mal formado, en `date_ranges` sin franjas o en `always` con franjas (después de BE-73 solo lo deja una
+  fila escrita por SQL), no se edita en nada mientras la petición no lo deje válido, y no se activa. El 7 dic la base
+  local de David y la de `develop` no tenían ninguno en `date_ranges` sin franjas; si apareciera, David lo borra
+  (bitácora `2026-12-07`).
+- **Límites (Adenda 3).** Comprueban el modo y las franjas `POST /servicios/`, `PUT /servicios/{id}` y
+  `PATCH /servicios/{id}/activar`; `desactivar`, la papelera (`DELETE /servicios/{id}`) y `recuperar` no comprueban
+  nada: retirar un paquete mal formado se permite, y recuperarlo lo deja inactivo, en "por activar". Leer nunca
+  falla: el DTO de salida no vuelve a aplicar reglas (backlog A9), así que un paquete mal formado no tumba el catálogo,
+  y uno insertado por SQL ya activo sigue en él. Que no se pueda reservar es de `(backlog BE-70)`; que la base
+  rechace un `INSERT` sin modo es `(backlog BE-81)`; las dos reglas que cruzan tablas pedirían un disparador de
+  PostgreSQL que la suite sobre SQLite no vería.
 - Con el tope de 365 días, quien quiera ofrecer un paquete más allá de un año vuelve a editarlo cuando se acerque la
   fecha.
 - "Hoy" es UTC−5 fijo, como en `scripts/check_docs.py`: no hace falta una base de zonas horarias, que Windows no trae
@@ -910,15 +1021,22 @@ en el pasado impediría reenviarla o recortarla; aceptarla sin más permitiría 
     extensión `btree_gist` y la suite, que corre en SQLite, no la vería.
 11. **Comprobar solo la edición que nombra el modo o las franjas**, para que los paquetes en `date_ranges` sin franjas
     se pudieran seguir editando (P6 a del plan). Rechazada por David (5 dic): no quiere una excepción a su propia regla
-    por paquetes de prueba, que borra él.
+    por paquetes de prueba; que esos paquetes los borra él lo dijo el 7 dic.
 12. **El modo y las franjas solo en las respuestas del alta, la edición y la papelera** (P9 a del plan). Rechazada por
     David (5 dic): los listados son donde el cliente pinta el catálogo y las columnas de administración, y un admin
     tiene que ver las franjas "en el mismo sitio donde se editan las fechas".
+13. **`activar` sin comprobar nada** (P11 a del plan): solo el `PUT` comprobaba, y un paquete en `date_ranges` sin
+    franjas e inactivo se publicaba con 200, sin ningún día reservable. Rechazada por David (7 dic): ante datos escritos
+    a mano en la base contra las reglas, un fallo ruidoso "en el sitio que hace sentido".
+14. **Que cualquier edición repare un paquete en `always` con franjas borrándolas** (P12 a del plan): un
+    `PUT {"party_size": 6}` respondía 200 y borraba las franjas, con su fila. Rechazada por David (7 dic): es la
+    extensión de su P6 (b); un paquete mal formado no devuelve 200 a una edición que no lo corrige, y con (a) los dos
+    estados mal formados se trataban distinto.
 
 ## Evidencia
 
 - `docs/deuda/BE-73/plan.md`, medido por `plan-redactor` en copias del repositorio (5 dic 2026, y de nuevo el 7 dic
-  con su enmienda): la compuerta pasa de 912 a 980 tests y la cobertura de 98,78 % a 98,88 %. Los cinco
+  con sus dos enmiendas): la compuerta pasa de 912 a 992 tests y la cobertura de 98,78 % a 98,89 %. Los cinco
   casos de la tabla de la decisión 11 son tests unitarios de las reglas y tests de `POST` y `PUT /servicios`, con hoy
   fijado en el 15 dic 2026. Los mutantes de las fases B a E están en el plan.
 - Fuentes leídas por `plan-redactor` el 5 dic 2026, en la página entera:
@@ -956,7 +1074,7 @@ pasa a ser (la misma `<fecha>`):
 ## Anexos B a F — parches exactos de cada fase
 
 Generados con `git diff --no-index` entre copias consecutivas y comprobados con `git apply` sobre una copia limpia de
-`1ba134a` (punto "Qué se midió"). C y F no cambian respecto de `6a2b6b8`; B, D y E llevan P6 (b) y P9 (b). Rutas relativas a la raíz del repo.
+`9c4349f` (punto "Qué se midió"). C y F no cambian respecto de `6a2b6b8`, ni B y D respecto de `2693b8a`; B, D y E llevan P6 (b) y P9 (b), y E además P11 (b) y P12 (b). Rutas relativas a la raíz del repo.
 
 ### Anexo B — fase B (relación y carga)
 
@@ -2212,7 +2330,7 @@ index a238d1e..3626c35 100644
          (ServiceCreate, create_payload),
 ~~~~
 
-### Anexo E — fase E (edición)
+### Anexo E — fase E (edición y `activar`)
 
 ~~~~diff
 diff --git a/app/main.py b/app/main.py
@@ -2269,7 +2387,7 @@ index 7b3ae10..47421b1 100644
  class ServiceMessageResponse(MessageResponse):
      """Body of the routes that move a package to or from the recycle bin (BE-65).
 diff --git a/app/services/tourist_services_service.py b/app/services/tourist_services_service.py
-index cc94ff6..3b79690 100644
+index cc94ff6..8f6fb9a 100644
 --- a/app/services/tourist_services_service.py
 +++ b/app/services/tourist_services_service.py
 @@ -5,7 +5,12 @@ from datetime import UTC, datetime
@@ -2286,7 +2404,39 @@ index cc94ff6..3b79690 100644
  from app.models.user import User
  from app.repositories.service_repository import ServiceRepository
  from app.schemas.service import AvailabilityWindow, ServiceCreate, ServiceUpdate
-@@ -268,6 +273,12 @@ class TouristServicesService:
+@@ -140,7 +145,9 @@ class TouristServicesService:
+ 
+         Transitions a package between the 'Por Activar' and 'Activos' columns.
+         Activating an active package or deactivating an inactive one changes nothing
+-        and writes no audit row (ADR-0021).
++        and writes no audit row (ADR-0021). A package whose mode and windows do not go
++        together (only SQL leaves one) is not activated, active or not; deactivating checks
++        nothing, so such a package can always be withdrawn (ADR-0027).
+ 
+         Args:
+             service_id (int): The unique identifier of the package.
+@@ -149,12 +156,20 @@ class TouristServicesService:
+ 
+         Raises:
+             NotFoundError: If the package does not exist or is deleted.
++            BusinessRuleViolationError: If activating a package in date_ranges without
++                windows or in always with windows; nothing changes.
+         """
+         service = await self.service_repo.get_service_by_id(service_id)
+ 
+         if not service:
+             raise NotFoundError(detail="Paquete no encontrado.")
+ 
++        if is_available:
++            # Activating opens no day: the stored windows are also the requested ones, so
++            # only the rule of the mode and the windows can refuse it.
++            windows = _spans(service.availability_windows)
++            check_availability(service.availability_mode, windows, windows, colombia_today())
++
+         if service.is_available != is_available:
+             service.is_available = is_available
+             await self.service_repo.save_service(service)
+@@ -268,6 +283,14 @@ class TouristServicesService:
          Only the fields whose value changes are audited, as old and new values; the
          images count as the ordered list of stored URLs, with the promoted ones as new.
          A request that changes nothing writes no audit row (ADR-0021).
@@ -2294,12 +2444,14 @@ index cc94ff6..3b79690 100644
 +        the mode or the windows: the package keeps a mode and windows that go together, and the
 +        request opens no day before today nor after the offer horizon, while a window that
 +        already started can be sent again or shortened (ADR-0027). The windows sent replace the
-+        stored ones; switching to always deletes them. They are audited whole, old and new, by
-+        first day, and the same windows in another order are no change.
++        stored ones, and a request that names always deletes them; any other request keeps the
++        stored ones, so a package in always with windows (only SQL leaves one) takes no update
++        that does not remove them or switch it to date_ranges. They are audited whole, old and
++        new, by first day, and the same windows in another order are no change.
  
          Args:
              service_id (int): The target package ID.
-@@ -279,7 +290,8 @@ class TouristServicesService:
+@@ -279,7 +302,8 @@ class TouristServicesService:
  
          Raises:
              NotFoundError: If the target package is unavailable.
@@ -2309,7 +2461,7 @@ index cc94ff6..3b79690 100644
              InvalidImageUrlError: If an image is neither a temporal nor a permanent CDN blob;
                  raised before any blob is deleted or copied.
              StorageUnavailableError: If the CDN fails while deleting or promoting images.
-@@ -291,12 +303,36 @@ class TouristServicesService:
+@@ -291,12 +315,36 @@ class TouristServicesService:
                  detail="Paquete no encontrado. Está deshabilitado (deleted_at != None) o no exíste."
              )
  
@@ -2323,7 +2475,7 @@ index cc94ff6..3b79690 100644
 +        )
 +        if update_data.availability_windows is not None:
 +            windows = _spans(update_data.availability_windows)
-+        elif mode is AvailabilityMode.always:
++        elif update_data.availability_mode is AvailabilityMode.always:
 +            windows = []
 +        check_availability(mode, stored_windows, windows, colombia_today())
 +
@@ -2348,17 +2500,18 @@ index cc94ff6..3b79690 100644
          if update_data.image_urls is not None:
              # 2.1 Verify that there is room for those new images and throw exception if not.
 diff --git a/tests/test_package_availability.py b/tests/test_package_availability.py
-index 6185a85..974004e 100644
+index 6185a85..7442696 100644
 --- a/tests/test_package_availability.py
 +++ b/tests/test_package_availability.py
-@@ -1,11 +1,13 @@
+@@ -1,11 +1,14 @@
  """Integration tests of a package's availability through /servicios (BE-73, ADR-0027).
  
  POST /servicios/ requires the mode, and in date_ranges at least one window; the answer and the
 -CREATE row show both. Today is fixed at 15 Dec 2026, noon in Bogotá: the day of the table David
 -decided on (docs/deuda/BE-73/verificacion.md, addendum, decision 11).
 +CREATE row show both. PUT /servicios/{id} replaces the list with the one sent and opens no past
-+day. Today is fixed at 15 Dec 2026, noon in Bogotá: the day of the table David decided on
++day, and PATCH /servicios/{id}/activar refuses a package whose mode and windows do not go
++together. Today is fixed at 15 Dec 2026, noon in Bogotá: the day of the table David decided on
 +(docs/deuda/BE-73/verificacion.md, addendum, decision 11).
  """
  
@@ -2367,7 +2520,7 @@ index 6185a85..974004e 100644
  from typing import Any
  from unittest.mock import create_autospec
  
-@@ -16,6 +18,7 @@ from app.api.dependencies import get_storage_client
+@@ -16,6 +19,7 @@ from app.api.dependencies import get_storage_client
  from app.core.storage import AzureStorageClient
  from app.main import app
  from app.models.audit import AuditAction, AuditLog
@@ -2375,7 +2528,7 @@ index 6185a85..974004e 100644
  from app.models.service import AvailabilityMode, ServiceAvailabilityWindow, TouristService
  from app.models.user import UserRole
  from app.services import availability_rules
-@@ -30,6 +33,22 @@ DEC_31 = date(2026, 12, 31)
+@@ -30,6 +34,22 @@ DEC_31 = date(2026, 12, 31)
  JAN_5 = date(2027, 1, 5)
  JAN_10 = date(2027, 1, 10)
  
@@ -2398,7 +2551,7 @@ index 6185a85..974004e 100644
  
  @pytest.fixture(autouse=True)
  def today_is_december_15(monkeypatch: pytest.MonkeyPatch) -> None:
-@@ -303,3 +322,286 @@ async def test_openapi_requires_the_mode_on_create_and_shows_both_on_every_answe
+@@ -303,3 +323,441 @@ async def test_openapi_requires_the_mode_on_create_and_shows_both_on_every_answe
          properties = schemas[answer]["properties"]
          assert {"availability_mode", "availability_windows"} <= set(properties)
      assert sorted(schemas["AvailabilityWindow"]["required"]) == ["end_date", "start_date"]
@@ -2408,14 +2561,18 @@ index 6185a85..974004e 100644
 +
 +
 +async def _stored_package(
-+    db_session, mode: AvailabilityMode, spans: list[tuple[date, date]]
++    db_session,
++    mode: AvailabilityMode,
++    spans: list[tuple[date, date]],
++    *,
++    is_available: bool = True,
 +) -> TouristService:
 +    """Seeds a package through the ORM in the given mode and windows, bypassing DTOs and rules."""
 +    package = TouristService(
 +        name="Ruta De Las Franjas Del Prado",
 +        base_price=Decimal("50000.00"),
 +        party_size=4,
-+        is_available=True,
++        is_available=is_available,
 +        availability_mode=mode,
 +    )
 +    package.availability_windows = [
@@ -2641,6 +2798,12 @@ index 6185a85..974004e 100644
 +            {"party_size": 6},
 +            id="p6-a-package-left-without-windows",
 +        ),
++        pytest.param(
++            AvailabilityMode.always,
++            [(DEC_20, DEC_31)],
++            {"party_size": 6},
++            id="p12-a-package-in-always-with-windows",
++        ),
 +    ],
 +)
 +async def test_update_that_breaks_an_availability_rule_is_400_and_changes_nothing(
@@ -2685,6 +2848,151 @@ index 6185a85..974004e 100644
 +    assert [error["raw_field"] for error in response.json()["detalle"]] == [field]
 +    assert await _stored_windows(db_session) == [(package.id, DEC_15, DEC_31)]
 +    assert await _audit_rows(db_session) == []
++
++
++# === A malformed package: in date_ranges without windows, or in always with windows ===
++# After BE-73 only SQL leaves one. The API does not operate on it until a request fixes it, and
++# reading it never fails (docs/deuda/BE-73/verificacion.md, addendum 3).
++
++
++@pytest.mark.parametrize(
++    ("spans", "body", "audits"),
++    [
++        pytest.param(
++            [(DEC_20, DEC_31)],
++            {"availability_windows": []},
++            [{"availability_windows": {"old": [_window(DEC_20, DEC_31)], "new": []}}],
++            id="p12-an-empty-list",
++        ),
++        pytest.param(
++            [(DEC_20, DEC_31)],
++            {"availability_mode": "always"},
++            [{"availability_windows": {"old": [_window(DEC_20, DEC_31)], "new": []}}],
++            id="p12-naming-always",
++        ),
++        pytest.param([], {"availability_windows": []}, [], id="an-empty-list-on-a-valid-package"),
++    ],
++)
++async def test_an_empty_list_or_always_leaves_a_package_in_always_without_windows(
++    client, db_session, admin_headers, spans, body, audits
++):
++    """Happy path and edge case: [] or naming always deletes the windows of a package in always,
++    with their audit row; [] on one without windows changes nothing and writes no row (P12 b)."""
++    package = await _stored_package(db_session, AvailabilityMode.always, spans)
++
++    response = await _put(client, admin_headers, package.id, body)
++
++    assert response.status_code == 200
++    answer = response.json()
++    assert (answer["availability_mode"], answer["availability_windows"]) == ("always", [])
++    assert await _stored_windows(db_session) == []
++    await db_session.refresh(package)
++    assert package.availability_mode is AvailabilityMode.always
++    assert [row.changes for row in await _audit_rows(db_session)] == audits
++
++
++@pytest.mark.parametrize(
++    "spans",
++    [
++        pytest.param([(DEC_20, DEC_31)], id="windows-ahead"),
++        pytest.param([(DEC_1, date(2026, 12, 10))], id="windows-that-already-passed"),
++    ],
++)
++async def test_naming_date_ranges_keeps_the_windows_of_a_package_in_always(
++    client, db_session, admin_headers, spans
++):
++    """Edge case: no rule of its own, the general one (P12 b). The package keeps date_ranges and
++    its stored windows; that opens no day, so it is valid even if they already passed."""
++    package = await _stored_package(db_session, AvailabilityMode.always, spans)
++
++    response = await _put(client, admin_headers, package.id, {"availability_mode": "date_ranges"})
++
++    assert response.status_code == 200
++    assert response.json()["availability_windows"] == [_window(s, e) for s, e in spans]
++    assert await _stored_windows(db_session) == [(package.id, s, e) for s, e in spans]
++    await db_session.refresh(package)
++    assert package.availability_mode is AvailabilityMode.date_ranges
++    assert [row.changes for row in await _audit_rows(db_session)] == [
++        {"availability_mode": {"old": "always", "new": "date_ranges"}}
++    ]
++
++
++@pytest.mark.parametrize(
++    ("mode", "spans", "is_available"),
++    [
++        pytest.param(AvailabilityMode.date_ranges, [], False, id="date-ranges-without-windows"),
++        pytest.param(AvailabilityMode.always, [(DEC_20, DEC_31)], False, id="always-with-windows"),
++        pytest.param(AvailabilityMode.date_ranges, [], True, id="already-active"),
++    ],
++)
++async def test_activating_a_malformed_package_is_400_and_changes_nothing(
++    client, db_session, admin_headers, mode, spans, is_available
++):
++    """Unhappy path: activar refuses a package whose mode and windows do not go together, also
++    one already active; nothing changes and no audit row is written (P11 b)."""
++    package = await _stored_package(db_session, mode, spans, is_available=is_available)
++
++    response = await client.patch(f"/servicios/{package.id}/activar", headers=admin_headers)
++
++    assert response.status_code == 400
++    assert set(response.json()) == {"detail"}
++    await db_session.refresh(package)
++    assert (package.is_available, package.availability_mode) == (is_available, mode)
++    assert await _stored_windows(db_session) == [(package.id, s, e) for s, e in spans]
++    assert await _audit_rows(db_session) == []
++
++
++async def test_activating_a_package_whose_window_already_started_is_accepted(
++    client, db_session, admin_headers
++):
++    """Happy path: activating opens no day, so a window that began before today is no reason to
++    refuse it; only the mode and the windows are checked (P11 b)."""
++    package = await _stored_package(
++        db_session, AvailabilityMode.date_ranges, [(DEC_1, DEC_31)], is_available=False
++    )
++
++    response = await client.patch(f"/servicios/{package.id}/activar", headers=admin_headers)
++
++    assert response.status_code == 200
++    await db_session.refresh(package)
++    assert package.is_available is True
++    audits = await _audit_rows(db_session)
++    assert [(row.action, row.entity_id) for row in audits] == [
++        (AuditAction.ACTIVATE, str(package.id))
++    ]
++
++
++@pytest.mark.parametrize(
++    ("mode", "spans"),
++    [
++        pytest.param(AvailabilityMode.date_ranges, [], id="date-ranges-without-windows"),
++        pytest.param(AvailabilityMode.always, [(DEC_20, DEC_31)], id="always-with-windows"),
++    ],
++)
++async def test_a_malformed_package_can_be_deactivated_deleted_and_recovered(
++    client, db_session, admin_headers, mode, spans
++):
++    """Edge case: desactivar, the recycle bin and recuperar check nothing, so a malformed package
++    can be withdrawn; recovering it leaves it inactive, waiting to be activated (P11 b)."""
++    package = await _stored_package(db_session, mode, spans)
++    url = f"/servicios/{package.id}"
++
++    statuses = [
++        (await client.patch(f"{url}/desactivar", headers=admin_headers)).status_code,
++        (await client.delete(url, headers=admin_headers)).status_code,
++        (await client.patch(f"{url}/recuperar", headers=admin_headers)).status_code,
++    ]
++
++    assert statuses == [200, 200, 200]
++    await db_session.refresh(package)
++    assert (package.is_available, package.deleted_at) == (False, None)
++    assert package.availability_mode is mode
++    assert await _stored_windows(db_session) == [(package.id, s, e) for s, e in spans]
++    assert [row.action for row in await _audit_rows(db_session)] == [
++        AuditAction.DEACTIVATE,
++        AuditAction.SOFT_DELETE,
++        AuditAction.RECOVER,
++    ]
 diff --git a/tests/test_services.py b/tests/test_services.py
 index 3626c35..89a3b07 100644
 --- a/tests/test_services.py

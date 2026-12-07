@@ -25,7 +25,7 @@
     "Fase_E": {
       "status": "pending",
       "commit": null,
-      "description": "PUT /servicios/{id} replaces the list of windows, switching to always deletes them, every update must leave a valid package (P6 b), the change is audited old and new; field_dict in Spanish; the seeds of tests/test_services.py start in always; David's P2 against PostgreSQL after it."
+      "description": "PUT /servicios/{id} replaces the list of windows, a request that names always deletes them, every update must leave a valid package (P6 b, P12 b), PATCH /servicios/{id}/activar answers 400 for a package that breaks the rules (P11 b), the change is audited old and new; field_dict in Spanish; the seeds of tests/test_services.py start in always; David's P2 against PostgreSQL after it."
     },
     "Fase_F": {
       "status": "pending",
