@@ -1,10 +1,10 @@
 {
   "plan_file": "docs/deuda/BE-73/plan.md",
-  "current_target": "Fase_A",
+  "current_target": "Fase_B",
   "phases": {
     "Fase_A": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "d557df5",
       "description": "ADR-0027 (Anexo A), which supersedes point 1 of ADR-0026, and the status line of ADR-0026."
     },
     "Fase_B": {
@@ -34,6 +34,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Estado inicial.",
+  "last_handoff": "Fase_A completed in d557df5: ADR-0027 is Anexo A literal with <fecha> = 7 dic 2026 (E0.1), ADR-0026 changes only its status line; gate exit 0, 912 passed, 98.78%, 4 kept, same as the baseline. Next: Fase_B (P0 already run, E0.3).",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
