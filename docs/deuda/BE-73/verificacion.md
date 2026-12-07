@@ -333,3 +333,68 @@ paquete se pueda configurar al crearlo y no al editarlo.
   tests que lo mataban, 21 de ellos de `tests/test_services.py`, editan paquetes en `date_ranges` sin franjas.
 - Las notas de las filas BE-17 (los listados ya llevan modo y franjas) y FE-21 (el cliente envía el modo) se
   escriben cuando vuelva el plan.
+
+## Adenda 3 — decisiones de David sobre las propuestas P11 y P12 del plan enmendado (7 dic 2026; sesión Mentor)
+
+Esta adenda rige donde difiera de las dos anteriores y de `docs/deuda/BE-73/plan.md` tal como volvió de
+`plan-redactor` el 7 dic (980 tests; sección "Propuestas nuevas para David"). Las decisiones son de David (7 dic,
+12:34, 13:02 y 13:42; bitácora `2026-12-07`), cada una con un caso delante; lo que dice la sesión Mentor va marcado
+como suyo. Las dos propuestas tratan estados que, después de este ítem, solo deja una fila escrita por SQL: un
+paquete en `date_ranges` sin franjas o uno en `always` con franjas ("paquete mal formado", abajo).
+
+### Principio de David (12:34)
+
+Ante información escrita a mano en la base en contra de las reglas de negocio, el sistema responde con un fallo
+ruidoso "en el sitio que hace sentido": un paquete mal formado no se usa hasta que se corrija, a mano o por el
+cliente. Lo cree fuera del alcance de un jurado; lo decide porque cabe en este plan. Dicho por la sesión, y con eso
+delante decidió: leer no falla (el DTO de salida no vuelve a aplicar reglas, para que un paquete fuera de regla no
+tumbe el catálogo: `app/schemas/service.py:80-82`, backlog A9, y `test_public_catalog_survives_one_off_rule_package`,
+`tests/test_services.py:682`); lo que este plan hace es que la API se niegue a operar sobre ese paquete.
+
+### P11 — (b), contra la opción que mide el plan
+
+`PATCH /servicios/{id}/activar` responde 400 cuando el paquete está mal formado, y no lo activa. `PATCH
+/servicios/{id}/desactivar`, `DELETE /servicios/{id}` (papelera) y `PATCH /servicios/{id}/recuperar` no comprueban
+nada: retirar un paquete mal formado se permite, y recuperarlo lo deja en "por activar", inactivo.
+
+### P12 — (b), contra la opción que mide el plan
+
+Un paquete en `always` con franjas no se repara solo. Sobre ese paquete:
+
+| Petición | Respuesta |
+|---|---|
+| `PUT {"party_size": 6}`, o cualquier otra que no nombre el modo ni las franjas | 400; nada cambia |
+| `PUT {"availability_windows": []}` | 200; las franjas se borran, con su fila de auditoría (lista anterior y `[]`) |
+| `PUT {"availability_mode": "always"}` | 200; las franjas se borran: nombrar `always` las borra (decisión 4) |
+
+Razón de David: es la extensión de su P6 (b); un paquete mal formado no devuelve 200 a una edición que no lo
+corrige. La sesión había recomendado (a) y David señaló que no entendía el alcance de su decisión: con (a), uno de
+los dos estados mal formados responde 400 y el otro se arregla dentro de una edición que no lo nombra.
+
+Dicho por David (13:02) sobre otra vía para corregirlo: "cambiando el always por date_ranges y que las franjas sigan
+siendo válidas o se inserten nuevas que sean válidas". Dicho por la sesión: no pide una regla nueva; el planificador
+aplica la regla general (el estado final tiene que ser válido) y declara qué mide para `PUT {"availability_mode":
+"date_ranges"}` sobre ese paquete.
+
+### Lo que no cambia (confirmado por David, 13:42)
+
+- **La forma de las respuestas.** La clave `availability_windows` va en todas las respuestas de un paquete; en
+  `always` vale `[]`. David preguntó si un paquete en `always` debía responder sin la clave y eligió dejarla (opción
+  A de la sesión). Su lectura: una lista vacía en una respuesta solo puede ser de un paquete en `always`. Dicho por
+  la sesión: las franjas son filas de `service_availability_windows`, no un dato del paquete; `[]` dice "cero
+  filas", como `images` (`app/schemas/service.py:92`).
+- **P4 (a) y P5 (a), como en la Adenda 2.** El alta en `always` sin la clave o con `[]` se acepta; el alta en
+  `date_ranges` sin la clave o con `[]` es 400; `PUT {"availability_windows": []}` se acepta cuando el paquete queda
+  en `always` y es 400 cuando queda en `date_ranges`. A las 13:02 David propuso 422 para `[]` y a las 13:42 lo dejó
+  en 400. Dicho por la sesión: es 400 y no 422 porque `[]` es un cuerpo bien formado y lo que lo rechaza depende del
+  modo guardado, que el DTO no conoce; es la regla de negocio de la decisión 6.
+
+### Límites que se declaran (dichos por la sesión, 12:34 y 13:02)
+
+- Un paquete mal formado insertado por SQL ya activo sigue saliendo en el catálogo: ninguna lectura comprueba.
+- Que la base rechace un `INSERT` sin modo es `(backlog BE-81)`. Las dos reglas que cruzan tablas (`date_ranges`
+  sin franjas; `always` con franjas) no caben en un `CHECK`: pedirían un disparador de PostgreSQL que la suite sobre
+  SQLite no vería. Fuera de este ítem.
+- Que no se pueda reservar un paquete mal formado es de `(backlog BE-70)`.
+- Un paquete válido cuyas franjas ya pasaron todas sigue activo y en el catálogo sin ningún día reservable: no es un
+  estado mal formado, pasa con el tiempo. Si el catálogo lo oculta o lo marca es de `(backlog BE-17)`.
