@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-73/plan.md",
-  "current_target": "Fase_E",
+  "current_target": "Fase_F",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -23,8 +23,8 @@
       "description": "Breaking change (!): POST /servicios/ requires availability_mode, stores, answers and audits the windows; ServiceListResponse and ServiceDetailResponse show both (P9 b)."
     },
     "Fase_E": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "79c4a29",
       "description": "PUT /servicios/{id} replaces the list of windows, a request that names always deletes them, every update must leave a valid package (P6 b, P12 b), PATCH /servicios/{id}/activar answers 400 for a package that breaks the rules (P11 b), the change is audited old and new; field_dict in Spanish; the seeds of tests/test_services.py start in always; David's P2 against PostgreSQL after it."
     },
     "Fase_F": {
@@ -34,6 +34,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase_D completed in c575ec3: Anexo D applied literal (RED 28 failed, 934 passed; GREEN gate exit 0, 962 passed, 98.87%, mypy 77, 4 kept, 165 dependencies); MD1-MD14 dead with the plan's counts. Next: Fase_E.",
+  "last_handoff": "Fase_E completed in 79c4a29: Anexo E applied literal (RED 25 failed, 967 passed; GREEN gate exit 0, 992 passed, 98.89%, mypy 77, 4 kept, 165 dependencies). Pending before Fase_F: David's P2 against PostgreSQL.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
