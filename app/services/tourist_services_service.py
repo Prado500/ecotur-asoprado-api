@@ -1,14 +1,36 @@
 import asyncio
+from collections.abc import Iterable
 from datetime import UTC, datetime
 
 from app.core.exceptions import BusinessRuleViolationError, InvalidImageUrlError, NotFoundError
 from app.core.storage import AzureStorageClient, StagedImage
 from app.models.audit import AuditAction
-from app.models.service import ServiceImage, TouristService
+from app.models.service import (
+    AvailabilityMode,
+    ServiceAvailabilityWindow,
+    ServiceImage,
+    TouristService,
+)
 from app.models.user import User
 from app.repositories.service_repository import ServiceRepository
-from app.schemas.service import ServiceCreate, ServiceUpdate
+from app.schemas.service import AvailabilityWindow, ServiceCreate, ServiceUpdate
 from app.services.audit_service import AuditService, audit_value, changed_fields
+from app.services.availability_rules import Span, check_availability, colombia_today
+
+
+def _spans(windows: Iterable[AvailabilityWindow | ServiceAvailabilityWindow]) -> list[Span]:
+    """Returns windows, received or stored, as (first day, last day) in the order given."""
+    return [(window.start_date, window.end_date) for window in windows]
+
+
+def _window_rows(spans: Iterable[Span]) -> list[ServiceAvailabilityWindow]:
+    """Builds the rows of a package's windows, which its delete-orphan list replaces whole."""
+    return [ServiceAvailabilityWindow(start_date=start, end_date=end) for start, end in spans]
+
+
+def _audited_windows(spans: Iterable[Span]) -> list[dict[str, str]]:
+    """Returns windows in the JSON form an audit row stores: ISO dates, in the order given."""
+    return [{"start_date": start.isoformat(), "end_date": end.isoformat()} for start, end in spans]
 
 
 class TouristServicesService:
@@ -30,19 +52,22 @@ class TouristServicesService:
         """Creates a package, promoting its staged images to the permanent container.
 
         A new package only accepts blobs of the temporal container (uploaded first through
-        the staging endpoint); any other URL is rejected before touching the CDN. The CREATE
-        row records the package as stored: its saved columns and its promoted image URLs, in
-        order (ADR-0021).
+        the staging endpoint); any other URL is rejected before touching the CDN. It is born
+        in the mode its creator chose, with its windows, which open no day before today in
+        Colombia nor after the offer horizon (ADR-0027). The CREATE row records the package as
+        stored: its saved columns, its promoted image URLs, in order, and its windows, by
+        first day (ADR-0021).
 
         Args:
-            package_data: Validated creation payload, including the image URLs.
+            package_data: Validated creation payload, including the image URLs and windows.
             current_user: Administrator performing the operation (audit trail).
 
         Returns:
-            TouristService: The persisted package with its images.
+            TouristService: The persisted package with its images and windows.
 
         Raises:
-            BusinessRuleViolationError: If more than 10 images are supplied.
+            BusinessRuleViolationError: If more than 10 images are supplied, or the mode and
+                the windows break a rule of ADR-0027; checked before any image moves.
             InvalidImageUrlError: If any image is not a temporal blob (checked for all of them
                 before promoting any), or a temporal blob no longer exists.
             StorageUnavailableError: If the CDN fails while promoting an image.
@@ -52,8 +77,14 @@ class TouristServicesService:
                 detail="El número de imágenes a subir excede el límite permitido por paquete (10). "
             )
 
-        tourist_service_data = package_data.model_dump(exclude={"image_urls"})
+        windows = _spans(package_data.availability_windows)
+        check_availability(package_data.availability_mode, [], windows, colombia_today())
+
+        tourist_service_data = package_data.model_dump(
+            exclude={"image_urls", "availability_windows"}
+        )
         new_tourist_service = TouristService(**tourist_service_data)
+        new_tourist_service.availability_windows = _window_rows(windows)
 
         raw_urls = [str(url) for url in package_data.image_urls]
         if not all(self.storage_client.is_temporal_url(raw) for raw in raw_urls):
@@ -71,6 +102,7 @@ class TouristServicesService:
 
         stored = {field: audit_value(getattr(saved, field)) for field in tourist_service_data}
         stored["image_urls"] = [image.image_url for image in saved.images]
+        stored["availability_windows"] = _audited_windows(_spans(saved.availability_windows))
         await self.audit_service.log_transaction(
             entity_name="TouristService",
             entity_id=str(saved.id),
@@ -113,7 +145,9 @@ class TouristServicesService:
 
         Transitions a package between the 'Por Activar' and 'Activos' columns.
         Activating an active package or deactivating an inactive one changes nothing
-        and writes no audit row (ADR-0021).
+        and writes no audit row (ADR-0021). A package whose mode and windows do not go
+        together (only SQL leaves one) is not activated, active or not; deactivating checks
+        nothing, so such a package can always be withdrawn (ADR-0027).
 
         Args:
             service_id (int): The unique identifier of the package.
@@ -122,11 +156,19 @@ class TouristServicesService:
 
         Raises:
             NotFoundError: If the package does not exist or is deleted.
+            BusinessRuleViolationError: If activating a package in date_ranges without
+                windows or in always with windows; nothing changes.
         """
         service = await self.service_repo.get_service_by_id(service_id)
 
         if not service:
             raise NotFoundError(detail="Paquete no encontrado.")
+
+        if is_available:
+            # Activating opens no day: the stored windows are also the requested ones, so
+            # only the rule of the mode and the windows can refuse it.
+            windows = _spans(service.availability_windows)
+            check_availability(service.availability_mode, windows, windows, colombia_today())
 
         if service.is_available != is_available:
             service.is_available = is_available
@@ -241,6 +283,14 @@ class TouristServicesService:
         Only the fields whose value changes are audited, as old and new values; the
         images count as the ordered list of stored URLs, with the promoted ones as new.
         A request that changes nothing writes no audit row (ADR-0021).
+        Every request is checked first, before any change or CDN call, whether or not it names
+        the mode or the windows: the package keeps a mode and windows that go together, and the
+        request opens no day before today nor after the offer horizon, while a window that
+        already started can be sent again or shortened (ADR-0027). The windows sent replace the
+        stored ones, and a request that names always deletes them; any other request keeps the
+        stored ones, so a package in always with windows (only SQL leaves one) takes no update
+        that does not remove them or switch it to date_ranges. They are audited whole, old and
+        new, by first day, and the same windows in another order are no change.
 
         Args:
             service_id (int): The target package ID.
@@ -252,7 +302,8 @@ class TouristServicesService:
 
         Raises:
             NotFoundError: If the target package is unavailable.
-            BusinessRuleViolationError: If more than 10 images are supplied.
+            BusinessRuleViolationError: If more than 10 images are supplied, or the mode and
+                the windows break a rule of ADR-0027.
             InvalidImageUrlError: If an image is neither a temporal nor a permanent CDN blob;
                 raised before any blob is deleted or copied.
             StorageUnavailableError: If the CDN fails while deleting or promoting images.
@@ -264,11 +315,35 @@ class TouristServicesService:
                 detail="Paquete no encontrado. Está deshabilitado (deleted_at != None) o no exíste."
             )
 
+        # 0. Availability: the mode and the windows the package will keep, checked first
+        stored_windows = _spans(service.availability_windows)
+        windows = stored_windows
+        mode = (
+            service.availability_mode
+            if update_data.availability_mode is None
+            else update_data.availability_mode
+        )
+        if update_data.availability_windows is not None:
+            windows = _spans(update_data.availability_windows)
+        elif update_data.availability_mode is AvailabilityMode.always:
+            windows = []
+        check_availability(mode, stored_windows, windows, colombia_today())
+
         # 1. Update primitive fields (Scalar Mutation), once what changes is read
-        update_dict = update_data.model_dump(exclude_unset=True, exclude={"image_urls"})
+        update_dict = update_data.model_dump(
+            exclude_unset=True, exclude={"image_urls", "availability_windows"}
+        )
         changes = changed_fields(service, update_dict)
         for key, value in update_dict.items():
             setattr(service, key, value)
+
+        # 1.1 A different list of windows replaces the stored one, rows included
+        if windows != stored_windows:
+            service.availability_windows = _window_rows(windows)
+            changes["availability_windows"] = {
+                "old": _audited_windows(stored_windows),
+                "new": _audited_windows(windows),
+            }
 
         # 2. Update relational fields (Destruction and Re-creation paradigm)
         if update_data.image_urls is not None:

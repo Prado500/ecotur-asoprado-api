@@ -12,44 +12,56 @@ class ServiceRepository:
         self.db = db
 
     async def create_service(self, service: TouristService) -> TouristService:
-        """Creates a new TouristService entity."""
+        """Creates a TouristService and returns it with its images and windows loaded."""
         self.db.add(service)
         await self.db.commit()
         # The freshest db registry, in which all the tourist service's images are properly
         # linked to their corresponding service, is retrieved.
         stmt = (
             select(TouristService)
-            .options(selectinload(TouristService.images))
+            .options(
+                selectinload(TouristService.images),
+                selectinload(TouristService.availability_windows),
+            )
             .where(TouristService.id == service.id)
         )
         result = await self.db.execute(stmt)
         return result.scalar_one()
 
     async def get_all_active_services(self) -> list[TouristService]:
-        """Returns a list of active TouristService entities (is_available = True)."""
+        """Returns the active TouristService entities, with their images and windows loaded."""
         stmt = (
             select(TouristService)
-            .options(selectinload(TouristService.images))
+            .options(
+                selectinload(TouristService.images),
+                selectinload(TouristService.availability_windows),
+            )
             .where(TouristService.is_available == True, TouristService.deleted_at.is_(None))
         )
         result = await self.db.execute(stmt)
         return list(result.scalars().all())
 
     async def get_inactive_services(self) -> list[TouristService]:
-        """Returns a list of inactive TouristService entities (is_available = False)."""
+        """Returns the inactive TouristService entities, with their images and windows loaded."""
         stmt = (
             select(TouristService)
-            .options(selectinload(TouristService.images))
+            .options(
+                selectinload(TouristService.images),
+                selectinload(TouristService.availability_windows),
+            )
             .where(TouristService.is_available == False, TouristService.deleted_at.is_(None))
         )
         result = await self.db.execute(stmt)
         return list(result.scalars().all())
 
     async def get_deleted_services(self) -> list[TouristService]:
-        """Returns a list of deleted TouristService entities."""
+        """Returns the deleted TouristService entities, with their images and windows loaded."""
         stmt = (
             select(TouristService)
-            .options(selectinload(TouristService.images))
+            .options(
+                selectinload(TouristService.images),
+                selectinload(TouristService.availability_windows),
+            )
             .where(TouristService.deleted_at.is_not(None))
         )
         result = await self.db.execute(stmt)
@@ -61,11 +73,15 @@ class ServiceRepository:
         """Returns a TouristService based on its id.
 
         If no 2nd-positional argument is given, it will bring only non-deleted tourist services.
-        Otherwise, it will retrieve a package even if it was soft-deleted.
+        Otherwise, it will retrieve a package even if it was soft-deleted. Its images and its
+        windows come loaded, so the update can replace them.
         """
         stmt = (
             select(TouristService)
-            .options(selectinload(TouristService.images))
+            .options(
+                selectinload(TouristService.images),
+                selectinload(TouristService.availability_windows),
+            )
             .where(TouristService.id == service_id)
         )
         if not include_deleted:
@@ -81,7 +97,7 @@ class ServiceRepository:
             service (TouristService): The tracked entity whose changes are committed.
 
         Returns:
-            TouristService: The committed row, with its images loaded.
+            TouristService: The committed row, with its images and windows loaded.
 
         Raises:
             NoResultFound: The row is gone. It was just committed and nothing deletes rows
@@ -93,7 +109,10 @@ class ServiceRepository:
         await self.db.commit()
         stmt = (
             select(TouristService)
-            .options(selectinload(TouristService.images))
+            .options(
+                selectinload(TouristService.images),
+                selectinload(TouristService.availability_windows),
+            )
             .where(TouristService.id == service.id)
         )
         result = await self.db.execute(stmt)

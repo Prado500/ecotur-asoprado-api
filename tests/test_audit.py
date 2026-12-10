@@ -26,6 +26,7 @@ async def test_audit_trail_creation_and_retrieval(client, persist_user, make_aut
         "base_price": 50000,
         "party_size": 10,
         "is_available": True,
+        "availability_mode": "always",
         "image_urls": [
             "https://ecoturasopradocdn2026.blob.core.windows.net/temp-ecotur-images/test.jpg"
         ],

@@ -1,0 +1,39 @@
+{
+  "plan_file": "docs/deuda/BE-73/plan.md",
+  "current_target": null,
+  "phases": {
+    "Fase_A": {
+      "status": "completed",
+      "commit": "d557df5",
+      "description": "ADR-0027 (Anexo A), which supersedes point 1 of ADR-0026, and the status line of ADR-0026."
+    },
+    "Fase_B": {
+      "status": "completed",
+      "commit": "baa0f7f",
+      "description": "TouristService.availability_windows (delete-orphan, by first day) and its selectinload in the six repository methods that read packages, the two lists included (P9 b); no schema change; David's P0 before and P1 after."
+    },
+    "Fase_C": {
+      "status": "completed",
+      "commit": "0747547",
+      "description": "app/services/availability_rules.py: mode and windows, no day opened before today in Colombia or after 365 days, judged only on the days a request adds; 22 unit tests."
+    },
+    "Fase_D": {
+      "status": "completed",
+      "commit": "c575ec3",
+      "description": "Breaking change (!): POST /servicios/ requires availability_mode, stores, answers and audits the windows; ServiceListResponse and ServiceDetailResponse show both (P9 b)."
+    },
+    "Fase_E": {
+      "status": "completed",
+      "commit": "79c4a29",
+      "description": "PUT /servicios/{id} replaces the list of windows, a request that names always deletes them, every update must leave a valid package (P6 b, P12 b), PATCH /servicios/{id}/activar answers 400 for a package that breaks the rules (P11 b), the change is audited old and new; field_dict in Spanish; the seeds of tests/test_services.py start in always; David's P2 against PostgreSQL after it."
+    },
+    "Fase_F": {
+      "status": "completed",
+      "commit": "a430eff",
+      "description": "README.md and README.es.md show the availability mode and windows in the /servicios payload example."
+    }
+  },
+  "allowed_statuses": ["pending", "partial", "completed"],
+  "last_handoff": "Fase_F completed in a430eff: Anexo F applied literal (blobs 8106da7/1e826d0 as in the plan); gate exit 0, 992 passed, 98.89%, mypy 77, 4 kept, 165 dependencies; final verification 1-16 match the plan. All phases done; pending: audit of F and the closing session (R7).",
+  "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
+}

@@ -47,6 +47,10 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         "name": "nombre del paquete",
         "base_price": "precio base",
         "party_size": "tamaño del grupo",
+        "availability_mode": "modo de disponibilidad",
+        "availability_windows": "franjas de fechas",
+        "start_date": "fecha de inicio",
+        "end_date": "fecha final",
     }
 
     for error in exc.errors():

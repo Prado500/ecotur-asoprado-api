@@ -1,0 +1,129 @@
+"""Availability rules of a package: which windows go with each mode, and which days may open.
+
+The rules work on spans of dates, (first day, last day) with both ends included, so they are
+tested without a database or a request (ADR-0027). Today is the date in Colombia, on a fixed
+UTC-5 as in scripts/check_docs.py: the country has no daylight saving time, and a fixed offset
+needs no time zone database, which Windows lacks without the tzdata package.
+"""
+
+from collections.abc import Sequence
+from datetime import UTC, date, datetime, timedelta, timezone
+
+from app.core.exceptions import BusinessRuleViolationError
+from app.models.service import AvailabilityMode
+
+COLOMBIA_TZ = timezone(timedelta(hours=-5), "America/Bogota")
+"""Colombia's time zone: a fixed UTC-5, without daylight saving time."""
+
+OFFER_HORIZON_DAYS = 365
+"""How far ahead a request may open a day: up to today plus this many days (ADR-0027)."""
+
+type Span = tuple[date, date]
+"""A window as (first day, last day), both included."""
+
+
+def utc_now() -> datetime:
+    """Returns the current instant in UTC.
+
+    It is the one clock these rules read, so a test fixes the date in a single place.
+
+    Returns:
+        A timezone-aware datetime in UTC.
+    """
+    return datetime.now(UTC)
+
+
+def colombia_today() -> date:
+    """Returns today's date in Colombia, the day against which "past" is measured (ADR-0027).
+
+    Returns:
+        The calendar date in Colombia at this instant.
+    """
+    return utc_now().astimezone(COLOMBIA_TZ).date()
+
+
+def check_availability(
+    mode: AvailabilityMode, stored: Sequence[Span], requested: Sequence[Span], today: date
+) -> None:
+    """Checks that a package may keep the requested windows in the given mode.
+
+    A package in always has no window, and one in date_ranges has at least one. A request
+    opens no day before today nor after the offer horizon, and only the days it opens are
+    judged: a stored window that started in the past can be sent again, or shortened, and is
+    still accepted (ADR-0027). A creation has nothing stored, so every day it offers is new.
+
+    Args:
+        mode: The mode the package will have.
+        stored: The windows the package has now; empty for a new package.
+        requested: The windows the package will have, none overlapping another.
+        today: Today's date in Colombia.
+
+    Raises:
+        BusinessRuleViolationError: If the mode and the windows do not go together, or the
+            request opens a day before today or after today plus OFFER_HORIZON_DAYS.
+    """
+    if mode is AvailabilityMode.always and requested:
+        raise BusinessRuleViolationError(
+            detail="Un paquete disponible todos los días no lleva franjas de fechas."
+        )
+    if mode is AvailabilityMode.date_ranges and not requested:
+        raise BusinessRuleViolationError(
+            detail="Un paquete por franjas de fechas necesita al menos una franja."
+        )
+    last_day = today + timedelta(days=OFFER_HORIZON_DAYS)
+    if _opens_a_day_outside(stored, requested, today, last_day):
+        raise BusinessRuleViolationError(
+            detail=(
+                "Las fechas que se añaden a las franjas deben estar entre hoy y los próximos "
+                f"{OFFER_HORIZON_DAYS} días."
+            )
+        )
+
+
+def _merged(spans: Sequence[Span]) -> list[Span]:
+    """Joins the spans that overlap or touch, so every covered day lies in exactly one block.
+
+    Args:
+        spans: Windows in any order; they may overlap.
+
+    Returns:
+        The blocks by first day, with at least one uncovered day between two of them.
+    """
+    blocks: list[Span] = []
+    for start, end in sorted(spans):
+        if blocks and (start - blocks[-1][1]).days <= 1:
+            blocks[-1] = (blocks[-1][0], max(blocks[-1][1], end))
+        else:
+            blocks.append((start, end))
+    return blocks
+
+
+def _opens_a_day_outside(
+    stored: Sequence[Span], requested: Sequence[Span], first_day: date, last_day: date
+) -> bool:
+    """Tells whether the requested windows offer a day out of bounds that the stored ones do not.
+
+    The part of each requested window before first_day, and the part after last_day, must lie
+    inside one stored block. It compares spans, not days one by one, so a window decades long
+    costs the same as a single date.
+
+    Args:
+        stored: The windows the package has now.
+        requested: The windows the package will have.
+        first_day: The first day a request may open.
+        last_day: The last day a request may open.
+
+    Returns:
+        True if some day outside [first_day, last_day] is offered by the request and not now.
+    """
+    blocks = _merged(stored)
+    for start, end in requested:
+        outside: list[Span] = []
+        if start < first_day:
+            outside.append((start, min(end, first_day - timedelta(days=1))))
+        if end > last_day:
+            outside.append((max(start, last_day + timedelta(days=1)), end))
+        for part_start, part_end in outside:
+            if not any(low <= part_start and part_end <= high for low, high in blocks):
+                return True
+    return False
