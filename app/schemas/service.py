@@ -200,7 +200,8 @@ class ServiceUpdate(BaseModel):
 
     An explicit null is accepted only on description, whose column admits empty, and on
     image_urls, where it leaves the images as they are; on any other field it is a 422
-    (ADR-0020).
+    (ADR-0020). availability_windows, when present, is the whole list the package keeps and
+    replaces the stored one (ADR-0027).
     """
 
     name: Annotated[str | None, NoExplicitNull] = Field(None, min_length=20, max_length=65)
@@ -212,6 +213,10 @@ class ServiceUpdate(BaseModel):
     party_size: Annotated[int | None, NoExplicitNull] = Field(None, gt=0, le=30)
     is_available: Annotated[bool | None, NoExplicitNull] = None
     image_urls: list[HttpUrl] | None = Field(None, max_length=10)
+    availability_mode: Annotated[AvailabilityMode | None, NoExplicitNull] = None
+    availability_windows: Annotated[list[AvailabilityWindow] | None, NoExplicitNull] = Field(
+        None, max_length=MAX_AVAILABILITY_WINDOWS
+    )
 
     @field_validator("name")
     @classmethod
@@ -225,6 +230,12 @@ class ServiceUpdate(BaseModel):
     def format_base_price(cls, v: Decimal) -> Decimal:
         """Writes the price with the two decimals of its column: 50000 becomes 50000.00."""
         return v.quantize(_CENTS)
+
+    @field_validator("availability_windows")
+    @classmethod
+    def sort_windows(cls, v: list[AvailabilityWindow]) -> list[AvailabilityWindow]:
+        """Sorts the windows by first day and rejects a backwards or overlapping one."""
+        return _sorted_without_overlap(v)
 
 
 class ServiceMessageResponse(MessageResponse):

@@ -25,7 +25,7 @@ from app.core.exceptions import (
 from app.core.storage import AzureStorageClient, StagedImage
 from app.main import app
 from app.models.audit import AuditAction, AuditLog
-from app.models.service import ServiceCategory, ServiceImage, TouristService
+from app.models.service import AvailabilityMode, ServiceCategory, ServiceImage, TouristService
 from app.models.user import UserRole
 from app.schemas.service import ServiceCreate, ServiceUpdate
 
@@ -47,6 +47,8 @@ async def test_package(db_session) -> TouristService:
     """
     Seeds a standard, active tourist package into the test database.
 
+    It is in always, so an update leaves it valid without windows (ADR-0027).
+
     Args:
         db_session: The active SQLAlchemy asynchronous test session.
 
@@ -63,6 +65,7 @@ async def test_package(db_session) -> TouristService:
         base_price=50000.00,
         party_size=15,
         is_available=True,
+        availability_mode=AvailabilityMode.always,
     )
     db_session.add(service)
     await db_session.commit()
@@ -625,6 +628,9 @@ DETAIL_RESPONSE_KEYS = LIST_RESPONSE_KEYS | {"created_at", "deleted_at"}
 async def _persist_package(db_session, **overrides) -> TouristService:
     """Seeds a package through the ORM with valid defaults, bypassing the form DTOs.
 
+    The default mode is always, so an update leaves the package valid without windows
+    (ADR-0027).
+
     Args:
         db_session: The active SQLAlchemy asynchronous test session.
         **overrides: Column values that replace the valid defaults.
@@ -638,6 +644,7 @@ async def _persist_package(db_session, **overrides) -> TouristService:
         "party_size": 15,
         "category": ServiceCategory.agroturismo,
         "is_available": True,
+        "availability_mode": AvailabilityMode.always,
     }
     values.update(overrides)
     package = TouristService(**values)
