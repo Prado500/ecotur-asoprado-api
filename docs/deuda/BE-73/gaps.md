@@ -107,3 +107,48 @@ Sin hallazgos. Evidencia de cada punto del protocolo:
   (commit `d1aca42`).
 - Fuera de alcance respetado: nada llama todavía al módulo (D, E); `colombia_today` no se movió (R4).
 - Verificación final: no aplica (no es la última fase).
+
+## Auditoría Fase D — 2026-12-10
+**Veredicto Fase D: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Evidencia de cada punto del protocolo:
+
+- Árbol: `git status --short` vacío; HEAD `8095f4f` (progress + handoff) sobre `c575ec3` (fase) sobre `d5d3ee2`
+  (auditoría de C). `git diff c575ec3 8095f4f --name-only` → solo `handoff-Fase_D.md` y `progress.json`.
+- `progress.json`: `Fase_D` `completed` con `c575ec3` (`git show --stat c575ec3` lo confirma: 5 archivos, 432+/14-);
+  `current_target` `Fase_E`; `last_handoff` presente; `edit_rules` y `allowed_statuses` intactos
+  (`git show d5d3ee2:docs/deuda/BE-73/progress.json | diff - …` solo difiere en `current_target`, `Fase_D` y
+  `last_handoff`).
+- Compuerta re-ejecutada por el auditor (`./venv/Scripts/python.exe scripts/check.py`, exit 0, una corrida, sin
+  `DLL load failed`): `82 files already formatted` · `All checks passed!` · `Success: no issues found in 77 source
+  files` · `Analyzed 60 files, 165 dependencies.` · `Contracts: 4 kept, 0 broken.` · `Documentación coherente` ·
+  `TOTAL 1227 10 184 6 98.87%` · `962 passed, 37 warnings in 37.94s` · `Compuerta superada.` Frente a la línea base
+  (`verificacion.md:139-146`: 912 passed, 98.78 %, 4 kept, ruff 0, mypy 0): cobertura sube, contratos iguales;
+  coincide con el criterio de aceptación (`plan.md:493`: 962 passed, ≥ 98,84 % (medido 98,87 %), mypy 77) y con el
+  handoff. Los 7 avisos nuevos son los `StarletteDeprecationWarning` de los 422 nuevos `(backlog S5)`, como dice
+  `plan.md:49`.
+- Archivos tocados: `ruff check` → `All checks passed!`; `ruff format --check` → `5 files already formatted`;
+  `mypy` → `Success: no issues found in 5 source files`.
+- Mensaje de commit: `git log -1 --format=%B c575ec3` idéntico al bloque de `plan.md:498-525` (diff solo en el salto
+  de línea final que añade `%B`); lleva `!` y `BREAKING CHANGE` (ADR-0025).
+- Archivos: `git diff d5d3ee2 c575ec3 --name-only` → los cinco de "Archivos (5)" de la fase, ninguno más.
+- Cambios exactos: el diff del commit es el Anexo D byte a byte, líneas `index` incluidas (`diff` de
+  `plan.md:1721-2330` contra `git diff c575ec3~1 c575ec3`, vacío; `git apply --check -R` del Anexo sobre HEAD pasa).
+  Contiene `MAX_AVAILABILITY_WINDOWS = 366`, `AvailabilityWindow` sin validadores, `_sorted_without_overlap`, los dos
+  campos de `ServiceCreate` (modo con `Field(...)`), las dos claves en `ServiceListResponse` y `ServiceDetailResponse`,
+  y en el servicio `_spans`, `_window_rows`, `_audited_windows`, la comprobación antes del CDN, la exclusión en
+  `model_dump` y la fila `CREATE` con las franjas.
+- Tests: `tests/test_package_availability.py` → `19 tests collected`, todos pasan. RED reproducido por el auditor en
+  una copia `git archive c575ec3` con `app/schemas/service.py` y `app/services/tourist_services_service.py` de
+  `c575ec3~1`: `28 failed, 934 passed, 30 warnings`, como `plan.md:492`.
+- Mutantes MD1–MD14, repetidos por el auditor con `pytest -q` **completo**, cada uno en su copia `git archive c575ec3`
+  del scratchpad (control sin mutar: `962 passed, 37 warnings`): MD1 `5 failed`, MD2 `3`, MD3 `3`, MD4 `1`, MD5 `2`,
+  MD6 `1`, MD7 `7`, MD8 `5`, MD9 `5`, MD10 `1`, MD11 `5`, MD12 `1`, MD13 `8`, MD14 `8`. Todos muertos, con las cifras
+  y los tests de la tabla del Análisis (`plan.md:322-335`).
+- AGENTS §3/§5: los DTO de salida heredan de `BaseModel`, no de los de entrada (A9); `AvailabilityWindow` sin
+  validadores. Sin excepción nueva (`BusinessRuleViolationError` ya registrada); `app/main.py` y
+  `app/core/exceptions.py` sin cambios en el commit. El único doble es `create_autospec(AzureStorageClient,
+  instance=True)`; el reloj se fija con `monkeypatch` en `availability_rules.utc_now`; usuarios con `persist_user` y
+  `make_auth_headers`; ninguna aserción sobre texto en español. Servicio sin FastAPI ni Starlette (contratos KEPT).
+- Fuera de alcance respetado: `field_dict` y la edición quedan para E; README para F; versión sin tocar.
+- Verificación final: no aplica (no es la última fase).
