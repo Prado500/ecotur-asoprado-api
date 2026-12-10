@@ -61,3 +61,49 @@ Sin hallazgos. Evidencia de cada punto del protocolo:
 - AGENTS §3/§4: estilo 2.0 sin `nullable=`, docstrings en inglés, repositorio sin decidir transacciones nuevas
   (los `commit()` existentes son A3, fuera de alcance). Sin excepción nueva, sin ruta nueva, sin migración.
 - Verificación final: no aplica (no es la última fase).
+
+## Auditoría Fase C — 2026-12-10
+**Veredicto Fase C: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Evidencia de cada punto del protocolo:
+
+- Árbol: `git status --short` vacío; HEAD `e1ca28b` (progress + handoff) sobre `0747547` (fase) sobre `d1aca42`
+  (bitácora del 10 dic con el paso P1 de David). `git diff 0747547 e1ca28b --name-only` → solo `handoff-Fase_C.md` y
+  `progress.json`.
+- `progress.json`: `Fase_C` `completed` con `0747547` (`git show --stat 0747547` lo confirma: 2 archivos, 258+);
+  `current_target` `Fase_D`; `last_handoff` presente; `edit_rules` y `allowed_statuses` intactos
+  (`git show d1aca42:docs/deuda/BE-73/progress.json | diff - …` solo difiere en `current_target`, `Fase_C` y
+  `last_handoff`).
+- Compuerta re-ejecutada por el auditor (`./venv/Scripts/python.exe scripts/check.py`, exit 0, una corrida, sin
+  `DLL load failed`): `81 files already formatted` · `All checks passed!` · `Success: no issues found in 76 source
+  files` · `Analyzed 59 files, 162 dependencies.` · `Contracts: 4 kept, 0 broken.` · `Documentación coherente` ·
+  `TOTAL 1196 10 180 6 98.84%` · `943 passed, 30 warnings in 36.76s` · `Compuerta superada.` Frente a la línea base
+  (`verificacion.md:139-144`: 912 passed, 98.78 %, 4 kept, ruff 0, mypy 0): cobertura sube, contratos iguales;
+  coincide con el criterio de aceptación (`plan.md:459-460`: 943 passed, ≥ 98,78 % (medido 98,84 %), mypy 76,
+  `4 kept`) y con el handoff.
+- Archivos tocados: `ruff check` → `All checks passed!`; `ruff format --check` → `2 files already formatted`;
+  `mypy` → `Success: no issues found in 2 source files`. `pytest --cov=app.services.availability_rules --cov-branch`
+  → `availability_rules.py 41 0 20 0 100.00%`, `22 passed`.
+- Mensaje de commit: `git log -1 --format=%B 0747547` idéntico al bloque de `plan.md:469-481` (diff solo en el salto
+  de línea final que añade `%B`).
+- Archivos: `git diff d1aca42 0747547 --name-only` → los dos de "Archivos (2)" de la fase, ninguno más.
+- Cambios exactos: el diff del commit es el Anexo C byte a byte, líneas `index` incluidas (`diff` de
+  `plan.md:1446-1715` contra `git diff 0747547~1 0747547`, vacío; `git apply --check -R` del Anexo sobre HEAD pasa).
+  Contiene `COLOMBIA_TZ`, `OFFER_HORIZON_DAYS = 365`, `type Span`, `utc_now`, `colombia_today`, `check_availability`,
+  `_merged` y `_opens_a_day_outside`.
+- Tests: los 22 existen (`pytest --collect-only` → `22 tests collected`) y pasan. RED reproducido por el auditor en una
+  copia `git archive 0747547` sin el módulo: `ImportError: cannot import name 'availability_rules'` ·
+  `Interrupted: 1 error during collection`, como dice el plan. Sin dobles (el reloj se fija con `monkeypatch` en
+  `availability_rules.utc_now`), sin `match=` ni aserciones sobre texto en español.
+- Mutantes MC1–MC12, repetidos por el auditor, cada uno sobre la copia `git archive 0747547` del scratchpad (sonda sin
+  mutar: `22 passed`), con `pytest -q tests/test_availability_rules.py` (`grep -rln availability_rules app tests
+  scripts` → solo ese test lo importa): MC1 `2 failed`; MC2, MC3, MC4, MC6, MC7, MC8, MC10, MC11, MC12 `1 failed`;
+  MC5 `6 failed`; MC9 `3 failed`. Todos muertos, con las cifras y los tests de la tabla del Análisis
+  (`plan.md:310-321`).
+- AGENTS §3/§4: módulo de servicio sin FastAPI ni Starlette; lanza `BusinessRuleViolationError`, ya registrada en
+  `_DOMAIN_ERROR_STATUS` (`app/main.py:128`, 400); sin excepción, ruta, modelo ni variable de entorno nuevos; docstrings
+  Google Style en inglés; los textos en español son solo `detail` para el usuario final.
+- "Antes de empezar": el paso P1 de David (después de B, antes de C) está en `docs/bitacora/2026-12-10.md:41`
+  (commit `d1aca42`).
+- Fuera de alcance respetado: nada llama todavía al módulo (D, E); `colombia_today` no se movió (R4).
+- Verificación final: no aplica (no es la última fase).
