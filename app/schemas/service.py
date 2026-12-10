@@ -1,15 +1,20 @@
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
+from itertools import pairwise
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
 
-from app.models.service import ServiceCategory
+from app.models.service import AvailabilityMode, ServiceCategory
 from app.schemas.message import MessageResponse
 from app.schemas.partial_update import NoExplicitNull
 
 # Scale of tourist_services.base_price, NUMERIC(10, 2): every price is written with two decimals.
 _CENTS = Decimal("0.01")
+
+# Most windows a package may list: one single date for each day a request may open, today and
+# the next 365 (ADR-0027).
+MAX_AVAILABILITY_WINDOWS = 366
 
 
 class ServiceImageResponse(BaseModel):
@@ -17,6 +22,46 @@ class ServiceImageResponse(BaseModel):
     image_url: str
     is_primary: bool
     model_config = ConfigDict(from_attributes=True)
+
+
+class AvailabilityWindow(BaseModel):
+    """A span of days on which a package can be booked, both ends included (ADR-0027).
+
+    The same class is received and answered: it carries no validator, so it reads any stored
+    window as it is (backlog A9). The rules on a list of windows run in the input DTOs.
+
+    Attributes:
+        start_date: First day of the window.
+        end_date: Last day of the window; the same as start_date for a single date.
+    """
+
+    start_date: date
+    end_date: date
+    model_config = ConfigDict(from_attributes=True)
+
+
+def _sorted_without_overlap(windows: list[AvailabilityWindow]) -> list[AvailabilityWindow]:
+    """Sorts the windows by first day and rejects one that ends early or overlaps another.
+
+    Two windows of a package that share a day make no sense, since a package is booked at most
+    once per day (ADR-0027). The dates themselves (past, horizon) are the service's to judge.
+
+    Args:
+        windows: The windows received, in any order.
+
+    Returns:
+        The same windows, by first day.
+
+    Raises:
+        ValueError: If a window ends before it starts, or two windows share a day; the 422
+            handler shows its message.
+    """
+    ordered = sorted(windows, key=lambda window: window.start_date)
+    if any(window.end_date < window.start_date for window in ordered):
+        raise ValueError("Una franja no puede terminar antes de empezar.")
+    if any(later.start_date <= earlier.end_date for earlier, later in pairwise(ordered)):
+        raise ValueError("Dos franjas del paquete no pueden compartir fechas.")
+    return ordered
 
 
 class ServiceBase(BaseModel):
@@ -63,6 +108,13 @@ class ServiceBase(BaseModel):
 
 
 class ServiceCreate(ServiceBase):
+    """Creation payload of a tourist package.
+
+    The availability mode is required, and in date_ranges at least one window: no package is
+    born in a mode nobody chose (ADR-0027). The windows come by first day and none overlaps
+    another; whether their dates may be opened is checked by the service, which knows today.
+    """
+
     # HttpUrl delegates the image url string domain and protocol verification to Rust.
     image_urls: list[HttpUrl] = Field(
         default=[],
@@ -72,6 +124,26 @@ class ServiceCreate(ServiceBase):
             "Asegúrese de haber pegado un link que empiece por http:// o https://"
         ),
     )
+    availability_mode: AvailabilityMode = Field(
+        ...,
+        description=(
+            "'always': se reserva cualquier día; 'date_ranges': solo los días de sus franjas."
+        ),
+    )
+    availability_windows: list[AvailabilityWindow] = Field(
+        default=[],
+        max_length=MAX_AVAILABILITY_WINDOWS,
+        description=(
+            "Franjas de fechas, con los dos extremos incluidos; una fecha suelta es una franja "
+            "de un día. Al menos una con 'date_ranges' y ninguna con 'always'."
+        ),
+    )
+
+    @field_validator("availability_windows")
+    @classmethod
+    def sort_windows(cls, v: list[AvailabilityWindow]) -> list[AvailabilityWindow]:
+        """Sorts the windows by first day and rejects a backwards or overlapping one."""
+        return _sorted_without_overlap(v)
 
 
 class ServiceListResponse(BaseModel):
@@ -79,7 +151,9 @@ class ServiceListResponse(BaseModel):
 
     Declared on BaseModel on purpose: it describes what is stored and never re-applies
     the input rules of ServiceBase (length, price floor, capacity cap, title-case), so
-    one off-rule package cannot take the public catalog down (backlog A9).
+    one off-rule package cannot take the public catalog down (backlog A9). It shows the
+    mode and the windows the package keeps, by first day, where the client reads and edits
+    them (ADR-0027).
     """
 
     name: str
@@ -88,15 +162,18 @@ class ServiceListResponse(BaseModel):
     base_price: Decimal
     party_size: int
     is_available: bool = False
+    availability_mode: AvailabilityMode
+    availability_windows: list[AvailabilityWindow] = []
     id: int
     images: list[ServiceImageResponse] = []
     model_config = ConfigDict(from_attributes=True)
 
 
 class ServiceDetailResponse(BaseModel):
-    """Serialized detail view of a stored tourist package, including its timestamps.
+    """Serialized detail view of a stored tourist package, with its timestamps and availability.
 
-    Same rationale as ServiceListResponse: no input rules on output (backlog A9).
+    Same rationale as ServiceListResponse: no input rules on output (backlog A9). It shows the
+    mode and the windows the package keeps, by first day (ADR-0027).
     """
 
     name: str
@@ -105,6 +182,8 @@ class ServiceDetailResponse(BaseModel):
     base_price: Decimal
     party_size: int
     is_available: bool = False
+    availability_mode: AvailabilityMode
+    availability_windows: list[AvailabilityWindow] = []
     id: int
     created_at: datetime
     deleted_at: datetime | None = None

@@ -1,14 +1,31 @@
 import asyncio
+from collections.abc import Iterable
 from datetime import UTC, datetime
 
 from app.core.exceptions import BusinessRuleViolationError, InvalidImageUrlError, NotFoundError
 from app.core.storage import AzureStorageClient, StagedImage
 from app.models.audit import AuditAction
-from app.models.service import ServiceImage, TouristService
+from app.models.service import ServiceAvailabilityWindow, ServiceImage, TouristService
 from app.models.user import User
 from app.repositories.service_repository import ServiceRepository
-from app.schemas.service import ServiceCreate, ServiceUpdate
+from app.schemas.service import AvailabilityWindow, ServiceCreate, ServiceUpdate
 from app.services.audit_service import AuditService, audit_value, changed_fields
+from app.services.availability_rules import Span, check_availability, colombia_today
+
+
+def _spans(windows: Iterable[AvailabilityWindow | ServiceAvailabilityWindow]) -> list[Span]:
+    """Returns windows, received or stored, as (first day, last day) in the order given."""
+    return [(window.start_date, window.end_date) for window in windows]
+
+
+def _window_rows(spans: Iterable[Span]) -> list[ServiceAvailabilityWindow]:
+    """Builds the rows of a package's windows, which its delete-orphan list replaces whole."""
+    return [ServiceAvailabilityWindow(start_date=start, end_date=end) for start, end in spans]
+
+
+def _audited_windows(spans: Iterable[Span]) -> list[dict[str, str]]:
+    """Returns windows in the JSON form an audit row stores: ISO dates, in the order given."""
+    return [{"start_date": start.isoformat(), "end_date": end.isoformat()} for start, end in spans]
 
 
 class TouristServicesService:
@@ -30,19 +47,22 @@ class TouristServicesService:
         """Creates a package, promoting its staged images to the permanent container.
 
         A new package only accepts blobs of the temporal container (uploaded first through
-        the staging endpoint); any other URL is rejected before touching the CDN. The CREATE
-        row records the package as stored: its saved columns and its promoted image URLs, in
-        order (ADR-0021).
+        the staging endpoint); any other URL is rejected before touching the CDN. It is born
+        in the mode its creator chose, with its windows, which open no day before today in
+        Colombia nor after the offer horizon (ADR-0027). The CREATE row records the package as
+        stored: its saved columns, its promoted image URLs, in order, and its windows, by
+        first day (ADR-0021).
 
         Args:
-            package_data: Validated creation payload, including the image URLs.
+            package_data: Validated creation payload, including the image URLs and windows.
             current_user: Administrator performing the operation (audit trail).
 
         Returns:
-            TouristService: The persisted package with its images.
+            TouristService: The persisted package with its images and windows.
 
         Raises:
-            BusinessRuleViolationError: If more than 10 images are supplied.
+            BusinessRuleViolationError: If more than 10 images are supplied, or the mode and
+                the windows break a rule of ADR-0027; checked before any image moves.
             InvalidImageUrlError: If any image is not a temporal blob (checked for all of them
                 before promoting any), or a temporal blob no longer exists.
             StorageUnavailableError: If the CDN fails while promoting an image.
@@ -52,8 +72,14 @@ class TouristServicesService:
                 detail="El número de imágenes a subir excede el límite permitido por paquete (10). "
             )
 
-        tourist_service_data = package_data.model_dump(exclude={"image_urls"})
+        windows = _spans(package_data.availability_windows)
+        check_availability(package_data.availability_mode, [], windows, colombia_today())
+
+        tourist_service_data = package_data.model_dump(
+            exclude={"image_urls", "availability_windows"}
+        )
         new_tourist_service = TouristService(**tourist_service_data)
+        new_tourist_service.availability_windows = _window_rows(windows)
 
         raw_urls = [str(url) for url in package_data.image_urls]
         if not all(self.storage_client.is_temporal_url(raw) for raw in raw_urls):
@@ -71,6 +97,7 @@ class TouristServicesService:
 
         stored = {field: audit_value(getattr(saved, field)) for field in tourist_service_data}
         stored["image_urls"] = [image.image_url for image in saved.images]
+        stored["availability_windows"] = _audited_windows(_spans(saved.availability_windows))
         await self.audit_service.log_transaction(
             entity_name="TouristService",
             entity_id=str(saved.id),

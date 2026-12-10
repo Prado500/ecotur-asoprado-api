@@ -362,6 +362,7 @@ def _create_payload(image_urls: list[str]) -> dict:
         "party_size": 10,
         "is_available": True,
         "image_urls": image_urls,
+        "availability_mode": "always",
     }
 
 
@@ -486,7 +487,9 @@ async def test_create_package_promotes_temporal_url(
                 "base_price": "50000.00",
                 "party_size": 10,
                 "is_available": True,
+                "availability_mode": "always",
                 "image_urls": [PERMANENT_URL],
+                "availability_windows": [],
             },
         )
     ]
@@ -611,6 +614,8 @@ LIST_RESPONSE_KEYS = {
     "base_price",
     "party_size",
     "is_available",
+    "availability_mode",
+    "availability_windows",
     "id",
     "images",
 }
@@ -1184,6 +1189,7 @@ def test_be38_schema_keeps_rejecting_a_third_decimal() -> None:
         "name": "Caminata por el sendero ecologico",
         "base_price": "50000.555",
         "party_size": "10",
+        "availability_mode": "always",
     }
     for schema, payload in (
         (ServiceCreate, create_payload),
