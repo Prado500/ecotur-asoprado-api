@@ -203,3 +203,44 @@ Sin hallazgos. Evidencia de cada punto del protocolo:
 - Fuera de alcance respetado: README para F; `desactivar`, papelera y `recuperar` sin comprobación; versión sin tocar.
 - Verificación final: no aplica (no es la última fase; `Fase_F` pendiente). Antes de F, el paso P2 de David contra
   PostgreSQL (`plan.md:547`).
+
+## Auditoría Fase F — 2026-12-10
+**Veredicto Fase F: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Evidencia de cada punto del protocolo:
+
+- Árbol: `git status --short` vacío; HEAD `bcadc06` (progress + handoff) sobre `a430eff` (fase) sobre `417dfd5`
+  (bitácora del 10 dic con C, D, E y el paso P2 de David, solo `docs/bitacora/2026-12-10.md`) sobre `196a088`
+  (auditoría de E). `git show --stat bcadc06` → `handoff-Fase_F.md` y `progress.json`, nada más.
+- `progress.json`: JSON válido; `Fase_F` `completed` con `a430eff` (`git show --stat a430eff` lo confirma: 2 archivos,
+  14+); `current_target` pasa de `Fase_F` a `null` (era la última fase); `last_handoff` presente; `edit_rules` y
+  `allowed_statuses` intactos (`git show bcadc06 -- docs/deuda/BE-73/progress.json` solo cambia `current_target`,
+  `Fase_F` y `last_handoff`). Las seis fases A–F en `completed` con su hash.
+- Compuerta re-ejecutada por el auditor (`./venv/Scripts/python.exe scripts/check.py`, exit 0, una corrida, sin
+  `DLL load failed`): `82 files already formatted` · `All checks passed!` · `Success: no issues found in 77 source
+  files` · `Analyzed 60 files, 165 dependencies.` · `Contracts: 4 kept, 0 broken.` · `Documentación coherente` ·
+  `TOTAL 1247 10 192 6 98.89%` · `992 passed, 40 warnings in 33.60s` · `Compuerta superada.` Frente a la línea base
+  (`verificacion.md:125-146`: 912 passed, 98.78 %, 4 kept, ruff 0, mypy 0): cobertura sube, contratos iguales; igual
+  que el GREEN de E y que el handoff. La fase no toca `.py` (ruff/mypy por archivo no aplica).
+- Mensaje de commit: `git log -1 --format=%B a430eff` idéntico al bloque de `plan.md:600-609`.
+- Archivos: `git show --stat a430eff` → `README.md` y `README.es.md`, los dos de "Archivos (2)" (`plan.md:593`).
+- Cambios exactos: el commit es el Anexo F byte a byte. El auditor extrajo `plan.md` (Anexo F, entre `~~~~diff` y
+  `~~~~`, 50 líneas) y lo aplicó con `git apply --cached` sobre un índice temporal con el árbol de `a430eff^`:
+  `git write-tree` → `fc1c236`, igual a `git rev-parse a430eff^{tree}`. Blobs `8106da7` (`README.es.md`) y `1e826d0`
+  (`README.md`), los de la línea `index` del Anexo; los dos en LF (`git ls-files --eol`). Las claves del ejemplo
+  (`availability_mode`, `availability_windows`, `start_date`, `end_date`) son las de `app/schemas/service.py:38-39,127,133`;
+  las fechas del ejemplo caen dentro del horizonte de 365 días (`availability_rules.py:18`).
+- Tests: no aplica (plan). Comprobación del plan: `grep -c "availability_mode" README.md README.es.md` → `2` y `2`.
+- Criterio de aceptación: compuerta en 0 y sin cambios respecto de E (`992 passed`). Nota, no hallazgo: `plan.md:597`
+  dice `980 passed`, cifra de una versión anterior del plan; la fila "F = estado final" (`plan.md:52`) y el comando 16
+  (`plan.md:844`) dicen `992`, que es lo medido. El ejecutor lo declaró en su handoff.
+- Fuera de alcance respetado: las notas de versión del README no cambian (el diff son 7 líneas añadidas por archivo,
+  todas del Anexo); versión sin tocar.
+- Verificación final (es la última fase), comandos 1–16 de `plan.md:813-845` re-ejecutados por el auditor en Git Bash:
+  1 → `23`; 2 → `34`; 3 → `61`; 4 → `service.py:78` `images`, `:83` `availability_windows`, `:102` `service`; 5 → `0`;
+  6 → líneas `83` `model_dump(`, `86` `TouristService(**`, `103` `getattr(saved`, `333` `model_dump(`; 7 → `15`;
+  8 → `63`; 9 → `6`; 10 → `10` y `10`; 11 → `12` y `b19c3f5a7b32 (head)`; 12 → solo
+  `app/services/availability_rules.py:6` (el docstring); 13 → `18` y `0`; 14 → `0`; 15 → `16` (app 6, tests 6,
+  README 2, docs/adr 2, alembic 0); 16 → la compuerta de arriba. Todos coinciden con lo esperado.
+- Pendiente, fuera de esta auditoría: R7 (cierre del ítem: CONTEXT, PLAN §2b, backlog BE-73 → Hecho, notas en BE-17,
+  BE-70 y FE-21) en la sesión de cierre, antes de mezclar el PR.
