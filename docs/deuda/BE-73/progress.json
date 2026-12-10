@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-73/plan.md",
-  "current_target": "Fase_C",
+  "current_target": "Fase_D",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -13,8 +13,8 @@
       "description": "TouristService.availability_windows (delete-orphan, by first day) and its selectinload in the six repository methods that read packages, the two lists included (P9 b); no schema change; David's P0 before and P1 after."
     },
     "Fase_C": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "0747547",
       "description": "app/services/availability_rules.py: mode and windows, no day opened before today in Colombia or after 365 days, judged only on the days a request adds; 22 unit tests."
     },
     "Fase_D": {
@@ -34,6 +34,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase_B completed in baa0f7f: Anexo B applied literal (RED 9 failed, 912 passed; GREEN gate exit 0, 921 passed, 98.78%, mypy 74, 4 kept); MB1-MB8 dead with the plan's counts. Next: David's P1 (alembic heads/check), then Fase_C.",
+  "last_handoff": "Fase_C completed in 0747547: Anexo C applied literal (RED ImportError at collection, 921 passed with --continue-on-collection-errors; GREEN gate exit 0, 943 passed, 98.84%, mypy 76, 4 kept, availability_rules.py 100%); MC1-MC12 dead with the plan's counts. Next: Fase_D.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
