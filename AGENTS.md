@@ -81,6 +81,10 @@ sobreingeniería. Explicas el trade-off de cada decisión no trivial. Dices las 
 - **Reservas (ADR-0002, su addendum y ADR-0026):** el índice único parcial lleva `postgresql_where` y
   `sqlite_where` con la misma condición; las claves de `reservations` son `ON DELETE RESTRICT`; la suite corre
   con `PRAGMA foreign_keys=ON`.
+- **Franjas (ADR-0027):** el modo es obligatorio al crear; `date_ranges` con al menos una franja y `always` sin
+  ninguna; las franjas no comparten día; toda edición deja el paquete válido; una petición no abre un día anterior
+  a hoy (Colombia) ni a más de 365 días, y solo se juzgan los días que añade; `activar` no publica un paquete que
+  no cumple estas reglas.
 - Invariantes de negocio críticas viven también en la base de datos (índices únicos, FK, CHECK), no solo
   en Python (ADR-0002).
 - SOLID, KISS, DRY, YAGNI. Código aburrido y predecible. Nada de generalidad especulativa.
