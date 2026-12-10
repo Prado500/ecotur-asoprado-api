@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-73/plan.md",
-  "current_target": "Fase_D",
+  "current_target": "Fase_E",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -18,8 +18,8 @@
       "description": "app/services/availability_rules.py: mode and windows, no day opened before today in Colombia or after 365 days, judged only on the days a request adds; 22 unit tests."
     },
     "Fase_D": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "c575ec3",
       "description": "Breaking change (!): POST /servicios/ requires availability_mode, stores, answers and audits the windows; ServiceListResponse and ServiceDetailResponse show both (P9 b)."
     },
     "Fase_E": {
@@ -34,6 +34,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase_C completed in 0747547: Anexo C applied literal (RED ImportError at collection, 921 passed with --continue-on-collection-errors; GREEN gate exit 0, 943 passed, 98.84%, mypy 76, 4 kept, availability_rules.py 100%); MC1-MC12 dead with the plan's counts. Next: Fase_D.",
+  "last_handoff": "Fase_D completed in c575ec3: Anexo D applied literal (RED 28 failed, 934 passed; GREEN gate exit 0, 962 passed, 98.87%, mypy 77, 4 kept, 165 dependencies); MD1-MD14 dead with the plan's counts. Next: Fase_E.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
