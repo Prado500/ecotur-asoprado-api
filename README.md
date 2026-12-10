@@ -209,6 +209,11 @@ Run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once per clone, so 
   "base_price": 85000.00,
   "party_size": 15,
   "is_available": true,
+  "availability_mode": "date_ranges",
+  "availability_windows": [
+    {"start_date": "2027-01-08", "end_date": "2027-01-17"},
+    {"start_date": "2027-03-20", "end_date": "2027-03-20"}
+  ],
   "image_urls": [
     "https://ecoturasopradocdn.blob.core.windows.net/temp-ecotur-images/uuid-1.jpg",
     "https://ecoturasopradocdn.blob.core.windows.net/temp-ecotur-images/uuid-2.jpg"
@@ -216,6 +221,8 @@ Run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once per clone, so 
 }
 
 ```
+
+`availability_mode` is required: `always` (any day, no windows) or `date_ranges` (only the days of its windows, at least one). A window includes both ends, a single date is a one-day window, and two windows never share a day. A request cannot add a day before today or more than 365 days ahead, in Colombian time. `PUT /servicios/{id}` takes the whole list as it must stay (ADR-0027).
 
 ---
 

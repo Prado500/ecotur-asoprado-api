@@ -206,6 +206,11 @@ docker-compose exec web alembic upgrade head
   "base_price": 85000.00,
   "party_size": 15,
   "is_available": true,
+  "availability_mode": "date_ranges",
+  "availability_windows": [
+    {"start_date": "2027-01-08", "end_date": "2027-01-17"},
+    {"start_date": "2027-03-20", "end_date": "2027-03-20"}
+  ],
   "image_urls": [
     "https://ecoturasopradocdn.blob.core.windows.net/temp-ecotur-images/uuid-1.jpg",
     "https://ecoturasopradocdn.blob.core.windows.net/temp-ecotur-images/uuid-2.jpg"
@@ -213,6 +218,8 @@ docker-compose exec web alembic upgrade head
 }
 
 ```
+
+`availability_mode` es obligatorio: `always` (cualquier día, sin franjas) o `date_ranges` (solo los días de sus franjas, al menos una). Una franja incluye sus dos extremos, una fecha suelta es una franja de un día y dos franjas nunca comparten un día. Una petición no puede añadir un día anterior a hoy ni a más de 365 días, en hora de Colombia. `PUT /servicios/{id}` recibe la lista completa como debe quedar (ADR-0027).
 
 ---
 
