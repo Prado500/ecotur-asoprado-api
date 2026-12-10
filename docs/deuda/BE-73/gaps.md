@@ -152,3 +152,54 @@ Sin hallazgos. Evidencia de cada punto del protocolo:
   `make_auth_headers`; ninguna aserción sobre texto en español. Servicio sin FastAPI ni Starlette (contratos KEPT).
 - Fuera de alcance respetado: `field_dict` y la edición quedan para E; README para F; versión sin tocar.
 - Verificación final: no aplica (no es la última fase).
+
+## Auditoría Fase E — 2026-12-10
+**Veredicto Fase E: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Evidencia de cada punto del protocolo:
+
+- Árbol: `git status --short` vacío; HEAD `11040e3` (progress + handoff) sobre `79c4a29` (fase) sobre `58e6532`
+  (auditoría de D). `git diff 58e6532 11040e3 --name-only` → los cinco archivos de la fase, `handoff-Fase_E.md` y
+  `progress.json`, nada más.
+- `progress.json`: JSON válido; `Fase_E` `completed` con `79c4a29` (`git show --stat 79c4a29` lo confirma: 5 archivos,
+  536+/8-); `current_target` `Fase_F`; `last_handoff` presente (anota el paso P2 de David pendiente antes de F, como
+  `plan.md:547`); `edit_rules` y `allowed_statuses` intactos (`git show 11040e3` solo cambia `current_target`, `Fase_E`
+  y `last_handoff`).
+- Compuerta re-ejecutada por el auditor (`./venv/Scripts/python.exe scripts/check.py`, exit 0, una corrida, sin
+  `DLL load failed`): `82 files already formatted` · `All checks passed!` · `Success: no issues found in 77 source
+  files` · `Analyzed 60 files, 165 dependencies.` · `Contracts: 4 kept, 0 broken.` · `Documentación coherente` ·
+  `TOTAL 1247 10 192 6 98.89%` · `992 passed, 40 warnings in 39.24s` · `Compuerta superada.` Frente a la línea base
+  (`verificacion.md:139-146`: 912 passed, 98.78 %, 4 kept, ruff 0, mypy 0): cobertura sube, contratos iguales;
+  coincide con el criterio de aceptación (`plan.md:543`: 992 passed, ≥ 98,87 % (medido 98,89 %), mypy 77) y con el
+  handoff. Sin cubrir en el servicio: líneas 76 y 352, los dos `raise` de más de 10 imágenes, ya fuera en la base. Los
+  3 avisos nuevos son `StarletteDeprecationWarning` de los 422 nuevos `(backlog S5)`.
+- Archivos tocados: `ruff check` (los 5) → `All checks passed!`; `ruff format --check` → `5 files already formatted`;
+  `mypy` (los 3 de `app/`) → `Success: no issues found in 3 source files`.
+- Mensaje de commit: `git log -1 --format=%B 79c4a29` idéntico al bloque de `plan.md:550-589`; lleva `!` y
+  `BREAKING CHANGE` (ADR-0025).
+- Archivos: `git show --stat 79c4a29` → los cinco de "Archivos (5)" de la fase (`plan.md:529-530`), ninguno más.
+- Cambios exactos: el commit es el Anexo E byte a byte. El auditor aplicó `plan.md:2336-3043` con `git apply --cached`
+  sobre un índice temporal con el árbol de `79c4a29^`: `git write-tree` → `2d11789`, igual a
+  `git rev-parse 79c4a29^{tree}`; `git diff --stat` entre los dos, vacío. Contiene los dos campos de `ServiceUpdate`
+  con `NoExplicitNull` y `sort_windows`; en `update_package_details`, el modo y las franjas finales (solo nombrar
+  `always` vacía la lista, P12 b), `check_availability` antes de `setattr` y del CDN en toda petición (P6 b), la
+  exclusión en `model_dump`, el reemplazo y la auditoría `old`/`new` solo si la lista cambia; en
+  `toggle_package_status`, la comprobación al activar antes de cambiar nada y ninguna al desactivar (P11 b); las cuatro
+  entradas de `field_dict`; las dos semillas de `tests/test_services.py` en `always`.
+- Tests: `tests/test_package_availability.py` → `49 tests collected` (19 de D + 30 nuevos; 962 → 992 en total), todos
+  pasan (`133 passed` con `tests/test_services.py`). RED reproducido por el auditor en una copia `git archive 58e6532`
+  del scratchpad con `git apply --include="tests/*"` del Anexo: `25 failed, 967 passed, 37 warnings`, como
+  `plan.md:539-541`.
+- Mutantes ME1–ME20, repetidos por el auditor con `pytest -q` **completo**, cada uno en su copia `git archive HEAD` del
+  scratchpad: ME1 `6 failed`, ME2 `2`, ME3 `4`, ME4 `18`, ME5 `1`, ME6 `2`, ME7 `2`, ME8 `8`, ME9 `7`, ME10 `6`,
+  ME11 `8`, ME12 `7`, ME14 `1`, ME15 `3`, ME16 `2`, ME17 `1`, ME18 `3`, ME19 `1`, ME20 `2`: muertos, con las cifras y
+  los tests de la tabla del Análisis (`plan.md:336-355`). ME13 vivo (`992 passed`), declarado en el plan: solo cambia
+  un texto en español del 422. El ejecutor no los repitió (lo dice su handoff); el auditor sí.
+- AGENTS §3/§5: sin excepción nueva (`BusinessRuleViolationError` ya registrada; `app/core/exceptions.py` sin cambios);
+  sin ruta nueva ni cambio de router; el servicio no importa FastAPI ni Starlette (contratos KEPT); `ServiceUpdate`
+  sigue sin herencia de un DTO de salida. Los tests nuevos no crean dobles propios (el de almacenamiento es el
+  `create_autospec` de D), usan `persist_user` y `make_auth_headers` y afirman sobre códigos y claves (`{"detail"}`,
+  `raw_field`), nunca sobre texto en español.
+- Fuera de alcance respetado: README para F; `desactivar`, papelera y `recuperar` sin comprobación; versión sin tocar.
+- Verificación final: no aplica (no es la última fase; `Fase_F` pendiente). Antes de F, el paso P2 de David contra
+  PostgreSQL (`plan.md:547`).
