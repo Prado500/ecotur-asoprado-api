@@ -1,0 +1,69 @@
+{
+  "plan_file": "docs/deuda/BE-70/plan.md",
+  "current_target": "Fase_A",
+  "phases": {
+    "Fase_A": {
+      "status": "pending",
+      "commit": null,
+      "description": "ADR-0029 (Anexo A): 409 when a rejection depends on the state of the system, 400 when it depends on what is sent; not retroactive."
+    },
+    "Fase_B": {
+      "status": "pending",
+      "commit": null,
+      "description": "ADR-0028 (who books, one unpaid reservation per tourist, the system expires them) and ADR-0030 (the service that writes commits), and the status line of ADR-0002 (Anexo B)."
+    },
+    "Fase_C": {
+      "status": "pending",
+      "commit": null,
+      "description": "Three Settings fields (payment window, unpaid limit and its window), with .env.example and the root conftest.py."
+    },
+    "Fase_D": {
+      "status": "pending",
+      "commit": null,
+      "description": "Partial unique index uq_reservation_one_pending_per_user, the Reservation.user relationship and migration b70a4c1e2d93; David's P0 before and P1 after."
+    },
+    "Fase_E": {
+      "status": "pending",
+      "commit": null,
+      "description": "Pure rules in availability_rules.py: offers_day and check_reservation_day."
+    },
+    "Fase_F": {
+      "status": "pending",
+      "commit": null,
+      "description": "Four domain errors of a refused reservation, each registered as 409 in _DOMAIN_ERROR_STATUS."
+    },
+    "Fase_G": {
+      "status": "pending",
+      "commit": null,
+      "description": "UnitOfWork, AuditRepository.add_audit_log, AuditService.stage_transaction and SYSTEM_ACTOR; the comment of performed_by."
+    },
+    "Fase_H": {
+      "status": "pending",
+      "commit": null,
+      "description": "ReservationRepository without commit, with the one definition of a live reservation."
+    },
+    "Fase_I": {
+      "status": "pending",
+      "commit": null,
+      "description": "Reservation schemas and ReservationService: check, expire, insert and audit in one transaction; translate the index that refused it."
+    },
+    "Fase_J": {
+      "status": "pending",
+      "commit": null,
+      "description": "POST /reservas/ with the tourist-only guard, its route inventory entries and HTTP tests; David's P2 after."
+    },
+    "Fase_K": {
+      "status": "pending",
+      "commit": null,
+      "description": "PUT /servicios/{id} answers reservations_left_outside; David's P3 after."
+    },
+    "Fase_L": {
+      "status": "pending",
+      "commit": null,
+      "description": "Both READMEs show POST /reservas/ and the new key of PUT /servicios/{id}."
+    }
+  },
+  "allowed_statuses": ["pending", "partial", "completed"],
+  "last_handoff": "Estado inicial.",
+  "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
+}
