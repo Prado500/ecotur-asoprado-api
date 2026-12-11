@@ -1,38 +1,48 @@
 # PLAN — BE-70: Dejar que un turista cree una reserva pendiente y que el recorte de franjas diga qué reservas deja fuera
 
 > Fuente: `docs/deuda/BE-70/verificacion.md` (confirmada; **rige su adenda del 11 dic, 10:02 y 10:53**, donde difiera
-> de la conclusión). Base medida: HEAD **`3ded87a`** de `item/be-70`. El encargo nombra `cdedb66`; entre los dos solo
-> cambian `docs/backlog.md`, `docs/bitacora/2026-12-11.md` y la adenda de la verificación (`git diff --stat cdedb66
-> 3ded87a`: 3 archivos, ninguno de `app/`, `tests/`, `alembic/` ni `docs/adr/`), así que el código medido es el mismo.
-> **Estado: pendiente de aprobación humana.** Ninguna fase se ejecuta hasta que David apruebe el plan y elija en las
-> nueve propuestas (P1–P9); los Anexos implementan la recomendación de cada una, y elegir otra es una enmienda.
-> **Context7 no conectó en esta sesión** (`CONNECT_TIMEOUT`): ninguna API se contrastó con Context7. Lo que el plan usa
+> de la conclusión; sobre las dos rige E1, al final). Base medida: HEAD **`3ded87a`** de `item/be-70`. El encargo
+> nombra `cdedb66`; entre los dos solo cambian `docs/backlog.md`, `docs/bitacora/2026-12-11.md` y la adenda de la
+> verificación (`git diff --stat cdedb66 3ded87a`: 3 archivos, ninguno de `app/`, `tests/`, `alembic/` ni
+> `docs/adr/`), así que el código medido es el mismo. **La enmienda de E1 se midió sobre `1416a05`:** desde `3ded87a`
+> solo cambian `docs/PLAN.md`, `docs/backlog.md`, la bitácora, este plan y su `progress.json` (`git diff --stat
+> 3ded87a 1416a05`: 5 archivos, ninguno de `app/`, `tests/`, `alembic/` ni `docs/adr/`).
+> **Estado: pendiente de aprobación humana.** David eligió en las nueve propuestas (P1–P9) el 11 dic (E1, al final),
+> y este plan está enmendado en sitio para implementar lo elegido y medido otra vez. Ninguna fase se ejecuta hasta
+> que David apruebe el plan, en su propia enmienda.
+> **Context7 no conectó** (`CONNECT_TIMEOUT`, ni al escribir el plan ni en la enmienda): ninguna API se contrastó con
+> Context7. Lo que el plan usa
 > de SQLAlchemy, Pydantic, FastAPI y Alembic se midió en las copias, y las cinco fuentes que citan los ADR se leyeron
 > enteras descargándolas con `curl` (Referencias).
 > ADR: **ADR-0029** (Anexo A), **ADR-0028** y **ADR-0030** (Anexo B); ADR-0028 supersede parcialmente ADR-0002.
 
 ## Qué medí y qué no
 
-Todo en copias `git archive HEAD` (`3ded87a`) en el scratchpad de la sesión
-(`C:\Users\dalde\AppData\Local\Temp\claude\s\991126351223\scratchpad\be70`), una carpeta por estado, nunca sobre el
-árbol de trabajo. Intérprete: `C:\projects\ecotur-asoprado\venv\Scripts\python.exe` por ruta, cwd = la copia
+Todo en copias `git archive HEAD` en el scratchpad de cada sesión, una carpeta por estado, nunca sobre el árbol de
+trabajo: la primera medición, sobre `3ded87a`, en
+`C:\Users\dalde\AppData\Local\Temp\claude\s\991126351223\scratchpad\be70`; la de la enmienda E1, sobre `1416a05`, en
+`C:\Users\dalde\AppData\Local\Temp\claude\s\128324950989\scratchpad\be70`. Intérprete:
+`C:\projects\ecotur-asoprado\venv\Scripts\python.exe` por ruta, cwd = la copia
 (CPython 3.14.3; SQLAlchemy 2.0.48, Pydantic 2.12.5, FastAPI 0.135.1, Starlette 1.3.1, Alembic 1.18.4, SQLite 3.50.4).
-**Comprobado antes de medir:** en una copia con un test roto a propósito, `app.__file__` →
+**Comprobado antes de medir, en las dos sesiones:** en una copia con un test roto a propósito, `app.__file__` →
 `…\scratchpad\be70\probe\app\__init__.py`, y `scripts/check.py` imprime `Raíz del repo: …\scratchpad\be70\probe` y
 sale con 1 (`1 failed, 992 passed`). El `venv/` no viaja en el archivo: se invoca por ruta absoluta; `check.py` y
 pytest no pidieron nada más (`pythonpath = "."` y `check.py` hace `chdir` a su raíz).
 
 **Cómo se generaron los Anexos:** cada fase se escribió como reemplazos exactos sobre la copia del estado anterior,
 con `ruff format` después, y el Anexo es `git diff --no-index` entre las dos copias, con las rutas relativas a la raíz
-del repo. Toda la cadena (A → L) se reconstruyó desde la copia limpia cada vez que una fase cambió, y las cifras de
-abajo son de la última reconstrucción. **Comprobado:** los doce Anexos, extraídos de este mismo `plan.md`, se aplican
-en orden A → L sobre una copia limpia de `3ded87a` con `git -c core.autocrlf=false apply` (los de código, primero con
-`--include="tests/*"` y luego con `--exclude="tests/*"`), sin error, y dejan los archivos idénticos byte a byte a la
-copia final (`diff -r` vacío); la compuerta sobre esa copia es la fila "Anexos aplicados".
+del repo. **En la enmienda,** cada estado es el anterior más el Anexo viejo de su fase y los reemplazos de E1 (en A, B,
+F, I, J y L; K cambia solo en su cabecera, porque el servicio de I cambió); el mismo método, aplicado a la cadena vieja,
+reproduce byte a byte los doce Anexos de la versión anterior. Cambian los Anexos A, B, F, I, J, K y L; C, D, E, G y H
+son idénticos. Toda la cadena (A → L) se reconstruyó desde la copia limpia, y las cifras de abajo son de esa
+reconstrucción. **Comprobado:** los doce Anexos, extraídos de este mismo `plan.md`, se aplican en orden A → L sobre una
+copia limpia de `1416a05` con `git -c core.autocrlf=false apply` (los de código, primero con `--include="tests/*"` y
+luego con `--exclude="tests/*"`), sin error, y dejan los archivos idénticos byte a byte a la copia final (`diff -r`
+vacío); la compuerta sobre esa copia es la fila "Anexos aplicados".
 
 | Corrida | Comando | Resultado literal |
 |---|---|---|
-| Línea base (copia limpia de `3ded87a`) | `scripts/check.py` | exit 0 · `82 files already formatted` · `All checks passed!` · `Success: no issues found in 77 source files` · `Analyzed 60 files, 165 dependencies.` · `Contracts: 4 kept, 0 broken.` · `Documentación coherente` · `992 passed, 40 warnings` · `TOTAL 1247 10 192 6 98.89%` · `Compuerta superada.` (igual que la verificación) |
+| Línea base (copia limpia de `1416a05`) | `scripts/check.py` | exit 0 · `82 files already formatted` · `All checks passed!` · `Success: no issues found in 77 source files` · `Analyzed 60 files, 165 dependencies.` · `Contracts: 4 kept, 0 broken.` · `Documentación coherente` · `992 passed, 40 warnings` · `TOTAL 1247 10 192 6 98.89%` · `Compuerta superada.` (igual que la verificación y que la primera medición, sobre `3ded87a`) |
 | Sonda de la copia | test `assert False` añadido, `scripts/check.py` | exit 1 · `1 failed, 992 passed` · `Compuerta NO superada: ruff check, pytest + cobertura` |
 | A (ADR-0029) | `scripts/check.py --no-tests` | exit 0 · `82 files already formatted` · mypy `77 source files` · `Analyzed 60 files, 165 dependencies.` · `4 kept` · `Compuerta superada.` |
 | B (ADR-0028, ADR-0030, ADR-0002) | `scripts/check.py --no-tests` | exit 0 · `82 files already formatted` · mypy `77 source files` · `Analyzed 60 files, 165 dependencies.` · `4 kept` · `Compuerta superada.` |
@@ -50,63 +60,71 @@ copia final (`diff -r` vacío); la compuerta sobre esa copia es la fila "Anexos 
 | H GREEN | `scripts/check.py` | exit 0 · `86 files already formatted` · mypy `81 source files` · `Analyzed 62 files, 170 dependencies.` · `4 kept` · `TOTAL 1320 10 198 6 98.95%` · `1048 passed, 40 warnings` · `Compuerta superada.` |
 | I RED (solo sus tests) | `pytest -q` | `Interrupted: 1 error during collection` (`ImportError`); con `--continue-on-collection-errors`: `1048 passed, 40 warnings, 1 error` |
 | I GREEN | `scripts/check.py` | exit 0 · `89 files already formatted` · mypy `84 source files` · `Analyzed 64 files, 188 dependencies.` · `4 kept` · `TOTAL 1387 10 212 6 99.00%` · `1077 passed, 40 warnings` · `Compuerta superada.` |
-| J RED (solo sus tests) | `pytest -q` | `25 failed, 1077 passed, 40 warnings` |
-| J GREEN | `scripts/check.py` | exit 0 · `91 files already formatted` · mypy `86 source files` · `Analyzed 65 files, 197 dependencies.` · `4 kept` · `TOTAL 1407 10 214 6 99.01%` · `1102 passed, 45 warnings` · `Compuerta superada.` |
-| K RED (solo sus tests) | `pytest -q` | `10 failed, 1100 passed, 45 warnings` |
-| K GREEN | `scripts/check.py` | exit 0 · `91 files already formatted` · mypy `86 source files` · `Analyzed 65 files, 200 dependencies.` · `4 kept` · `TOTAL 1422 10 214 6 99.02%` · `1110 passed, 45 warnings` · `Compuerta superada.` |
-| **L = estado final** | `scripts/check.py` | exit 0 · `91 files already formatted` · mypy `86 source files` · `Analyzed 65 files, 200 dependencies.` · `4 kept` · `TOTAL 1422 10 214 6 99.02%` · `1110 passed, 45 warnings` · `Compuerta superada.` |
-| Paridad modelo ↔ migraciones (fase D), SQLite | tablas de los modelos de `3ded87a` en un archivo SQLite, `alembic stamp b19c3f5a7b32`, `alembic upgrade head`, `alembic check`, `downgrade -1`, `upgrade head`, `check` | `Running upgrade b19c3f5a7b32 -> b70a4c1e2d93, reservations: one unpaid reservation per tourist (BE-70)` · `b70a4c1e2d93 (head)` · `No new upgrade operations detected.` · `Running downgrade b70a4c1e2d93 -> b19c3f5a7b32` · de nuevo `No new upgrade operations detected.` La cadena entera no corre en SQLite (`a0f621304d75` usa `::text`, de PostgreSQL), por eso se parte de `b19c3f5a7b32` sellada |
-| P2: `get_db` como frontera | app FastAPI mínima con dos dependencias con `yield` que fallan después del `yield` (`probe_yield.py`) | alcance por defecto: el cliente recibe **`201 {"ok":true}`** y el fallo ocurre después; `Depends(…, scope="function")`: **`500 Internal Server Error`** |
-| P3: rutas de paquetes ante un id en la papelera y uno inexistente | test sonda sobre la copia limpia | papelera: `PUT` 404, `activar` 404, `desactivar` 404, `DELETE` 404, `recuperar` **200**, el catálogo no lo lista · inexistente: los cuatro primeros 404, `recuperar` **400** |
-| P5: cédula leída por la relación | `AliasPath("user", "cedula")` con `from_attributes=True`, sonda de Pydantic | `cedula='1000000001'`; el esquema publica `cedula` como `string` obligatorio |
-| P1 (a): vencer solo las de ese paquete y fecha y las del turista | copia de la final, `pytest -q` | `3 failed, 1107 passed, 45 warnings`: `test_expire_overdue_marks_every_ended_pending_of_anyone_and_nothing_else`, `test_expire_overdue_leaves_a_payable_pending_and_commits_nothing`, `test_an_ended_pending_frees_its_date_and_every_ended_one_expires` |
-| P2 (d): dos transacciones (confirmar tras vencer) | copia de la final, `pytest -q` | `1 failed, 1109 passed, 45 warnings`: `test_a_refusal_the_service_cannot_name_rolls_back_and_is_raised` |
-| P3 (b): papelera → 404 | copia de la final, `pytest -q` | `2 failed, 1108 passed, 45 warnings`: `test_a_day_or_a_package_that_cannot_be_booked_stores_nothing[in-the-recycle-bin]`, `test_a_rejection_answers_its_code_and_shows_nobody_else[in-the-recycle-bin]` |
-| P4 (b): comprobar antes de insertar | copia de la final, `pytest -q` | `1110 passed, 45 warnings` |
-| P4 (b) sin la traducción de la colisión | copia de la final, `pytest -q` | `1110 passed, 45 warnings` |
-| P4/P7: sin el índice del turista | copia de la final, `pytest -q` | `7 failed, 1101 passed, 45 warnings, 2 errors`: `test_unpaid_reservation_index_compiles_with_its_where[postgresql]`, `test_unpaid_reservation_index_compiles_with_its_where[sqlite]`, `test_reservations_have_exactly_their_three_indexes` … |
-| Mutantes | `pytest -q` completo, una copia por mutante, sobre el estado de su fase | 48 mutantes, 47 muertos y 1 vivo declarado (MJ5); tabla en el Análisis, punto 8. Cada uno, sobre el estado de su fase; los de I, J y K, sobre ese estado antes de dos cambios sin comportamiento (un docstring reescrito para que quepa en 100 columnas y `validate_by_name` retirado de dos DTO, porque los mutantes que lo quitaban sobrevivían: `pytest` de sus módulos, `49 passed` y `57 passed`). Las alternativas de P1–P7, sobre el estado final de antes de esos dos cambios. MH3 sobrevivió a la primera versión del test del barrido, que sembraba la reserva pagada con un `expires_at` futuro; el test se reforzó (una pagada conserva el `expires_at` de su plazo, ya pasado) y MH3 se volvió a medir sobre el estado de su fase con el test nuevo |
-| Anexos aplicados (copia limpia + A → L extraídos de este `plan.md`) | `scripts/check.py` | 12 bloques extraídos; `git apply` en orden, sin error; `diff -r` con la copia final: ninguna diferencia. Compuerta: exit 0 · `91 files already formatted` · `All checks passed!` · mypy `86 source files` · `Analyzed 65 files, 200 dependencies.` · `4 kept` · `1110 passed, 45 warnings` · `TOTAL 1422 10 214 6 99.02%` · `Compuerta superada.` (sobre la copia de los Anexos de este plan; la extracción se repitió sobre el `plan.md` escrito en el repo y dejó la misma copia) |
-| Verificación final | comandos 1–22 sobre la copia final y la limpia; el 24 es la fila L | los valores que se dan abajo; el 23 (`git`) no: las copias no tienen `.git`, y su cifra sale de `diff -rq` entre la copia limpia y la final |
-| Fuentes de los ADR | `curl` de RFC 9110, RFC 6585, FastAPI "Dependencies with yield", SQLAlchemy "Session Basics" y OWASP "Logging Cheat Sheet"; leídas enteras | lo citado en los Anexos A y B es literal de esas páginas. La versión de FastAPI en que llegó `scope` (0.121.0, fuente 2 de la adenda) **no** está en la página: no se cita |
+| J RED (solo sus tests) | `pytest -q` | `25 failed, 1078 passed, 40 warnings` (sin la ruta pasan `[unknown-package]` e `[in-the-recycle-bin]`, que esperan 404 y reciben el de una ruta que no existe) |
+| J GREEN | `scripts/check.py` | exit 0 · `91 files already formatted` · mypy `86 source files` · `Analyzed 65 files, 197 dependencies.` · `4 kept` · `TOTAL 1407 10 214 6 99.01%` · `1103 passed, 45 warnings` · `Compuerta superada.` |
+| K RED (solo sus tests) | `pytest -q` | `10 failed, 1101 passed, 45 warnings` |
+| K GREEN | `scripts/check.py` | exit 0 · `91 files already formatted` · mypy `86 source files` · `Analyzed 65 files, 200 dependencies.` · `4 kept` · `TOTAL 1422 10 214 6 99.02%` · `1111 passed, 45 warnings` · `Compuerta superada.` |
+| **L = estado final** | `scripts/check.py` | exit 0 · `91 files already formatted` · mypy `86 source files` · `Analyzed 65 files, 200 dependencies.` · `4 kept` · `TOTAL 1422 10 214 6 99.02%` · `1111 passed, 45 warnings` · `Compuerta superada.` |
+| Paridad modelo ↔ migraciones (fase D), SQLite (primera medición; el Anexo D no cambia y no se repitió) | tablas de los modelos de `3ded87a` en un archivo SQLite, `alembic stamp b19c3f5a7b32`, `alembic upgrade head`, `alembic check`, `downgrade -1`, `upgrade head`, `check` | `Running upgrade b19c3f5a7b32 -> b70a4c1e2d93, reservations: one unpaid reservation per tourist (BE-70)` · `b70a4c1e2d93 (head)` · `No new upgrade operations detected.` · `Running downgrade b70a4c1e2d93 -> b19c3f5a7b32` · de nuevo `No new upgrade operations detected.` La cadena entera no corre en SQLite (`a0f621304d75` usa `::text`, de PostgreSQL), por eso se parte de `b19c3f5a7b32` sellada |
+| P2: `get_db` como frontera (primera medición, no repetida) | app FastAPI mínima con dos dependencias con `yield` que fallan después del `yield` (`probe_yield.py`) | alcance por defecto: el cliente recibe **`201 {"ok":true}`** y el fallo ocurre después; `Depends(…, scope="function")`: **`500 Internal Server Error`** |
+| P3: rutas de paquetes ante un id en la papelera y uno inexistente (primera medición, no repetida: el código de paquetes no cambia) | test sonda sobre la copia limpia | papelera: `PUT` 404, `activar` 404, `desactivar` 404, `DELETE` 404, `recuperar` **200**, el catálogo no lo lista · inexistente: los cuatro primeros 404, `recuperar` **400** |
+| P5: cédula leída por la relación (primera medición, no repetida) | `AliasPath("user", "cedula")` con `from_attributes=True`, sonda de Pydantic | `cedula='1000000001'`; el esquema publica `cedula` como `string` obligatorio |
+| P1 (a): vencer solo las de ese paquete y fecha y las del turista | copia de la final, `pytest -q` | `3 failed, 1108 passed, 45 warnings`: `test_expire_overdue_marks_every_ended_pending_of_anyone_and_nothing_else`, `test_expire_overdue_leaves_a_payable_pending_and_commits_nothing`, `test_an_ended_pending_frees_its_date_and_every_ended_one_expires` |
+| P2 (d): dos transacciones (confirmar tras vencer) | copia de la final, `pytest -q` | `1 failed, 1110 passed, 45 warnings`: `test_a_refusal_the_service_cannot_name_rolls_back_and_is_raised` |
+| P3 (a), no elegida: papelera → 409 | copia de la final con `include_deleted=True` y la papelera en la condición del inactivo, `pytest -q` | `3 failed, 1108 passed, 45 warnings`: `test_a_day_or_a_package_that_cannot_be_booked_stores_nothing[in-the-recycle-bin]`, `test_a_rejection_answers_its_code_and_shows_nobody_else[in-the-recycle-bin]`, `test_a_package_in_the_recycle_bin_answers_as_one_that_does_not_exist` |
+| P4 (b): comprobar antes de insertar | copia de la final, `pytest -q` | `1111 passed, 45 warnings` |
+| P4 (b) sin la traducción de la colisión | copia de la final, `pytest -q` | `1111 passed, 45 warnings` |
+| P4/P7: sin el índice del turista (en el modelo) | copia de la final, `pytest -q` | `7 failed, 1102 passed, 45 warnings, 2 errors`: `test_unpaid_reservation_index_compiles_with_its_where[postgresql]`, `test_unpaid_reservation_index_compiles_with_its_where[sqlite]`, `test_reservations_have_exactly_their_three_indexes` … |
+| Mutantes | `pytest -q` completo, una copia por mutante, sobre el estado de su fase | 49 mutantes, 48 muertos y 1 vivo declarado (MJ5); tabla en el Análisis, punto 8. **En la enmienda se repitieron los 27 de las fases que cambian** (F, I, J y K, con MJ6 nuevo), cada uno sobre el estado de su fase tal como lo dejan los Anexos de este plan. Los 22 de C, D, E, G y H son de la primera medición: sus Anexos no cambian. En ella, MH3 sobrevivió a la primera versión del test del barrido, que sembraba la reserva pagada con un `expires_at` futuro; el test se reforzó (una pagada conserva el `expires_at` de su plazo, ya pasado) y MH3 se volvió a medir sobre el estado de su fase con el test nuevo |
+| Anexos aplicados (copia limpia + A → L extraídos de este `plan.md`) | `scripts/check.py` | 12 bloques extraídos, idénticos byte a byte a los generados; `git apply` en orden, sin error; `diff -r` con la copia final: ninguna diferencia. Compuerta, con este `plan.md` dentro de la copia para que `check_docs` lo lea: exit 0 · `91 files already formatted` · `All checks passed!` · mypy `86 source files` · `Analyzed 65 files, 200 dependencies.` · `4 kept` · `Documentación coherente` · `1111 passed, 45 warnings` · `TOTAL 1422 10 214 6 99.02%` · `Compuerta superada.` |
+| Verificación final | comandos 1–22 y 25 sobre la copia final y la limpia; el 24 es la fila L | los valores que se dan abajo; el 23 (`git`) no: las copias no tienen `.git`, y su cifra sale de `diff -rq` entre la copia limpia y la final |
+| Fuentes de los ADR (primera sesión) | `curl` de RFC 9110, RFC 6585, FastAPI "Dependencies with yield", SQLAlchemy "Session Basics" y OWASP "Logging Cheat Sheet"; leídas enteras | lo citado en los Anexos A y B es literal de esas páginas. La versión de FastAPI en que llegó `scope` (0.121.0, fuente 2 de la adenda) **no** está en la página: no se cita. La enmienda no cita fuentes nuevas |
 
 **No medido, y por qué:** (1) **Nada contra un PostgreSQL real**: el índice parcial, el `UPDATE … RETURNING` de dos
 creaciones a la vez, dos peticiones simultáneas por la misma fecha y las comparaciones de hora en SQL los prueban los
 pasos P0–P3 de David. La parte de los pasos que no toca la API (`docker`, `psql`, `netstat`, `start /b`) es de
 memoria y está marcada; los bloques de `set`, `set /p` y `curl` repiten los que el plan de BE-73 midió en `cmd`, con
-otra ruta y otro cuerpo, y **no** se corrieron en esta sesión. (2) Context7 (arriba). (3) Los comandos con `git` de la
-Verificación final. (4) La skill `test-sanitizer` y el hook de formato (los Anexos ya salen formateados). (5) El
-cliente (FE-13). (6) `import-linter` cargó en todas las corridas (sin el bloqueo de `AF-17`). (7) Las alternativas
-marcadas "no medida" en Propuestas. (8) **Corridas colgadas:** dos tandas de `pytest` lanzadas a la vez en copias
-distintas (11 mutantes a las 11:34 y 6 a las 11:40, más 5 RED) se quedaron detenidas sin terminar; no se pudo ver
-dónde (listar procesos no estaba permitido en esta sesión). Se repitieron una a una, con su propio `--basetemp` y un
-`timeout` de 300 s, y todas terminaron en menos de un minuto; las cifras de este plan son solo de corridas que
-terminaron. Las corridas colgadas son procesos `python.exe -m pytest -q -p no:cacheprovider` con el directorio de
-trabajo en el scratchpad (`…\be70\m-*`, `…\be70\m2-*`, `…\be70\red2-*`); no tocan el repositorio.
-ed2-*`); no tocan el repositorio.
+otra ruta y otro cuerpo, y **no** se corrieron en ninguna de las dos sesiones, como tampoco lo que E1 corrige en P2.1,
+P2.5 y P2.6 (bloques separados, `/nobreak`, `cls` y la consulta de P2.6). (2) Context7 (arriba). (3) Los comandos con
+`git` de la Verificación final. (4) La skill `test-sanitizer` y el hook de formato (los Anexos ya salen formateados).
+(5) El cliente (FE-13). (6) `import-linter` cargó en todas las corridas (sin el bloqueo de `AF-17`). (7) Las
+alternativas marcadas "no medida" en Propuestas. (8) **Corridas colgadas, en la primera sesión:** dos tandas de
+`pytest` lanzadas a la vez en copias distintas (11 mutantes a las 11:34 y 6 a las 11:40, más 5 RED) se quedaron
+detenidas sin terminar; no se pudo ver dónde (listar procesos no estaba permitido en aquella sesión). Se repitieron una
+a una, con su propio `--basetemp` y un `timeout` de 300 s, y todas terminaron en menos de un minuto; las cifras de este
+plan son solo de corridas que terminaron. Las corridas colgadas son procesos `python.exe -m pytest -q -p
+no:cacheprovider` con el directorio de trabajo en aquel scratchpad (`…\be70\m-*`, `…\be70\m2-*`, `…\be70\red2-*`); no
+tocan el repositorio. **En la enmienda,** antes de empezar `tasklist` no mostraba ningún `python.exe`; cada corrida fue
+sola, con `timeout 600`, y al terminar tampoco quedaba ninguno. (9) **No repetido en la enmienda:** la paridad de la
+migración en SQLite, las sondas de P2, P3 (copia limpia) y P5, los 22 mutantes de C, D, E, G y H, y la lectura de las
+fuentes.
 
 ## Resumen para aprobación
 
 Doce fases. Primero los tres ADR: (A) **ADR-0029**, el criterio de David (409 si el rechazo depende del estado, 400 si
-de lo enviado), que no es retroactivo; (B) **ADR-0028** (solo una cuenta de turista reserva, una sin pagar a la vez,
+de lo enviado; un paquete en la papelera, 404, como uno que no existe), que no es retroactivo; (B) **ADR-0028**
+(solo una cuenta de turista reserva, una sin pagar a la vez,
 la espera tras tres vencidas, y el sistema da por vencidas las reservas con autor `system`; supersede ADR-0002 en
 "hecha por un usuario") y **ADR-0030** (el servicio que escribe cierra su transacción). Después el código, por capas:
 (C) tres campos de `Settings`; (D) el índice único parcial "una `pending` por turista" y su migración; (E) las reglas
 puras del día que se puede reservar; (F) cuatro excepciones → 409; (G) la unidad de trabajo y la auditoría sin
 `commit()`; (H) el repositorio; (I) el servicio, que vence, inserta y audita en una sola transacción y traduce el
 índice que choque sin leer el texto del error; (J) `POST /reservas/` con su guard de solo turista; (K) `PUT
-/servicios/{id}` dice qué reservas vivas quedaron fuera; (L) los README. Medido: 992 → 1110 tests, 98,89 % → 99,02 %;
-48 mutantes, 47 muertos y 1 vivo declarado (MJ5). **Riesgo principal:** lo que SQLite no ve (dos peticiones a la vez, el `UPDATE … RETURNING`
+/servicios/{id}` dice qué reservas vivas quedaron fuera; (L) los README. Medido: 992 → 1111 tests, 98,89 % → 99,02 %;
+49 mutantes, 48 muertos y 1 vivo declarado (MJ5). **Riesgo principal:** lo que SQLite no ve (dos peticiones a la vez, el `UPDATE … RETURNING`
 concurrente y las horas comparadas en SQL), que solo prueban los pasos de David contra PostgreSQL. **No se toca:** los
 seis `commit()` existentes (la fila A3 sigue abierta para ellos), cancelaciones, pagos, disponibilidad e historial, IP,
-cliente y versión. **Nueve propuestas abiertas (P1–P9)**, con su recomendación marcada.
+cliente y versión. **Las nueve propuestas (P1–P9) las eligió David (E1):** ocho como las recomendaba el plan (P1 y
+P6, con añadidos de texto); en P3 eligió la otra: un paquete en la papelera responde 404, igual que uno que no existe,
+y el inactivo sigue en 409.
 
 ## Objetivo y decisiones bloqueadas
 
 Que un turista reserve un paquete en una fecha por la API, con las reglas de David garantizadas por el servicio y,
 donde se puede, por la base, auditadas y en una sola transacción; y que el recorte de franjas deje de ser provisional.
 
-Decidido por David y transcrito de la adenda (A: del 30 nov al 10 dic; B: 11 dic). No se reabre en este plan:
+Decidido por David y transcrito de la adenda (A: del 30 nov al 10 dic; B: 11 dic) y de E1 (11 dic). No se reabre en
+este plan:
 
 1. **Alcance (A1):** crear la reserva `pending` con precio y tamaño congelados; el guard de solo turista; BE-13 y A3
    dentro. Fuera: cancelaciones (BE-71, BE-72), pagos (BE-16), disponibilidad e historial (BE-17), IP (BE-76),
@@ -127,7 +145,8 @@ Decidido por David y transcrito de la adenda (A: del 30 nov al 10 dic; B: 11 dic
    hora real es `expires_at`; quien dispara el vencimiento no figura como autor.
 10. **La respuesta del recorte (A10)** dice qué reservas quedaron en fechas que ya no se ofrecen, sin tocar ninguna;
     `tests/test_package_availability.py:395-427` cambia.
-11. **Un paquete mal formado no se reserva (A11); BE-13: inactivo o eliminado se rechaza con su motivo (A12).**
+11. **Un paquete mal formado no se reserva (A11); BE-13: el inactivo se rechaza con su motivo, 409 (A12); el que está
+    en la papelera responde 404, con el código y el cuerpo de un id que no existe (E1, P3 b).**
 12. **La cédula, nunca el id del turista (A13); `total_amount` y `party_size_snapshot` instantáneas; `expires_at` no
     admite vacío (A14).**
 13. **SQLite no ve concurrencia ni las horas en SQL: David lo prueba en PostgreSQL antes del PR (A15).**
@@ -138,7 +157,8 @@ Decidido por David y transcrito de la adenda (A: del 30 nov al 10 dic; B: 11 dic
     texto dice "30 minutos".
 17. **B4:** el autor del vencimiento es `system`, constante con nombre; el ADR lo recoge como primer autor que no es
     una persona; se corrige el comentario de `app/models/audit.py:46`.
-18. **B5:** 409 por estado, 400 por lo enviado (lista de la adenda), 403 no turista; un solo 400 para la antelación;
+18. **B5:** 409 por estado, 400 por lo enviado (lista de la adenda; la papelera, 404 por E1), 403 no turista; un solo
+    400 para la antelación;
     un ADR propio y corto que complementa ADR-0003; ningún texto nombra a otra persona, con un test por rechazo; 429
     como alternativa no elegida, leída antes de citarla.
 19. **B6:** un turista activo sin correo verificado reserva; el ADR declara el riesgo y cita ADR-0022, BE-62 y BE-63.
@@ -147,11 +167,11 @@ Decidido por David y transcrito de la adenda (A: del 30 nov al 10 dic; B: 11 dic
     excepciones registradas en su commit; la suite no depende de la fecha real; ningún agente cambia la versión; la
     viñeta de AGENTS la commitea David; ninguna fuente citada de memoria.
 
-## Propuestas (lo que la adenda marca "propón"; las elige David)
+## Propuestas (lo que la adenda marca "propón"; las eligió David en E1, 11 dic)
 
-Cada una con su caso, sus alternativas y lo medido. **Ninguna está decidida.** Los Anexos implementan la marcada
-"recomendación"; si David elige otra, cambian los Anexos y el texto de los ADR que se nombran, y el plan se enmienda
-antes de ejecutar esa fase. C5 de la adenda ya no es propuesta (B5: un solo 400 para la antelación).
+Cada una con su caso, sus alternativas, lo medido y la decisión de David (E1, al final del plan; su texto rige). Los
+Anexos implementan la opción elegida: en ocho, la que el plan recomendaba (en P1 y P6, con añadidos de texto); en P3,
+la otra. C5 de la adenda ya no es propuesta (B5: un solo 400 para la antelación).
 
 ### P1 — Dónde se decide el estado real de una `pending` vencida (C1)
 - **Caso (David):** la reserva vence a las 10:30; nadie más pide ese paquete y esa fecha; la fila sigue `pending`.
@@ -159,13 +179,13 @@ antes de ejecutar esa fase. C5 de la adenda ya no es propuesta (B5: un solo 400 
   del admin, métricas, pago y el conteo de la espera. Choque con A6: con el índice por turista, una `pending` suya
   vencida que nadie venció le impide reservar cualquier otra cosa.
 - **(a) ADR-0002 al pie de la letra, más las del turista:** antes de insertar, vencer las de ese paquete y esa fecha
-  y las del propio turista. *Medida* (copia de la final con el filtro): `3 failed, 1107 passed`: el caso de las 10:30
+  y las del propio turista. *Medida* (copia de la final con el filtro): `3 failed, 1108 passed`: el caso de las 10:30
   (la reserva de otro paquete sigue `pending` y sin fila de auditoría) y los dos tests del repositorio que fijan el
   barrido global. Resuelve el choque con A6, no el caso de David.
 - **(b) Recomendación — barrido global en cada creación, y "viva" por tiempo para todo lector:** cada creación vence,
   en su transacción, todas las `pending` caducadas de la plataforma (`UPDATE … RETURNING`), cada una con su fila de
   `system`; y toda lectura decide con una sola definición, `_holds_its_date(now)` (`confirmed`, o `pending` con
-  `expires_at` > ahora). *Medida:* la suite final, `1110 passed`; el caso de las 10:30 es
+  `expires_at` > ahora). *Medida:* la suite final, `1111 passed`; el caso de las 10:30 es
   `test_an_ended_pending_frees_its_date_and_every_ended_one_expires`. Ningún lector de este ítem vence nada: la
   espera, la fecha tomada y el recorte leen por tiempo, así que aciertan aunque la tabla aún diga `pending`. Lo que
   no resuelve: si nadie crea ninguna reserva en la plataforma, la fila del vencimiento no se escribe hasta la
@@ -176,6 +196,9 @@ antes de ejecutar esa fase. C5 de la adenda ya no es propuesta (B5: un solo 400 
   programarla ADR-0002 escogió no tener scheduler, y entre dos corridas la
   tabla sigue diciendo `pending`: los lectores necesitarían igual la definición de (b).
 - **Dónde lo dice:** ADR-0028, puntos 7 a 9, y su alternativa 3.
+- **Decisión (E1):** (b), con tres añadidos: R4 nombra también BE-71, BE-75 y BE-77 y gana un patrón de detección;
+  y ADR-0028, punto 8, dice que el vencimiento solo queda escrito cuando la creación se confirma. La (d) no entra en
+  BE-70: es la fila BE-82 del backlog (R12; ADR-0028, alternativa 4).
 
 ### P2 — Cómo se guardan juntas las tres escrituras, con su ADR (C2)
 - **Caso:** vencer, insertar y auditar en una sola transacción (A8), con el `commit()` de
@@ -188,24 +211,32 @@ antes de ejecutar esa fase. C5 de la adenda ya no es propuesta (B5: un solo 400 
 - **(c) `get_db` con `Depends(scope="function")`:** *medida*: **500** si la confirmación falla. No recomendada:
   cambia cuándo confirman todas las rutas, y la suite seguiría sin ejecutarla.
 - **(d) Dos transacciones (vencer y confirmar; después insertar y auditar):** *medida* (copia de la final con un
-  `commit()` tras el barrido): `1 failed, 1109 passed`: con un rechazo que no es de ningún índice, el vencimiento queda
+  `commit()` tras el barrido): `1 failed, 1110 passed`: con un rechazo que no es de ningún índice, el vencimiento queda
   aunque la reserva falle. Rompe A8.
 - **Qué queda guardado en una colisión** (la pregunta de C2): **nada** — ni la reserva, ni los vencimientos que hizo
   esa petición, ni sus filas; la siguiente creación los repite. Medido en
   `test_a_date_held_by_another_tourist_cannot_be_booked` (estados y filas de auditoría sin cambios) y en el test del
   disparador.
 - **Dónde lo dice:** ADR-0030; ADR-0028, punto 11.
+- **Decisión (E1):** (a).
 
 ### P3 — Paquete en la papelera: 409 o 404 (C3)
 - **Lo que responde hoy cada ruta de paquetes** (medido, copia limpia): a un id en la papelera, `PUT`, `activar`,
   `desactivar` y `DELETE` responden 404, `recuperar` 200 y el catálogo no lo lista; a un id que no existe, los cuatro
   primeros 404 y `recuperar` **400** (el dato de la adenda: `tourist_services_service.py:231-232`).
-- **(a) Recomendación — 409 (`PackageNotBookableError`, como el inactivo):** la papelera es reversible
-  (`recuperar`), así que es estado (criterio B5), y lo dice la fila BE-13. Lo que "revela" es que el id existió: el
-  id es un entero consecutivo y los datos de un paquete son los del catálogo.
-- **(b) 404 (`NotFoundError`), como `PUT`, `activar`, `desactivar` y `DELETE`, sin revelar que existió:** *medida*
-  (copia de la final con `get_service_by_id` sin `include_deleted=True`, una línea): `2 failed, 1108 passed`, los dos
-  tests que fijan el 409 de la papelera (servicio y HTTP); nada más cambia.
+- **(a) La que recomendaba el plan, no elegida — 409 (`PackageNotBookableError`, como el inactivo):** la papelera es
+  reversible (`recuperar`), así que sería estado (criterio B5), y lo dice la fila BE-13. *Medida* (copia de la final
+  con `include_deleted=True` y la papelera en la condición del inactivo; es el mutante MI13): `3 failed, 1108 passed`,
+  los dos casos `[in-the-recycle-bin]` (servicio y HTTP) y el test que compara la papelera con un id que no existe.
+- **(b) Elegida — 404 (`NotFoundError`), como `PUT`, `activar`, `desactivar` y `DELETE`, sin revelar que existió:** el
+  servicio busca el paquete con el alcance por defecto del repositorio, sin `include_deleted=True`, y un id en la
+  papelera recibe la misma respuesta, código y cuerpo, que uno que no existe. *Medida:* la suite final, `1111 passed`;
+  `test_a_package_in_the_recycle_bin_answers_as_one_that_does_not_exist` compara las dos respuestas y mata a MJ6 (un
+  404 con otro texto).
+- **Decisión (E1):** (b), contra la opción medida, por las tres razones de David: con 409 la ruta del turista diría más
+  de ese paquete que las del admin; el 409 pide código de más (`include_deleted=True`) solo para distinguirlo; y 409
+  para la papelera con 404 para el que nunca existió deja ver qué ids existieron. El inactivo sigue en 409. La fila
+  BE-13 del backlog dice 409 para el eliminado: la corrige el cierre (R7).
 - **Dónde lo dice:** ADR-0029, punto 3 y alternativa 5; ADR-0028, punto 3.
 
 ### P4 — Varios rechazos a la vez, y qué índice chocó (C4)
@@ -216,12 +247,13 @@ antes de ejecutar esa fase. C5 de la adenda ya no es propuesta (B5: un solo 400 
   *Medida:* `test_the_tourist_own_pending_answers_before_a_taken_date` (por el tipo de la excepción); MI6 (preguntar
   primero por la fecha): muerto, `1 failed, 1076 passed, 40 warnings` (`test_the_tourist_own_pending_answers_before_a_taken_date`); MI5 (sin `rollback()` antes de preguntar): muerto, `5 failed, 1072 passed, 40 warnings` (`test_a_tourist_with_a_payable_pending_cannot_book_another`, `test_the_tourist_own_pending_answers_before_a_taken_date` …). Como la colisión es el camino
   normal, cada test de esos dos 409 recorre la traducción.
-- **(b) Comprobar antes de insertar, y traducir solo una carrera:** *medida:* mismas respuestas (`1110 passed`); pero
-  con esas comprobaciones y **sin** la traducción, la suite sigue en verde (`1110 passed`): el camino que solo recorre
+- **(b) Comprobar antes de insertar, y traducir solo una carrera:** *medida:* mismas respuestas (`1111 passed`); pero
+  con esas comprobaciones y **sin** la traducción, la suite sigue en verde (`1111 passed`): el camino que solo recorre
   una carrera no lo ve SQLite, y quedaría probado solo a mano.
-- **Sin índice del turista** (para medir cuánto lo sostiene): `7 failed, 1101 passed, 2 errors` (el esquema, la
+- **Sin índice del turista** (para medir cuánto lo sostiene): `7 failed, 1102 passed, 2 errors` (el esquema, la
   migración, el repositorio, el servicio y la ruta).
 - **Dónde lo dice:** ADR-0028, puntos 11 y 12, y su alternativa 5.
+- **Decisión (E1):** (a).
 
 ### P5 — La forma de la petición y de la respuesta del alta (C6)
 - **(a) Recomendación:** `POST /reservas/` con `{"service_id": 12, "reservation_date": "2027-01-10"}` →
@@ -236,20 +268,26 @@ antes de ejecutar esa fase. C5 de la adenda ya no es propuesta (B5: un solo 400 
   el recorte (P6) y los listados de BE-71/BE-72 muestran cédulas ajenas.
 - **(d) `party_size` en vez de `party_size_snapshot`:** *no medida*; un alias más. Se recomienda el nombre de la
   columna: dice que es la del momento de reservar.
+- **Decisión (E1):** (a).
 
 ### P6 — La respuesta del recorte (C7)
 - **(a) Recomendación:** la respuesta de `PUT /servicios/{id}` gana `reservations_left_outside` (las de más siguen
   igual): reservas **vivas por tiempo** (una `pending` cuyo plazo pasó no), de hoy en adelante, en fechas que el
   paquete ya no ofrece, por fecha, cada una con `id`, `cedula`, `reservation_date` y `status` (ni precio ni
   `expires_at`: el admin necesita saber cuál y de quién para actuar en BE-71). Es el estado después de la edición, no
-  lo que cambió esta petición. **No es un cambio que rompa** (ADR-0025, punto 8): añade una clave y no quita ninguna;
-  commit sin `!`. *Medida:* los 9 tests de K; en RED solo caen los dos tests existentes que comparaban el conjunto
-  exacto de claves (lo que vería un cliente estricto).
+  lo que cambió esta petición. Añade una clave y no quita ninguna; commit sin `!` (la razón, en la decisión). *Medida:*
+  los 9 tests de K; en RED solo caen los dos tests existentes que comparaban el conjunto exacto de claves (lo que
+  vería un cliente estricto).
 - **(b) Solo las que dejó fuera esta petición:** *no medida*; necesita las franjas de antes y no deja ver las de una
   edición anterior.
 - **(c) Envolver la respuesta (`{"package": …, "reservations": …}`):** *no medida*; rompe el contrato del `PUT`.
 - **(d) La misma clave, con `!`:** sin diferencia de código; solo el commit. La precedente BE-73 nombró las claves
   nuevas dentro de un `BREAKING CHANGE` que ya existía por otra razón.
+- **Decisión (E1):** (a), sin `!`, con la razón como lectura de David y no como cita: añadir una clave no rompe a un
+  cliente que ignora las que no conoce. ADR-0025, punto 8, no es el fundamento: dice que lo que rompe un contrato
+  lleva `!`, pero no define qué lo rompe; y AGENTS §9 (`AGENTS.md:165-166`) pide `!` a un commit que *cambia* un
+  contrato, cuerpo incluido, que al pie de la letra sería la (d). Esa frase va a Residuales (R11). Para el número de
+  versión da igual (ADR-0025, línea 30: en los dos casos sube la cifra del medio).
 
 ### P7 — El índice por turista (C8)
 - **(a) Recomendación:** `uq_reservation_one_pending_per_user` en `user_id` con `WHERE status = 'pending'`, el mismo
@@ -261,6 +299,7 @@ antes de ejecutar esa fase. C5 de la adenda ya no es propuesta (B5: un solo 400 
   índice).
 - **Antes de migrar:** el paso P0 comprueba que ningún turista tiene ya dos `pending` (solo una fila escrita a mano
   podría).
+- **Decisión (E1):** (a).
 
 ### P8 — `colombia_today` y `utc_now` (C9)
 - **(a) Recomendación — importarlos de `availability_rules` por el módulo:** las reglas de reservas viven allí (fase
@@ -268,6 +307,7 @@ antes de ejecutar esa fase. C5 de la adenda ya no es propuesta (B5: un solo 400 
 - **(b) Moverlos a un módulo común (`app/core/clock.py`):** *no medida*. Toca `availability_rules.py`, quien los
   importa y los cuatro módulos de tests que fijan el reloj (`grep` de `availability_rules, "utc_now"`); no gana nada
   mientras el único lector sea este módulo y el servicio de reservas.
+- **Decisión (E1):** (a).
 
 ### P9 — Qué dice ADR-0029 de las respuestas que ya existen y de ADR-0027 (C10)
 - **Medido:** `grep -rn "raise BusinessRuleViolationError" app/` → 7 líneas antes de BE-70 (todas 400) y 9 después
@@ -275,10 +315,11 @@ antes de ejecutar esa fase. C5 de la adenda ya no es propuesta (B5: un solo 400 
 - **(a) Recomendación — la propuesta de la otra sesión Mentor, con una frase sobre ADR-0027:** el ADR rige para las
   rutas que nacen desde BE-70, trae la lista medida como dato (no como promesa) y dice que ADR-0027, punto 6, sigue
   rigiendo las rutas de paquetes; las dos clasificaciones conviven hasta un ítem que las alinee (Residual R2).
-- **(b) Lista cerrada de excepciones:** retirada por David a las 10:53.
+- **(b) Lista cerrada de excepciones:** no elegida por David el 11 dic, al elegir P9 (a).
 - **(c) Retroactivo ya:** cambia el contrato de cuatro rutas que BE-70 no pide.
 - **(d) Supersede ya el punto 6 de ADR-0027 sin tocar el código:** dejaría un ADR vigente que el código no cumple.
 - **Dónde lo dice:** ADR-0029, puntos 2 y 5, Consecuencias y alternativas 3 y 4.
+- **Decisión (E1):** (a); R2 queda como sugerencia de fila.
 
 ## Análisis del redactor
 
@@ -290,7 +331,8 @@ antes de ejecutar esa fase. C5 de la adenda ya no es propuesta (B5: un solo 400 
    `ReservationRepository` (sin `commit()`, con la definición única de "viva", `_holds_its_date`); el DTO y el
    servicio; la ruta con su guard; y la clave `reservations_left_outside` en la respuesta de `PUT /servicios/{id}`.
 2. **Cómo cumple el servicio lo de "van juntas" (P2, P4).** Todas las comprobaciones de lectura van antes de escribir
-   (existe, fecha, paquete, espera). Después, en la sesión de la petición y sin confirmar: un `UPDATE … RETURNING` que
+   (existe y no está en la papelera, por el alcance por defecto de `get_service_by_id`, P3; fecha; paquete; espera).
+   Después, en la sesión de la petición y sin confirmar: un `UPDATE … RETURNING` que
    vence todas las `pending` caducadas, una fila `UPDATE` por cada una con autor `system`, el `INSERT` de la reserva
    con `flush()` (los dos índices la juzgan ahí) y su fila `CREATE`; al final, `UnitOfWork.commit()`. Si un índice
    rechaza el `INSERT`: `rollback()`, y dos consultas con la definición de "viva" deciden cuál fue (primero la del
@@ -367,11 +409,11 @@ antes de ejecutar esa fase. C5 de la adenda ya no es propuesta (B5: un solo 400 
 | MI6 | I · servicio | pregunta primero por la fecha (P4) | muerto, `1 failed` | `test_the_tourist_own_pending_answers_before_a_taken_date` |
 | MI7 | I · servicio | la espera con `>` (hace falta una vencida más) | muerto, `3 failed` | `test_a_tourist_who_let_reservations_expire_unpaid_waits[three-in-the-last-hours]`, `test_a_tourist_who_let_reservations_expire_unpaid_waits[a-limit-of-one]` … |
 | MI8 | I · servicio | ventana de la espera fija en 24 h | muerto, `1 failed` | `test_a_tourist_who_let_reservations_expire_unpaid_waits[a-window-of-one-hour]` |
-| MI9 | I · servicio | sin mirar la papelera | muerto, `1 failed` | `test_a_day_or_a_package_that_cannot_be_booked_stores_nothing[in-the-recycle-bin]` |
+| MI9 | I · servicio | busca el paquete con `include_deleted=True` (la papelera se reserva) | muerto, `1 failed` | `test_a_day_or_a_package_that_cannot_be_booked_stores_nothing[in-the-recycle-bin]` |
 | MI10 | I · servicio | sin mirar si está activo | muerto, `1 failed` | `test_a_day_or_a_package_that_cannot_be_booked_stores_nothing[inactive]` |
 | MI11 | I · servicio | sin `offers_day` | muerto, `3 failed` | `test_a_day_or_a_package_that_cannot_be_booked_stores_nothing[outside-the-windows]`, `test_a_day_or_a_package_that_cannot_be_booked_stores_nothing[date-ranges-without-windows]` … |
 | MI12 | I · servicio | sin `check_reservation_day` | muerto, `3 failed` | `test_a_day_or_a_package_that_cannot_be_booked_stores_nothing[today]`, `test_a_day_or_a_package_that_cannot_be_booked_stores_nothing[past]` … |
-| MI13 | I · servicio | busca el paquete sin la papelera (P3 b, 404) | muerto, `1 failed` | `test_a_day_or_a_package_that_cannot_be_booked_stores_nothing[in-the-recycle-bin]` |
+| MI13 | I · servicio | la papelera → 409 (P3 a): `include_deleted=True` y la papelera en la condición del inactivo | muerto, `1 failed` | `test_a_day_or_a_package_that_cannot_be_booked_stores_nothing[in-the-recycle-bin]` |
 | MI14 | I · servicio | plazo fijo de 30 minutos | muerto, `1 failed` | `test_the_payment_window_is_a_setting` |
 | MI15 | I · servicio | el reloj real (`datetime.now`) | muerto, `8 failed` | `test_a_tourist_books_a_package_for_tomorrow`, `test_the_payment_window_is_a_setting` … |
 | MI16 | I · servicio | hoy en UTC | muerto, `1 failed` | `test_today_is_the_date_in_colombia` |
@@ -380,7 +422,8 @@ antes de ejecutar esa fase. C5 de la adenda ya no es propuesta (B5: un solo 400 
 | MJ1 | J · guard | el guard deja pasar a cualquiera | muerto, `2 failed` | `test_tourist_route_rejects_admin_and_superadmin[POST /reservas/-admin]`, `test_tourist_route_rejects_admin_and_superadmin[POST /reservas/-superadmin]` |
 | MJ2 | J · router | la ruta con `UserDep` | muerto, `2 failed` | `test_tourist_route_rejects_admin_and_superadmin[POST /reservas/-admin]`, `test_tourist_route_rejects_admin_and_superadmin[POST /reservas/-superadmin]` |
 | MJ3 | J · factoría | `get_settings()` en vez de los `Settings` inyectados | muerto, `1 failed` | `test_the_payment_window_comes_from_the_settings` |
-| MJ5 | J · `main.py` | sin los dos nombres de `field_dict` | **vivo** (`1102 passed, 45 warnings`) | ninguno: solo cambia un texto en español del 422, que AGENTS §5 prohíbe afirmar |
+| MJ5 | J · `main.py` | sin los dos nombres de `field_dict` | **vivo** (`1103 passed, 45 warnings`) | ninguno: solo cambia un texto en español del 422, que AGENTS §5 prohíbe afirmar |
+| MJ6 | J · servicio | la papelera → 404 con otro texto (`include_deleted=True` y un `NotFoundError` propio) | muerto, `1 failed` | `test_a_package_in_the_recycle_bin_answers_as_one_that_does_not_exist` |
 | MK1 | K · servicio | lista todas las vivas, ofrecidas o no | muerto, `2 failed` | `test_shortening_a_window_tells_which_reservations_it_left_outside`, `test_switching_to_always_leaves_no_reservation_outside` |
 | MK2 | K · servicio | lista también las de antes de hoy | muerto, `1 failed` | `test_a_reservation_that_holds_no_date_ahead_of_this_package_is_not_listed[a-day-before-today]` |
 
@@ -424,6 +467,10 @@ la cabecera. Medido así en una copia limpia ("Qué medí"). La compuerta, como 
   reservation, an inactive package, the wait after unpaid reservations).
   David decided that the first kind answers 400 and the second 409, so
   the client knows whether to fix what it sends or to try again later.
+
+  A package in the recycle bin answers 404, with the same body as an id
+  that names no package, so no answer tells which ids existed; 409 for
+  it is recorded as the option David did not take.
 
   ADR-0029 complements ADR-0003 and is not retroactive: it rules the
   routes born from BE-70 and every new rejection, and lists, measured
@@ -567,7 +614,8 @@ la cabecera. Medido así en una copia limpia ("Qué medí"). La compuerta, como 
 - **Archivos (3):** `app/core/exceptions.py`, `app/main.py`, `tests/test_domain_error_handler.py`.
 - **Cambios exactos:** Anexo F. `PackageNotBookableError`, `DateAlreadyReservedError`,
   `PendingReservationExistsError`, `UnpaidReservationsCooldownError`, las cuatro registradas en
-  `_DOMAIN_ERROR_STATUS` → 409 en el mismo commit (ADR-0003, ADR-0029).
+  `_DOMAIN_ERROR_STATUS` → 409 en el mismo commit (ADR-0003, ADR-0029). Un paquete en la papelera no lanza
+  `PackageNotBookableError` sino `NotFoundError` (P3 b): lo dice su docstring.
 - **Tests (RED primero):** cuatro filas más en la tabla del handler. Esperado: `1 error during collection`; con
   `--continue-on-collection-errors`: `1011 passed, 40 warnings, 1 error`.
 - **Criterio de aceptación:** compuerta en 0 con `1028 passed`, 98,91 %, mypy 77; MF1 y MF2 muertos.
@@ -655,10 +703,12 @@ la cabecera. Medido así en una copia limpia ("Qué medí"). La compuerta, como 
   `tests/test_reservation_service.py` (nuevo).
 - **Cambios exactos:** Anexo I. `ReservationCreate` (`service_id > 0`, `reservation_date`) y `ReservationResponse`
   (P5). `ReservationService.create_reservation` en el orden de P4, con la transacción de P2 y la traducción de la
-  colisión.
+  colisión. El paquete se busca con el alcance por defecto del repositorio, sin `include_deleted=True`: uno en la
+  papelera es `NotFoundError`, con el texto del que no existe (P3 b).
 - **Tests (RED primero):** 29 sobre la base de la suite, sin dobles: el alta y sus filas de auditoría exactas; el plazo
   de `Settings`; el precio congelado; hoy en Colombia a las 23:30; 8 rechazos previos que no escriben nada (tampoco
-  vencen); el paquete inexistente; los dos extremos de una franja; la reserva sin pagar del turista; P4 (la del
+  vencen; la papelera, `NotFoundError`); el paquete inexistente; los dos extremos de una franja; la reserva sin
+  pagar del turista; P4 (la del
   turista responde antes que la fecha de otro); su `pending` vencida se vence y lo libera; la espera (5 casos, con los
   dos campos de `Settings`) y una `pending` vencida sin marcar que cuenta; la fecha de otro (viva y confirmada); el caso
   de las 10:30 (P1); B1 (con `audit_logs` borrada, ni la reserva ni el vencimiento quedan; dos casos); un rechazo que
@@ -671,9 +721,10 @@ la cabecera. Medido así en una copia limpia ("Qué medí"). La compuerta, como 
   feat(reservations): book a package for a tourist in one transaction
 
   ReservationService.create_reservation checks, in this order, that the
-  package exists (404), that the date is past its lead time and within
-  the offer horizon in Colombia (400), that the package is active, out of
-  the recycle bin and offers the date (409, BE-13), and the wait after
+  package exists and is out of the recycle bin (404: one in the bin gets
+  the answer of an id that names none, BE-13), that the date is past its
+  lead time and within the offer horizon in Colombia (400), that the
+  package is active and offers the date (409, BE-13), and the wait after
   unpaid reservations (409). Then, in one transaction (ADR-0030), it
   expires every ended pending reservation of the platform with a
   "system" audit row each, inserts the reservation with the package's
@@ -703,9 +754,12 @@ la cabecera. Medido así en una copia limpia ("Qué medí"). La compuerta, como 
 - **Tests (RED primero):** inventario (`"tourist"`, `TOURIST_ROUTES`, `_TOURIST_PAST_TOURIST_GUARD`, admin y
   superadmin → 403, turista → 422 con cuerpo vacío); HTTP: el 201 exacto y su fila, el plazo desde `Settings`
   sobrescritos, turista verificado y sin verificar (B6), 11 rechazos con su código, solo `detail` y sin la cédula, el
-  correo ni el nombre de otro turista (B5), 4 casos 422 y el OpenAPI. Esperado: `25 failed, 1077 passed`.
-- **Criterio de aceptación:** compuerta en 0 con `1102 passed`, 99,01 %, mypy 86, `45 warnings` (los 5 nuevos son el
-  `StarletteDeprecationWarning` de los 422, `(backlog S5)`); MJ1–MJ3 muertos; MJ5 vivo y declarado.
+  correo ni el nombre de otro turista (B5); un id en la papelera recibe el código y el cuerpo de uno que no existe, y
+  el mismo turista reserva después un paquete fuera de ella (P3); 4 casos 422 y el OpenAPI. Esperado: `25 failed,
+  1078 passed`: sin la ruta pasan los dos casos que esperan 404 (`[unknown-package]` e `[in-the-recycle-bin]`), que
+  reciben el 404 de una ruta que no existe; el test de la papelera no, porque su tercera petición espera 201.
+- **Criterio de aceptación:** compuerta en 0 con `1103 passed`, 99,01 %, mypy 86, `45 warnings` (los 5 nuevos son el
+  `StarletteDeprecationWarning` de los 422, `(backlog S5)`); MJ1–MJ3 y MJ6 muertos; MJ5 vivo y declarado.
 - **Fuera de alcance:** el recorte (K); los README (L).
 - **Después del commit:** paso P2 de David.
 - **Commit:**
@@ -727,7 +781,8 @@ la cabecera. Medido así en una copia limpia ("Qué medí"). La compuerta, como 
     the two new fields for the 422 messages.
   - tests: the route inventory knows the tourist guard; every rejection
     answers its ADR-0029 code with only a detail, and none shows the
-    data of another tourist (decision B5).
+    data of another tourist (decision B5); an id in the recycle bin gets
+    the code and the body of an id that names no package.
 
   Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
   ```
@@ -742,8 +797,8 @@ la cabecera. Medido así en una copia limpia ("Qué medí"). La compuerta, como 
 - **Tests (RED primero):** el test de `:395-427` se reescribe (A10) y se añaden 8: confirmada listada y por fecha, hoy
   cuenta, 5 que no se listan (vencida sin marcar, `expired`, `cancelled`, antes de hoy, de otro paquete), una edición
   que no toca franjas también lista y pasar a `always` no deja ninguna; `tests/test_services.py:1367` compara con
-  `UPDATE_RESPONSE_KEYS`. Esperado: `10 failed, 1100 passed`.
-- **Criterio de aceptación:** compuerta en 0 con `1110 passed`, 99,02 %, mypy 86; MK1 y MK2 muertos.
+  `UPDATE_RESPONSE_KEYS`. Esperado: `10 failed, 1101 passed`.
+- **Criterio de aceptación:** compuerta en 0 con `1111 passed`, 99,02 %, mypy 86; MK1 y MK2 muertos.
 - **Fuera de alcance:** `desactivar` y la papelera (B7); qué hace ASOPRADO con esas reservas (BE-71).
 - **Después del commit:** paso P3 de David.
 - **Commit:**
@@ -769,9 +824,10 @@ la cabecera. Medido así en una copia limpia ("Qué medí"). La compuerta, como 
 
 ### Fase L — Los README muestran cómo se reserva
 - **Archivos (2):** `README.md`, `README.es.md`.
-- **Cambios exactos:** Anexo L: la ruta, su cuerpo de ejemplo y un párrafo con sus reglas y la clave nueva del `PUT`.
+- **Cambios exactos:** Anexo L: la ruta, su cuerpo de ejemplo y un párrafo con sus reglas (la papelera, 404) y la
+  clave nueva del `PUT`.
 - **Tests (RED primero):** no aplica. Comprobación: `grep -c "/reservas/" README.md README.es.md` → `2` y `2`.
-- **Criterio de aceptación:** compuerta en 0 con `1110 passed` (sin cambios).
+- **Criterio de aceptación:** compuerta en 0 con `1111 passed` (sin cambios).
 - **Fuera de alcance:** las notas de versión (PR `chore(release)`, ADR-0025).
 - **Commit:**
   ```
@@ -779,8 +835,9 @@ la cabecera. Medido así en una copia limpia ("Qué medí"). La compuerta, como 
 
   POST /reservas/ is new in BE-70. Both READMEs list it with an example
   body and say what it answers: the pending reservation and the instant
-  its payment window ends, 400 for a date out of range, 409 for what
-  depends on the state (ADR-0029), and the new key of PUT
+  its payment window ends, 400 for a date out of range, 404 for a
+  package in the recycle bin as for one that does not exist, 409 for
+  what depends on the state (ADR-0029), and the new key of PUT
   /servicios/{id}.
 
   Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -793,7 +850,9 @@ Windows un PostgreSQL instalado escucha en el 5433) y el `.env` apuntando a él.
 de `alembic` (en SQLite) y el comportamiento de la API (en la suite). **De memoria, sin medir:** las salidas de
 `docker`, `psql` (macro `Q`), `netstat` y `timeout`, y que `start /b` lance las dos peticiones a la vez; los bloques
 de `set`, `set /p` y `curl` repiten los que el plan de BE-73 midió en `cmd`, con otra ruta y otro cuerpo, sin correr
-en esta sesión. Cada salida, literal, a la bitácora y al handoff de la fase. Si una no coincide, se detiene y se avisa.
+en ninguna de las dos sesiones del plan (tampoco las correcciones de E1 a P2.1, P2.5 y P2.6). Cada salida, literal,
+a la bitácora y al handoff de la fase, salvo la del login y los tokens (P2.1). Si una no coincide, se detiene y se
+avisa.
 Ningún paso borra datos: lo que se crea queda como prueba.
 
 La macro de `psql` (la usó David el 7 dic) y la comprobación de la base, en la ventana 1:
@@ -879,9 +938,17 @@ Esperado: `Uvicorn running on http://127.0.0.1:8001 (Press CTRL+C to quit)`.
 P2.1 — Entrar como admin (la clave se escribe en la pregunta y no queda en el historial; si lleva `"` o `%`, se entra
 desde `/docs`):
 
+Cada `set /p` va solo en su bloque: pegadas juntas, la segunda línea responde a la primera.
+
 ```cmd
 set /p CORREO=Correo del admin: 
+```
+
+```cmd
 set /p CLAVE=Su clave: 
+```
+
+```cmd
 set J={\"email\": \"%CORREO%\", \"password\": \"%CLAVE%\"}
 curl -s http://127.0.0.1:8001/usuarios/login -H "Content-Type: application/json" -d "%J%"
 set CLAVE=
@@ -889,7 +956,8 @@ set CLAVE=
 
 Esperado: `{"access_token":"eyJ…","token_type":"bearer"}`. Se copia el valor, sin comillas: `set ADMIN=pegue-aqui`.
 Igual para T1 (`set T1=…`) y para T2 (`set T2=…`), cada uno con su correo y su clave, y `set CLAVE=` después de cada
-uno.
+uno. **La salida del login y el `set` del token no se capturan ni se pegan en ninguna parte** (ni bitácora ni
+handoff). Después de los tres tokens, `cls`.
 
 P2.2 — Un paquete en `always`, activo:
 
@@ -932,10 +1000,14 @@ curl -s -i http://127.0.0.1:8001/reservas/ ^
 
 Esperado: dos `HTTP/1.1 409 Conflict` con `{"detail":"…"}`; ninguno con la cédula ni el nombre de T1 en el segundo.
 
-P2.5 — Pasado el minuto, T2 toma la fecha; la de T1 vence con fila de `system`:
+P2.5 — Pasado el minuto, T2 toma la fecha; la de T1 vence con fila de `system`. `timeout` va solo en su bloque y con
+`/nobreak`: pegado con las líneas que le siguen, la primera tecla lo interrumpe y la petición saldría antes del minuto.
 
 ```cmd
-timeout /t 65
+timeout /t 65 /nobreak
+```
+
+```cmd
 curl -s -i http://127.0.0.1:8001/reservas/ ^
  -H "Authorization: Bearer %T2%" ^
  -H "Content-Type: application/json" -d "%J%"
@@ -951,7 +1023,10 @@ horas en SQL de A15: el `UPDATE … WHERE expires_at <= now` de PostgreSQL vio v
 P2.6 — Dos peticiones a la vez por la misma fecha (A15). Pasado otro minuto, para que no quede ninguna viva:
 
 ```cmd
-timeout /t 65
+timeout /t 65 /nobreak
+```
+
+```cmd
 set J={\"service_id\": %ID%, \"reservation_date\": \"2027-02-12\"}
 start "" /b cmd /c curl -s -i http://127.0.0.1:8001/reservas/ -H "Authorization: Bearer %T1%" -H "Content-Type: application/json" -d "%J%" ^> %TEMP%\be70-t1.txt
 start "" /b cmd /c curl -s -i http://127.0.0.1:8001/reservas/ -H "Authorization: Bearer %T2%" -H "Content-Type: application/json" -d "%J%" ^> %TEMP%\be70-t2.txt
@@ -965,7 +1040,17 @@ findstr /b "HTTP" %TEMP%\be70-t1.txt %TEMP%\be70-t2.txt
 
 Esperado (de memoria; nada garantiza que las dos lleguen a la vez): un `201 Created` y un `409 Conflict`, en
 cualquier orden, y nunca dos 201 ni un 500. Se repite dos veces con `2027-02-13` y `2027-02-14` (esperando el minuto
-entre medias). Si sale un 500, se detiene: es el camino de la traducción en PostgreSQL.
+entre medias, con el mismo `timeout /t 65 /nobreak` en su bloque). Si sale un 500, se detiene: es el camino de la
+traducción en PostgreSQL.
+
+Después de las tres repeticiones, una consulta de solo lectura: ninguna reserva tiene dos filas de vencimiento, que es
+lo que el `UPDATE … RETURNING` promete con dos creaciones a la vez:
+
+```cmd
+Q "SELECT entity_id, count(*) FROM audit_logs WHERE entity_name = 'Reservation' AND action = 'UPDATE' GROUP BY entity_id HAVING count(*) > 1;"
+```
+
+Esperado (de memoria): `(0 rows)`. **Si sale alguna fila, se detiene.**
 
 **P3 — después del commit de K: el recorte responde las reservas que deja fuera.** Con la ventana 2 abierta y
 `RESERVATION_PAYMENT_MINUTES=10` en el `.env` (reiniciar uvicorn):
@@ -1051,8 +1136,10 @@ ls docs/adr/0028-* docs/adr/0029-* docs/adr/0030-* | wc -l; grep -c "<fecha>" do
 grep -c "/reservas/" README.md README.es.md
 # 23. Alcance → 37 archivos: app 16, tests 12, alembic 1, docs/adr 4, README 2, conftest.py 1, .env.example 1 (medido con diff -rq entre la copia limpia y la final)
 git diff --name-only 3ded87a..HEAD -- app tests alembic docs/adr README.md README.es.md conftest.py .env.example | wc -l
-# 24. Compuerta → exit 0; 1110 passed; cobertura ≥ 98,89 % (medido 99,02 %); 91 files; mypy 0 en 86; 4 kept
+# 24. Compuerta → exit 0; 1111 passed; cobertura ≥ 98,89 % (medido 99,02 %); 91 files; mypy 0 en 86; 4 kept
 ./venv/Scripts/python.exe scripts/check.py
+# 25. P3 (b): el servicio de reservas busca el paquete sin la papelera → 0 (el archivo no existía)
+grep -c "include_deleted" app/services/reservation_service.py
 ```
 
 ## Residuales
@@ -1072,16 +1159,23 @@ git diff --name-only 3ded87a..HEAD -- app tests alembic docs/adr README.md READM
   (esperar o elegir otra fecha); mostrar `expires_at` en hora local; el panel de auditoría muestra `system` donde
   espera una cédula; y el admin lee `reservations_left_outside` tras editar un paquete. Sugerencia: nota en FE-13 y
   en la fila del panel de auditoría.
-- **R4 — Los lectores futuros deciden con la definición de "viva"** (BE-16 pagos, BE-17 disponibilidad, BE-72 mis
-  reservas, métricas): `_holds_its_date` vive en el repositorio; un pago sobre una `pending` cuyo `expires_at` pasó
-  tiene que rechazarse aunque la tabla diga `pending`. Sugerencia: nota en BE-16, BE-17 y BE-72.
+- **R4 — Los lectores futuros deciden con la definición de "viva"** (BE-16 pagos, BE-17 disponibilidad, BE-71 y
+  BE-72 cancelaciones, BE-75 métricas con pagos, BE-77 consulta completa de una reserva, métricas):
+  `_holds_its_date` vive en el repositorio; un pago sobre una `pending` cuyo `expires_at` pasó tiene que rechazarse
+  aunque la tabla diga `pending`, y la consulta de BE-77 tiene que decir "vencida" por la hora aunque la fila de
+  `system` aún no exista. **Patrón de detección para sus verificaciones** (E1), con cada aparición justificada:
+  `grep -rn "ReservationStatus.pending" app --include=*.py | grep -v app/repositories/reservation_repository.py`;
+  medido en la copia final: 1 línea, `app/services/reservation_service.py:133` (el alta guarda la reserva `pending`).
+  Sugerencia: nota en BE-16, BE-17, BE-71, BE-72, BE-75 y BE-77.
 - **R5 — El texto de la espera no dice cuándo podrá reservar de nuevo** (no se calcula: haría falta la más antigua de
   las vencidas). Sugerencia: nota en FE-13; si el cliente lo pide, se añade sin cambiar el código de respuesta.
 - **R6 — `AuditService.log_transaction` y `stage_transaction` construyen la fila igual** (siete líneas repetidas): se
   deja así para no tocar el camino que confirma solo (B1). Cuando A3 migre los repositorios, `log_transaction`
   desaparece. Sugerencia: nota en la fila A3.
 - **R7 — Cierre del ítem** (CONTEXT, PLAN §2b, backlog: BE-70, BE-13 y A3 parcial —"código nuevo con UoW, hecho;
-  repos existentes, abierto"—; la nota "provisional hasta BE-70" de BE-73): los escribe la sesión de cierre.
+  repos existentes, abierto"—; la nota "provisional hasta BE-70" de BE-73): los escribe la sesión de cierre. La fila
+  BE-13 dice "paquete inactivo o eliminado → 409": con E1 (P3 b) el inactivo responde 409 y el que está en la
+  papelera 404, como uno que no existe; el cierre la corrige.
 - **R8 — Los avisos de la suite pasan de 40 a 45:** el `StarletteDeprecationWarning` de
   `HTTP_422_UNPROCESSABLE_ENTITY` de los 5 casos 422 nuevos; ya es `(backlog S5)`.
 - **R9 — Un turista no puede soltar su propia `pending`** hasta que vence (sin cancelación hasta BE-72). Sugerencia:
@@ -1089,6 +1183,15 @@ git diff --name-only 3ded87a..HEAD -- app tests alembic docs/adr README.md READM
 - **R10 — `_package` y `_seed` se repiten** en `tests/test_reservation_service.py` y `tests/test_reservations.py`
   (siembran por el ORM, como `_stored_package` en `tests/test_package_availability.py`). Si un tercer módulo los
   necesita (BE-71, BE-72), pasan a fábricas de `tests/conftest.py` (AGENTS §5). Sugerencia: nota en BE-72.
+- **R11 — AGENTS §9 y ADR-0025 no dicen lo mismo del `!`** (E1, P6): `AGENTS.md:165-166` pide `!` o `BREAKING
+  CHANGE` a "un commit que cambia un contrato (ruta, código, cuerpo, …)"; ADR-0025, punto 8, a lo que "rompe un
+  contrato". La fase K añade una clave sin `!`, por lectura de David. Sugerencia: alinear la frase de AGENTS §9 con
+  ADR-0025 ("cambia" → "rompe"); la edita David, porque AGENTS se revisa como código.
+- **R12 — Si nadie crea una reserva, nadie escribe el vencimiento** (E1, P1 d): la tabla sigue diciendo `pending` y
+  la fila de `system` no existe hasta la siguiente creación confirmada; la lectura sigue siendo correcta (ADR-0028,
+  punto 7). Es la fila `(backlog BE-82)` (`Sale → B-FUTURO`, decisión de David del 11 dic): una tarea programada
+  que ejecuta cada pocos minutos el mismo barrido (`expire_overdue`), con su ADR, porque ADR-0002 dice que no hay
+  scheduler. La fila ya existe; ADR-0028 la nombra en su alternativa 4.
 
 ## Referencias
 
@@ -1113,7 +1216,7 @@ git diff --name-only 3ded87a..HEAD -- app tests alembic docs/adr README.md READM
 ## Anexos — parches exactos de cada fase
 
 Generados con `git diff --no-index` entre las copias de dos fases seguidas (rutas relativas a la raíz del repo) y
-comprobados con `git apply`, en orden, sobre una copia limpia de `3ded87a` ("Qué medí"). Los textos de los ADR
+comprobados con `git apply`, en orden, sobre una copia limpia de `1416a05` ("Qué medí"). Los textos de los ADR
 (A y B) van dentro de su parche, con `<fecha>` por sustituir al ejecutar la fase.
 
 ### Anexo A — fase A (ADR-0029)
@@ -1121,10 +1224,10 @@ comprobados con `git apply`, en orden, sobre una copia limpia de `3ded87a` ("Qu�
 ~~~~diff
 diff --git a/docs/adr/0029-409-si-el-rechazo-depende-del-estado-400-si-de-lo-enviado.md b/docs/adr/0029-409-si-el-rechazo-depende-del-estado-400-si-de-lo-enviado.md
 new file mode 100644
-index 0000000..8cf452a
+index 0000000..0d16765
 --- /dev/null
 +++ b/docs/adr/0029-409-si-el-rechazo-depende-del-estado-400-si-de-lo-enviado.md
-@@ -0,0 +1,96 @@
+@@ -0,0 +1,100 @@
 +# ADR-0029 — Un rechazo que depende del estado del sistema responde 409; uno que depende de lo enviado, 400
 +
 +- **Estado:** aceptado (David, <fecha>, al aprobar el plan de BE-70)
@@ -1159,14 +1262,16 @@ index 0000000..8cf452a
 +2. **Rige para las rutas que nacen desde BE-70 y para todo rechazo nuevo de una ruta existente.** No es retroactivo:
 +   ver el punto 5.
 +3. **En `POST /reservas/`:**
-+   - **409:** la fecha la tiene otra reserva viva (`DateAlreadyReservedError`); el paquete está inactivo o en la
-+     papelera, no ofrece la fecha o está mal formado (`PackageNotBookableError`); el turista tiene una reserva sin
++   - **409:** la fecha la tiene otra reserva viva (`DateAlreadyReservedError`); el paquete está inactivo, no
++     ofrece la fecha o está mal formado (`PackageNotBookableError`); el turista tiene una reserva sin
 +     pagar (`PendingReservationExistsError`); el turista dejó vencer sin pagar las reservas que fija `Settings` en las
 +     horas que fija `Settings` (`UnpaidReservationsCooldownError`).
 +   - **400:** la fecha es hoy, pasada o posterior a hoy más 365 días (`BusinessRuleViolationError`). Un solo 400
 +     para la fecha que no cumple la antelación (punto 6).
-+   - **404:** el id no es de ningún paquete. **401** sin token y **403** si quien llama no es turista (el guard,
-+     ADR-0012). **422** si el cuerpo está mal formado (el DTO).
++   - **404:** el id no es de ningún paquete, o es de uno que está en la papelera: los dos reciben la misma
++     respuesta, código y cuerpo (`NotFoundError`), porque el repositorio deja fuera la papelera por defecto, y la
++     respuesta no deja ver qué ids existieron; un test lo comprueba. **401** sin token y **403** si quien llama
++     no es turista (el guard, ADR-0012). **422** si el cuerpo está mal formado (el DTO).
 +4. **Ningún rechazo nombra a otra persona ni muestra datos de otra reserva.** El cuerpo es `{"detail": texto}`, y el
 +   texto dice qué regla rompe la petición, no quién tiene la fecha. Un test por rechazo lo comprueba.
 +5. **Lo que ya existe no cambia.** Respuestas anteriores a BE-70 que este criterio clasificaría distinto, medidas con
@@ -1181,8 +1286,8 @@ index 0000000..8cf452a
 +   Cambiar cualquiera es un cambio de contrato con su propio ítem.
 +6. **Límite declarado: la antelación.** La regla lee `min_lead_days`, que es estado del paquete; con un paquete al
 +   que alguien pusiera 3 por SQL, una fecha a dos días se rechazaría por lo guardado y no por lo enviado. Ninguna ruta
-+   escribe esa columna y vale 1 en todos los paquetes (adenda de ADR-0002, punto 3), así que la fecha que no cumple la
-+   antelación responde 400. Si una ruta llega a escribirla, este punto se revisa.
++   escribe esa columna y vale 1 en todos los paquetes (addendum de ADR-0002, punto 3), así que la fecha que no
++   cumple la antelación responde 400. Si una ruta llega a escribirla, este punto se revisa.
 +
 +## Consecuencias
 +
@@ -1203,14 +1308,16 @@ index 0000000..8cf452a
 +   time ('rate limiting')", y la respuesta "MAY include a Retry-After header". La espera no cuenta peticiones sino
 +   reservas que vencieron sin pagar: quien pide una sola vez y la recibe no envió demasiadas peticiones. No elegida:
 +   depende del estado (sus reservas vencidas) y termina sola, que es 409.
-+3. **Una lista cerrada de excepciones a la regla.** David la pidió a las 10:02 y la retiró a las 10:53. Elegida en su
-+   lugar la propuesta de la otra sesión Mentor (P9 del plan): el ADR rige desde BE-70 y trae la lista medida como
-+   dato, no como promesa.
++3. **Una lista cerrada de excepciones a la regla.** No elegida por David el 11 dic, al elegir P9 (a) del plan, la
++   propuesta de la otra sesión Mentor: el ADR rige desde BE-70 y trae la lista medida como dato, no como promesa.
 +4. **Retroactivo: reclasificar ya las respuestas del punto 5.** No elegida: cambia el contrato de cuatro rutas de
 +   paquetes que BE-70 no pide.
-+5. **404 para un paquete en la papelera** (no revela que existió). No elegida (P3 del plan): el paquete en la
-+   papelera se puede recuperar, y para quien reserva es un estado como el de inactivo; la respuesta no dice nada del
-+   paquete que el catálogo no hubiera mostrado.
++5. **409 para un paquete en la papelera, como el inactivo** (`PackageNotBookableError`): la papelera se puede
++   deshacer (`recuperar`), así que sería estado. No elegida por David el 11 dic (P3 del plan), por tres razones:
++   `PUT`, `activar`, `desactivar` y `DELETE` ya responden 404 a un id en la papelera, y con 409 la ruta del turista
++   diría más de ese paquete que las del admin; el 409 pide código de más (`include_deleted=True`) solo para
++   distinguirlo, cuando el alcance por defecto del repositorio ya dice que un paquete en la papelera no se
++   encuentra; y 409 para la papelera con 404 para el que nunca existió deja ver qué ids existieron.
 +6. **422 para una fecha fuera de rango.** No elegida: 422 queda para lo que el DTO rechaza por su forma (ADR-0027,
 +   punto 6); una fecha bien escrita que no se puede reservar la juzga el servicio, que conoce hoy.
 +
@@ -1242,10 +1349,10 @@ index 19d7aea..b7579f4 100644
  ## Decisión (resumen)
 diff --git a/docs/adr/0028-solo-un-turista-reserva-y-el-sistema-vence-las-reservas-sin-pagar.md b/docs/adr/0028-solo-un-turista-reserva-y-el-sistema-vence-las-reservas-sin-pagar.md
 new file mode 100644
-index 0000000..c91907f
+index 0000000..8233151
 --- /dev/null
 +++ b/docs/adr/0028-solo-un-turista-reserva-y-el-sistema-vence-las-reservas-sin-pagar.md
-@@ -0,0 +1,130 @@
+@@ -0,0 +1,133 @@
 +# ADR-0028 — Solo una cuenta de turista reserva, con una reserva sin pagar a la vez, y la reserva que vence la da por vencida el sistema
 +
 +- **Estado:** aceptado (David, <fecha>, al aprobar el plan de BE-70)
@@ -1287,7 +1394,8 @@ index 0000000..c91907f
 +2. **La fecha:** desde hoy más `min_lead_days` del paquete (hoy, 1 en todos) hasta hoy más `OFFER_HORIZON_DAYS`
 +   (365, el mismo borde que ADR-0027), con hoy la fecha de Colombia (`colombia_today`, UTC−5 fijo). Nadie reserva
 +   para el mismo día, ni congela el precio de hoy en una fecha a más de un año.
-+3. **El paquete:** existe; está activo y fuera de la papelera (guardia de BE-13); y ofrece la fecha: en `always` sin
++3. **El paquete:** existe y no está en la papelera (uno en la papelera responde 404, igual que un id que no es de
++   ningún paquete: ADR-0029, punto 3); está activo (guardia de BE-13); y ofrece la fecha: en `always` sin
 +   franjas, cualquier día; en `date_ranges`, los días de sus franjas. Un paquete mal formado (`always` con franjas,
 +   `date_ranges` sin ellas) no ofrece ninguno.
 +4. **Lo que se guarda:** `pending`; `total_amount` y `party_size_snapshot` copiados del paquete; `expires_at`, ahora
@@ -1308,7 +1416,8 @@ index 0000000..c91907f
 +   (un `UPDATE … RETURNING`). Así se cumple, y se amplía, la expiración perezosa de ADR-0002: vence también las del
 +   propio turista, que de otro modo chocarían con el índice del punto 5. Entre el vencimiento y la siguiente creación
 +   la tabla dice `pending` con un `expires_at` pasado: la aplicación lo lee con el punto 7, y quien consulte la tabla
-+   a mano, también.
++   a mano, también. El vencimiento solo queda escrito cuando la creación que lo hizo se confirma: una que termina en
++   rechazo lo deshace con su `rollback()` (punto 11).
 +9. **El autor de un vencimiento es `system`** (`SYSTEM_ACTOR`, B4), el primer autor de auditoría que no es una
 +   persona; ninguna cédula puede ser ese texto (solo dígitos). Cada reserva vencida deja una fila `UPDATE` con
 +   `{"status": {"old": "pending", "new": "expired"}}` (ADR-0021). La fila se escribe cuando una creación la descubre,
@@ -1362,7 +1471,8 @@ index 0000000..c91907f
 +   plataforma; el punto 7 la lee bien, pero su fila de vencimiento puede no escribirse nunca.
 +4. **Una tarea programada** (un comando `python -m app.cli…` que corre cada pocos minutos). No elegida: ningún
 +   entorno tiene dónde programarla, ADR-0002 escogió no tener scheduler, y entre dos corridas la tabla sigue
-+   diciendo `pending`: los lectores necesitarían el punto 7 igual.
++   diciendo `pending`: los lectores necesitarían el punto 7 igual. No entra en BE-70: es la fila
++   `(backlog BE-82)`, en `B-FUTURO`, que pedirá un ADR nuevo, porque ADR-0002 dice que no hay scheduler.
 +5. **Comprobar en el servicio la reserva sin pagar y la fecha tomada antes de insertar**, y traducir la colisión solo
 +   en carrera (P4). Medida: mismas respuestas, pero el camino de la traducción solo lo recorre una carrera, que la
 +   suite sobre SQLite no produce; con las comprobaciones previas, quitar la traducción entera deja la suite en verde.
@@ -2137,7 +2247,7 @@ index c2b8308..8929249 100644
 
 ~~~~diff
 diff --git a/app/core/exceptions.py b/app/core/exceptions.py
-index 9ad28c7..927b713 100644
+index 9ad28c7..b434a83 100644
 --- a/app/core/exceptions.py
 +++ b/app/core/exceptions.py
 @@ -210,6 +210,85 @@ class UnsupportedMediaTypeError(DomainError):
@@ -2147,10 +2257,10 @@ index 9ad28c7..927b713 100644
 +class PackageNotBookableError(DomainError):
 +    """Signals that a package cannot be booked on the requested date as it stands.
 +
-+    Raised when the package is inactive or in the recycle bin, does not offer the date, or is
-+    malformed (date_ranges without windows, always with windows). The answer depends on the
-+    package's state, not on what was sent, so the global handler maps it to an HTTP 409
-+    Conflict response (ADR-0029).
++    Raised when the package is inactive, does not offer the date, or is malformed (date_ranges
++    without windows, always with windows). The answer depends on the package's state, not on
++    what was sent, so the global handler maps it to an HTTP 409 Conflict response (ADR-0029).
++    A package in the recycle bin is not found instead (NotFoundError), as an unknown id is.
 +
 +    Attributes:
 +        detail (str): Human-readable explanation of why the package cannot be booked.
@@ -3036,10 +3146,10 @@ index 0000000..18f3c8a
 +    expires_at: datetime
 diff --git a/app/services/reservation_service.py b/app/services/reservation_service.py
 new file mode 100644
-index 0000000..a35f064
+index 0000000..c0e078c
 --- /dev/null
 +++ b/app/services/reservation_service.py
-@@ -0,0 +1,163 @@
+@@ -0,0 +1,164 @@
 +"""Reservations: a tourist books a package on a date (BE-70; ADR-0028, ADR-0029, ADR-0030)."""
 +
 +from datetime import timedelta
@@ -3101,9 +3211,9 @@ index 0000000..a35f064
 +    async def create_reservation(self, data: ReservationCreate, tourist: User) -> Reservation:
 +        """Books a package on a date for a tourist: a pending reservation with a frozen price.
 +
-+        It checks, in this order: the package exists; the date is past the package's lead
-+        time and within the offer horizon, from today in Colombia; the package is active,
-+        not in the recycle bin, and offers the date; the tourist has not let too many
++        It checks, in this order: the package exists and is not in the recycle bin; the date
++        is past the package's lead time and within the offer horizon, from today in Colombia;
++        the package is active and offers the date; the tourist has not let too many
 +        reservations expire unpaid lately. Then, in one transaction (ADR-0030), it marks
 +        expired every pending reservation of the platform whose payment window ended, each
 +        with an audit row by SYSTEM_ACTOR; inserts the reservation, with the price and the
@@ -3123,10 +3233,10 @@ index 0000000..a35f064
 +            The stored reservation, with its tourist.
 +
 +        Raises:
-+            NotFoundError: If no package has that id.
++            NotFoundError: If no package has that id, or the package is in the recycle bin.
 +            BusinessRuleViolationError: If the date is before the lead time or past the horizon.
-+            PackageNotBookableError: If the package is inactive, in the recycle bin, malformed,
-+                or does not offer the date.
++            PackageNotBookableError: If the package is inactive, malformed, or does not offer
++                the date.
 +            UnpaidReservationsCooldownError: If the tourist let the configured number of
 +                reservations expire unpaid within the configured hours.
 +            PendingReservationExistsError: If the tourist holds a payable pending reservation.
@@ -3138,12 +3248,13 @@ index 0000000..a35f064
 +        # A rollback expires every loaded row, and an async session cannot reload one implicitly.
 +        tourist_id, cedula = tourist.id, tourist.cedula
 +
-+        package = await self.service_repo.get_service_by_id(data.service_id, include_deleted=True)
++        # The repository leaves the recycle bin out, so a package there is not found (ADR-0029).
++        package = await self.service_repo.get_service_by_id(data.service_id)
 +        if package is None:
 +            raise NotFoundError(detail="Paquete no encontrado.")
 +        package_id = package.id
 +        availability_rules.check_reservation_day(day, today, package.min_lead_days)
-+        if package.deleted_at is not None or not package.is_available:
++        if not package.is_available:
 +            raise PackageNotBookableError(detail="El paquete no está disponible para reservas.")
 +        windows = [(window.start_date, window.end_date) for window in package.availability_windows]
 +        if not availability_rules.offers_day(package.availability_mode, windows, day):
@@ -3205,10 +3316,10 @@ index 0000000..a35f064
 +        return reservation
 diff --git a/tests/test_reservation_service.py b/tests/test_reservation_service.py
 new file mode 100644
-index 0000000..9605998
+index 0000000..048288e
 --- /dev/null
 +++ b/tests/test_reservation_service.py
-@@ -0,0 +1,508 @@
+@@ -0,0 +1,506 @@
 +"""Tests of ReservationService on the suite's database (BE-70; ADR-0028, ADR-0029, ADR-0030).
 +
 +The service runs over the real repositories and the test's own session, which stands for the
@@ -3445,9 +3556,7 @@ index 0000000..9605998
 +        pytest.param({}, date(2026, 12, 1), BusinessRuleViolationError, id="past"),
 +        pytest.param({}, date(2027, 12, 16), BusinessRuleViolationError, id="horizon-plus-one"),
 +        pytest.param({"is_available": False}, TOMORROW, PackageNotBookableError, id="inactive"),
-+        pytest.param(
-+            {"deleted_at": NOW}, TOMORROW, PackageNotBookableError, id="in-the-recycle-bin"
-+        ),
++        pytest.param({"deleted_at": NOW}, TOMORROW, NotFoundError, id="in-the-recycle-bin"),
 +        pytest.param(
 +            {"mode": AvailabilityMode.date_ranges, "windows": [JANUARY]},
 +            TOMORROW,
@@ -3471,7 +3580,7 @@ index 0000000..9605998
 +async def test_a_day_or_a_package_that_cannot_be_booked_stores_nothing(
 +    db_session, persist_user, service_for, package_state, day, error
 +):
-+    """Unhappy path: 400 for the date sent, 409 for the package's state (ADR-0029)."""
++    """Unhappy path: 400 for the date sent, 409 for the package's state, 404 in the bin."""
 +    tourist, other = await persist_user(), await persist_user()
 +    package = await _package(db_session, **package_state)
 +    overdue = await _seed(
@@ -3880,10 +3989,10 @@ index b74c158..ed870e4 100644
  @app.get("/", tags=["Health Check"])
 diff --git a/tests/test_reservations.py b/tests/test_reservations.py
 new file mode 100644
-index 0000000..fcc2b7f
+index 0000000..c5055e6
 --- /dev/null
 +++ b/tests/test_reservations.py
-@@ -0,0 +1,271 @@
+@@ -0,0 +1,291 @@
 +"""Integration tests of POST /reservas/ (BE-70; ADR-0028, ADR-0029).
 +
 +A tourist books a package on a date. The rules' clock is fixed at 15 Dec 2026, noon in Bogotá.
@@ -4067,7 +4176,7 @@ index 0000000..fcc2b7f
 +        pytest.param("today", 400, id="today"),
 +        pytest.param("past-the-horizon", 400, id="past-the-horizon"),
 +        pytest.param("inactive", 409, id="inactive"),
-+        pytest.param("in-the-recycle-bin", 409, id="in-the-recycle-bin"),
++        pytest.param("in-the-recycle-bin", 404, id="in-the-recycle-bin"),
 +        pytest.param("outside-the-windows", 409, id="outside-the-windows"),
 +        pytest.param("malformed", 409, id="malformed"),
 +        pytest.param("unpaid-expired", 409, id="three-expired-unpaid"),
@@ -4118,6 +4227,26 @@ index 0000000..fcc2b7f
 +    for private in (other.cedula, other.email, other.first_name, other.last_name):
 +        assert private not in response.text
 +    assert await _reservation_ids(db_session) == stored
++
++
++async def test_a_package_in_the_recycle_bin_answers_as_one_that_does_not_exist(
++    client, db_session, persist_user, make_auth_headers
++):
++    """Edge case (P3): an id in the recycle bin gets the code and the body of an unknown id, so
++    the answer does not tell which ids existed; the route books a package out of the bin."""
++    tourist = await persist_user()
++    binned = await _package(db_session, is_available=False, deleted_at=NOW)
++    live = await _package(db_session)
++    headers = make_auth_headers(tourist)
++
++    in_the_bin = await _book(client, headers, _body(binned.id))
++    unknown = await _book(client, headers, _body(999))
++    booked = await _book(client, headers, _body(live.id))
++
++    assert in_the_bin.status_code == 404
++    assert (unknown.status_code, unknown.json()) == (in_the_bin.status_code, in_the_bin.json())
++    assert booked.status_code == 201
++    assert await _reservation_ids(db_session) == [booked.json()["id"]]
 +
 +
 +@pytest.mark.parametrize(
@@ -4392,7 +4521,7 @@ index 47421b1..686fb97 100644
      image_urls: list[HttpUrl] = Field(default_factory=list, max_length=10)
  
 diff --git a/app/services/reservation_service.py b/app/services/reservation_service.py
-index a35f064..0b2931d 100644
+index c0e078c..925a708 100644
 --- a/app/services/reservation_service.py
 +++ b/app/services/reservation_service.py
 @@ -15,6 +15,7 @@ from app.core.exceptions import (
@@ -4403,7 +4532,7 @@ index a35f064..0b2931d 100644
  from app.models.user import User
  from app.repositories.reservation_repository import ReservationRepository
  from app.repositories.service_repository import ServiceRepository
-@@ -161,3 +162,29 @@ class ReservationService:
+@@ -162,3 +163,29 @@ class ReservationService:
          )
          await self.unit_of_work.commit()
          return reservation
@@ -4701,7 +4830,7 @@ index 89a3b07..55d8ea6 100644
 
 ~~~~diff
 diff --git a/README.es.md b/README.es.md
-index 8106da7..2e82e2b 100644
+index 8106da7..a00499c 100644
 --- a/README.es.md
 +++ b/README.es.md
 @@ -221,6 +221,19 @@ docker-compose exec web alembic upgrade head
@@ -4719,13 +4848,13 @@ index 8106da7..2e82e2b 100644
 +}
 +```
 +
-+La respuesta (201) es la reserva `pending`, con la `cedula` del turista, el precio y el tamaño del grupo del paquete congelados y `expires_at`, el instante (UTC) en que vence su plazo para pagar; la duración del plazo es el ajuste `RESERVATION_PAYMENT_MINUTES`. La fecha debe cumplir la antelación del paquete (1 día) y estar como mucho a 365 días, en hora de Colombia (400). El paquete debe estar activo, fuera de la papelera y ofrecer la fecha; un turista tiene una sola reserva sin pagar a la vez; quien dejó vencer `UNPAID_RESERVATIONS_LIMIT` reservas sin pagar en las últimas `UNPAID_RESERVATIONS_WINDOW_HOURS` horas espera; una fecha que ocupa otra reserva viva está tomada (todos 409, ADR-0029). `PUT /servicios/{id}` responde además `reservations_left_outside`: las reservas vivas, de hoy en adelante, en fechas que el paquete ya no ofrece (ADR-0028).
++La respuesta (201) es la reserva `pending`, con la `cedula` del turista, el precio y el tamaño del grupo del paquete congelados y `expires_at`, el instante (UTC) en que vence su plazo para pagar; la duración del plazo es el ajuste `RESERVATION_PAYMENT_MINUTES`. La fecha debe cumplir la antelación del paquete (1 día) y estar como mucho a 365 días, en hora de Colombia (400). Un paquete en la papelera responde 404, igual que uno que no existe. El paquete debe estar activo y ofrecer la fecha; un turista tiene una sola reserva sin pagar a la vez; quien dejó vencer `UNPAID_RESERVATIONS_LIMIT` reservas sin pagar en las últimas `UNPAID_RESERVATIONS_WINDOW_HOURS` horas espera; una fecha que ocupa otra reserva viva está tomada (todos 409, ADR-0029). `PUT /servicios/{id}` responde además `reservations_left_outside`: las reservas vivas, de hoy en adelante, en fechas que el paquete ya no ofrece (ADR-0028).
 +
  ---
  
  ## Seguridad y Notas Críticas
 diff --git a/README.md b/README.md
-index 1e826d0..adcc4fd 100644
+index 1e826d0..63935ab 100644
 --- a/README.md
 +++ b/README.md
 @@ -224,6 +224,19 @@ Run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once per clone, so
@@ -4743,7 +4872,7 @@ index 1e826d0..adcc4fd 100644
 +}
 +```
 +
-+The answer (201) is the `pending` reservation, with the tourist's `cedula`, the package's price and party size frozen, and `expires_at`, the instant (UTC) its payment window ends; the window's length is the `RESERVATION_PAYMENT_MINUTES` setting. The date must be past the package's lead time (1 day) and at most 365 days ahead, in Colombian time (400). The package must be active, out of the recycle bin and offer the date; a tourist holds one unpaid reservation at a time; one who let `UNPAID_RESERVATIONS_LIMIT` reservations expire unpaid within `UNPAID_RESERVATIONS_WINDOW_HOURS` hours waits; a date held by another live reservation is taken (all 409, ADR-0029). `PUT /servicios/{id}` also answers `reservations_left_outside`: the live reservations, from today on, on dates the package no longer offers (ADR-0028).
++The answer (201) is the `pending` reservation, with the tourist's `cedula`, the package's price and party size frozen, and `expires_at`, the instant (UTC) its payment window ends; the window's length is the `RESERVATION_PAYMENT_MINUTES` setting. The date must be past the package's lead time (1 day) and at most 365 days ahead, in Colombian time (400). A package in the recycle bin answers 404, as one that does not exist. The package must be active and offer the date; a tourist holds one unpaid reservation at a time; one who let `UNPAID_RESERVATIONS_LIMIT` reservations expire unpaid within `UNPAID_RESERVATIONS_WINDOW_HOURS` hours waits; a date held by another live reservation is taken (all 409, ADR-0029). `PUT /servicios/{id}` also answers `reservations_left_outside`: the live reservations, from today on, on dates the package no longer offers (ADR-0028).
 +
  ---
  

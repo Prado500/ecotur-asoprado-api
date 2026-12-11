@@ -5,7 +5,7 @@
     "Fase_A": {
       "status": "pending",
       "commit": null,
-      "description": "ADR-0029 (Anexo A): 409 when a rejection depends on the state of the system, 400 when it depends on what is sent; not retroactive."
+      "description": "ADR-0029 (Anexo A): 409 when a rejection depends on the state of the system, 400 when it depends on what is sent; a package in the recycle bin answers 404, as an unknown id; not retroactive."
     },
     "Fase_B": {
       "status": "pending",
@@ -45,12 +45,12 @@
     "Fase_I": {
       "status": "pending",
       "commit": null,
-      "description": "Reservation schemas and ReservationService: check, expire, insert and audit in one transaction; translate the index that refused it."
+      "description": "Reservation schemas and ReservationService: check, expire, insert and audit in one transaction; translate the index that refused it; a package in the recycle bin is not found (404)."
     },
     "Fase_J": {
       "status": "pending",
       "commit": null,
-      "description": "POST /reservas/ with the tourist-only guard, its route inventory entries and HTTP tests; David's P2 after."
+      "description": "POST /reservas/ with the tourist-only guard, its route inventory entries and HTTP tests (an id in the recycle bin gets the answer of an unknown id); David's P2 after."
     },
     "Fase_K": {
       "status": "pending",
