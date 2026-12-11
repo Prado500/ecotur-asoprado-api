@@ -236,3 +236,257 @@ cancelaciones (BE-71, BE-72), pagos (BE-16), consulta de disponibilidad e histor
 límite de ≤ 5 archivos por fase obliga a varias fases; la Unit of Work en `get_db` queda fuera de la cobertura
 (override de ADR-0011); la suite en SQLite no ve concurrencia real ni comparaciones de hora en SQL: David las prueba
 a mano contra PostgreSQL antes del PR (BE-31).
+
+## Adenda — decisiones de David antes de planear (11 dic 2026, 10:02; escrita el 11 dic; sesión Mentor)
+
+Resuelve lo que la conclusión deja abierto. Donde la "Conclusión para el planificador" y esta adenda difieran, rige la
+adenda. El planificador toma como dadas las líneas que dicen "Decidido"; donde dice "propón", espera alternativas
+medidas y la elección la aprueba David en el plan; lo demás (fases, tests, commits) es suyo. Regla del verificador: no
+reescribir, añadir. **Veredicto aceptado: confirmada. Línea base aceptada:** `0f34c7c`, con la compuerta completa en
+verde (992 passed · 98,89 % · ruff 0 en 82 · mypy 0 en 77 · 4 kept).
+
+**Tu prompt no lee `docs/backlog.md` ni las bitácoras.** Por eso la sección A transcribe lo que David ya había decidido
+en la fila BE-70 (`docs/backlog.md:128`) y en las filas que viajan con ella (BE-13, `:71`; A3, `:152`; BE-17, `:75`).
+La sección B son sus siete decisiones del 11 dic, sobre siete preguntas que la sesión Mentor le hizo el 10 dic.
+
+Contraste de la sesión Mentor contra el código de `cdedb66`, sin correcciones de hecho en lo citado:
+`app/models/reservation.py` entero; `app/db/database.py:29-35`; `app/repositories/audit_repository.py:16` y los otros
+cinco `commit()` de `app/repositories/`; `app/services/audit_service.py:57-77`; `app/models/audit.py:13-21` y `:46-47`;
+`app/api/dependencies.py:91`, `:144`, `:150` y `:170`; `tests/test_route_guards.py:32`; `tests/conftest.py:108-112`;
+`app/services/availability_rules.py:15-18`, `:25` y `:36`; `app/core/config.py:53`; `app/main.py:125-136`;
+`tests/test_package_availability.py:395-405`. **No contrastado:** los pares crear→auditar de `user_service.py` y de
+`tourist_services_service.py`, las tres llamadas a `check_availability`, la migración `b19c3f5a7b32` ni las líneas sin
+cubrir.
+
+**Tres correcciones a esta verificación:**
+- **Línea 4:** la fila BE-70 está en la sección A del backlog (Backend), no en la B.
+- **Rincón 2 y conclusión ("decidir […] si se lee `min_lead_days`"):** la regla lee la columna. ADR-0002 lo dice
+  ("Disponible si y solo si: `D ≥ hoy + min_lead_days`") y la decisión 4 de la adenda de BE-19 fija que nace en 1 y
+  que nadie la edita por ahora. Dicho por la sesión Mentor el 10 dic, sin objeción de David. El borde que deja
+  abierto está en C5.
+- **Conclusión ("la guardia de BE-13 […] → 409"):** para el paquete eliminado, ver B5 y C3.
+
+### A. Decidido antes de esta adenda (David, del 30 nov al 10 dic; transcrito de sus filas)
+
+1. **Alcance.** Contiene: crear la reserva `pending`, con el precio congelado y su plazo para pagar; el guard de solo
+   turista; la guardia de BE-13 y la Unit of Work de A3, que no tienen plan propio y se hacen aquí. **No contiene
+   ninguna cancelación** (David, 30 nov, 17:36): las del turista son BE-72 y las de ASOPRADO, BE-71; hasta que
+   existan, una `pending` solo deja de estar viva al vencer. Tampoco pagos (BE-16), la consulta de disponibilidad ni
+   el historial (BE-17), ni la dirección IP (BE-76).
+2. **Solo una cuenta de turista crea una reserva** (30 nov). Un admin o un superadmin no reserva con su cuenta
+   administrativa. Es una regla de solo rol y pide un guard nuevo (ADR-0012): hoy hay tres
+   (`app/api/dependencies.py:91`, `:150` y `:170`) y el inventario conoce tres tipos (`tests/test_route_guards.py:32`).
+   Estrecha lo que ADR-0002 escribe ("hecha por un usuario") y pide un ADR nuevo que lo supersede en ese punto
+   (ADR-0009), no un addendum.
+3. **"Hoy" es la fecha de Colombia y nadie reserva para el mismo día:** la antelación mínima es 1 día.
+4. **La ruta va en español,** como sus vecinas (ADR-0023).
+5. **Mientras la `pending` de una persona está viva, otra recibe 409 para ese paquete y esa fecha** y espera a que
+   venza (ADR-0002).
+6. **Un turista tiene como mucho una reserva sin pagar a la vez, en toda la plataforma** (30 nov, 19:29): con una
+   `pending` viva no puede reservar otro paquete; o paga esa o espera a que venza. Su razón: quien abre cinco y paga
+   una les quita la fecha a otros durante el plazo de pago. **El índice único por turista lo crea este ítem, en su
+   migración y junto a la regla** (David, 1 dic, al aprobar la propuesta P5 del plan de BE-19).
+7. **Espera para quien acumula reservas sin pagar** (30 nov, 19:29; cifras, 1 dic, 11:11): un turista que dejó
+   vencer 3 reservas sin pagar en las últimas 24 horas no crea otra, y vuelve a poder cuando la más antigua de las
+   tres sale de esa ventana. Las dos cifras son campos de `Settings` (ADR-0013). Se cuenta por la hora de
+   vencimiento pasada y sin pago, no por el estado `expired`. Límite que se declara: no frena a quien abre varias
+   cuentas.
+8. **Las tres escrituras van juntas** (vencer las `pending` caducadas, insertar, auditar), con su ADR: cómo, en C2.
+   **La colisión del índice se traduce a una excepción de dominio → 409 sin leer el texto del error** (SQLite
+   nombra las columnas y PostgreSQL el índice). Medido por la sesión Mentor el 30 nov en los dos motores: deshacer,
+   consultar si hay una reserva viva y decidir se comporta igual. La excepción se registra en `_DOMAIN_ERROR_STATUS`
+   (ADR-0003).
+9. **Registro** (1 dic, 11:11): crear una reserva queda registrado, quién y cuándo, en la propia reserva y en una
+   fila de auditoría (ADR-0021, punto 6). **Una reserva que vence sola deja fila de auditoría** (1 dic, 12:03):
+   porque su estado cambia y porque es la evidencia ante una reclamación (su ejemplo: un cliente alega que el banco
+   le debitó y que no le sale la reserva; se revisa, y la reserva se creó y venció sin pago). Dicho por la sesión
+   Mentor ese día: nadie la vence, así que la fila se escribe cuando el sistema la da por vencida; la hora real del
+   vencimiento es `expires_at`; quien dispara el vencimiento no figura como su autor (quién figura: B4).
+10. **La respuesta del recorte de una franja** (4 dic, 17:31; decisión 9 de la adenda de BE-73): cuando un
+    `PUT /servicios/{id}` deja fuera de las franjas fechas que tienen una reserva viva, la respuesta dice qué
+    reservas quedaron en fechas que ya no se ofrecen, sin tocar ninguna. Hoy responde solo con el paquete; lo
+    provisional termina aquí, con sus tests (`tests/test_package_availability.py:395-427` cambia).
+11. **Un paquete mal formado no se puede reservar** (Adenda 3 de BE-73): en `date_ranges` sin franjas o en `always`
+    con franjas, estados que solo deja una fila escrita por SQL.
+12. **BE-13:** la guardia va en el servidor: crear una reserva sobre un paquete inactivo o eliminado se rechaza con
+    su motivo (código: B5 y C3). `GET /servicios/{id}` no existe y no es de este ítem (David, 30 nov, 16:45).
+13. **De la fila BE-17** (30 nov, 16:45): en la base las reservas se relacionan por el id; lo que una persona ve y
+    escribe es la cédula. Cada reserva se muestra con la cédula de su turista, no con su id (cómo, en C6).
+14. **De ADR-0002 y su addendum, que no se reabren:** `total_amount` y `party_size_snapshot` son instantáneas del
+    paquete al reservar; `expires_at` no admite vacío.
+15. **Lo que la suite sobre SQLite no ve lo prueba David a mano contra su PostgreSQL antes del PR:** dos peticiones
+    simultáneas y las comparaciones de hora hechas en SQL (backlog BE-31; decisión 8 de la adenda de BE-19).
+16. **Cliente:** el flujo de reserva y el volver a pagar una `pending` son de la fila FE-13; no son de este ítem.
+
+### B. Decidido por David el 11 dic (10:02)
+
+1. **Los seis `commit()` que ya existen se quedan: solo el código nuevo va sin `commit()`.** La fila A3 sigue
+   abierta para los seis. Su razón: la fila A3 ya dice "código nuevo con UoW; repos existentes si cabe", y no cabe:
+   quitarlos cambia cuándo se confirma una edición en dos caminos (`tourist_services_service.py:405→413` y
+   `user_service.py:368→376`), con 992 tests encima y el corte de código nuevo el 18 dic. Sustituye la frase de la
+   conclusión "si entra, va en fase propia": no entra.
+   **Pide al plan:** un test que haga fallar la escritura de auditoría y compruebe que la reserva no quedó guardada.
+   Es lo que demuestra que las tres escrituras van juntas.
+   Dato de la sesión Mentor: `AuditService.log_transaction` (`app/services/audit_service.py:57-77`) escribe por
+   `AuditRepository.create_audit_log`, que hace `commit()` en `app/repositories/audit_repository.py:16`; el código
+   nuevo no puede usar ese camino tal cual.
+2. **Nadie reserva más allá de hoy más 365 días, en fecha de Colombia, con el mismo borde que ADR-0027.** Su razón:
+   un año mal escrito (2062 por 2027) en un paquete en `always` crearía una reserva con el precio de hoy congelado;
+   es la misma razón de ADR-0027, alternativa 7.
+   **Pide al plan:** que reutilice la constante que ya existe (`OFFER_HORIZON_DAYS`,
+   `app/services/availability_rules.py:18`) y no escriba otro 365. No es un campo de `Settings`.
+3. **El plazo para pagar es un campo de `Settings`, 30 minutos por defecto.** Su razón: sus pruebas a mano contra
+   PostgreSQL y una demostración no pueden esperar media hora por vencimiento, y el plazo que da la pasarela sigue
+   sin leerse (fila BE-16). Precedente: `verification_resend_interval_seconds` (`app/core/config.py:53`). Con los
+   dos de A7, son tres campos nuevos.
+   **Pide al plan:** que ningún texto al usuario diga "30 minutos" fijo (la respuesta lleva la hora de
+   vencimiento), y que el campo rechace cero y negativos al arrancar.
+4. **El autor de la fila de auditoría de una reserva que vence sola es un texto fijo, `system`,** la descubra quien
+   la descubra (otro turista, un admin o su propia dueña). Su razón: pidió esa fila como evidencia ante una
+   reclamación; con la cédula de la dueña el historial diría que ella hizo algo cuando no hizo nada. En el
+   registro, la verificación y el bootstrap hay una persona detrás del acto; aquí no.
+   **Pide al plan:** que `system` sea una constante con nombre; que el ADR de este ítem lo recoja como el primer
+   autor que no es una persona; y que se corrija el comentario del modelo (`app/models/audit.py:46`, "The 'cedula'
+   of the administrator who triggered the transaction"). Para el cliente: el panel de auditoría mostrará ese texto
+   donde espera una cédula.
+5. **Criterio de los códigos de rechazo: 409 cuando el rechazo depende del estado del sistema y no de lo que se
+   envía; 400 cuando lo que se envía viola una regla, esté como esté el sistema.**
+   - **409:** la fecha ya está reservada por otro; el paquete está inactivo o eliminado; la fecha está fuera de las
+     franjas o el paquete está mal formado; el turista ya tiene una reserva sin pagar; la espera por 3 vencidas.
+   - **400:** la fecha es hoy, es pasada o está a más de 365 días. **Un solo 400 para la fecha que no cumple la
+     antelación** (David, 11 dic, 10:53): la antelación no se va a editar próximamente y sigue en 1 en todos los
+     paquetes; su 400 para "hoy o pasada" no cambia, y el ADR lo declara como límite mientras ninguna ruta
+     escriba `min_lead_days` (C5).
+   - **403:** no es turista (lo decide el guard).
+   - No nombrados por David: sin token, 401 (el guard); cuerpo mal formado, 422 (el DTO); un paquete que no existe,
+     404 (propuesto por la sesión Mentor el 10 dic).
+
+   **Pide al plan:**
+   - **Un ADR propio y corto para el criterio,** que complemente a ADR-0003; no un addendum a ADR-0027 ni un punto
+     escondido en el ADR de quién reserva. Rige para el código nuevo desde este ítem y no es retroactivo: el correo
+     o la cédula duplicados siguen en 400 (`app/main.py:128`) hasta el ítem BE-23 del backlog. **Qué dice ese ADR
+     sobre ADR-0027 lo propones tú** (C10): David pedía a las 10:02 que dijera que no lo contradice, y a las 10:53,
+     con `activar` y `recuperar` a la vista, retiró esa exigencia.
+   - **Que ningún texto de rechazo nombre a otra persona** (ni cédula, ni nombre, ni correo de quien tiene la
+     fecha), con un test por rechazo que compruebe que el cuerpo no trae datos de otra reserva.
+   - **Que el ADR anote 429 como alternativa no elegida para la espera.** Ninguna fuente leída: la lees antes de
+     citarla (aviso 9).
+   - **Propón,** para que David lo apruebe en el plan, si un paquete eliminado responde 409, como dice su fila
+     BE-13, o 404, que no revela que existió (C3).
+6. **Un turista activo que nunca verificó su correo puede reservar:** la única puerta es `is_active`, como en el
+   login (`app/api/dependencies.py:144`). Su razón: por tiempo. Exigir la marca solo al reservar es la mitad del
+   ítem BE-62 del backlog, que dejó en `B-FUTURO`, y el rechazo no tendría salida en el cliente hasta FE-18. Por el
+   registro normal nadie llega a ese estado: solo una cuenta activada a mano por un admin (BE-63) o una anterior a
+   BE-50, que son de prueba.
+   **Pide al plan:** que el ADR declare el riesgo (un aviso de cancelación puede ir a un correo que nadie probó) y
+   cite ADR-0022, BE-62 y BE-63.
+7. **Este ítem hace solo la respuesta del recorte** (A10). Que `desactivar` y la papelera digan qué reservas vivas
+   quedan no es de este ítem. Su razón: hasta que exista `B-PAGOS` no hay reservas confirmadas, solo `pending` que
+   vencen en su plazo; el aviso sirve cuando hay reservas pagadas, y lo que ASOPRADO hace con las reservas
+   existentes es de BE-71.
+
+### C. Propón (alternativas medidas; la elección la aprueba David en el plan)
+
+1. **Dónde se decide el estado real de una `pending` vencida.** El caso, con palabras de David: la reserva vence a
+   las 10:30, nadie más pide ese paquete y esa fecha, y la fila sigue diciendo `pending`. **Su criterio: ningún
+   lector tiene que acordarse de vencerlas.** Quiénes la leen: crear otra reserva, la disponibilidad, mis reservas,
+   el listado del admin, las métricas, el pago y el conteo de las 3 vencidas. **El choque con A6:** si el índice por
+   turista está en la base, una `pending` vencida que nadie venció impide a su dueña reservar cualquier otra cosa.
+   ADR-0002 solo vence "para ese paquete y fecha": este ítem tiene que vencer también las propias del turista antes
+   de crear. De esta decisión depende cuándo se escribe la fila de auditoría del vencimiento (A9, B4).
+2. **Cómo se guardan juntas las tres escrituras, con su ADR.** Dónde vive la frontera de la transacción y cómo
+   escribe el código nuevo su fila de auditoría sin el `commit()` de `audit_repository.py:16` (B1). Dos datos para
+   medir, no para dar por buenos:
+   - **`get_db` como frontera.** Lo que va después del `yield` de una dependencia corre, por defecto, después de
+     enviar la respuesta (fuente 2, leída en extracto): un `commit()` puesto ahí podría fallar con el 201 ya
+     entregado. Además, la suite sustituye `get_db` (`tests/conftest.py:108-112`, ADR-0011) y hoy no ejecuta
+     `app/db/database.py:31-35` (rincón 6).
+   - **Una colisión y lo ya vencido.** Si el `IntegrityError` deshace la transacción, se deshacen con ella los
+     vencimientos y sus filas de auditoría escritos en la misma petición. Di qué queda guardado en ese caso.
+3. **Paquete eliminado: 409 o 404** (B5). La fila BE-13 dice 409 con motivo; 404 no revela que existió. Di qué
+   responde hoy cada ruta de paquetes ante un id eliminado. Un dato: `PATCH /servicios/{id}/recuperar` responde 400
+   también cuando el id no existe (`app/services/tourist_services_service.py:231-232`: `if not service or
+   service.deleted_at is None`).
+4. **Cuando varios rechazos aplican a la vez** (caso de la sesión Mentor: una turista que ya tiene una `pending`
+   viva pide una fecha que otra persona ya tomó), en qué orden se comprueban y cuál responde. Y cómo distingue el
+   código cuál de los dos índices únicos chocó sin leer el texto del error (A8).
+5. **El borde de la antelación: decidido, ya no es un "propón"** (David, 11 dic, 10:53; está en B5). La regla lee
+   `min_lead_days` (corrección 2), que es estado del paquete: con un paquete al que alguien pusiera 3 por SQL, una
+   fecha a dos días se rechazaría por lo guardado. David: la antelación no se va a editar próximamente y sigue en
+   1 en todos los paquetes; no hay caso que partir. Un solo 400, y el ADR lo declara como límite mientras ninguna
+   ruta escriba `min_lead_days`.
+6. **La forma de la petición y de la respuesta del alta:** nombre de la ruta y de los campos; qué devuelve (A13: la
+   cédula y no el id del turista; B3: la hora de vencimiento). Con `response_model` y el router armando el cuerpo
+   (ADR-0024).
+7. **La forma de la respuesta del recorte** (A10): qué clave gana la respuesta de `PUT /servicios/{id}`, qué lleva
+   de cada reserva sin nombrar más de lo necesario, qué reservas cuentan como vivas (una `pending` ya vencida no) y
+   si la clave nueva es un cambio de contrato (ADR-0025).
+8. **El índice por turista** (A6): su condición, igual en PostgreSQL y en SQLite como el que existe
+   (`app/models/reservation.py:46-55`), y su migración.
+9. **`colombia_today` y `utc_now`** viven en `app/services/availability_rules.py:25` y `:36`, el módulo de las
+   franjas: si este ítem los mueve a un módulo común o los importa de ahí (residual R4 del plan de BE-73).
+10. **Qué respuestas que ya existen clasificaría distinto el criterio de B5, y qué dice de ellas su ADR.** Nada de
+    este punto está decidido por David. Medido el 11 dic (por la otra sesión Mentor de David, la que lleva con él
+    los bloques de reservas y pagos, a las 10:14; repetido por esta sesión a las 10:53, y coincide):
+    - `grep -rn "raise BusinessRuleViolationError" app/` da 7 líneas, todas → 400: `availability_rules.py:66`,
+      `:70` y `:75`; `tourist_services_service.py:76`, `:232`, `:264` y `:352`. Las tres de imágenes (`:76`, `:264`
+      y `:352`) dependen solo de lo enviado; las otras cuatro, de lo guardado o de hoy.
+    - `PATCH /servicios/{id}/activar` sobre un paquete mal formado (ADR-0027, punto 10) y
+      `PATCH /servicios/{id}/recuperar` sobre un paquete que no está en la papelera
+      (`tourist_services_service.py:232`) responden 400 y la petición no envía nada: son puro estado. El punto 6
+      de ADR-0027 da 400 a lo que depende "de hoy o de lo guardado". Los duplicados (`app/main.py:128`) son el
+      caso que David ya nombró.
+    - **Propuesta de la otra sesión Mentor, para que la midas como una alternativa más:** que el ADR no prometa
+      una lista cerrada de excepciones, sino que diga "rige para las rutas que nacen desde BE-70" y traiga la
+      lista de las respuestas anteriores medida con `grep`. Qué dice el ADR sobre ADR-0027 lo propones tú (B5).
+
+### D. Avisos para planear y ejecutar
+
+1. **Toca `app/models/`, `alembic/` y SQL propio de PostgreSQL:** David tiene `ecotur_postgres` (PostgreSQL 16,
+   puerto 5432) encendido antes de planear. Los pasos contra una base real los corre David, no un agente: en
+   sintaxis de `cmd`, cada comando en un bloque para copiar y en líneas cortas, con lo esperado aparte; el primero
+   comprueba a qué base está conectado; ninguno destruye lo que comprueba; uno que pide una credencial se diseña
+   para que no aparezca en lo que se pega. Antes de levantar algo en un puerto se comprueba con `netstat` (en su
+   Windows un PostgreSQL instalado escucha en el 5433 y `docker-compose.yml` reserva el 8000). Lo que escribas de
+   memoria, márcalo.
+2. **Mide antes de entregar:** en copias `git archive` del `HEAD`, nunca sobre el árbol, con
+   `./venv/Scripts/python.exe` por ruta; RED y GREEN de cada fase, la compuerta completa del estado final, cada
+   mutante en su copia, y los Anexos aplicados en orden con `git apply` sobre una copia limpia. Declara qué mediste
+   y qué no.
+3. **Las rutas nuevas se registran en `tests/test_route_guards.py`** (AGENTS §3), con el tipo de guard nuevo.
+4. **Cada campo nuevo de `Settings`** lleva su línea en `.env.example` y su valor en el `conftest.py` de la raíz
+   (ADR-0013, punto 6; lo exige `tests/test_config.py`).
+5. **Cada excepción de dominio nueva** se registra en `_DOMAIN_ERROR_STATUS` en el mismo commit (ADR-0003).
+6. **La suite no depende de la fecha real** (medido por la sesión Mentor el 7 dic: con `utc_now` adelantado 800
+   días, pasa entera): que siga así. SQLite guarda una columna de fecha y hora como texto sin zona (ADR-0023,
+   última consecuencia): las comparaciones de hora que vayan en SQL son de A15.
+7. **Hasta que exista `B-PAGOS` toda reserva vence.** En las pruebas a mano, la cuarta reserva de un turista en 24
+   horas choca con A7: los tres campos de `Settings` dejan cambiarlo en el `.env` local, y el plan lo dice en los
+   pasos de David.
+8. **Ningún agente cambia el número de versión;** un commit que cambia un contrato lleva `!` (ADR-0025). La viñeta
+   de AGENTS §3, si el plan propone una, la commitea David después de la última auditoría. Si Windows bloquea una
+   librería compilada de la compuerta, se repite; `--soft` solo con enmienda.
+9. **Ninguna fuente externa se cita de memoria en un ADR.** Las tres de abajo las leyó la sesión Mentor por una
+   herramienta que devuelve un resumen de la página, no la página: léelas enteras (Context7) antes de citarlas.
+
+### Fuentes leídas por la sesión Mentor el 10 dic, en extracto (no son decisiones)
+
+1. OWASP, Logging Cheat Sheet (https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html), "Event
+   attributes": distingue la fecha del suceso de la del registro ("the event timestamp may be different to the time
+   of logging"); en "Who" admite un usuario que es una persona o una máquina; lista la dirección de origen (aquí,
+   fuera del MVP: BE-76); y dice que los rastros de auditoría y de transacciones suelen ir separados del registro
+   de seguridad. Sostiene A9 (la fila del vencimiento se escribe tarde y la hora real es `expires_at`) y B4.
+2. FastAPI, "Dependencies with yield" (https://fastapi.tiangolo.com/tutorial/dependencies/dependencies-with-yield/):
+   el código posterior al `yield` corre por defecto después de enviar la respuesta ("Response is already sent,
+   can't change it anymore"); `Depends(scope="function")` lo corre antes. Que `scope` llegó en la 0.121.0 se leyó
+   en el resultado de una búsqueda sobre la traducción de "Advanced Dependencies", no en la página. El proyecto usa
+   0.135.1 (`constraints.txt:29`).
+3. SQLAlchemy 2.0, "Session Basics", pregunta frecuente sobre cuándo se construye, se confirma y se cierra una
+   sesión (https://docs.sqlalchemy.org/en/20/orm/session_basics.html): pide tener el ciclo de vida de la sesión
+   fuera de las funciones que acceden a los datos ("keep the lifecycle of the session separate and external") y,
+   en una aplicación web, confirmar al final de la petición que escribe.
+
+### Fuera de este ítem (decidido por David el 11 dic; anotado en la fila BE-71 del backlog)
+
+Qué hace ASOPRADO con las reservas vivas de un paquete que recorta, desactiva o manda a la papelera, y que el
+admin pueda ver qué cuentas activadas a mano no tienen el correo verificado. Nada de eso se construye aquí.
