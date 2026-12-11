@@ -7,9 +7,8 @@
 > `docs/adr/`), así que el código medido es el mismo. **La enmienda de E1 se midió sobre `1416a05`:** desde `3ded87a`
 > solo cambian `docs/PLAN.md`, `docs/backlog.md`, la bitácora, este plan y su `progress.json` (`git diff --stat
 > 3ded87a 1416a05`: 5 archivos, ninguno de `app/`, `tests/`, `alembic/` ni `docs/adr/`).
-> **Estado: pendiente de aprobación humana.** David eligió en las nueve propuestas (P1–P9) el 11 dic (E1, al final),
-> y este plan está enmendado en sitio para implementar lo elegido y medido otra vez. Ninguna fase se ejecuta hasta
-> que David apruebe el plan, en su propia enmienda.
+> **Estado: aprobado por David el 11 dic 2026, 18:04, con E2** (al final). David eligió en las nueve propuestas
+> (P1–P9) el 11 dic (E1, al final), y este plan está enmendado en sitio para implementar lo elegido y medido otra vez.
 > **Context7 no conectó** (`CONNECT_TIMEOUT`, ni al escribir el plan ni en la enmienda): ninguna API se contrastó con
 > Context7. Lo que el plan usa
 > de SQLAlchemy, Pydantic, FastAPI y Alembic se midió en las copias, y las cinco fuentes que citan los ADR se leyeron
@@ -4966,3 +4965,20 @@ las cifras del plan entregado coinciden (bitácora `2026-12-11`). Lo que sigue n
      tiene dos filas de vencimiento, que es lo que el `UPDATE … RETURNING` promete con dos creaciones a la vez:
      `Q "SELECT entity_id, count(*) FROM audit_logs WHERE entity_name = 'Reservation' AND action = 'UPDATE' GROUP
      BY entity_id HAVING count(*) > 1;"` → esperado `(0 rows)`. Si sale alguna fila, se detiene.
+
+### E2 — Aprobación de David (11 dic 2026, 18:04)
+
+Literal: "APRUEBO." Responde a la pregunta de la sesión Mentor, "¿Apruebas el plan de BE-70 tal como volvió del
+planificador?", hecha después de contrastar esa versión (`f1091cd`; bitácora `2026-12-11`, tramo de las 17:56). Con
+esta aprobación quedan aceptados ADR-0028, ADR-0029 y ADR-0030, que escriben las fases A y B. Ninguna fase, cifra,
+Anexo ni comando cambia con E2.
+
+1. **`<fecha>` es `11 dic 2026`.** Aparece cuatro veces en los textos que dictan los Anexos, contadas con `grep`: una
+   en el Anexo A (la línea de estado de ADR-0029) y tres en el Anexo B (las líneas de estado de ADR-0028 y de
+   ADR-0030, y la línea nueva de ADR-0002). Las fases A y B la sustituyen después de aplicar su Anexo, como dicen.
+2. **Si Windows bloquea una librería compilada de la compuerta** (`DLL load failed`), la corrida se repite, sin
+   `--soft` y sin aceptar la fase en rojo (fila AF-17 del backlog).
+3. **El paso P0 de David no está corrido.** Va antes de la fase D, con `ecotur_postgres` encendido, y su salida,
+   literal, a la bitácora del día en que se corra. Las fases A, B y C no lo necesitan.
+4. **La aprobación se da también en la sesión de Claude Code,** remitiendo a la línea Estado de la cabecera y a esta
+   enmienda.
