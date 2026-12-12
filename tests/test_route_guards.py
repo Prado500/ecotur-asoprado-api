@@ -23,13 +23,14 @@ class ProtectedRoute(NamedTuple):
         method: HTTP method, upper case.
         path: Path template as declared in app.routes (e.g. "/servicios/{service_id}").
         guard: "superadmin" for get_current_superadmin_user, "admin" for
-            get_current_admin_user, "user" for get_current_user.
+            get_current_admin_user, "user" for get_current_user, "tourist" for
+            get_current_tourist_user.
         body: JSON body sent with the request; None sends no body.
     """
 
     method: str
     path: str
-    guard: Literal["superadmin", "admin", "user"]
+    guard: Literal["superadmin", "admin", "user", "tourist"]
     body: dict[str, Any] | None = None
 
 
@@ -54,6 +55,7 @@ PROTECTED_ROUTES: tuple[ProtectedRoute, ...] = (
     ProtectedRoute("GET", "/usuarios/mi-perfil", "user"),
     ProtectedRoute("DELETE", "/usuarios/{cedula}", "user"),
     ProtectedRoute("PATCH", "/usuarios/{cedula}", "user", _EMPTY_BODY),
+    ProtectedRoute("POST", "/reservas/", "tourist", _EMPTY_BODY),
 )
 
 # Every route a tourist may not enter: the admin ones and the superadmin ones.
@@ -67,12 +69,23 @@ SUPERADMIN_ROUTES: tuple[ProtectedRoute, ...] = tuple(
 
 USER_ROUTES: tuple[ProtectedRoute, ...] = tuple(r for r in PROTECTED_ROUTES if r.guard == "user")
 
+# Every route only a tourist may enter (ADR-0028): an admin and a superadmin get 403.
+TOURIST_ROUTES: tuple[ProtectedRoute, ...] = tuple(
+    r for r in PROTECTED_ROUTES if r.guard == "tourist"
+)
+
 # What each user route answers a tourist once its guard lets them through, with _PATH_PARAMS and
 # the table's body: the tourist's own profile, and 404 for a cedula that names no account.
 _TOURIST_PAST_USER_GUARD: dict[tuple[str, str], int] = {
     ("GET", "/usuarios/mi-perfil"): 200,
     ("DELETE", "/usuarios/{cedula}"): 404,
     ("PATCH", "/usuarios/{cedula}"): 404,
+}
+
+# What each tourist route answers a tourist once its guard lets them through, with the table's
+# body: validation's 422 for the empty body.
+_TOURIST_PAST_TOURIST_GUARD: dict[tuple[str, str], int] = {
+    ("POST", "/reservas/"): 422,
 }
 
 PUBLIC_ROUTES: frozenset[tuple[str, str]] = frozenset(
@@ -159,8 +172,8 @@ async def test_protected_route_rejects_verification_token_as_bearer(
 ) -> None:
     """An email verification token gets 401 from every protected route, Bearer challenge included.
 
-    It belongs to an active superadmin, who passes every role guard: only the token's scope
-    can stop the request (BE-42).
+    It belongs to an active superadmin, who passes every role guard but the tourist's, and the
+    scope is read before any role: only the token's scope can stop the request (BE-42).
     """
     superadmin = await persist_user(role=UserRole.superadmin)
     token = create_verification_token(superadmin.email)
@@ -227,6 +240,39 @@ async def test_user_route_lets_tourist_through(
     )
 
     assert response.status_code == _TOURIST_PAST_USER_GUARD.get((route.method, route.path))
+
+
+@pytest.mark.parametrize("role", [UserRole.admin, UserRole.superadmin])
+@pytest.mark.parametrize("route", TOURIST_ROUTES, ids=_route_id)
+async def test_tourist_route_rejects_admin_and_superadmin(
+    client, persist_user, make_auth_headers, route: ProtectedRoute, role: UserRole
+) -> None:
+    """An administrative account gets 403 from every tourist route, before body validation."""
+    account = await persist_user(role=role)
+
+    response = await client.request(
+        route.method, _url(route), json=route.body, headers=make_auth_headers(account)
+    )
+
+    assert response.status_code == 403
+    assert "www-authenticate" not in response.headers
+    body = response.json()
+    assert set(body) == {"detail"}
+    assert isinstance(body["detail"], str)
+
+
+@pytest.mark.parametrize("route", TOURIST_ROUTES, ids=_route_id)
+async def test_tourist_route_lets_tourist_through(
+    client, persist_user, make_auth_headers, route: ProtectedRoute
+) -> None:
+    """A tourist's valid token passes the guard of every tourist route, so the handler answers."""
+    tourist = await persist_user(role=UserRole.tourist)
+
+    response = await client.request(
+        route.method, _url(route), json=route.body, headers=make_auth_headers(tourist)
+    )
+
+    assert response.status_code == _TOURIST_PAST_TOURIST_GUARD.get((route.method, route.path))
 
 
 def test_route_tables_have_no_repeated_or_shared_entries() -> None:

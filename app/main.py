@@ -4,7 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 
-from app.api.routers import audit, service, user
+from app.api.routers import audit, reservation, service, user
 from app.core.config import get_settings
 from app.core.exceptions import (
     AccountNotActiveError,
@@ -55,6 +55,8 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         "availability_windows": "franjas de fechas",
         "start_date": "fecha de inicio",
         "end_date": "fecha final",
+        "service_id": "paquete",
+        "reservation_date": "fecha de la reserva",
     }
 
     for error in exc.errors():
@@ -213,6 +215,7 @@ app.add_middleware(
 app.include_router(user.router, prefix="/usuarios", tags=["Usuarios"])
 app.include_router(service.router, prefix="/servicios", tags=["Servicios Turísticos"])
 app.include_router(audit.router, prefix="/auditoria", tags=["Auditoría"])
+app.include_router(reservation.router, prefix="/reservas", tags=["Reservas"])
 
 
 @app.get("/", tags=["Health Check"])
