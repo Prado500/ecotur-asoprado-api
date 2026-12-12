@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-70/plan.md",
-  "current_target": "Fase_J",
+  "current_target": "Fase_K",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -48,8 +48,8 @@
       "description": "Reservation schemas and ReservationService: check, expire, insert and audit in one transaction; translate the index that refused it; a package in the recycle bin is not found (404)."
     },
     "Fase_J": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "77e8337",
       "description": "POST /reservas/ with the tourist-only guard, its route inventory entries and HTTP tests (an id in the recycle bin gets the answer of an unknown id); David's P2 after."
     },
     "Fase_K": {
@@ -64,6 +64,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase I completed in c96c213: reservation schemas and ReservationService (Anexo I); RED 1 error during collection, 1048 passed/1 error with --continue-on-collection-errors; gate green 1077 passed, 99.00 %, mypy 84, 4 kept; MI1-MI18 killed. See handoff-Fase_I.md.",
+  "last_handoff": "Fase J completed in 77e8337: POST /reservas/ with the tourist-only guard (Anexo J); RED 25 failed/1078 passed; gate green 1103 passed, 99.01 %, mypy 86, 4 kept, 45 warnings; MJ1-MJ3 and MJ6 killed, MJ5 alive as declared. David's P2 is next. See handoff-Fase_J.md.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
