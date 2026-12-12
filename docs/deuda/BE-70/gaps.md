@@ -24,3 +24,31 @@ Sin hallazgos. Evidencia de lo comprobado (auditor con contexto fresco, rama `it
   82, mypy 0 en 77, 4 kept), que la fila "A (ADR-0029)" de "Qué medí" (`plan.md:46`) y que lo que pegó el handoff.
 - Tests: la fase no los exige (documentación fuera de `check_docs`); no toca ningún `.py`, así que `ruff`/`mypy` sobre
   archivos tocados no aplican. No es la última fase: la "Verificación final" no se ejecuta aún.
+
+## Auditoría Fase B — 2026-12-12
+**Veredicto Fase B: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Evidencia de lo comprobado (auditor con contexto fresco, rama `item/be-70`, HEAD `b42a1c3`):
+
+- Árbol: `git status --short` vacío antes y después de la compuerta.
+- Commit de la fase: `git show --stat d0bc041` → tres archivos, los de "Archivos (3)" de la Fase B:
+  `docs/adr/0028-solo-un-turista-reserva-y-el-sistema-vence-las-reservas-sin-pagar.md` (133 +),
+  `docs/adr/0030-el-servicio-que-escribe-cierra-su-transaccion.md` (70 +) y `docs/adr/0002-modelo-de-reservas.md`
+  (`4 +-`: 3 añadidas, 1 quitada, solo la línea de estado). `git diff --stat 791d45d b42a1c3`: esos tres más
+  `handoff-Fase_B.md` y `progress.json`; addendum de ADR-0002, AGENTS.md, CONTEXT, PLAN y backlog sin tocar.
+- Contenido: el bloque del Anexo B (`plan.md:1335-1563`, 229 líneas) aplicado con `git -c core.autocrlf=false apply`
+  sobre `git archive 791d45d docs/adr` en el scratchpad (sin error), `grep -c "<fecha>"` → `1`, `1`, `1`; tras
+  `<fecha>` → `11 dic 2026` (E2, punto 1), `diff` contra `git show d0bc041:<archivo>` → idénticos los tres.
+  En el repo, `grep -c "<fecha>"` en 0028, 0030 y 0002 → `0`, `0`, `0`. Lo que E1 mueve en ADR-0028 está en el texto:
+  punto 3 (papelera → 404, línea 42), punto 8 (el vencimiento se deshace con `rollback()`, línea 65) y alternativa 4
+  (`(backlog BE-82)`, línea 120). Finales de línea LF (`grep -c $'\r'` → 0 en los tres).
+- Mensaje de commit: comparado con `plan.md:496-513` (sangría quitada) mediante `diff` → idéntico, trailer incluido.
+- `progress.json` (commit `b42a1c3`): JSON válido; `Fase_B` `completed` con commit `d0bc041` (real, `git show --stat`);
+  `current_target` `Fase_C`; `last_handoff` actualizado; `allowed_statuses` y `edit_rules` sin cambios en el diff.
+- Compuerta re-ejecutada (`./venv/Scripts/python.exe scripts/check.py`, exit 0): `82 files already formatted` ·
+  `All checks passed!` · `Success: no issues found in 77 source files` · `Analyzed 60 files, 165 dependencies.` ·
+  `Contracts: 4 kept, 0 broken.` · `Documentación coherente` · `992 passed, 40 warnings` ·
+  `TOTAL 1247 10 192 6 98.89%`. Igual que la línea base de `verificacion.md`, que la fila "B (ADR-0028, ADR-0030,
+  ADR-0002)" de "Qué medí" (`plan.md:47`) y que lo que pegó el handoff.
+- Tests: la fase no los exige; no toca ningún `.py`, así que `ruff`/`mypy` sobre archivos tocados no aplican. No es la
+  última fase: la "Verificación final" no se ejecuta aún.
