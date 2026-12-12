@@ -159,3 +159,50 @@ Evidencia:
 - Pendiente, y no es trabajo del ejecutor: el paso P1 de David contra PostgreSQL (`plan.md:887-908`; "Después del
   commit", `plan.md:559`) no está corrido ni anotado en la bitácora en el momento de esta auditoría. El plan no lo
   pone como condición de esta auditoría ni de la fase E. Su salida, literal, a la bitácora del día en que se corra.
+
+## Auditoría Fase E — 2026-12-12
+**Veredicto Fase E: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Las enmiendas E1 y E2 no tocan la fase E (P8 (a): las reglas se quedan en `availability_rules`, sin
+mover el reloj), así que rige el cuerpo del plan (`plan.md:583-610`) y el Anexo E (`plan.md:2088-2243`).
+
+Evidencia:
+
+- Árbol: `git status --short` vacío antes y después de la auditoría. `git log --oneline -15`: `74d355f` (fase) y
+  `14e7bc0` (handoff y `progress.json`) encima de `c300a22` (bitácora de D, su auditoría y el P1 de David).
+- `progress.json`: `Fase_E` `completed` con `commit` `74d355f` (`git show --stat` lo confirma); `current_target`
+  `Fase_F`; `last_handoff` presente; `edit_rules` y `allowed_statuses` sin cambios. `git diff 4598a9d 14e7bc0 --
+  docs/deuda/BE-70/progress.json`: solo cambian `current_target`, el `status` y el `commit` de E y `last_handoff`.
+- Commit `74d355f` (`git show --stat`): `app/services/availability_rules.py` (49 +/−) y
+  `tests/test_availability_rules.py` (69 +/−); `2 files changed, 115 insertions(+), 3 deletions(-)`. Son los 2 archivos
+  de la fase (`plan.md:584`), ninguno de otra fase.
+- Contenido: el bloque `~~~~diff` del Anexo E (`plan.md:2091-2242`) extraído al scratchpad y comparado con
+  `git diff 74d355f~1 74d355f` → 118 líneas `+`/`−` idénticas, y las líneas `index` coinciden (`9e931f5..2fc84b5`,
+  `c2b8308..8929249`). Presentes: `offers_day(mode, windows, day)` (`always` → `not windows`; `date_ranges` → algún
+  `start <= day <= end`) y `check_reservation_day(day, today, min_lead_days)` con `BusinessRuleViolationError` antes de
+  `today + min_lead_days` y después de `today + OFFER_HORIZON_DAYS`. B2: `grep -rn "365" app --include=*.py | wc -l`
+  → `2`, los de antes.
+- Mensaje de commit: `git log -1 --format=%B 74d355f` comparado con `plan.md:595-609` (sin la sangría) → idéntico,
+  trailer incluido.
+- Tests (RED primero): reproducido en una copia `git archive 74d355f~1` con solo el archivo de tests de `74d355f` →
+  `ImportError: cannot import name 'check_reservation_day'` · `Interrupted: 1 error during collection`; con
+  `--continue-on-collection-errors` → `988 passed, 40 warnings, 1 error`. Lo que espera el plan. Los 14 casos están
+  (`--collect-only` → 14: 8 de `offers_day`, 2 que entran, 3 que no y el de la antelación) y pasan:
+  `tests/test_availability_rules.py` → `36 passed`.
+- Compuerta re-ejecutada (`./venv/Scripts/python.exe scripts/check.py`, exit 0): `82 files already formatted` ·
+  `All checks passed!` · `Success: no issues found in 77 source files` · `Contracts: 4 kept, 0 broken.` ·
+  `Documentación coherente (…)` · `1024 passed, 40 warnings in 45.51s` · `TOTAL 1262 10 198 6 98.90%` ·
+  `Compuerta superada.` Criterio de aceptación (`1024 passed`, 98,90 %, mypy 77) cumplido; frente a la línea base de
+  `verificacion.md:209-216` (992 passed, 98,89 %, 4 kept, ruff 0, mypy 0): la cobertura no baja, contratos iguales,
+  totales de ruff y mypy en 0. Sobre los dos archivos tocados: `ruff check` → `All checks passed!`; `mypy` →
+  `Success: no issues found in 2 source files`.
+- ME1–ME5 re-ejecutados en una copia `git archive 74d355f` del scratchpad sobre `tests/test_availability_rules.py`:
+  ME1 (`always` → `return True`) → `1 failed` `[always-with-windows]`; ME2 (`start < day`) → `1 failed` `[first]`;
+  ME3 (antelación con `<=`) → `2 failed` `[tomorrow]` y `test_the_lead_time_is_the_package_own`; ME4 (horizonte con
+  `>=`) → `1 failed` `[up-to-the-horizon]`; ME5 (`timedelta(days=1)` fijo) → `1 failed`
+  `test_the_lead_time_is_the_package_own`. Los cinco muertos, como la tabla del plan (`plan.md:385-389`).
+- AGENTS: funciones puras en la capa de servicios, sin FastAPI ni Starlette (§3); el rechazo es una excepción de
+  dominio que ya existe y ya está registrada (`BusinessRuleViolationError`), ninguna nueva; docstrings Google Style
+  en inglés; el texto en español solo está en el `detail` que lee el usuario final (§4, excepción (c)). Los tests no
+  usan mocks ni afirman sobre texto en español: solo `pytest.raises` del tipo y `is expected` (§5). No es la última
+  fase, así que la "Verificación final" todavía no se ejecuta.
