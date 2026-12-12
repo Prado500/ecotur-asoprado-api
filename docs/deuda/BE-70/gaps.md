@@ -342,3 +342,54 @@ Sin hallazgos. Evidencia:
   mocks (sesión real de la suite), los usuarios salen de `persist_user`, afirman ids, estados, conteos, booleanos con
   `is` y la cédula del turista cargado tras `expunge_all()`, sin texto en español (§5). No es la última fase, así que
   la "Verificación final" todavía no se ejecuta.
+
+## Auditoría Fase I — 2026-12-12
+**Veredicto Fase I: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Evidencia:
+- Árbol: `git status --short` vacío al empezar y al terminar la auditoría (antes de escribir este bloque).
+  `git log --oneline -2`: `9d6e830 docs(progress): record BE-70 Fase_I completion` ·
+  `c96c213 feat(reservations): book a package for a tourist in one transaction`.
+- `progress.json`: JSON válido (`json.load` sin error); `Fase_I` `completed` con `c96c213`, que existe
+  (`git show --stat c96c213`); `current_target` pasa de `Fase_I` a `Fase_J`; `last_handoff` presente; `edit_rules`
+  sin cambios (`git show 9d6e830 -- docs/deuda/BE-70/progress.json`: solo esas tres claves).
+- Mensaje del commit: `git log -1 --format=%B c96c213` comparado con `diff` contra el bloque de `plan.md:720-745`
+  (sin la sangría): idéntico salvo la línea vacía final que añade `%B`.
+- Archivos: `git show --stat c96c213` → solo `app/schemas/reservation.py` (52), `app/services/reservation_service.py`
+  (164) y `tests/test_reservation_service.py` (506), `3 files changed, 722 insertions(+)`, los tres que nombra la
+  fase; `9d6e830` solo toca `handoff-Fase_I.md` y `progress.json`.
+- Cambios exactos: los blobs del commit (`git ls-tree -r c96c213`) son `18f3c8a…`, `c0e078c…` y `048288e…`, los
+  mismos que las líneas `index 0000000..` del Anexo I (`plan.md:3090`, `3148`, `3318`); además, el Anexo
+  (`plan.md:3088-3827`) pasa `git apply -R --check` contra el árbol y es idéntico a `git diff c96c213^ c96c213`
+  (sin las líneas `index`). Están `ReservationCreate` (`service_id` con `gt=0`, `reservation_date`) y
+  `ReservationResponse` sobre `BaseModel`, sin heredar de la entrada (A9), con `cedula` por
+  `AliasPath("user", "cedula")` (P5); el orden de P4 (404 → 400 → 409 del paquete → 409 de la espera → barrido e
+  inserción → su reserva sin pagar antes que la fecha); la transacción de P2 (`UnitOfWork`, `stage_transaction`,
+  `rollback()` en el `except IntegrityError` y `raise` de lo que ningún índice explica); y P3 (b) de E1:
+  `get_service_by_id(data.service_id)` sin `include_deleted` (`grep include_deleted` → 0), con el texto
+  "Paquete no encontrado." del inexistente (`reservation_service.py:100-102`).
+- Tests (RED primero): reproducido en un worktree temporal de `c96c213` (fuera del repo, ya retirado) borrando los
+  dos archivos de `app/` → `tests/test_reservation_service.py`: `Interrupted: 1 error during collection`; con
+  `--continue-on-collection-errors`: `1048 passed, 40 warnings, 1 error in 42.51s`, lo que espera el plan. Los 29
+  tests existen y pasan (`29 passed` en la fase; 16 funciones).
+- Compuerta re-ejecutada (`./venv/Scripts/python.exe scripts/check.py`, exit 0): `89 files already formatted` ·
+  `All checks passed!` · `Success: no issues found in 84 source files` · `Analyzed 64 files, 188 dependencies.` ·
+  `Contracts: 4 kept, 0 broken.` · `1077 passed, 40 warnings in 35.87s` · `TOTAL 1387 10 212 6 99.00%` ·
+  `Compuerta superada.` Criterio de aceptación (`1077 passed`, 99,00 %, mypy 84) cumplido; frente a la línea base de
+  `verificacion.md:209-216` (992 passed, 98,89 %, 4 kept, ruff 0, mypy 0) y a la fase H (98,95 %): la cobertura no
+  baja, contratos iguales, totales de ruff y mypy en 0. Sobre los tres archivos tocados: `ruff check` →
+  `All checks passed!`; `ruff format --check` → `3 files already formatted`; `mypy` → `Success: no issues found in 3
+  source files`. Coincide con lo que pegó el ejecutor.
+- Mutantes re-ejecutados en el worktree temporal, uno a uno y restaurando (reemplazo de texto único), con
+  `pytest tests/test_reservation_service.py`: MI3 → `2 failed`, MI5 → `5 failed`, MI6 → `1 failed`, MI9 →
+  `1 failed`, MI14 → `1 failed`, MI16 → `1 failed`, MI17 → `3 failed`, MI18 → `1 failed`; los ocho muertos, con los
+  conteos de la tabla del plan y del handoff. El resto (MI1, MI2, MI4, MI7, MI8, MI10–MI13, MI15) no se re-ejecutó.
+- `rollback(` en `app/` → 3 líneas (punto 14 de la Verificación final); las cuatro excepciones que lanza el servicio
+  están registradas como 409 en `_DOMAIN_ERROR_STATUS` (`app/main.py:141-144`, fase F).
+- AGENTS: el servicio no importa FastAPI ni Starlette (import-linter 4 kept); devuelve la entidad, no un `dict` de
+  respuesta (ADR-0024); los textos en español solo van en el `detail` de las excepciones de dominio (ADR-0003); el
+  `commit()` lo decide la unidad de trabajo del servicio, no un repositorio (ADR-0030); docstrings Google Style en
+  inglés (§4). Los tests no usan mocks: sesión real de la suite, usuarios de `persist_user`, el reloj fijado con
+  `monkeypatch` de `availability_rules.utc_now`, la auditoría que falla con `DROP TABLE audit_logs` y un disparador
+  de SQLite para el rechazo sin índice; afirman tipos de excepción, estados, filas de auditoría y el JSON del DTO, sin
+  texto en español (§5). No es la última fase, así que la "Verificación final" todavía no se ejecuta.
