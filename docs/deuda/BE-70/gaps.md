@@ -447,3 +447,52 @@ Sin hallazgos. Evidencia:
   `make_auth_headers`; afirman códigos, claves y tipos, sin texto en español (§5).
 - Paso P2 de David (después del commit de J): no corrido ni anotado en la bitácora a la fecha de esta auditoría; no
   es trabajo del ejecutor ni condición de esta fase.
+
+## Auditoría Fase K — 2026-12-12
+**Veredicto Fase K: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Evidencia:
+
+- Árbol y git: `git status --short` vacío; `git log --oneline -15` muestra `b4ae22f` (fase) y `e1c7794` (handoff y
+  `progress.json`) sobre `ea9a5cf`; `git log -1 --format=%P b4ae22f` → `ea9a5cf`. `e1c7794` toca solo
+  `docs/deuda/BE-70/handoff-Fase_K.md` y `docs/deuda/BE-70/progress.json`.
+- `progress.json`: `Fase_K` `completed` con `commit: "b4ae22f"` (`git show --stat b4ae22f` lo confirma: 5 archivos,
+  261+/31-); `current_target` = `Fase_L`; `last_handoff` presente y apunta a `handoff-Fase_K.md`; `edit_rules` y
+  `allowed_statuses` intactos; las fases A a J conservan sus hashes.
+- Mensaje de commit: `git show -s --format=%B b4ae22f` es literal el de `plan.md:805-821`, trailer incluido; sin `!`,
+  como decide E1 (P6 a).
+- Archivos: los cinco que nombra la fase (`app/api/routers/service.py`, `app/schemas/service.py`,
+  `app/services/reservation_service.py`, `tests/test_package_availability.py`, `tests/test_services.py`); ninguno más.
+- Cambios exactos: el Anexo K (`plan.md:4396-4825`, 430 líneas) aplicado con `git apply --cached` sobre un índice
+  temporal leído de `ea9a5cf` da el árbol `03bcdc8`; `git diff 03bcdc8 b4ae22f` → vacío. El commit es el Anexo, byte
+  a byte, sin retoques.
+- RED re-ejecutado en una copia exportada de `ea9a5cf` (`git archive`, fuera del repo) con
+  `git apply --include="tests/*"`: `10 failed, 1101 passed, 45 warnings` (esperado `10 failed, 1101 passed`). Caen
+  los 8 casos nuevos más el reescrito de `test_package_availability.py` (A10) y
+  `test_services.py::test_be19_update_with_only_the_old_key_changes_nothing` (`UPDATE_RESPONSE_KEYS`). GREEN en la
+  misma copia: `1111 passed, 45 warnings`.
+- Mutantes re-ejecutados en esa copia, uno a uno y restaurando: MK1 (`if True or not availability_rules.offers_day(`)
+  → `2 failed, 1109 passed` (`test_shortening_a_window_tells_which_reservations_it_left_outside`,
+  `test_switching_to_always_leaves_no_reservation_outside`); MK2 (`colombia_today().replace(year=2000)` en
+  `live_from`) → `1 failed, 1110 passed`
+  (`test_a_reservation_that_holds_no_date_ahead_of_this_package_is_not_listed[a-day-before-today]`). Los dos muertos,
+  con los tests que nombra `plan.md:426-427`.
+- Compuerta re-ejecutada (`./venv/Scripts/python.exe scripts/check.py`, exit 0): `91 files already formatted` ·
+  `All checks passed!` · `Success: no issues found in 86 source files` · `Analyzed 65 files, 200 dependencies.` ·
+  `Contracts: 4 kept, 0 broken.` · `TOTAL 1422 10 214 6 99.02%` · `1111 passed, 45 warnings in 48.59s` ·
+  `Compuerta superada.` Criterio de aceptación (`1111 passed`, 99,02 %, mypy 86) cumplido; frente a la línea base de
+  `verificacion.md:209-216` (992 passed, 98,89 %, 4 kept, ruff 0, mypy 0) y a la fase J (99,01 %): la cobertura sube,
+  contratos iguales, totales de ruff y mypy en 0. Sobre los archivos tocados: `ruff check` de los cinco →
+  `All checks passed!`; `mypy` de los tres de `app/` → `Success: no issues found in 3 source files`. Coincide con lo
+  que pegó el ejecutor.
+- AGENTS: el router arma la respuesta y declara `response_model=ServiceUpdateResponse` (ADR-0024); el servicio
+  devuelve entidades (`list[Reservation]`), no escribe y no importa FastAPI; `ServiceUpdateResponse` hereda de
+  `ServiceDetailResponse`, otro DTO de salida, no de uno de entrada (A9); `ReservationLeftOutside` es de solo salida.
+  Ninguna excepción de dominio ni ruta nueva en esta fase (la ruta `PUT /servicios/{id}` ya está en el inventario).
+  Los tests no usan mocks, siembran usuarios con `persist_user` y afirman códigos, claves exactas, la lista y el estado
+  de las reservas, sin texto en español (§5).
+- Fuera de alcance respetado: `desactivar`, la papelera (B7) y lo que hace ASOPRADO con las reservas (BE-71) no se
+  tocan.
+- No es la última fase (queda L), así que la "Verificación final" completa no se ejecuta todavía.
+- Paso P3 de David (después del commit de K): no corrido ni anotado a la fecha de esta auditoría; no es trabajo del
+  ejecutor ni condición de esta fase. P2 está anotado en `docs/bitacora/2026-12-12.md` (`ea9a5cf`).
