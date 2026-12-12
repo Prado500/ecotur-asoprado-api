@@ -1,0 +1,191 @@
+"""Reservations: a tourist books a package on a date (BE-70; ADR-0028, ADR-0029, ADR-0030)."""
+
+from datetime import timedelta
+from typing import Any
+
+from sqlalchemy.exc import IntegrityError
+
+from app.core.config import Settings
+from app.core.exceptions import (
+    DateAlreadyReservedError,
+    NotFoundError,
+    PackageNotBookableError,
+    PendingReservationExistsError,
+    UnpaidReservationsCooldownError,
+)
+from app.models.audit import AuditAction
+from app.models.reservation import Reservation, ReservationStatus
+from app.models.service import TouristService
+from app.models.user import User
+from app.repositories.reservation_repository import ReservationRepository
+from app.repositories.service_repository import ServiceRepository
+from app.repositories.unit_of_work import UnitOfWork
+from app.schemas.reservation import ReservationCreate
+from app.services import availability_rules
+from app.services.audit_service import SYSTEM_ACTOR, AuditService, audit_value
+
+# The columns the CREATE row records: the reservation as stored (ADR-0021, point 6).
+_AUDITED_COLUMNS = (
+    "service_id",
+    "reservation_date",
+    "status",
+    "total_amount",
+    "party_size_snapshot",
+    "expires_at",
+)
+
+
+def _expired_change() -> dict[str, Any]:
+    """Returns what the UPDATE row of a reservation that expired records (ADR-0021)."""
+    return {"status": {"old": "pending", "new": "expired"}}
+
+
+class ReservationService:
+    """Business rules of reservations. It ends its own transaction (ADR-0030)."""
+
+    def __init__(
+        self,
+        reservation_repo: ReservationRepository,
+        service_repo: ServiceRepository,
+        audit_service: AuditService,
+        unit_of_work: UnitOfWork,
+        settings: Settings,
+    ) -> None:
+        self.reservation_repo = reservation_repo
+        self.service_repo = service_repo
+        self.audit_service = audit_service
+        self.unit_of_work = unit_of_work
+        self.settings = settings
+
+    async def create_reservation(self, data: ReservationCreate, tourist: User) -> Reservation:
+        """Books a package on a date for a tourist: a pending reservation with a frozen price.
+
+        It checks, in this order: the package exists and is not in the recycle bin; the date
+        is past the package's lead time and within the offer horizon, from today in Colombia;
+        the package is active and offers the date; the tourist has not let too many
+        reservations expire unpaid lately. Then, in one transaction (ADR-0030), it marks
+        expired every pending reservation of the platform whose payment window ended, each
+        with an audit row by SYSTEM_ACTOR; inserts the reservation, with the price and the
+        party size of the package and its payment window; and audits it as stored, by the
+        tourist.
+
+        Two indexes decide the last two rules: one pending reservation per tourist, and one
+        live reservation per package and date. When one refuses the insert, everything rolls
+        back and the database is asked which rule it was, the tourist's first, without
+        reading the text of the error (ADR-0028).
+
+        Args:
+            data: The package and the date.
+            tourist: The tourist who books, as the tourist guard resolved them.
+
+        Returns:
+            The stored reservation, with its tourist.
+
+        Raises:
+            NotFoundError: If no package has that id, or the package is in the recycle bin.
+            BusinessRuleViolationError: If the date is before the lead time or past the horizon.
+            PackageNotBookableError: If the package is inactive, malformed, or does not offer
+                the date.
+            UnpaidReservationsCooldownError: If the tourist let the configured number of
+                reservations expire unpaid within the configured hours.
+            PendingReservationExistsError: If the tourist holds a payable pending reservation.
+            DateAlreadyReservedError: If a live reservation holds the package on that date.
+        """
+        now = availability_rules.utc_now()
+        today = availability_rules.colombia_today()
+        day = data.reservation_date
+        # A rollback expires every loaded row, and an async session cannot reload one implicitly.
+        tourist_id, cedula = tourist.id, tourist.cedula
+
+        # The repository leaves the recycle bin out, so a package there is not found (ADR-0029).
+        package = await self.service_repo.get_service_by_id(data.service_id)
+        if package is None:
+            raise NotFoundError(detail="Paquete no encontrado.")
+        package_id = package.id
+        availability_rules.check_reservation_day(day, today, package.min_lead_days)
+        if not package.is_available:
+            raise PackageNotBookableError(detail="El paquete no está disponible para reservas.")
+        windows = [(window.start_date, window.end_date) for window in package.availability_windows]
+        if not availability_rules.offers_day(package.availability_mode, windows, day):
+            raise PackageNotBookableError(detail="El paquete no se ofrece en la fecha elegida.")
+        since = now - timedelta(hours=self.settings.unpaid_reservations_window_hours)
+        expired_unpaid = await self.reservation_repo.count_expired_unpaid(tourist_id, since, now)
+        if expired_unpaid >= self.settings.unpaid_reservations_limit:
+            raise UnpaidReservationsCooldownError(
+                detail=(
+                    "Dejó vencer varias reservas sin pagar en las últimas horas; "
+                    "podrá reservar de nuevo más tarde."
+                )
+            )
+
+        for expired_id in await self.reservation_repo.expire_overdue(now):
+            self.audit_service.stage_transaction(
+                entity_name="Reservation",
+                entity_id=str(expired_id),
+                action=AuditAction.UPDATE,
+                performed_by=SYSTEM_ACTOR,
+                changes=_expired_change(),
+            )
+        reservation = Reservation(
+            service_id=package_id,
+            user=tourist,
+            reservation_date=day,
+            status=ReservationStatus.pending,
+            total_amount=package.base_price,
+            party_size_snapshot=package.party_size,
+            expires_at=now + timedelta(minutes=self.settings.reservation_payment_minutes),
+        )
+        try:
+            await self.reservation_repo.add(reservation)
+        except IntegrityError:
+            await self.unit_of_work.rollback()
+            if await self.reservation_repo.has_unpaid(tourist_id, now):
+                raise PendingReservationExistsError(
+                    detail=(
+                        "Ya tiene una reserva sin pagar: páguela o espere a que venza "
+                        "antes de hacer otra."
+                    )
+                ) from None
+            if await self.reservation_repo.holds_date(package_id, day, now):
+                raise DateAlreadyReservedError(
+                    detail="La fecha elegida ya está reservada para este paquete."
+                ) from None
+            raise
+
+        self.audit_service.stage_transaction(
+            entity_name="Reservation",
+            entity_id=str(reservation.id),
+            action=AuditAction.CREATE,
+            performed_by=cedula,
+            changes={
+                column: audit_value(getattr(reservation, column)) for column in _AUDITED_COLUMNS
+            },
+        )
+        await self.unit_of_work.commit()
+        return reservation
+
+    async def reservations_left_outside(self, package: TouristService) -> list[Reservation]:
+        """Returns a package's live reservations, from today on, on dates it does not offer.
+
+        Live means confirmed, or pending within its payment window: one whose window ended
+        holds nothing and is not listed, marked expired or not (ADR-0028). It writes nothing
+        and touches no reservation; what ASOPRADO does with them is backlog BE-71.
+
+        Args:
+            package: The package as stored, with its windows loaded.
+
+        Returns:
+            The reservations, by date, with their tourist loaded.
+        """
+        now = availability_rules.utc_now()
+        windows = [(window.start_date, window.end_date) for window in package.availability_windows]
+        live = await self.reservation_repo.live_from(
+            package.id, availability_rules.colombia_today(), now
+        )
+        return [
+            reservation
+            for reservation in live
+            if not availability_rules.offers_day(
+                package.availability_mode, windows, reservation.reservation_date
+            )
+        ]

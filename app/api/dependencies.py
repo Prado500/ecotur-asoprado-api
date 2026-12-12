@@ -11,10 +11,13 @@ from app.core.storage import AzureStorageClient
 from app.db.database import get_db
 from app.models.user import User, UserRole
 from app.repositories.audit_repository import AuditRepository
+from app.repositories.reservation_repository import ReservationRepository
 from app.repositories.service_repository import ServiceRepository
+from app.repositories.unit_of_work import UnitOfWork
 from app.repositories.user_repository import UserRepository
 from app.schemas.token import TokenData
 from app.services.audit_service import AuditService
+from app.services.reservation_service import ReservationService
 from app.services.tourist_services_service import TouristServicesService
 from app.services.user_access_policy import UserAccessPolicy
 from app.services.user_service import UserService
@@ -83,6 +86,32 @@ def get_service_service(
     storage_client: AzureStorageClient = Depends(get_storage_client),
 ) -> TouristServicesService:
     return TouristServicesService(service_repo, audit_service, storage_client)
+
+
+def get_reservation_service(
+    db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> ReservationService:
+    """Builds the reservation service over the request's session.
+
+    Every repository and the unit of work share that one session, so the service stores its
+    writes together or not at all (ADR-0030). The payment window and the wait after unpaid
+    reservations come from the injected settings (ADR-0013).
+
+    Args:
+        db (AsyncSession): The request's session.
+        settings (Settings): Application settings.
+
+    Returns:
+        ReservationService: The service, ready for one request.
+    """
+    return ReservationService(
+        ReservationRepository(db),
+        ServiceRepository(db),
+        AuditService(AuditRepository(db)),
+        UnitOfWork(db),
+        settings,
+    )
 
 
 # --- ENDPOINT ACCESS CONTROL ---
@@ -190,6 +219,31 @@ async def get_current_superadmin_user(current_user: User = Depends(get_current_u
     return current_user
 
 
+async def get_current_tourist_user(current_user: User = Depends(get_current_user)) -> User:
+    """Lets only tourists through: the role guard of the routes where a tourist books.
+
+    An admin or a superadmin does not book with an administrative account (ADR-0028). Built
+    on get_current_user, so an active tourist passes whether or not they verified their email
+    (ADR-0028). As a route dependency it runs before body validation: any other role gets 403
+    whatever the body.
+
+    Args:
+        current_user (User): The active user resolved from the JWT session.
+
+    Returns:
+        User: The same user, once known to be a tourist.
+
+    Raises:
+        HTTPException: 403 Forbidden if the user's role is not 'tourist'.
+    """
+    if current_user.role != UserRole.tourist:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Solo una cuenta de turista puede hacer esta acción.",
+        )
+    return current_user
+
+
 # --- IDENTITY ALIASES (ADR-0012, point 5) ---
 # The single way a handler receives the caller under a guard: the alias names the guard, so
 # the signature says with which right the route acts.
@@ -197,3 +251,4 @@ async def get_current_superadmin_user(current_user: User = Depends(get_current_u
 UserDep = Annotated[User, Depends(get_current_user)]
 AdminDep = Annotated[User, Depends(get_current_admin_user)]
 SuperadminDep = Annotated[User, Depends(get_current_superadmin_user)]
+TouristDep = Annotated[User, Depends(get_current_tourist_user)]

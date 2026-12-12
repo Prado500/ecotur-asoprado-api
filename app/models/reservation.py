@@ -3,14 +3,18 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import DateTime, Enum, ForeignKey, Index, Numeric, text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
 from app.db.database import Base
+from app.models.user import User
 
 # A reservation holds its service and date while it is pending or confirmed (ADR-0002). The same
 # text goes to both dialects, so the suite on SQLite enforces what PostgreSQL does (BE-31).
 _HOLDS_ITS_DATE = "status IN ('pending', 'confirmed')"
+
+# A tourist has at most one unpaid reservation at a time, in the whole platform (ADR-0028).
+_UNPAID = "status = 'pending'"
 
 
 class ReservationStatus(str, enum.Enum):  # noqa: UP042 (backlog D2)
@@ -37,9 +41,12 @@ class Reservation(Base):
     ADR-0002: a service can be booked at most once per date. The partial unique index
     ``uq_reservation_active_service_date`` lets the database refuse a second pending or
     confirmed reservation of the same service and date, while cancelled and expired ones free
-    the date. The price and the party size are copied when booking, so a later change to the
-    service does not change the reservation. Deleting a service or a user never deletes its
-    reservations: both foreign keys are ``ON DELETE RESTRICT`` (BE-19).
+    the date. The partial unique index ``uq_reservation_one_pending_per_user`` lets a tourist
+    hold one pending reservation at a time (ADR-0028). The price and the party size are copied
+    when booking, so a later change to the service does not change the reservation. Deleting a
+    service or a user never deletes its reservations: both foreign keys are
+    ``ON DELETE RESTRICT`` (BE-19). ``user`` is its tourist, read to show the cedula and never
+    the id (BE-70).
     """
 
     __tablename__ = "reservations"
@@ -51,6 +58,13 @@ class Reservation(Base):
             unique=True,
             postgresql_where=text(_HOLDS_ITS_DATE),
             sqlite_where=text(_HOLDS_ITS_DATE),
+        ),
+        Index(
+            "uq_reservation_one_pending_per_user",
+            "user_id",
+            unique=True,
+            postgresql_where=text(_UNPAID),
+            sqlite_where=text(_UNPAID),
         ),
     )
 
@@ -68,3 +82,5 @@ class Reservation(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+    user: Mapped[User] = relationship()

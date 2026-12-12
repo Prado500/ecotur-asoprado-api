@@ -224,6 +224,19 @@ Run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once per clone, so 
 
 `availability_mode` is required: `always` (any day, no windows) or `date_ranges` (only the days of its windows, at least one). A window includes both ends, a single date is a one-day window, and two windows never share a day. A request cannot add a day before today or more than 365 days ahead, in Colombian time. `PUT /servicios/{id}` takes the whole list as it must stay (ADR-0027).
 
+* **`POST /reservas/`**: A tourist books a package on a date (Tourists Only: an admin or a superadmin gets 403).
+
+**Payload Example (`/reservas/`):**
+
+```json
+{
+  "service_id": 12,
+  "reservation_date": "2027-01-10"
+}
+```
+
+The answer (201) is the `pending` reservation, with the tourist's `cedula`, the package's price and party size frozen, and `expires_at`, the instant (UTC) its payment window ends; the window's length is the `RESERVATION_PAYMENT_MINUTES` setting. The date must be past the package's lead time (1 day) and at most 365 days ahead, in Colombian time (400). A package in the recycle bin answers 404, as one that does not exist. The package must be active and offer the date; a tourist holds one unpaid reservation at a time; one who let `UNPAID_RESERVATIONS_LIMIT` reservations expire unpaid within `UNPAID_RESERVATIONS_WINDOW_HOURS` hours waits; a date held by another live reservation is taken (all 409, ADR-0029). `PUT /servicios/{id}` also answers `reservations_left_outside`: the live reservations, from today on, on dates the package no longer offers (ADR-0028).
+
 ---
 
 ##  Security & Critical Notes

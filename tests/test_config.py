@@ -37,6 +37,9 @@ OPTIONAL_DEFAULTS = {
     "access_token_expire_minutes": 30,
     "verification_token_expire_minutes": 15,
     "verification_resend_interval_seconds": 60,
+    "reservation_payment_minutes": 30,
+    "unpaid_reservations_limit": 3,
+    "unpaid_reservations_window_hours": 24,
     "mail_from": None,
     "mail_port": 465,
     "mail_server": "smtp.gmail.com",
@@ -149,6 +152,40 @@ def test_verification_resend_interval_rejects_a_non_integer(
     assert [(e["type"], e["loc"]) for e in exc_info.value.errors()] == [
         ("int_parsing", ("verification_resend_interval_seconds",))
     ]
+
+
+# The three reservation settings (BE-70, ADR-0028): the variable and the field it fills.
+RESERVATION_SETTINGS = [
+    ("RESERVATION_PAYMENT_MINUTES", "reservation_payment_minutes"),
+    ("UNPAID_RESERVATIONS_LIMIT", "unpaid_reservations_limit"),
+    ("UNPAID_RESERVATIONS_WINDOW_HOURS", "unpaid_reservations_window_hours"),
+]
+
+
+@pytest.mark.parametrize(("variable", "field"), RESERVATION_SETTINGS)
+def test_reservation_settings_are_read_from_the_environment(
+    monkeypatch: pytest.MonkeyPatch, variable: str, field: str
+) -> None:
+    """Happy path: each reservation setting comes from its own variable."""
+    _set_required(monkeypatch)
+    monkeypatch.setenv(variable, "7")
+
+    assert getattr(Settings(_env_file=None), field) == 7
+
+
+@pytest.mark.parametrize("value", ["0", "-5"])
+@pytest.mark.parametrize(("variable", "field"), RESERVATION_SETTINGS)
+def test_reservation_settings_reject_zero_and_negatives(
+    monkeypatch: pytest.MonkeyPatch, variable: str, field: str, value: str
+) -> None:
+    """Unhappy path: zero or a negative stops the app at startup, naming the field."""
+    _set_required(monkeypatch)
+    monkeypatch.setenv(variable, value)
+
+    with pytest.raises(ValidationError) as exc_info:
+        Settings(_env_file=None)
+
+    assert [(e["type"], e["loc"]) for e in exc_info.value.errors()] == [("greater_than", (field,))]
 
 
 def test_mail_sender_defaults_to_mail_username(monkeypatch: pytest.MonkeyPatch) -> None:

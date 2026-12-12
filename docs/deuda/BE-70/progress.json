@@ -1,0 +1,69 @@
+{
+  "plan_file": "docs/deuda/BE-70/plan.md",
+  "current_target": null,
+  "phases": {
+    "Fase_A": {
+      "status": "completed",
+      "commit": "80037c8",
+      "description": "ADR-0029 (Anexo A): 409 when a rejection depends on the state of the system, 400 when it depends on what is sent; a package in the recycle bin answers 404, as an unknown id; not retroactive."
+    },
+    "Fase_B": {
+      "status": "completed",
+      "commit": "d0bc041",
+      "description": "ADR-0028 (who books, one unpaid reservation per tourist, the system expires them) and ADR-0030 (the service that writes commits), and the status line of ADR-0002 (Anexo B)."
+    },
+    "Fase_C": {
+      "status": "completed",
+      "commit": "ce7fdf6",
+      "description": "Three Settings fields (payment window, unpaid limit and its window), with .env.example and the root conftest.py."
+    },
+    "Fase_D": {
+      "status": "completed",
+      "commit": "ada54e7",
+      "description": "Partial unique index uq_reservation_one_pending_per_user, the Reservation.user relationship and migration b70a4c1e2d93; David's P0 before and P1 after."
+    },
+    "Fase_E": {
+      "status": "completed",
+      "commit": "74d355f",
+      "description": "Pure rules in availability_rules.py: offers_day and check_reservation_day."
+    },
+    "Fase_F": {
+      "status": "completed",
+      "commit": "b5e1084",
+      "description": "Four domain errors of a refused reservation, each registered as 409 in _DOMAIN_ERROR_STATUS."
+    },
+    "Fase_G": {
+      "status": "completed",
+      "commit": "092e1f1",
+      "description": "UnitOfWork, AuditRepository.add_audit_log, AuditService.stage_transaction and SYSTEM_ACTOR; the comment of performed_by."
+    },
+    "Fase_H": {
+      "status": "completed",
+      "commit": "9ef117d",
+      "description": "ReservationRepository without commit, with the one definition of a live reservation."
+    },
+    "Fase_I": {
+      "status": "completed",
+      "commit": "c96c213",
+      "description": "Reservation schemas and ReservationService: check, expire, insert and audit in one transaction; translate the index that refused it; a package in the recycle bin is not found (404)."
+    },
+    "Fase_J": {
+      "status": "completed",
+      "commit": "77e8337",
+      "description": "POST /reservas/ with the tourist-only guard, its route inventory entries and HTTP tests (an id in the recycle bin gets the answer of an unknown id); David's P2 after."
+    },
+    "Fase_K": {
+      "status": "completed",
+      "commit": "b4ae22f",
+      "description": "PUT /servicios/{id} answers reservations_left_outside; David's P3 after."
+    },
+    "Fase_L": {
+      "status": "completed",
+      "commit": "1c69b94",
+      "description": "Both READMEs show POST /reservas/ and the new key of PUT /servicios/{id}."
+    }
+  },
+  "allowed_statuses": ["pending", "partial", "completed"],
+  "last_handoff": "Fase L completed in 1c69b94: both READMEs show POST /reservas/ and reservations_left_outside (Anexo L, git apply, no retouch); grep /reservas/ 2 and 2; gate green 1111 passed, 99.02 %, mypy 86, 4 kept, 45 warnings; final verification 1-25 as the plan (19 without alembic heads). All phases done. See handoff-Fase_L.md.",
+  "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
+}

@@ -221,6 +221,19 @@ docker-compose exec web alembic upgrade head
 
 `availability_mode` es obligatorio: `always` (cualquier día, sin franjas) o `date_ranges` (solo los días de sus franjas, al menos una). Una franja incluye sus dos extremos, una fecha suelta es una franja de un día y dos franjas nunca comparten un día. Una petición no puede añadir un día anterior a hoy ni a más de 365 días, en hora de Colombia. `PUT /servicios/{id}` recibe la lista completa como debe quedar (ADR-0027).
 
+* **`POST /reservas/`**: Un turista reserva un paquete en una fecha (Solo Turistas: un admin o un superadmin recibe 403).
+
+**Ejemplo de Payload (`/reservas/`):**
+
+```json
+{
+  "service_id": 12,
+  "reservation_date": "2027-01-10"
+}
+```
+
+La respuesta (201) es la reserva `pending`, con la `cedula` del turista, el precio y el tamaño del grupo del paquete congelados y `expires_at`, el instante (UTC) en que vence su plazo para pagar; la duración del plazo es el ajuste `RESERVATION_PAYMENT_MINUTES`. La fecha debe cumplir la antelación del paquete (1 día) y estar como mucho a 365 días, en hora de Colombia (400). Un paquete en la papelera responde 404, igual que uno que no existe. El paquete debe estar activo y ofrecer la fecha; un turista tiene una sola reserva sin pagar a la vez; quien dejó vencer `UNPAID_RESERVATIONS_LIMIT` reservas sin pagar en las últimas `UNPAID_RESERVATIONS_WINDOW_HOURS` horas espera; una fecha que ocupa otra reserva viva está tomada (todos 409, ADR-0029). `PUT /servicios/{id}` responde además `reservations_left_outside`: las reservas vivas, de hoy en adelante, en fechas que el paquete ya no ofrece (ADR-0028).
+
 ---
 
 ## Seguridad y Notas Críticas

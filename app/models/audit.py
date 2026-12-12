@@ -43,7 +43,9 @@ class AuditLog(Base):
     # UPDATE: {field: {"old", "new"}}; CREATE: the values of the new row (ADR-0021)
     changes: Mapped[dict[str, Any] | None] = mapped_column(JSON().with_variant(JSONB, "postgresql"))
 
-    # The 'cedula' of the administrator who triggered the transaction
+    # Who acted: the cedula of the person whose request made the change, or SYSTEM_ACTOR
+    # ("system", app/services/audit_service.py) when no person did, as for a reservation that
+    # expired unpaid (ADR-0028)
     performed_by: Mapped[str] = mapped_column(String(50), index=True)
 
     timestamp: Mapped[datetime | None] = mapped_column(

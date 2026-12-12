@@ -10,12 +10,16 @@ from app.core.exceptions import (
     AlreadyExistsError,
     AuthorizationError,
     BusinessRuleViolationError,
+    DateAlreadyReservedError,
     DomainError,
     InvalidCredentialsError,
     InvalidImageUrlError,
     InvalidVerificationTokenError,
     NotFoundError,
+    PackageNotBookableError,
+    PendingReservationExistsError,
     StorageUnavailableError,
+    UnpaidReservationsCooldownError,
     UnsupportedMediaTypeError,
 )
 from app.main import domain_error_handler
@@ -41,6 +45,10 @@ class UnknownDomainError(DomainError):
         (StorageUnavailableError("outage"), 503),
         (UnsupportedMediaTypeError("mime"), 415),
         (InvalidImageUrlError("url"), 400),
+        (PackageNotBookableError("package"), 409),
+        (DateAlreadyReservedError("date"), 409),
+        (PendingReservationExistsError("pending"), 409),
+        (UnpaidReservationsCooldownError("cooldown"), 409),
     ],
 )
 async def test_known_domain_errors_map_to_documented_status(exc, expected_status):

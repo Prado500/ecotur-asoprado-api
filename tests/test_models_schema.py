@@ -15,8 +15,9 @@ from sqlalchemy.schema import CreateIndex
 
 import app.models  # noqa: F401  # registers every table on Base.metadata
 from app.db.database import Base
+from app.models.reservation import Reservation
 from app.models.service import ServiceCategory, ServiceImage, TouristService
-from app.models.user import UserRole
+from app.models.user import User, UserRole
 
 PG = postgresql.dialect()
 
@@ -158,6 +159,12 @@ EXPECTED_LIVE_RESERVATION_INDEX = (
     "(service_id, reservation_date) WHERE status IN ('pending', 'confirmed')"
 )
 
+# ADR-0028: one unpaid reservation per tourist, with the same WHERE on both dialects.
+EXPECTED_UNPAID_RESERVATION_INDEX = (
+    "CREATE UNIQUE INDEX uq_reservation_one_pending_per_user ON reservations (user_id) "
+    "WHERE status = 'pending'"
+)
+
 
 def test_metadata_holds_exactly_the_frozen_tables() -> None:
     assert set(Base.metadata.tables) == set(EXPECTED)
@@ -191,6 +198,25 @@ def test_live_reservation_index_compiles_with_its_where(dialect: Any) -> None:
     assert str(ddl) == EXPECTED_LIVE_RESERVATION_INDEX
 
 
+@pytest.mark.parametrize("dialect", [PG, sqlite.dialect()], ids=["postgresql", "sqlite"])
+def test_unpaid_reservation_index_compiles_with_its_where(dialect: Any) -> None:
+    indexes = {str(index.name): index for index in Base.metadata.tables["reservations"].indexes}
+
+    ddl = CreateIndex(indexes["uq_reservation_one_pending_per_user"]).compile(dialect=dialect)
+
+    assert str(ddl) == EXPECTED_UNPAID_RESERVATION_INDEX
+
+
+def test_reservations_have_exactly_their_three_indexes() -> None:
+    indexes = Base.metadata.tables["reservations"].indexes
+
+    assert sorted(str(index.name) for index in indexes) == [
+        "ix_reservations_id",
+        "uq_reservation_active_service_date",
+        "uq_reservation_one_pending_per_user",
+    ]
+
+
 def test_check_constraints_keep_their_names_and_conditions() -> None:
     found: dict[str, dict[str, str]] = {}
     for table in Base.metadata.tables.values():
@@ -220,6 +246,15 @@ def test_service_relationships_keep_target_direction_and_cascade() -> None:
     assert service.uselist is False
     assert service.back_populates == "images"
     assert set(service.cascade) == {"save-update", "merge"}
+
+
+def test_reservation_reads_its_tourist_without_cascading_to_it() -> None:
+    user = inspect(Reservation).relationships["user"]
+
+    assert user.mapper.class_ is User
+    assert user.uselist is False
+    assert user.back_populates is None
+    assert set(user.cascade) == {"save-update", "merge"}
 
 
 def test_service_images_load_in_stored_order() -> None:

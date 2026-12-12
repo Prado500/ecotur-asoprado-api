@@ -9,6 +9,12 @@ from app.repositories.audit_repository import AuditRepository
 # Dumps any column or validated value to its JSON form: Decimal and enum members become text.
 _JSON_VALUE: TypeAdapter[Any] = TypeAdapter(Any)
 
+SYSTEM_ACTOR = "system"
+"""Author of an audit row that no person caused, such as a reservation that expired (ADR-0028).
+
+A cedula is digits only, so no account's cedula can be this text.
+"""
+
 
 def audit_value(value: Any) -> Any:
     """Returns a value in the JSON form an audit row stores.
@@ -75,6 +81,40 @@ class AuditService:
             performed_by=performed_by,
         )
         return await self.audit_repo.create_audit_log(new_log)
+
+    def stage_transaction(
+        self,
+        entity_name: str,
+        entity_id: str,
+        action: AuditAction,
+        performed_by: str,
+        changes: dict[str, Any] | None = None,
+    ) -> AuditLog:
+        """Adds an audit row to the caller's open transaction, which the caller commits.
+
+        For the services that end their own transaction with a UnitOfWork (ADR-0030), so the
+        row is stored with the writes it describes, or not at all. log_transaction commits on
+        its own, and keeps doing so for the code that predates ADR-0030 (backlog A3).
+
+        Args:
+            entity_name: Class name of the entity, e.g. "Reservation".
+            entity_id: Identifier of the entity, as text.
+            action: What happened to it.
+            performed_by: The cedula of the person who acted, or SYSTEM_ACTOR.
+            changes: What the row records (ADR-0021); None for no detail.
+
+        Returns:
+            The row, added to the session and not yet stored.
+        """
+        new_log = AuditLog(
+            entity_name=entity_name,
+            entity_id=entity_id,
+            action=action,
+            changes=changes,
+            performed_by=performed_by,
+        )
+        self.audit_repo.add_audit_log(new_log)
+        return new_log
 
     async def retrieve_audit_history(
         self,

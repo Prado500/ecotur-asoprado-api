@@ -623,6 +623,8 @@ LIST_RESPONSE_KEYS = {
     "images",
 }
 DETAIL_RESPONSE_KEYS = LIST_RESPONSE_KEYS | {"created_at", "deleted_at"}
+# PUT answers the package and the reservations it left outside (BE-70).
+UPDATE_RESPONSE_KEYS = DETAIL_RESPONSE_KEYS | {"reservations_left_outside"}
 
 
 async def _persist_package(db_session, **overrides) -> TouristService:
@@ -1364,7 +1366,7 @@ async def test_be19_update_with_only_the_old_key_changes_nothing(client, db_sess
 
     assert response.status_code == 200
     body = response.json()
-    assert set(body) == DETAIL_RESPONSE_KEYS
+    assert set(body) == UPDATE_RESPONSE_KEYS
     assert body["party_size"] == 15
     await db_session.refresh(package)
     assert package.party_size == 15

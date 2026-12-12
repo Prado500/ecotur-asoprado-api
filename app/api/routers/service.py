@@ -1,6 +1,11 @@
 from fastapi import APIRouter, Depends, File, UploadFile, status
 
-from app.api.dependencies import AdminDep, get_current_admin_user, get_service_service
+from app.api.dependencies import (
+    AdminDep,
+    get_current_admin_user,
+    get_reservation_service,
+    get_service_service,
+)
 from app.core.storage import StagedImage
 from app.schemas.message import MessageResponse
 from app.schemas.service import (
@@ -10,7 +15,9 @@ from app.schemas.service import (
     ServiceListResponse,
     ServiceMessageResponse,
     ServiceUpdate,
+    ServiceUpdateResponse,
 )
+from app.services.reservation_service import ReservationService
 from app.services.tourist_services_service import TouristServicesService
 
 # -------------------------------------------------------------------
@@ -147,28 +154,38 @@ async def listar_eliminados(service_service: TouristServicesService = Depends(ge
     return await service_service.list_deleted_packages()
 
 
-@admin_router.put("/{service_id}", response_model=ServiceDetailResponse)
+@admin_router.put("/{service_id}", response_model=ServiceUpdateResponse)
 async def modificar_paquete(
     service_id: int,
     update_payload: ServiceUpdate,
     usuario_actual: AdminDep,
     service_service: TouristServicesService = Depends(get_service_service),
-):
+    reservation_service: ReservationService = Depends(get_reservation_service),
+) -> ServiceUpdateResponse:
     """Protected Endpoint: Modifies existing attributes of a target package.
 
     Expects a partial or full JSON payload. Image URL lists are handled through
-    absolute replacement (destructive update).
+    absolute replacement (destructive update). The answer also lists the live reservations
+    left on dates the package no longer offers, without touching any (BE-70).
 
     Args:
         service_id (int): The unique identifier of the package to update.
         update_payload (ServiceUpdate): Partial DTO containing only modified fields.
         usuario_actual (User): Authenticated administrator executing the mutation.
         service_service (TouristServicesService): Injected business-logic service.
+        reservation_service (ReservationService): Injected service that reads the reservations.
 
     Returns:
-        ServiceDetailResponse: JSON representation of the refreshed package.
+        ServiceUpdateResponse: The refreshed package and the reservations it left outside.
     """
-    return await service_service.update_package_details(service_id, update_payload, usuario_actual)
+    package = await service_service.update_package_details(
+        service_id, update_payload, usuario_actual
+    )
+    left_outside = await reservation_service.reservations_left_outside(package)
+    detail = ServiceDetailResponse.model_validate(package)
+    return ServiceUpdateResponse.model_validate(
+        {**dict(detail), "reservations_left_outside": left_outside}
+    )
 
 
 @admin_router.patch("/{service_id}/activar", response_model=MessageResponse)

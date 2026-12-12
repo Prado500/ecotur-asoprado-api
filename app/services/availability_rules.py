@@ -1,4 +1,4 @@
-"""Availability rules of a package: which windows go with each mode, and which days may open.
+"""Availability rules of a package: its windows, the days it may open and the day it books.
 
 The rules work on spans of dates, (first day, last day) with both ends included, so they are
 tested without a database or a request (ADR-0027). Today is the date in Colombia, on a fixed
@@ -77,6 +77,53 @@ def check_availability(
                 "Las fechas que se añaden a las franjas deben estar entre hoy y los próximos "
                 f"{OFFER_HORIZON_DAYS} días."
             )
+        )
+
+
+def offers_day(mode: AvailabilityMode, windows: Sequence[Span], day: date) -> bool:
+    """Tells whether a package offers a day, by its mode and its windows (ADR-0002).
+
+    A package in always offers every day, and one in date_ranges the days its windows cover. A
+    malformed package offers none: one in always that keeps windows, or one in date_ranges
+    without them, which only SQL leaves (ADR-0027). Lead time and horizon are judged apart, by
+    check_reservation_day.
+
+    Args:
+        mode: The package's mode.
+        windows: The package's windows.
+        day: The day asked for.
+
+    Returns:
+        True if the package offers the day.
+    """
+    if mode is AvailabilityMode.always:
+        return not windows
+    return any(start <= day <= end for start, end in windows)
+
+
+def check_reservation_day(day: date, today: date, min_lead_days: int) -> None:
+    """Checks that a day may be booked today: past the lead time and within the horizon.
+
+    The lead time is the package's own (ADR-0002); no route writes it, so it is 1 in every
+    package (ADR-0029). The horizon is the one of ADR-0027, so no reservation freezes today's
+    price on a day more than a year away (ADR-0028).
+
+    Args:
+        day: The day asked for.
+        today: Today's date in Colombia.
+        min_lead_days: The package's minimum lead time, in days; at least 1.
+
+    Raises:
+        BusinessRuleViolationError: If the day comes before today plus min_lead_days, or after
+            today plus OFFER_HORIZON_DAYS.
+    """
+    if day < today + timedelta(days=min_lead_days):
+        raise BusinessRuleViolationError(
+            detail="La fecha de la reserva no cumple la antelación mínima del paquete."
+        )
+    if day > today + timedelta(days=OFFER_HORIZON_DAYS):
+        raise BusinessRuleViolationError(
+            detail=f"La fecha de la reserva no puede estar a más de {OFFER_HORIZON_DAYS} días."
         )
 
 

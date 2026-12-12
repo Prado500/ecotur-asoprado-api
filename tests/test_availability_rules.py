@@ -1,4 +1,4 @@
-"""Unit tests of the availability rules of a package (ADR-0027, BE-73).
+"""Unit tests of the availability rules of a package (ADR-0027, BE-73; ADR-0028, BE-70).
 
 Pure functions over spans of dates: no database and no request. Today is 15 Dec 2026, the day
 of the table David decided on (docs/deuda/BE-73/verificacion.md, addendum, decision 11).
@@ -11,7 +11,13 @@ import pytest
 from app.core.exceptions import BusinessRuleViolationError
 from app.models.service import AvailabilityMode
 from app.services import availability_rules
-from app.services.availability_rules import Span, check_availability, colombia_today
+from app.services.availability_rules import (
+    Span,
+    check_availability,
+    check_reservation_day,
+    colombia_today,
+    offers_day,
+)
 
 TODAY = date(2026, 12, 15)
 HORIZON = date(2027, 12, 15)  # today plus 365 days, written out so the number is pinned
@@ -127,3 +133,62 @@ def test_today_is_the_date_in_colombia(
 def test_the_clock_is_utc() -> None:
     """Edge case: the clock the rules read carries its time zone, UTC."""
     assert availability_rules.utc_now().tzinfo is UTC
+
+
+# === Which day a package offers, and which day may be booked (BE-70, ADR-0028) ===
+
+ALWAYS, DATE_RANGES = AvailabilityMode.always, AvailabilityMode.date_ranges
+JANUARY: Span = (date(2027, 1, 5), date(2027, 1, 10))
+
+
+@pytest.mark.parametrize(
+    ("mode", "windows", "day", "expected"),
+    [
+        pytest.param(ALWAYS, [], date(2027, 3, 1), True, id="always-any-day"),
+        pytest.param(ALWAYS, [JANUARY], date(2027, 1, 6), False, id="always-with-windows"),
+        pytest.param(DATE_RANGES, [], date(2027, 1, 6), False, id="date-ranges-without-windows"),
+        pytest.param(DATE_RANGES, [LATE_DECEMBER, JANUARY], date(2027, 1, 5), True, id="first"),
+        pytest.param(DATE_RANGES, [LATE_DECEMBER, JANUARY], date(2027, 1, 10), True, id="last"),
+        pytest.param(DATE_RANGES, [LATE_DECEMBER, JANUARY], date(2027, 1, 1), False, id="gap"),
+        pytest.param(DATE_RANGES, [LATE_DECEMBER, JANUARY], date(2027, 1, 11), False, id="after"),
+        pytest.param(DATE_RANGES, [LATE_DECEMBER, JANUARY], date(2026, 12, 19), False, id="before"),
+    ],
+)
+def test_a_package_offers_the_days_of_its_mode_and_windows(
+    mode: AvailabilityMode, windows: list[Span], day: date, expected: bool
+) -> None:
+    """Happy path and edges: both ends of a window count; a malformed package offers nothing."""
+    assert offers_day(mode, windows, day) is expected
+
+
+@pytest.mark.parametrize(
+    "day",
+    [
+        pytest.param(date(2026, 12, 16), id="tomorrow"),
+        pytest.param(HORIZON, id="up-to-the-horizon"),
+    ],
+)
+def test_a_day_from_tomorrow_to_the_horizon_may_be_booked(day: date) -> None:
+    """Happy path and edges: with the lead time of 1 day every package has, tomorrow is open."""
+    check_reservation_day(day, TODAY, 1)
+
+
+@pytest.mark.parametrize(
+    "day",
+    [
+        pytest.param(TODAY, id="today"),
+        pytest.param(date(2026, 12, 14), id="yesterday"),
+        pytest.param(HORIZON + timedelta(days=1), id="one-day-past-the-horizon"),
+    ],
+)
+def test_today_a_past_day_or_one_past_the_horizon_may_not_be_booked(day: date) -> None:
+    """Unhappy path: nobody books for today (decision A3) nor beyond 365 days (decision B2)."""
+    with pytest.raises(BusinessRuleViolationError):
+        check_reservation_day(day, TODAY, 1)
+
+
+def test_the_lead_time_is_the_package_own() -> None:
+    """Edge case: the rule reads the package's lead time; with 3 days, the third is the first."""
+    with pytest.raises(BusinessRuleViolationError):
+        check_reservation_day(date(2026, 12, 17), TODAY, 3)
+    check_reservation_day(date(2026, 12, 18), TODAY, 3)

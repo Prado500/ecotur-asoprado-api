@@ -210,6 +210,85 @@ class UnsupportedMediaTypeError(DomainError):
         super().__init__(detail)
 
 
+class PackageNotBookableError(DomainError):
+    """Signals that a package cannot be booked on the requested date as it stands.
+
+    Raised when the package is inactive, does not offer the date, or is malformed (date_ranges
+    without windows, always with windows). The answer depends on the package's state, not on
+    what was sent, so the global handler maps it to an HTTP 409 Conflict response (ADR-0029).
+    A package in the recycle bin is not found instead (NotFoundError), as an unknown id is.
+
+    Attributes:
+        detail (str): Human-readable explanation of why the package cannot be booked.
+    """
+
+    def __init__(self, detail: str):
+        """Initializes the error with a human-readable failure explanation.
+
+        Args:
+            detail (str): Reason exposed to the API consumer.
+        """
+        super().__init__(detail)
+
+
+class DateAlreadyReservedError(DomainError):
+    """Signals that a live reservation already holds the package on the requested date.
+
+    Raised when the partial unique index of ADR-0002 refuses the reservation. The detail never
+    names who holds the date. The global handler maps it to an HTTP 409 Conflict response.
+
+    Attributes:
+        detail (str): Human-readable explanation of the taken date.
+    """
+
+    def __init__(self, detail: str):
+        """Initializes the error with a human-readable failure explanation.
+
+        Args:
+            detail (str): Reason exposed to the API consumer.
+        """
+        super().__init__(detail)
+
+
+class PendingReservationExistsError(DomainError):
+    """Signals that the tourist already holds an unpaid reservation that has not expired.
+
+    A tourist has at most one at a time, in the whole platform (ADR-0028); the partial unique
+    index uq_reservation_one_pending_per_user enforces it. The global handler maps it to an
+    HTTP 409 Conflict response.
+
+    Attributes:
+        detail (str): Human-readable explanation of the pending reservation.
+    """
+
+    def __init__(self, detail: str):
+        """Initializes the error with a human-readable failure explanation.
+
+        Args:
+            detail (str): Reason exposed to the API consumer.
+        """
+        super().__init__(detail)
+
+
+class UnpaidReservationsCooldownError(DomainError):
+    """Signals that the tourist let too many reservations expire unpaid in the recent window.
+
+    The limit and the window are settings (ADR-0013, ADR-0028). The global handler maps it to
+    an HTTP 409 Conflict response.
+
+    Attributes:
+        detail (str): Human-readable explanation of the wait.
+    """
+
+    def __init__(self, detail: str):
+        """Initializes the error with a human-readable failure explanation.
+
+        Args:
+            detail (str): Reason exposed to the API consumer.
+        """
+        super().__init__(detail)
+
+
 class InvalidImageUrlError(DomainError):
     """Signals that an image URL is not an acceptable blob of the own storage account.
 
