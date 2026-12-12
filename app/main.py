@@ -11,12 +11,16 @@ from app.core.exceptions import (
     AlreadyExistsError,
     AuthorizationError,
     BusinessRuleViolationError,
+    DateAlreadyReservedError,
     DomainError,
     InvalidCredentialsError,
     InvalidImageUrlError,
     InvalidVerificationTokenError,
     NotFoundError,
+    PackageNotBookableError,
+    PendingReservationExistsError,
     StorageUnavailableError,
+    UnpaidReservationsCooldownError,
     UnsupportedMediaTypeError,
 )
 
@@ -133,6 +137,11 @@ _DOMAIN_ERROR_STATUS: dict[type[DomainError], int] = {
     StorageUnavailableError: status.HTTP_503_SERVICE_UNAVAILABLE,
     UnsupportedMediaTypeError: status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
     InvalidImageUrlError: status.HTTP_400_BAD_REQUEST,
+    # Rejections that depend on the state of the system, not on what was sent (ADR-0029)
+    PackageNotBookableError: status.HTTP_409_CONFLICT,
+    DateAlreadyReservedError: status.HTTP_409_CONFLICT,
+    PendingReservationExistsError: status.HTTP_409_CONFLICT,
+    UnpaidReservationsCooldownError: status.HTTP_409_CONFLICT,
 }
 
 
