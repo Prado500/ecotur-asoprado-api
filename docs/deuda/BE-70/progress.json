@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-70/plan.md",
-  "current_target": "Fase_C",
+  "current_target": "Fase_D",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -13,8 +13,8 @@
       "description": "ADR-0028 (who books, one unpaid reservation per tourist, the system expires them) and ADR-0030 (the service that writes commits), and the status line of ADR-0002 (Anexo B)."
     },
     "Fase_C": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "ce7fdf6",
       "description": "Three Settings fields (payment window, unpaid limit and its window), with .env.example and the root conftest.py."
     },
     "Fase_D": {
@@ -64,6 +64,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase B completed in d0bc041: ADR-0028, ADR-0030 and the ADR-0002 status line from Anexo B with <fecha> = 11 dic 2026 (E2); gate green and unchanged from baseline (992 passed, 98.89 %, 4 kept). See handoff-Fase_B.md.",
+  "last_handoff": "Fase C completed in ce7fdf6: three reservation Settings fields (30, 3, 24; gt=0) with .env.example and the root conftest.py from Anexo C; RED 10 failed/991 passed, gate green 1001 passed, 98.89 %, 4 kept; MC1 and MC2 killed. Fase D needs David's P0 in the bitacora first. See handoff-Fase_C.md.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
