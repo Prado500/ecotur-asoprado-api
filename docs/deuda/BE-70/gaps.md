@@ -496,3 +496,55 @@ Sin hallazgos. Evidencia:
 - No es la última fase (queda L), así que la "Verificación final" completa no se ejecuta todavía.
 - Paso P3 de David (después del commit de K): no corrido ni anotado a la fecha de esta auditoría; no es trabajo del
   ejecutor ni condición de esta fase. P2 está anotado en `docs/bitacora/2026-12-12.md` (`ea9a5cf`).
+
+## Auditoría Fase L — 2026-12-12
+**Veredicto Fase L: PASS (0 bloqueantes, 0 opcionales).**
+
+Ningún hallazgo. Evidencia de lo comprobado (contexto fresco; el relato del handoff no cuenta como evidencia):
+
+- Árbol: `git status --short` vacío al empezar y al terminar la auditoría (antes de escribir este bloque). HEAD
+  `06a93d4`; `git diff --name-only e64b52e..HEAD` → `README.es.md`, `README.md`, `docs/deuda/BE-70/handoff-Fase_L.md`,
+  `docs/deuda/BE-70/progress.json`.
+- `progress.json`: JSON válido; `Fase_L` `completed` con commit `1c69b94` (`git show --stat 1c69b94` lo confirma:
+  `README.es.md | 13`, `README.md | 13`, `2 files changed, 26 insertions(+)`); `current_target` pasa de `"Fase_L"` a
+  `null` (última fase); `last_handoff` presente y apunta a `handoff-Fase_L.md`; `edit_rules` y `allowed_statuses`
+  sin cambios (`git show 06a93d4 -- docs/deuda/BE-70/progress.json`: solo cambian `current_target`, `Fase_L` y
+  `last_handoff`).
+- Commit `1c69b94` contra la fase L (`plan.md:824-843`): el mensaje es idéntico byte a byte al del plan (diff del
+  bloque del plan contra `git log -1 --format=%B 1c69b94` → sin diferencias, trailer `Co-Authored-By` incluido).
+  Archivos tocados = los dos de la fase. El diff es el Anexo L (`plan.md:4828-4879`) sin retoques: las líneas
+  añadidas coinciden una a una y los hashes de blob del commit son los que dicta el Anexo (`index 8106da7..a00499c`
+  en `README.es.md`, `index 1e826d0..63935ab` en `README.md`).
+- Cambios exactos presentes: en cada README, la viñeta de `POST /reservas/` (solo turistas, admin y superadmin →
+  403), el cuerpo de ejemplo (`service_id`, `reservation_date`) y el párrafo con la respuesta 201, el 400 de la
+  fecha, el 404 de la papelera (E1, P3 b) y los 409 (ADR-0029), y la clave `reservations_left_outside` del `PUT`.
+  Contrastado con el código: `status_code=status.HTTP_201_CREATED` y `TouristDep` en
+  `app/api/routers/reservation.py:13-16`; `NotFoundError(detail="Paquete no encontrado.")` en
+  `app/services/reservation_service.py:103`; los cuatro errores de reserva a `HTTP_409_CONFLICT` en
+  `_DOMAIN_ERROR_STATUS` (`app/main.py`); los tres ajustes en `.env.example:59-63` y `app/core/config.py:56-60`;
+  `service_id`/`reservation_date` en `app/schemas/reservation.py:22-23`; `reservations_left_outside` en
+  `app/schemas/service.py:225`; "antelación (1 día)": `min_lead_days` con `server_default="1"`
+  (`app/models/service.py:71`) y ningún schema la expone, así que todo paquete creado por la API tiene 1 día.
+  Ningún texto dice la duración del plazo (B3): el README nombra el ajuste, no los 30 minutos.
+- Tests: la fase dice "no aplica". Comprobación exigida: `grep -c "/reservas/" README.md README.es.md` →
+  `README.md:2`, `README.es.md:2`.
+- Compuerta re-ejecutada (`./venv/Scripts/python.exe scripts/check.py`, exit 0): `91 files already formatted` ·
+  `All checks passed!` · `Success: no issues found in 86 source files` · `Analyzed 65 files, 200 dependencies.` ·
+  `Contracts: 4 kept, 0 broken.` · `Documentación coherente` · `TOTAL 1422 10 214 6 99.02%` ·
+  `1111 passed, 45 warnings in 44.06s` · `Compuerta superada.` Criterio de aceptación (`1111 passed`, sin cambios)
+  cumplido. Frente a la línea base de `verificacion.md:209-216` (992 passed, 98,89 %, 4 kept, ruff 0, mypy 0): la
+  cobertura sube, contratos iguales, totales de ruff y mypy en 0. La fase no toca ningún `.py`: no hay `ruff`/`mypy`
+  por archivo. Coincide con lo que pegó el ejecutor.
+- Verificación final (`plan.md:1085-1142`), ejecutada en Git Bash desde la raíz, por ser L la última fase:
+  `1 217` · `2 6` · `3` → `app/models/reservation.py:38:class Reservation(Base):` y
+  `app/services/reservation_service.py:129:        reservation = Reservation(` · `4 4` · `5 16 5` · `6 8` · `7 5` ·
+  `8 9` · `9 16` · `10 14 14 5` · `11 13` · `12 2` · `13 7 1` · `14 3` · `15 25` · `16 0` · `17 2` · `18 2 3 0` ·
+  `19 13` y cabeza `['b70a4c1e2d93']` · `20 9` · `21 3` y `<fecha>` 0 en `0002`, `0028`, `0029` y `0030` ·
+  `22 README.md:2 README.es.md:2` · `23 37` · `24` la compuerta de arriba · `25 0`. Las 25 coinciden con lo esperado.
+  La cabeza del 19 se midió con `ScriptDirectory.from_config(Config('alembic.ini')).get_heads()` (no ejecuta
+  `env.py` ni lee `.env`), equivalente a `alembic heads`.
+- AGENTS: la fase solo toca documentación; no añade rutas, excepciones, modelos ni tests. Fuera de alcance respetado:
+  sin notas de versión (PR `chore(release)`, ADR-0025).
+- Pasos de David contra PostgreSQL: P0, P1, P2 y P3 corridos con su salida literal en `docs/bitacora/2026-12-12.md`
+  (P3 en `e64b52e`); la fase L no tiene paso propio. Queda el cierre del ítem (R7) para la sesión de cierre y la
+  viñeta de AGENTS §3 (R1), que commitea David.
