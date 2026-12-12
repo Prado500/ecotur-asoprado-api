@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-70/plan.md",
-  "current_target": "Fase_L",
+  "current_target": null,
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -58,12 +58,12 @@
       "description": "PUT /servicios/{id} answers reservations_left_outside; David's P3 after."
     },
     "Fase_L": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "1c69b94",
       "description": "Both READMEs show POST /reservas/ and the new key of PUT /servicios/{id}."
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase K completed in b4ae22f: PUT /servicios/{id} answers reservations_left_outside (Anexo K); RED 10 failed/1101 passed; gate green 1111 passed, 99.02 %, mypy 86, 4 kept, 45 warnings; MK1 and MK2 killed. David's P3 is next, then Fase L. See handoff-Fase_K.md.",
+  "last_handoff": "Fase L completed in 1c69b94: both READMEs show POST /reservas/ and reservations_left_outside (Anexo L, git apply, no retouch); grep /reservas/ 2 and 2; gate green 1111 passed, 99.02 %, mypy 86, 4 kept, 45 warnings; final verification 1-25 as the plan (19 without alembic heads). All phases done. See handoff-Fase_L.md.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
