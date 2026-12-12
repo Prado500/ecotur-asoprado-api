@@ -21,7 +21,7 @@ from app.main import app
 from app.models.audit import AuditAction, AuditLog
 from app.models.reservation import Reservation, ReservationStatus
 from app.models.service import AvailabilityMode, ServiceAvailabilityWindow, TouristService
-from app.models.user import UserRole
+from app.models.user import User, UserRole
 from app.services import availability_rules
 
 TEMP_URL = "https://ecoturasopradocdn2026.blob.core.windows.net/temp-ecotur-images/cover.jpg"
@@ -34,7 +34,7 @@ DEC_31 = date(2026, 12, 31)
 JAN_5 = date(2027, 1, 5)
 JAN_10 = date(2027, 1, 10)
 
-# Keys of ServiceDetailResponse, the answer of POST and PUT /servicios.
+# Keys of ServiceDetailResponse, the answer of POST /servicios; PUT adds one (BE-70).
 DETAIL_KEYS = {
     "name",
     "description",
@@ -49,6 +49,7 @@ DETAIL_KEYS = {
     "deleted_at",
     "images",
 }
+UPDATE_KEYS = DETAIL_KEYS | {"reservations_left_outside"}
 
 
 @pytest.fixture(autouse=True)
@@ -393,39 +394,188 @@ async def test_update_replaces_the_list_and_audits_the_old_and_the_new(
     ]
 
 
-async def test_shortening_a_window_leaves_its_reservations_as_they_are(
-    client, db_session, admin_headers, persist_user
-):
-    """Edge case: a reservation left outside the windows is not touched, and the answer is
-    only the package (decision 9; what to tell about it comes with backlog BE-70)."""
-    package = await _stored_package(db_session, AvailabilityMode.date_ranges, [(DEC_1, DEC_31)])
-    tourist = await persist_user()
-    christmas = date(2026, 12, 25)
-    expires_at = datetime(2026, 12, 15, 18, 0, tzinfo=UTC)
-    db_session.add(
-        Reservation(
-            service_id=package.id,
-            user_id=tourist.id,
-            reservation_date=christmas,
-            status=ReservationStatus.pending,
-            total_amount=Decimal("50000.00"),
-            party_size_snapshot=4,
-            expires_at=expires_at,
+async def _hold(
+    db_session,
+    package: TouristService,
+    user: User,
+    day: date,
+    *,
+    status: ReservationStatus = ReservationStatus.pending,
+    expires_at: datetime = datetime(2026, 12, 15, 18, 0, tzinfo=UTC),
+) -> int:
+    """Seeds a reservation through the ORM; by default pending and payable until 18:00 UTC."""
+    reservation = Reservation(
+        service_id=package.id,
+        user_id=user.id,
+        reservation_date=day,
+        status=status,
+        total_amount=Decimal("50000.00"),
+        party_size_snapshot=4,
+        expires_at=expires_at,
+    )
+    db_session.add(reservation)
+    await db_session.commit()
+    return reservation.id
+
+
+async def _reservation_rows(db_session) -> list[tuple[int, date, ReservationStatus]]:
+    """Returns every stored reservation as (id, date, status), by id."""
+    rows = await db_session.execute(
+        select(Reservation.id, Reservation.reservation_date, Reservation.status).order_by(
+            Reservation.id
         )
     )
-    await db_session.commit()
+    return [tuple(row) for row in rows]
+
+
+async def test_shortening_a_window_tells_which_reservations_it_left_outside(
+    client, db_session, admin_headers, persist_user
+):
+    """Happy path (BE-70): the reservations stay as they were, and the answer names the one
+    left outside, by its tourist's cedula (decision 9 of BE-73, decision A10 of BE-70)."""
+    package = await _stored_package(db_session, AvailabilityMode.date_ranges, [(DEC_1, DEC_31)])
+    tourist, other = await persist_user(), await persist_user()
+    christmas = date(2026, 12, 25)
+    outside = await _hold(db_session, package, tourist, christmas)
+    await _hold(db_session, package, other, DEC_20)
+    before = await _reservation_rows(db_session)
 
     response = await _put(
         client, admin_headers, package.id, {"availability_windows": [_window(DEC_1, DEC_20)]}
     )
 
     assert response.status_code == 200
-    assert set(response.json()) == DETAIL_KEYS
+    answer = response.json()
+    assert set(answer) == UPDATE_KEYS
+    assert answer["reservations_left_outside"] == [
+        {
+            "id": outside,
+            "cedula": tourist.cedula,
+            "reservation_date": "2026-12-25",
+            "status": "pending",
+        }
+    ]
     assert await _stored_windows(db_session) == [(package.id, DEC_1, DEC_20)]
-    rows = await db_session.execute(
-        select(Reservation.service_id, Reservation.reservation_date, Reservation.status)
+    assert await _reservation_rows(db_session) == before
+
+
+async def test_a_confirmed_reservation_left_outside_is_listed_and_by_date(
+    client, db_session, admin_headers, persist_user
+):
+    """Happy path: confirmed ones count whatever their expires_at; today counts; by date."""
+    package = await _stored_package(db_session, AvailabilityMode.date_ranges, [(DEC_1, DEC_31)])
+    first, second = await persist_user(), await persist_user()
+    late = await _hold(
+        db_session,
+        package,
+        first,
+        DEC_31,
+        status=ReservationStatus.confirmed,
+        expires_at=datetime(2026, 12, 1, tzinfo=UTC),
     )
-    assert [tuple(row) for row in rows] == [(package.id, christmas, ReservationStatus.pending)]
+    today = await _hold(db_session, package, second, DEC_15)
+
+    response = await _put(
+        client, admin_headers, package.id, {"availability_windows": [_window(DEC_20, DEC_20)]}
+    )
+
+    assert response.status_code == 200
+    assert [
+        (item["id"], item["cedula"], item["status"])
+        for item in response.json()["reservations_left_outside"]
+    ] == [(today, second.cedula, "pending"), (late, first.cedula, "confirmed")]
+
+
+@pytest.mark.parametrize(
+    ("day", "status", "expires_at", "elsewhere"),
+    [
+        pytest.param(
+            date(2026, 12, 25),
+            ReservationStatus.pending,
+            datetime(2026, 12, 15, 17, 0, tzinfo=UTC),
+            False,
+            id="a-pending-whose-window-ended",
+        ),
+        pytest.param(
+            date(2026, 12, 25),
+            ReservationStatus.expired,
+            datetime(2026, 12, 15, 18, 0, tzinfo=UTC),
+            False,
+            id="expired",
+        ),
+        pytest.param(
+            date(2026, 12, 25),
+            ReservationStatus.cancelled,
+            datetime(2026, 12, 15, 18, 0, tzinfo=UTC),
+            False,
+            id="cancelled",
+        ),
+        pytest.param(
+            date(2026, 12, 14),
+            ReservationStatus.confirmed,
+            datetime(2026, 12, 1, tzinfo=UTC),
+            False,
+            id="a-day-before-today",
+        ),
+        pytest.param(
+            date(2026, 12, 25),
+            ReservationStatus.confirmed,
+            datetime(2026, 12, 1, tzinfo=UTC),
+            True,
+            id="of-another-package",
+        ),
+    ],
+)
+async def test_a_reservation_that_holds_no_date_ahead_of_this_package_is_not_listed(
+    client, db_session, admin_headers, persist_user, day, status, expires_at, elsewhere
+):
+    """Edge case: only live reservations, from today on, of this package are listed."""
+    package = await _stored_package(db_session, AvailabilityMode.date_ranges, [(DEC_1, DEC_31)])
+    other = await _stored_package(db_session, AvailabilityMode.always, [])
+    tourist = await persist_user()
+    await _hold(
+        db_session,
+        other if elsewhere else package,
+        tourist,
+        day,
+        status=status,
+        expires_at=expires_at,
+    )
+
+    response = await _put(
+        client, admin_headers, package.id, {"availability_windows": [_window(DEC_15, DEC_20)]}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["reservations_left_outside"] == []
+
+
+async def test_an_edit_that_keeps_the_windows_still_lists_what_was_left_outside(
+    client, db_session, admin_headers, persist_user
+):
+    """Edge case: the list is the state after the edit; a price change shows it again."""
+    package = await _stored_package(db_session, AvailabilityMode.date_ranges, [(DEC_1, DEC_20)])
+    tourist = await persist_user()
+    outside = await _hold(db_session, package, tourist, date(2026, 12, 25))
+
+    response = await _put(client, admin_headers, package.id, {"base_price": 60000})
+
+    assert response.status_code == 200
+    assert [item["id"] for item in response.json()["reservations_left_outside"]] == [outside]
+
+
+async def test_switching_to_always_leaves_no_reservation_outside(
+    client, db_session, admin_headers, persist_user
+):
+    """Edge case: a package in always offers every day, so nothing is left outside."""
+    package = await _stored_package(db_session, AvailabilityMode.date_ranges, [(DEC_1, DEC_20)])
+    tourist = await persist_user()
+    await _hold(db_session, package, tourist, date(2026, 12, 25))
+
+    response = await _put(client, admin_headers, package.id, {"availability_mode": "always"})
+
+    assert response.status_code == 200
+    assert response.json()["reservations_left_outside"] == []
 
 
 async def test_switching_to_always_deletes_the_windows(client, db_session, admin_headers):

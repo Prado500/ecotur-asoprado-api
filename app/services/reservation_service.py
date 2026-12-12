@@ -15,6 +15,7 @@ from app.core.exceptions import (
 )
 from app.models.audit import AuditAction
 from app.models.reservation import Reservation, ReservationStatus
+from app.models.service import TouristService
 from app.models.user import User
 from app.repositories.reservation_repository import ReservationRepository
 from app.repositories.service_repository import ServiceRepository
@@ -162,3 +163,29 @@ class ReservationService:
         )
         await self.unit_of_work.commit()
         return reservation
+
+    async def reservations_left_outside(self, package: TouristService) -> list[Reservation]:
+        """Returns a package's live reservations, from today on, on dates it does not offer.
+
+        Live means confirmed, or pending within its payment window: one whose window ended
+        holds nothing and is not listed, marked expired or not (ADR-0028). It writes nothing
+        and touches no reservation; what ASOPRADO does with them is backlog BE-71.
+
+        Args:
+            package: The package as stored, with its windows loaded.
+
+        Returns:
+            The reservations, by date, with their tourist loaded.
+        """
+        now = availability_rules.utc_now()
+        windows = [(window.start_date, window.end_date) for window in package.availability_windows]
+        live = await self.reservation_repo.live_from(
+            package.id, availability_rules.colombia_today(), now
+        )
+        return [
+            reservation
+            for reservation in live
+            if not availability_rules.offers_day(
+                package.availability_mode, windows, reservation.reservation_date
+            )
+        ]

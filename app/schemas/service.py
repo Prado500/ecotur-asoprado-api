@@ -3,8 +3,9 @@ from decimal import Decimal
 from itertools import pairwise
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
+from pydantic import AliasPath, BaseModel, ConfigDict, Field, HttpUrl, field_validator
 
+from app.models.reservation import ReservationStatus
 from app.models.service import AvailabilityMode, ServiceCategory
 from app.schemas.message import MessageResponse
 from app.schemas.partial_update import NoExplicitNull
@@ -189,6 +190,39 @@ class ServiceDetailResponse(BaseModel):
     deleted_at: datetime | None = None
     images: list[ServiceImageResponse] = []
     model_config = ConfigDict(from_attributes=True)
+
+
+class ReservationLeftOutside(BaseModel):
+    """A live reservation on a date its package no longer offers (BE-70).
+
+    The admin who edited the package reads which reservation and whose, to act on it
+    (backlog BE-71); the tourist is shown by the cedula and never by the id.
+
+    Attributes:
+        id: The reservation's id.
+        cedula: The cedula of its tourist.
+        reservation_date: The day of the service, which the package no longer offers.
+        status: pending or confirmed.
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    cedula: str = Field(validation_alias=AliasPath("user", "cedula"))
+    reservation_date: date
+    status: ReservationStatus
+
+
+class ServiceUpdateResponse(ServiceDetailResponse):
+    """Answer of PUT /servicios/{id}: the package, and the live reservations it left outside.
+
+    Extends ServiceDetailResponse, another output DTO (backlog A9). The list holds the live
+    reservations, from today in Colombia on, on dates the package no longer offers, by date;
+    empty when there is none. It is the state after the edit and not what this request
+    changed, so a reservation left outside by an earlier edit is listed again (BE-70).
+    """
+
+    reservations_left_outside: list[ReservationLeftOutside]
 
 
 class ServiceImageOutput(BaseModel):
