@@ -206,3 +206,44 @@ Evidencia:
   en inglés; el texto en español solo está en el `detail` que lee el usuario final (§4, excepción (c)). Los tests no
   usan mocks ni afirman sobre texto en español: solo `pytest.raises` del tipo y `is expected` (§5). No es la última
   fase, así que la "Verificación final" todavía no se ejecuta.
+
+## Auditoría Fase F — 2026-12-12
+**Veredicto Fase F: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Evidencia de cada punto del protocolo:
+
+- Árbol: `git status --short` → vacío. `git log --oneline -15`: `b5e1084` (fase) y `a992bee` (handoff y
+  `progress.json`) encima de `abae85e` (auditoría de la fase E).
+- `progress.json`: `Fase_F` → `completed`, `commit: "b5e1084"` (`git show --stat b5e1084` lo confirma: el commit de la
+  fase, 3 archivos, `96 insertions(+)`); `current_target` → `Fase_G`; `last_handoff` presente y remite a
+  `handoff-Fase_F.md`; `edit_rules` idéntico al de `abae85e`. El diff `14e7bc0..a992bee` de `progress.json` toca solo
+  esos tres campos y el estado de la fase F.
+- Archivos: `git show --stat b5e1084` → `app/core/exceptions.py`, `app/main.py`, `tests/test_domain_error_handler.py`;
+  los tres de la fase (`plan.md:613`), ninguno de otra. `a992bee` toca solo `docs/deuda/BE-70/`.
+- Cambios exactos: el bloque `~~~~diff` del Anexo F (`plan.md:2248-2402`, 155 líneas) extraído al scratchpad y
+  comparado línea a línea (solo `+`/`-`) con `git diff b5e1084~1 b5e1084` → idéntico. Las cuatro clases son subclases
+  de `DomainError` y las cuatro están en `_DOMAIN_ERROR_STATUS` → `status.HTTP_409_CONFLICT` en el mismo commit
+  (ADR-0003, ADR-0029); el docstring de `PackageNotBookableError` dice que un paquete en la papelera es `NotFoundError`
+  (P3 b de E1).
+- Mensaje de commit: `git log -1 --format=%B b5e1084` comparado con `plan.md:624-634` (sin la sangría ni las cercas)
+  → idéntico, trailer incluido.
+- Tests (RED primero): reproducido en una copia `git archive b5e1084` con `app/core/exceptions.py` y `app/main.py` de
+  `b5e1084~1` → `ERROR tests/test_domain_error_handler.py` · `Interrupted: 1 error during collection`; con
+  `--continue-on-collection-errors` → `1011 passed, 40 warnings, 1 error`. Lo que espera el plan (`plan.md:617-618`).
+  Las cuatro filas nuevas están en la tabla parametrizada y pasan: `tests/test_domain_error_handler.py` → `17 passed`.
+- Compuerta re-ejecutada (`./venv/Scripts/python.exe scripts/check.py`, exit 0): `82 files already formatted` ·
+  `All checks passed!` · `Success: no issues found in 77 source files` · `Contracts: 4 kept, 0 broken.` ·
+  `Documentación coherente (…)` · `1028 passed, 40 warnings in 43.13s` · `TOTAL 1274 10 198 6 98.91%` ·
+  `Compuerta superada.` Criterio de aceptación (`1028 passed`, 98,91 %, mypy 77) cumplido; frente a la línea base de
+  `verificacion.md:209-216` (992 passed, 98,89 %, 4 kept, ruff 0, mypy 0): la cobertura no baja, contratos iguales,
+  totales de ruff y mypy en 0. Sobre los tres archivos tocados: `ruff check` → `All checks passed!`; `mypy` →
+  `Success: no issues found in 3 source files`. Coincide con lo que pegó el ejecutor.
+- MF1 y MF2 re-ejecutados en la copia `git archive b5e1084` del scratchpad sobre `tests/test_domain_error_handler.py`:
+  MF1 (`PackageNotBookableError` → `HTTP_400_BAD_REQUEST`) → `1 failed`
+  `test_known_domain_errors_map_to_documented_status[exc10-409]`; MF2 (línea de `UnpaidReservationsCooldownError`
+  borrada, cae a 500) → `1 failed` `[exc13-409]`. Los dos muertos, como la tabla del plan (`plan.md:390-391`).
+- AGENTS: excepciones de dominio nuevas registradas en `_DOMAIN_ERROR_STATUS` en el mismo commit (§3); docstrings
+  Google Style en inglés (§4); el test no usa mocks y afirma código HTTP y cuerpo JSON exacto (`{"detail": exc.detail}`)
+  con centinelas en inglés, sin texto en español (§5); el fallback a 500 ya tiene su caso de borde
+  (`test_unmapped_subtype_falls_back_to_internal_server_error`). No es la última fase, así que la "Verificación final"
+  todavía no se ejecuta.
