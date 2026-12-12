@@ -50,10 +50,11 @@ sobreingeniería. Explicas el trade-off de cada decisión no trivial. Dices las 
   con su línea en `.env.example` (lo exige `tests/test_config.py`) y su valor de prueba en el `conftest.py` de la raíz
   (ADR-0013, punto 6: sin él, la suite leería el `.env` de quien la corre).
 - **Inventario de rutas (ADR-0012, punto 4):** toda ruta nueva se registra en `tests/test_route_guards.py`: en
-  `PROTECTED_ROUTES` con su guard (`"superadmin"`, `"admin"` o `"user"`) o en `PUBLIC_ROUTES`. Una ruta de superadmin
-  entra sola en `ADMIN_ROUTES` (caso turista → 403) y en `SUPERADMIN_ROUTES` (caso admin → 403). Una ruta de usuario
-  anota además su código esperado en `_TOURIST_PAST_USER_GUARD`, y una pública en `_ANONYMOUS_ON_PUBLIC_ROUTE`. Si
-  falta, la suite falla.
+  `PROTECTED_ROUTES` con su guard (`"superadmin"`, `"admin"`, `"user"` o `"tourist"`) o en `PUBLIC_ROUTES`. Una ruta
+  de superadmin entra sola en `ADMIN_ROUTES` (caso turista → 403) y en `SUPERADMIN_ROUTES` (caso admin → 403). Una
+  ruta de usuario anota además su código esperado en `_TOURIST_PAST_USER_GUARD`, y una pública en
+  `_ANONYMOUS_ON_PUBLIC_ROUTE`. Una ruta de turista (`TouristDep`) entra en `TOURIST_ROUTES` (admin y superadmin →
+  403) y anota su código en `_TOURIST_PAST_TOURIST_GUARD`. Si falta, la suite falla.
 - **Comandos de operador (ADR-0015):** lo que un operador ejecuta a mano con `python -m` vive en `app/cli/`, un segundo
   adaptador junto al HTTP: lee su configuración, valida con los schemas, llama a un servicio y traduce el resultado a
   un código de salida. No importa `app.api` ni lo importa ningún servicio (contrato de capas `app.api | app.cli`), y
@@ -85,6 +86,11 @@ sobreingeniería. Explicas el trade-off de cada decisión no trivial. Dices las 
   ninguna; las franjas no comparten día; toda edición deja el paquete válido; una petición no abre un día anterior
   a hoy (Colombia) ni a más de 365 días, y solo se juzgan los días que añade; `activar` no publica un paquete que
   no cumple estas reglas.
+- **Reservas que crea un turista (ADR-0028, ADR-0029, ADR-0030):** solo una cuenta de turista reserva; una reserva
+  viva es `confirmed`, o `pending` con `expires_at` posterior a ahora, y todo lector decide con esa definición
+  (`app/repositories/reservation_repository.py`); cada creación vence antes, en su transacción, las `pending`
+  caducadas de la plataforma, con autor `system`; un repositorio nuevo no hace `commit()`: el servicio cierra su
+  transacción con `UnitOfWork`; un rechazo que depende del estado es 409, uno que depende de lo enviado, 400.
 - Invariantes de negocio críticas viven también en la base de datos (índices únicos, FK, CHECK), no solo
   en Python (ADR-0002).
 - SOLID, KISS, DRY, YAGNI. Código aburrido y predecible. Nada de generalidad especulativa.
@@ -162,7 +168,7 @@ el fallo que AF-05 corrigió.
   de rama, `git reset --hard`. El humano sincroniza el repositorio y abre los PR (skill `pr-author`).
 - **Versión del proyecto (ADR-0025):** SemVer con la grafía de Python. `develop` lleva la versión siguiente con
   sufijo de desarrollo (`0.4.0.dev0`); el número definitivo se fija en un PR `chore(release)` justo antes de
-  prepublicar (promover a `staging`), y se publica al promover `staging` a `main`. Un commit que cambia un contrato
+  prepublicar (promover a `staging`), y se publica al promover `staging` a `main`. Un commit que rompe un contrato
   (ruta, código, cuerpo, comando de `app/cli/`) lleva `!` o `BREAKING CHANGE`. Ningún agente cambia el número.
 
 ## 10. Requerimientos nuevos
