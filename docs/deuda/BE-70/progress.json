@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-70/plan.md",
-  "current_target": "Fase_D",
+  "current_target": "Fase_E",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -18,8 +18,8 @@
       "description": "Three Settings fields (payment window, unpaid limit and its window), with .env.example and the root conftest.py."
     },
     "Fase_D": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "ada54e7",
       "description": "Partial unique index uq_reservation_one_pending_per_user, the Reservation.user relationship and migration b70a4c1e2d93; David's P0 before and P1 after."
     },
     "Fase_E": {
@@ -64,6 +64,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase C completed in ce7fdf6: three reservation Settings fields (30, 3, 24; gt=0) with .env.example and the root conftest.py from Anexo C; RED 10 failed/991 passed, gate green 1001 passed, 98.89 %, 4 kept; MC1 and MC2 killed. Fase D needs David's P0 in the bitacora first. See handoff-Fase_C.md.",
+  "last_handoff": "Fase D completed in ada54e7: uq_reservation_one_pending_per_user, Reservation.user and migration b70a4c1e2d93 from Anexo D; RED 6 failed/1002 passed/2 errors, gate green 1010 passed, 98.89 %, 4 kept; SQLite parity 'No new upgrade operations detected.'; MD1-MD4 killed. David's P1 on PostgreSQL goes next, before /auditar BE-70 D. See handoff-Fase_D.md.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
