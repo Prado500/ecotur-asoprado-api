@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-70/plan.md",
-  "current_target": "Fase_H",
+  "current_target": "Fase_I",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -38,8 +38,8 @@
       "description": "UnitOfWork, AuditRepository.add_audit_log, AuditService.stage_transaction and SYSTEM_ACTOR; the comment of performed_by."
     },
     "Fase_H": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "9ef117d",
       "description": "ReservationRepository without commit, with the one definition of a live reservation."
     },
     "Fase_I": {
@@ -64,6 +64,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase G completed in 092e1f1: UnitOfWork, add_audit_log, stage_transaction and SYSTEM_ACTOR from Anexo G; RED 1 error during collection, 1028 passed/1 error with --continue-on-collection-errors; gate green 1032 passed, 98.92 %, mypy 79, 4 kept; 7 commit() in app/repositories; MG1-MG3 killed. See handoff-Fase_G.md.",
+  "last_handoff": "Fase H completed in 9ef117d: ReservationRepository without commit (Anexo H); RED 1 error during collection, 1032 passed/1 error with --continue-on-collection-errors; gate green 1048 passed, 98.95 %, mypy 81, 4 kept; 7 commit() in app/repositories, 0 in reservation_repository.py; MH1-MH8 killed. See handoff-Fase_H.md.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
