@@ -247,3 +247,48 @@ Sin hallazgos. Evidencia de cada punto del protocolo:
   con centinelas en inglés, sin texto en español (§5); el fallback a 500 ya tiene su caso de borde
   (`test_unmapped_subtype_falls_back_to_internal_server_error`). No es la última fase, así que la "Verificación final"
   todavía no se ejecuta.
+
+## Auditoría Fase G — 2026-12-12
+**Veredicto Fase G: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Evidencia:
+- Árbol: `git status --short` vacío al empezar y al terminar la auditoría (antes de escribir este bloque).
+  `git log --oneline -2`: `55329dd docs(progress): record BE-70 Fase_G completion` ·
+  `092e1f1 feat(audit): store an audit row with the writes it describes`.
+- `progress.json`: JSON válido (`json.load` sin error); `Fase_G` `completed` con `092e1f1`, que existe
+  (`git show --stat 092e1f1`); `current_target` pasa de `Fase_G` a `Fase_H`; `last_handoff` presente; `edit_rules`
+  sin cambios (`git diff a992bee 55329dd -- docs/deuda/BE-70/progress.json`: solo esas tres claves).
+- Mensaje del commit: `git show -s --format=%B 092e1f1` comparado con `diff` contra `plan.md:650-666` (sin la sangría):
+  idéntico salvo la línea vacía final que añade `%B`.
+- Archivos: `git show --stat 092e1f1` → los cinco de la fase (`app/models/audit.py`,
+  `app/repositories/audit_repository.py`, `app/repositories/unit_of_work.py`, `app/services/audit_service.py`,
+  `tests/test_unit_of_work.py`), `5 files changed, 171 insertions(+), 1 deletion(-)`; `55329dd` solo toca
+  `handoff-Fase_G.md` y `progress.json`.
+- Cambios exactos: el bloque del Anexo G (`plan.md:2408-2631`) y `git diff 092e1f1~1 092e1f1`, ambos sin las líneas
+  `index`, son idénticos (`diff` sin salida); `git apply --reverse --check` del Anexo sobre HEAD, sin error. Están
+  `UnitOfWork.commit()`/`rollback()`, `add_audit_log` sin `commit()`, `stage_transaction`, `SYSTEM_ACTOR = "system"` y
+  el comentario de `performed_by` sin "administrator" (`app/models/audit.py:46-48`); `log_transaction` y
+  `create_audit_log` sin cambios (B1).
+- Tests (RED primero): reproducido en una copia `git archive 092e1f1` con los cuatro archivos de `app/` de
+  `092e1f1~1` (sin `unit_of_work.py`) → `ERROR tests/test_unit_of_work.py` · `Interrupted: 1 error during collection`;
+  con `--continue-on-collection-errors` → `1028 passed, 40 warnings, 1 error`. Lo que espera el plan
+  (`plan.md:643-644`). Los cuatro tests existen y pasan: `tests/test_unit_of_work.py` → `4 passed in 0.09s`.
+- Compuerta re-ejecutada (`./venv/Scripts/python.exe scripts/check.py`, exit 0): `84 files already formatted` ·
+  `All checks passed!` · `Success: no issues found in 79 source files` · `Analyzed 61 files, 167 dependencies.` ·
+  `Contracts: 4 kept, 0 broken.` · `Documentación coherente (…)` · `1032 passed, 40 warnings in 44.08s` ·
+  `TOTAL 1290 10 198 6 98.92%` · `Compuerta superada.` Criterio de aceptación (`1032 passed`, 98,92 %, mypy 79)
+  cumplido; frente a la línea base de `verificacion.md:209-216` (992 passed, 98,89 %, 4 kept, ruff 0, mypy 0): la
+  cobertura no baja, contratos iguales, totales de ruff y mypy en 0. Sobre los cinco archivos tocados: `ruff check` →
+  `All checks passed!`; `mypy` → `Success: no issues found in 5 source files`. Coincide con lo que pegó el ejecutor.
+- `grep -rn "\.commit(" app/repositories | wc -l` → `7`, como exige el criterio.
+- MG1–MG3 re-ejecutados en la copia `git archive 092e1f1`, uno a uno y restaurando: MG1 (`audit_repository.py:29`,
+  `self.db.add(audit_log)` → `pass`) → `1 failed, 1031 passed`, `test_a_staged_audit_row_is_stored_by_the_commit`;
+  MG2 (`unit_of_work.py:30`, `rollback` → `pass`) → `1 failed, 1031 passed`,
+  `test_a_staged_audit_row_is_gone_after_a_rollback`; MG3 (`unit_of_work.py:22`, `commit` → `pass`) → `1 failed,
+  1031 passed`, `test_a_staged_audit_row_is_stored_by_the_commit`. Los tres muertos, como la tabla del plan
+  (`plan.md:392-394`).
+- AGENTS: `UnitOfWork` vive en `app/repositories` y no importa nada de capas superiores (import-linter 4 kept); los
+  repositorios nuevos no deciden la transacción, la decide el servicio con la unidad de trabajo (ADR-0030, §3);
+  docstrings Google Style en inglés (§4); los tests no usan mocks (sesión real de la suite), afirman filas completas,
+  conteo y la `loc` del error de validación, sin texto en español (§5). No es la última fase, así que la
+  "Verificación final" todavía no se ejecuta.
