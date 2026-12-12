@@ -51,6 +51,13 @@ class Settings(DatabaseSettings):
     verification_token_expire_minutes: int = 15
     # Minimum wait between two verification links to one account (BE-64, ADR-0023).
     verification_resend_interval_seconds: int = 60
+    # How long a pending reservation waits for its payment (BE-70, ADR-0028). Zero or less
+    # would give birth to expired reservations, so the app refuses to start.
+    reservation_payment_minutes: int = Field(default=30, gt=0)
+    # A tourist who let this many reservations expire unpaid within the window creates no
+    # other until the oldest of them leaves it (BE-70, ADR-0028).
+    unpaid_reservations_limit: int = Field(default=3, gt=0)
+    unpaid_reservations_window_hours: int = Field(default=24, gt=0)
 
     mail_username: str = Field(min_length=1)
     mail_password: str = Field(min_length=1)
