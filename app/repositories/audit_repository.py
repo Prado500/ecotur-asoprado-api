@@ -17,6 +17,17 @@ class AuditRepository:
         await self.db.refresh(audit_log)
         return audit_log
 
+    def add_audit_log(self, audit_log: AuditLog) -> None:
+        """Adds an audit record to the session's open transaction, without committing it.
+
+        The service that writes stores it together with its other writes, through its
+        UnitOfWork (ADR-0030): if any of them fails, none is stored.
+
+        Args:
+            audit_log: The record to store.
+        """
+        self.db.add(audit_log)
+
     async def get_all_audit_logs(
         self,
         limit: int = 20,
