@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-70/plan.md",
-  "current_target": "Fase_G",
+  "current_target": "Fase_H",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -33,8 +33,8 @@
       "description": "Four domain errors of a refused reservation, each registered as 409 in _DOMAIN_ERROR_STATUS."
     },
     "Fase_G": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "092e1f1",
       "description": "UnitOfWork, AuditRepository.add_audit_log, AuditService.stage_transaction and SYSTEM_ACTOR; the comment of performed_by."
     },
     "Fase_H": {
@@ -64,6 +64,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase F completed in b5e1084: four domain errors from Anexo F, each 409 in _DOMAIN_ERROR_STATUS; RED 1 error during collection (ImportError), 1011 passed/1 error with --continue-on-collection-errors; gate green 1028 passed, 98.91 %, mypy 77, 4 kept; MF1 and MF2 killed. See handoff-Fase_F.md.",
+  "last_handoff": "Fase G completed in 092e1f1: UnitOfWork, add_audit_log, stage_transaction and SYSTEM_ACTOR from Anexo G; RED 1 error during collection, 1028 passed/1 error with --continue-on-collection-errors; gate green 1032 passed, 98.92 %, mypy 79, 4 kept; 7 commit() in app/repositories; MG1-MG3 killed. See handoff-Fase_G.md.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
