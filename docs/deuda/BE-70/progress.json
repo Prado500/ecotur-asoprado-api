@@ -1,10 +1,10 @@
 {
   "plan_file": "docs/deuda/BE-70/plan.md",
-  "current_target": "Fase_A",
+  "current_target": "Fase_B",
   "phases": {
     "Fase_A": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "80037c8",
       "description": "ADR-0029 (Anexo A): 409 when a rejection depends on the state of the system, 400 when it depends on what is sent; a package in the recycle bin answers 404, as an unknown id; not retroactive."
     },
     "Fase_B": {
@@ -64,6 +64,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Estado inicial.",
+  "last_handoff": "Fase A completed in 80037c8: ADR-0029 from Anexo A with <fecha> = 11 dic 2026 (E2); gate green and unchanged from baseline (992 passed, 98.89 %, 4 kept). See handoff-Fase_A.md.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
