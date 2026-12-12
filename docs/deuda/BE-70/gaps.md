@@ -91,3 +91,71 @@ Sin hallazgos. Evidencia:
 - AGENTS: cada variable nueva es un campo de `Settings`, con su línea en `.env.example` y su valor en el `conftest.py`
   de la raíz (§3, ADR-0013). Los tests no usan mocks ni afirman texto en español (§5). No es la última fase, así que la
   "Verificación final" todavía no se ejecuta. Fase D exige antes el P0 de David en la bitácora (E2, punto 3).
+
+## Auditoría Fase D — 2026-12-12
+**Veredicto Fase D: PASS (0 bloqueantes, 1 opcionales).**
+
+[OPCIONAL] — Fase D — `ruff check` con la ruta explícita de la migración nueva da 5 errores (UP035, I001, UP007 ×3);
+no lo trato como bloqueante porque la configuración del repo excluye esa carpeta y el archivo es el del Anexo D aprobado,
+idéntico byte a byte. `pyproject.toml:61` `extend-exclude = ["alembic/versions", …]`; `ruff check --force-exclude` sobre
+el archivo → `No Python files found`; la migración anterior `b19c3f5a7b32_reservations.py` da los mismos 5 errores
+(estilo de la plantilla de Alembic). El handoff ya lo anota en Residuales. Si se quiere lint en las migraciones, va en
+una fila propia del backlog, no en BE-70.
+
+Evidencia:
+
+- Árbol: `git status --short` vacío antes y después de la auditoría. `git log --oneline -15`: `ada54e7` (fase) y
+  `4598a9d` (handoff y `progress.json`) encima de `d2d33ae` (bitácora de A, B y C, con el P0 de David).
+- Precondición (`plan.md:545`; E2, punto 3): P0 de David en `docs/bitacora/2026-12-12.md:98` (tramo "Paso P0 de David:
+  las tres salidas coinciden", commit `d2d33ae`), anterior al commit de la fase (10:20 frente a 10:30:26).
+- Commit `ada54e7` (`git show --stat`): la migración nueva (43 +), `app/models/reservation.py` (24 +/−),
+  `tests/test_models_schema.py` (37 +/−), `tests/test_reservations_schema.py` (146 +/−); `4 files changed, 224
+  insertions(+), 26 deletions(-)`. Son los 4 archivos de la fase (`plan.md:546-547`), ninguno de otra fase.
+- Contenido: el bloque `~~~~diff` del Anexo D (`plan.md:1682-2085`) extraído al scratchpad y comparado con
+  `git diff ada54e7~1 ada54e7` → idénticos, líneas `index` incluidas (los blobs `8061c47`, `e1eeadb`, `c153c08`,
+  `883bde9` coinciden). Cambios exactos presentes: `_UNPAID = "status = 'pending'"` (`app/models/reservation.py:17`);
+  índice `uq_reservation_one_pending_per_user` sobre `user_id`, `unique=True`, con `postgresql_where` y `sqlite_where`
+  iguales (`:62-68`); `user: Mapped[User] = relationship()` sin `back_populates` ni `cascade` (`:86`). La migración
+  (`down_revision = 'b19c3f5a7b32'`) crea solo el índice (`:31`) y borra solo el índice (`:43`).
+- Mensaje de commit: `git log -1 --format=%B ada54e7` comparado con `plan.md:562-580` → idéntico, trailer incluido (solo
+  difiere el salto de línea final que añade `git log`).
+- `progress.json` (diff de `4598a9d`): JSON válido; `Fase_D` `completed` con commit `ada54e7` (real, `git show --stat`);
+  `current_target` `Fase_E`; `last_handoff` actualizado; `allowed_statuses` y `edit_rules` sin cambios.
+- Compuerta re-ejecutada (`./venv/Scripts/python.exe scripts/check.py`, exit 0): `82 files already formatted` ·
+  `All checks passed!` · `Success: no issues found in 77 source files` · `Analyzed 60 files, 166 dependencies.` ·
+  `Contracts: 4 kept, 0 broken.` · `1010 passed, 40 warnings in 43.27s` · `TOTAL 1253 10 192 6 98.89%` ·
+  `Compuerta superada.` Coincide con el criterio de aceptación (`plan.md:557`: `1010 passed`, 98,89 %, mypy 77) y con
+  el handoff. Frente a la línea base de `verificacion.md` (992 passed, 98,89 %, ruff 0 en 82, mypy 0 en 77, 4 kept):
+  tests 992 → 1010, cobertura igual, contratos iguales, ruff y mypy sin errores.
+- Archivos tocados: `ruff check` sobre los tres de `app/` y `tests/` → `All checks passed!`; `ruff format --check` →
+  `3 files already formatted`; `mypy` sobre los cuatro → `Success: no issues found in 4 source files`. La migración,
+  en el hallazgo opcional de arriba. `alembic heads` → `b70a4c1e2d93 (head)`, una sola cabeza.
+- RED re-ejecutado: `git archive ada54e7` en el scratchpad, con `app/models/reservation.py` de `ada54e7~1` y sin la
+  migración nueva → `6 failed, 1002 passed, 40 warnings, 2 errors` (lo esperado en `plan.md:555-556`). Los 6 fallos y
+  los 2 errores son los tests nuevos que nombra el handoff. Los tests de `plan.md:552-555` existen y pasan en la
+  compuerta: `test_unpaid_reservation_index_compiles_with_its_where[postgresql|sqlite]`,
+  `test_reservations_have_exactly_their_three_indexes`, `test_reservation_reads_its_tourist_without_cascading_to_it`,
+  `test_a_second_pending_reservation_of_the_same_tourist_is_refused`,
+  `test_a_tourist_keeps_one_pending_and_any_number_in_other_states`,
+  `test_one_pending_migration_refuses_a_second_pending_of_a_tourist`,
+  `test_one_pending_migration_downgrade_drops_only_its_index`,
+  `test_postgresql_one_pending_migration_writes_the_where_and_drops_only_the_index`. Los dos tests del índice de
+  fecha pasan a usuarios distintos (`test_a_second_live_reservation_of_the_same_service_and_date_is_refused`,
+  `test_another_date_or_another_service_is_independent`).
+- Paridad en SQLite (criterio de aceptación), en una copia `git archive ada54e7` del scratchpad con
+  `DATABASE_URL=sqlite+aiosqlite:///./parity.db`. Desde cero, `upgrade head` no llega: una migración antigua usa `::text`,
+  sintaxis de PostgreSQL. Por eso las tablas se crearon con los modelos de antes de D, después `stamp b19c3f5a7b32` y
+  modelos de D → `Running upgrade b19c3f5a7b32 -> b70a4c1e2d93` · `b70a4c1e2d93 (head)` ·
+  `No new upgrade operations detected.` · `downgrade -1` · `upgrade head` · `No new upgrade operations detected.` ·
+  `b70a4c1e2d93 (head)`.
+- MD1–MD4 re-ejecutados en esa copia sobre `tests/test_models_schema.py` y `tests/test_reservations_schema.py`
+  (38 tests; sin mutante, `38 passed`): MD1 (índice del modelo con `IN ('pending', 'confirmed')`) → `3 failed`;
+  MD2 (la misma condición en la migración) → `2 failed`; MD3 (`downgrade` con `pass`) → `3 failed`; MD4 (sin la
+  relación `user`) → `1 failed`. Los cuatro muertos, con los mismos números de fallos que el handoff.
+- AGENTS: modelo en estilo 2.0, con la relación anotada (§3, ADR-0010); el índice parcial lleva `postgresql_where` y
+  `sqlite_where` con la misma condición (§3, Reservas); el esquema se cambia por Alembic. Ninguna excepción de dominio
+  nueva. Los tests no usan mocks, los usuarios salen de `persist_user`, y no hay texto en español en el código ni en
+  las aserciones (§5). No es la última fase, así que la "Verificación final" todavía no se ejecuta.
+- Pendiente, y no es trabajo del ejecutor: el paso P1 de David contra PostgreSQL (`plan.md:887-908`; "Después del
+  commit", `plan.md:559`) no está corrido ni anotado en la bitácora en el momento de esta auditoría. El plan no lo
+  pone como condición de esta auditoría ni de la fase E. Su salida, literal, a la bitácora del día en que se corra.
