@@ -393,3 +393,57 @@ Sin hallazgos. Evidencia:
   `monkeypatch` de `availability_rules.utc_now`, la auditoría que falla con `DROP TABLE audit_logs` y un disparador
   de SQLite para el rechazo sin índice; afirman tipos de excepción, estados, filas de auditoría y el JSON del DTO, sin
   texto en español (§5). No es la última fase, así que la "Verificación final" todavía no se ejecuta.
+
+## Auditoría Fase J — 2026-12-12
+**Veredicto Fase J: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Evidencia:
+- Árbol: `git status --short` vacío al empezar y al terminar la auditoría (antes de escribir este bloque).
+  `git log --oneline -2`: `d7b7dfb docs(progress): record BE-70 Fase_J completion` ·
+  `77e8337 feat(reservations): add POST /reservas/ for tourist accounts only`.
+- `progress.json`: JSON válido (`json.load` sin error); `Fase_J` `completed` con `77e8337`, que existe
+  (`git show --stat 77e8337`); `current_target` pasa de `Fase_J` a `Fase_K`; `last_handoff` presente; `edit_rules`
+  sin cambios (`git show d7b7dfb -- docs/deuda/BE-70/progress.json`: solo esas tres claves).
+- Mensaje del commit: `git log -1 --format=%B 77e8337` comparado con `diff` contra el bloque de `plan.md:766-786`
+  (sin la sangría): idéntico salvo la línea vacía final que añade `%B`.
+- Archivos: `git show --stat 77e8337` → `app/api/dependencies.py` (55), `app/api/routers/reservation.py` (32, nuevo),
+  `app/main.py` (5), `tests/test_reservations.py` (291, nuevo), `tests/test_route_guards.py` (54);
+  `5 files changed, 432 insertions(+), 5 deletions(-)`, los cinco que nombra la fase; `d7b7dfb` solo toca
+  `handoff-Fase_J.md` y `progress.json`.
+- Cambios exactos: las líneas `+`/`-` del bloque `~~~~diff` del Anexo J (`plan.md:3833-4390`) y las de
+  `git diff 77e8337^ 77e8337`, extraídas y comparadas con `diff`: idénticas (437 y 437). Presentes
+  `get_current_tourist_user` y `TouristDep`, `get_reservation_service` (una sesión para los tres repositorios y la
+  `UnitOfWork`, `Settings` por `Depends(get_settings)`), el router, `include_router(..., prefix="/reservas")` y
+  `service_id` y `reservation_date` en `field_dict`.
+- Tests (RED primero): reproducido en un worktree temporal de `77e8337` (fuera del repo, ya retirado) con
+  `app/api/dependencies.py` y `app/main.py` devueltos a `77e8337^` y sin `app/api/routers/reservation.py` →
+  `25 failed, 1078 passed, 40 warnings in 47.71s`, lo que espera el plan; fallan los 19 casos de
+  `test_reservations.py` que no esperan 404 y los 6 de `test_route_guards.py` que lista el handoff. Los tests
+  exigidos existen (inventario con `"tourist"`, `TOURIST_ROUTES`, `_TOURIST_PAST_TOURIST_GUARD`, admin y
+  superadmin → 403, turista → 422 con cuerpo vacío; HTTP: 201 exacto, plazo desde `Settings`, verificado y sin
+  verificar, 11 rechazos, papelera frente a id inexistente, 4 casos 422 y el OpenAPI) y pasan en la compuerta.
+- Compuerta re-ejecutada (`./venv/Scripts/python.exe scripts/check.py`, exit 0): `91 files already formatted` ·
+  `All checks passed!` · `Success: no issues found in 86 source files` · `Analyzed 65 files, 197 dependencies.` ·
+  `Contracts: 4 kept, 0 broken.` · `1103 passed, 45 warnings in 49.17s` · `TOTAL 1407 10 214 6 99.01%` ·
+  `Compuerta superada.` Criterio de aceptación (`1103 passed`, 99,01 %, mypy 86, `45 warnings`) cumplido; frente a la
+  línea base de `verificacion.md:209-216` (992 passed, 98,89 %, 4 kept, ruff 0, mypy 0) y a la fase I (99,00 %): la
+  cobertura no baja, contratos iguales, totales de ruff y mypy en 0. Sobre los cinco archivos tocados: `ruff check` →
+  `All checks passed!`; `mypy` → `Success: no issues found in 5 source files`. Coincide con lo que pegó el ejecutor.
+- Mutantes re-ejecutados en el worktree temporal, uno a uno y restaurando (reemplazo de texto único), con
+  `pytest tests/test_route_guards.py tests/test_reservations.py`: MJ1 (`if False:` en el guard) → `2 failed`;
+  MJ3 (`get_settings()` en vez de los `Settings` inyectados) → `1 failed`; MJ6 (`include_deleted=True` y un
+  `NotFoundError` con otro texto para la papelera) → `1 failed`,
+  `test_a_package_in_the_recycle_bin_answers_as_one_that_does_not_exist`. Los tres muertos, con los conteos del
+  handoff. MJ2 no se re-ejecutó; MJ5 vivo está declarado en el criterio de aceptación.
+- Verificación final, puntos que esta fase completa: `grep -c "include_router" app/main.py` → 4 (punto 4);
+  `grep -c "^async def get_current\|Dep = Annotated" app/api/dependencies.py` → 8 (punto 6);
+  `grep -c "Literal\[\|_TOURIST_PAST" tests/test_route_guards.py` → 5 (punto 7). No es la última fase, así que la
+  "Verificación final" completa todavía no se ejecuta.
+- AGENTS: el router solo orquesta y declara `response_model=ReservationResponse` (§3, ADR-0024); la regla de rol vive
+  en un guard de `app/api/dependencies.py`, no en el servicio (ADR-0012), y su 403 llega antes de validar el cuerpo
+  (lo prueba el caso admin/superadmin con cuerpo vacío); la ruta nueva está en `PROTECTED_ROUTES` con su código en
+  `_TOURIST_PAST_TOURIST_GUARD` (ADR-0012, punto 4); ninguna excepción de dominio nueva en esta fase; la configuración
+  llega por `Depends(get_settings)` (ADR-0013). Los tests no usan mocks; usuarios y tokens de `persist_user` y
+  `make_auth_headers`; afirman códigos, claves y tipos, sin texto en español (§5).
+- Paso P2 de David (después del commit de J): no corrido ni anotado en la bitácora a la fecha de esta auditoría; no
+  es trabajo del ejecutor ni condición de esta fase.
