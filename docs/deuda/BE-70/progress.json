@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-70/plan.md",
-  "current_target": "Fase_F",
+  "current_target": "Fase_G",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -28,8 +28,8 @@
       "description": "Pure rules in availability_rules.py: offers_day and check_reservation_day."
     },
     "Fase_F": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "b5e1084",
       "description": "Four domain errors of a refused reservation, each registered as 409 in _DOMAIN_ERROR_STATUS."
     },
     "Fase_G": {
@@ -64,6 +64,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase E completed in 74d355f: offers_day and check_reservation_day from Anexo E; RED 1 error during collection (ImportError), 988 passed/1 error with --continue-on-collection-errors; gate green 1024 passed, 98.90 %, mypy 77, 4 kept; ME1-ME5 killed. See handoff-Fase_E.md.",
+  "last_handoff": "Fase F completed in b5e1084: four domain errors from Anexo F, each 409 in _DOMAIN_ERROR_STATUS; RED 1 error during collection (ImportError), 1011 passed/1 error with --continue-on-collection-errors; gate green 1028 passed, 98.91 %, mypy 77, 4 kept; MF1 and MF2 killed. See handoff-Fase_F.md.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
