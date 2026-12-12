@@ -292,3 +292,53 @@ Sin hallazgos. Evidencia:
   docstrings Google Style en inglés (§4); los tests no usan mocks (sesión real de la suite), afirman filas completas,
   conteo y la `loc` del error de validación, sin texto en español (§5). No es la última fase, así que la
   "Verificación final" todavía no se ejecuta.
+
+## Auditoría Fase H — 2026-12-12
+**Veredicto Fase H: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Evidencia:
+- Árbol: `git status --short` vacío al empezar y al terminar la auditoría (antes de escribir este bloque).
+  `git log --oneline -2`: `e4b4986 docs(progress): record BE-70 Fase_H completion` ·
+  `9ef117d feat(reservations): add the reservation repository, without commit`.
+- `progress.json`: JSON válido (`json.load` sin error); `Fase_H` `completed` con `9ef117d`, que existe
+  (`git show --stat 9ef117d`); `current_target` pasa de `Fase_H` a `Fase_I`; `last_handoff` presente; `edit_rules`
+  sin cambios (`git show e4b4986 -- docs/deuda/BE-70/progress.json`: solo esas tres claves).
+- Mensaje del commit: `git log -1 --format=%B 9ef117d` comparado con `diff` contra `plan.md:683-697` (sin la
+  sangría): idéntico salvo la línea vacía final que añade `%B`.
+- Archivos: `git show --stat 9ef117d` → solo `app/repositories/reservation_repository.py` (157) y
+  `tests/test_reservation_repository.py` (277), `2 files changed, 434 insertions(+)`, los dos que nombra la fase;
+  `e4b4986` solo toca `handoff-Fase_H.md` y `progress.json`.
+- Cambios exactos: los blobs del commit (`git ls-tree 9ef117d`) son `e0bd775…` y `5128aad…`, los mismos hashes que
+  las líneas `index 0000000..e0bd775` y `index 0000000..5128aad` del Anexo H (`plan.md:2636-3083`); además, el Anexo
+  aplicado con `git apply` en un directorio aparte da ficheros iguales a los del commit (`diff --strip-trailing-cr`
+  sin salida). Están `_holds_its_date(now)`, `add` (`flush`, sin `commit`), `expire_overdue` (`UPDATE … RETURNING`),
+  `has_unpaid`, `holds_date`, `count_expired_unpaid` y `live_from` (con `selectinload(Reservation.user)`).
+- Tests (RED primero): reproducido en un worktree temporal de `9ef117d` (fuera del repo, ya retirado) borrando
+  `reservation_repository.py` → `tests/test_reservation_repository.py`: `1 error in 0.20s` (error de colección). Las
+  `1032 passed` con `--continue-on-collection-errors` son la suite de la fase G (su compuerta: `1032 passed`), como
+  espera el plan (`plan.md:676-677`). Los 16 tests existen y pasan: `16 passed in 0.36s`.
+- Compuerta re-ejecutada (`./venv/Scripts/python.exe scripts/check.py`, exit 0): `86 files already formatted` ·
+  `All checks passed!` · `Success: no issues found in 81 source files` · `Analyzed 62 files, 170 dependencies.` ·
+  `Contracts: 4 kept, 0 broken.` · `1048 passed, 40 warnings in 45.27s` · `TOTAL 1320 10 198 6 98.95%` ·
+  `Compuerta superada.` Criterio de aceptación (`1048 passed`, 98,95 %, mypy 81) cumplido; frente a la línea base de
+  `verificacion.md:209-216` (992 passed, 98,89 %, 4 kept, ruff 0, mypy 0) y a la fase G (98,92 %): la cobertura no
+  baja, contratos iguales, totales de ruff y mypy en 0. Sobre los dos archivos tocados: `ruff check` →
+  `All checks passed!`; `ruff format --check` → `2 files already formatted`; `mypy` → `Success: no issues found in 2
+  source files`. Coincide con lo que pegó el ejecutor.
+- `grep -rn "\.commit(" app/repositories | wc -l` → `7` (los de la fase G); `reservation_repository.py` → `0`.
+- MH1–MH8 re-ejecutados en el worktree temporal, uno a uno y restaurando (reemplazo de texto único), con
+  `pytest tests/test_reservation_repository.py`: MH1 (`_holds_its_date`, `>` → `>=`) → `2 failed`,
+  `test_holds_date_sees_only_live_reservations[pending-ended-now]` y `test_live_from_…_with_their_tourist`; MH2
+  (`expire_overdue`, `<=` → `<`) → `2 failed`, los dos tests de `expire_overdue`; MH3 (el barrido incluye
+  `confirmed`) → `1 failed`, `test_expire_overdue_marks_every_ended_pending_of_anyone_and_nothing_else`; MH4
+  (`has_unpaid` sin la hora) → `1 failed`, `test_has_unpaid_sees_only_a_payable_pending[pending-ended-now]`; MH5
+  (`> since` → `>= since`) y MH6 (cuenta `confirmed`) → `1 failed` cada uno,
+  `test_count_expired_unpaid_counts_the_ended_windows_of_the_last_hours`; MH7 (sin `selectinload`) y MH8
+  (`>= first_day` → `>`) → `1 failed` cada uno, `test_live_from_…_with_their_tourist`. Los ocho muertos, con los
+  tests y conteos de la tabla del plan (`plan.md:395-402`).
+- AGENTS: el repositorio vive en `app/repositories`, solo importa SQLAlchemy y los modelos (import-linter 4 kept) y
+  no decide la transacción: `add()`/`flush()`, nunca `commit()` (§3, A3, ADR-0030); no crea excepciones de dominio
+  (el `IntegrityError` lo traduce el servicio de la fase I); docstrings Google Style en inglés (§4); los tests no usan
+  mocks (sesión real de la suite), los usuarios salen de `persist_user`, afirman ids, estados, conteos, booleanos con
+  `is` y la cédula del turista cargado tras `expunge_all()`, sin texto en español (§5). No es la última fase, así que
+  la "Verificación final" todavía no se ejecuta.
