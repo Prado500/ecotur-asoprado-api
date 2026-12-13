@@ -227,3 +227,230 @@ sus datos (BE-16, BE-75), consulta completa (BE-77), IP (BE-76), el barrido prog
 (BE-83), el cliente (FE-13) ni el contrato de `POST /reservas/` salvo decisión expresa (rincón 4). Riesgos: el límite de
 ≤ 5 archivos por fase obliga a varias fases; la suite en SQLite compara horas como texto (lo que dependa de `expires_at`
 frente a ahora y del rango lo mide David en PostgreSQL, BE-31); `limit`/`offset` sin orden total da páginas inestables.
+
+## Adenda — decisiones de David antes de planear (13 dic 2026, de las 11:36 a las 13:41; escrita el 13 dic; sesión Mentor)
+
+Resuelve lo que la conclusión deja abierto. Donde la "Conclusión para el planificador" y esta adenda difieran, rige la
+adenda. El planificador toma como dadas las líneas que dicen "Decidido"; donde dice "propón", espera alternativas
+medidas y la elección la aprueba David en el plan; lo demás (fases, tests, commits) es suyo. Regla del verificador: no
+reescribir, añadir. **Veredicto aceptado: confirmada. Línea base aceptada:** `ff8ae62`, con la compuerta completa en
+verde (1111 passed · 99,02 % · ruff 0 en 91 · mypy 0 en 86 · 4 kept).
+
+**Tu prompt no lee `docs/backlog.md` ni las bitácoras.** Por eso la sección A transcribe lo que David ya había decidido
+en las filas BE-17 (`docs/backlog.md:75`) y BE-18 (`:76`). La sección B son sus decisiones del 13 dic. El texto literal
+de cada mensaje suyo está en `docs/bitacora/2026-12-13.md`.
+
+Contraste de la sesión Mentor contra el código de `ff8ae62` (solo lectura; no corrió la compuerta ni `pytest`): los
+once patrones de detección dan lo que la verificación dice. Tres correcciones:
+
+- **Decoradores de ruta.** La verificación dice "23 decoradores de ruta de `app/` (22 en routers y `GET /`)". Son 24:
+  23 en `app/api/routers` (audit 1, reservation 1, service 10, user 11) y `app/main.py:221`.
+- **Rincón 5, resuelto** (B1): la disponibilidad solo lee. No es una pregunta abierta para el plan; lo que queda es
+  cómo se corrige el texto de los ADR (C1).
+- **Rincón 9, el rango invertido:** la verificación lo pone como ejemplo de 400. Es 422 (B7).
+
+### A. Decidido antes de esta adenda (David, del 30 nov al 12 dic; transcrito de las filas BE-17 y BE-18)
+
+- **A1. Un turista consulta solo sus reservas,** en un endpoint paginado por usuario autenticado (30 nov).
+- **A2. La disponibilidad de un paquete se consulta sin iniciar sesión** (30 nov), por rango de fechas, y va en este
+  ítem (30 nov, 19:29). Es el `GET /packages/{id}/availability?from=&to=` de ADR-0002 (líneas 72 y 73), con nombre en
+  español (addendum de ADR-0002, punto 1).
+- **A3. BE-18 va en este ítem, como fila hija:** una carpeta, un plan y un PR (30 nov, 15:57). Es la primera parte de
+  las métricas, la que no necesita pagos: reservas por estado. Los ingresos por período y la proporción de reservas
+  pagadas no son de este ítem (30 nov, 17:59; son la fila BE-75, de `B-PAGOS`).
+- **A4. En la base las reservas se relacionan por el id; lo que una persona ve y escribe es la cédula** (30 nov,
+  16:45): se busca por cédula y cada reserva se muestra con la cédula de su turista, nunca con su id (ADR-0028, punto
+  13). Un paquete no tiene cédula: el cliente lo puede mostrar como `paq_001` a partir del id, sin cambio en la API.
+- **A5. `GET /servicios/{id}` no es de este ítem:** se decide al construir la pantalla del cliente.
+- **A6. Qué muestra una reserva a un admin o a un superadmin antes de `B-PAGOS`** (1 dic, 11:11; el recorte lo
+  escribió la sesión Mentor en la fila y David lo confirma en B5): quién la creó, su estado, cuándo se creó y cuándo
+  vence. Los datos de pago y de
+  cancelación los guarda el ítem que los produce, y la consulta completa de una reserva es la fila BE-77. La dirección
+  IP queda fuera del MVP (fila BE-76).
+- **A7. Un paquete activo que se queda sin fechas reservables se sigue mostrando en el catálogo** (7 dic, 14:01): el
+  portafolio se ve siempre, y el cliente dice "PRÓXIMAMENTE" cuando la consulta de disponibilidad no devuelve fechas.
+  `GET /servicios/` no filtra por fechas.
+- **A8. Quien lee reservas decide con la definición única de reserva viva** (`confirmed`, o `pending` con `expires_at`
+  posterior a ahora; `_holds_its_date`, `app/repositories/reservation_repository.py:14-29`; ADR-0028, punto 7), y no
+  con la columna `status` (12 dic, residual R4 del plan de BE-70). Al abrir este ítem,
+  `grep -rn "ReservationStatus.pending" app --include=*.py | grep -v app/repositories/reservation_repository.py` da una
+  línea, `app/services/reservation_service.py:133`; cada aparición nueva se justifica.
+
+### B. Decidido por David el 13 dic
+
+- **B1. La consulta de disponibilidad solo lee** (11:36): decide por la hora y no vence nada; no escribe en la base
+  ni deja filas de `system`. Es consecuencia de ADR-0028 (el punto 7, líneas 56 a 58: "Todo lector decide con ella";
+  el punto 8, línea 59: vence cada creación; y la línea 101, que nombra a BE-17 entre los lectores) y de su decisión
+  P1 (b) del 11 dic; David la confirma aquí. La fila BE-82 es la que vence sin esperar a una creación, y no es de este
+  ítem.
+- **B2. Qué cuenta "por estado" (BE-18)** (11:36): reservas por estado, sabiendo que antes de pagos ninguna está
+  pagada. Una `pending` caducada cuenta como vencida (A8).
+- **B3. Los códigos de un rechazo en las rutas nuevas son los de ADR-0029** (11:36): un paquete en la papelera, 404,
+  igual que un id que no existe; lo que depende del estado, 409; lo que depende de lo enviado, 400; la forma, 422 en
+  el DTO.
+- **B4. Un paquete activo sin fechas reservables responde lista vacía, no error** (11:36; A7).
+- **B5. El listado muestra la creación** (11:36; A6): cada reserva lleva su `created_at`. Cómo se añade es C2.
+- **B6. Cada reserva se muestra con la cédula de su turista, nunca con su id** (11:36; A4).
+- **B7. La consulta de disponibilidad no rechaza por fechas** (12:16). Devuelve los días reservables del rango y omite
+  los demás, estén antes de hoy más la antelación o después del horizonte. Un rango entero fuera de lo reservable
+  responde lista vacía. **Un rango invertido es error de forma: 422 en el DTO,** como en ADR-0027 (punto 6, línea 49).
+  Es consecuencia de ADR-0002 (líneas 67, 72 y 73: "devuelve las fechas disponibles del rango (el calendario
+  deshabilita el resto)") y de A7. Así el cliente pide meses enteros sin conocer el "hoy" del servidor.
+- **B8. Un admin o un superadmin consulta también las reservas de un turista que está en la papelera** (12:16; C1 de
+  la conversación, opción a): la búsqueda por cédula usa `include_deleted=True`, como `recuperar`
+  (`app/services/user_service.py:429`), y no el valor por defecto de `get_user_by_cedula`
+  (`app/repositories/user_repository.py:118-122`). Razones puestas delante: ADR-0026, líneas 39 y 40 (la reserva
+  conserva a su usuario para "su consulta `(backlog BE-17)` y la revisión de una reclamación"); un admin ya ve la
+  cuenta borrada en `GET /usuarios/admin/eliminados` (`app/api/routers/user.py:277`); y `live_from`
+  (`reservation_repository.py:136-157`) ya muestra la reserva viva de un turista borrado.
+- **B9. El admin no consulta "el historial de una cédula": lista las reservas de la plataforma y filtra** (13:03 a
+  13:13). Amplía A6 y lo que la fila decía ("historial por usuario, buscado por cédula"). Una ruta para admin y
+  superadmin (`AdminDep`), paginada, con **cinco filtros opcionales y combinables:**
+  1. **cédula** del turista (con B8);
+  2. **paquete** (`service_id`);
+  3. **estado**, el real y no la columna (A8): pedir las `pending` no devuelve una caducada, y pedir las vencidas sí;
+  4. **rango del día del servicio** (`reservation_date`, desde y hasta);
+  5. **rango del día en que se hizo la reserva** (`created_at`, desde y hasta).
+  Sin ningún filtro, lista todas. El historial de una persona es el filtro 1, solo o con otros. **Cada fila muestra
+  el estado real** (A8): una `pending` caducada se muestra vencida.
+- **B10. El `id` no sale de `UserResponse`** (13:14; `app/schemas/user.py:162`): el backend envía y el cliente
+  decide qué pinta (criterio de David del 28 nov). Este ítem no toca el contrato de las rutas de usuarios.
+- **B11. El listado del turista (A1) se consulta por cuatro grupos** (13:25 y 13:34): **próximas, pasadas, canceladas
+  y vencidas.** Cada reserva está en un grupo y solo en uno:
+  - **canceladas:** las `cancelled`, sea cual sea su fecha;
+  - **vencidas:** las que vencieron sin pago, por la hora y no por la columna (A8): una `expired`, o una `pending`
+    cuyo plazo terminó, la haya marcado ya una creación o no;
+  - **próximas:** las vivas (A8) cuyo día del servicio es hoy o posterior;
+  - **pasadas:** las vivas cuyo día del servicio es ayer o anterior.
+  "Hoy" es la fecha de Colombia (`colombia_today`; ADR-0027, punto 4). Razones de David: las canceladas y las
+  vencidas "no pertenecen ni al futuro ni al pasado porque no ocurrieron"; y son dos grupos porque una cancelada
+  tiene autor y una vencida solo venció. El turista no tiene los cinco filtros del admin (B9), y nunca ve reservas
+  de otra cuenta, envíe lo que envíe.
+
+**B12 a B16: decididos por David a las 13:41.** Eran "propón" de esta adenda (C5, C6, C10, C11 y C13). La otra sesión
+Mentor de David (la que lleva con él, en otra conversación, las reglas de reservas y pagos) leyó la adenda sin
+commitear a las 13:35 y escribió qué elegiría en cada uno; David leyó ese texto, lo trajo a las 13:38 y a las 13:41
+confirmó que las cinco son decisiones suyas. El plan las toma como dadas.
+
+- **B12. Un filtro que no encuentra nada responde lista vacía** (era C5): una cédula que no es de ningún usuario, la
+  de un admin o un superadmin (no reservan) y un paquete que no existe. Con B9 son filtros, no "el historial de
+  alguien que no existe".
+- **B13. La respuesta del listado del admin dice si la cuenta del turista está en la papelera** (era C6; B8). Solo en
+  la respuesta del admin. El nombre y la forma del dato son tuyos.
+- **B14. El filtro por estado del admin (B9.3) ofrece, además de los cuatro estados, el valor "vivas"** (era C10):
+  `confirmed`, o `pending` dentro de su plazo (A8). **El listado del admin no lleva los cuatro grupos del turista**
+  (B11): "próximas" es "vivas" más el rango del día del servicio desde hoy, y el admin ya tiene los dos filtros.
+- **B15. Los dos rangos del listado del admin (B9.4 y B9.5)** (era C11): un rango invertido es 422, como en B7; un
+  solo extremo vale (solo "desde" o solo "hasta"); y en el filtro de creación un día es el día de Colombia, UTC−5
+  fijo (`colombia_today`, `app/services/availability_rules.py:36`; ADR-0027, punto 4): quien filtra "creadas el 13
+  de diciembre" piensa en el día de Colombia.
+- **B16. Una fábrica común de reservas, nueva, en `tests/conftest.py`, usada solo por los tests nuevos** (era C13;
+  rincón 7). Los cinco archivos que ya tienen su copia no se tocan. Es el criterio del residual R10 del plan de BE-70
+  (`docs/deuda/BE-70/plan.md:1182-1184`): BE-17 es el tercer módulo.
+
+### C. Propón (alternativas medidas; la elección la aprueba David en el plan)
+
+Quedan ocho: C1 a C4, C7 a C9 y C12. Los números de los que David decidió después no se reutilizan.
+
+- **C1. Cómo se corrige el texto de los ADR sobre el vencimiento al calcular disponibilidad.** ADR-0002 (líneas 78 y
+  79) dice "Antes de crear una reserva y al calcular disponibilidad"; ADR-0028 lo supersede solo en "hecha por un
+  usuario" y su punto 15 (línea 89) deja la disponibilidad fuera. B1 decide el fondo; propón la forma con ADR-0009
+  delante (su punto 3: invertir un punto no cabe en un addendum).
+- **C2. `created_at` en las respuestas.** Ampliar `ReservationResponse` cambia la respuesta de `POST /reservas/`,
+  cuyas claves David aceptó el 11 dic, y rompe `tests/test_reservations.py:167` y `:291`. **Sin decisión expresa
+  suya, va un DTO aparte.**
+- **C3. Índices.** BE-19 dejó para este ítem el índice sobre `user_id` (`docs/deuda/BE-19/plan.md:191`). Con B9 las
+  consultas son más: por turista, por paquete, por los dos rangos y por estado. Propón, con medición, cuáles se crean
+  (migración) y cuáles no, y por qué.
+- **C4. Orden y tamaño de página** de los dos listados (el del turista y el del admin). Precedente:
+  `app/api/routers/audit.py:12-15` (`limit` 20, de 1 a 100; `offset`). Con un orden total, para que las páginas no
+  cambien entre peticiones. Para el del turista, las fuentes de B11 ponen primero las próximas.
+- **C5 y C6.** Decididos por David: B12 y B13.
+- **C7. Disponibilidad de un paquete inactivo o mal formado:** rechazo (los códigos, en B3) o lista vacía. Dato: el
+  catálogo público solo lista los activos que no están en la papelera
+  (`app/repositories/service_repository.py:39`), y un paquete mal formado no ofrece ningún día (`offers_day`,
+  `app/services/availability_rules.py:83`).
+- **C8. Un tope al tamaño del rango de la disponibilidad,** porque la ruta es pública y sin él alguien puede pedir
+  diez años. Si lo hay, es regla de forma (422); precedente: el tope de 366 franjas de ADR-0027 (punto 5, línea 47).
+- **C9. La forma de la respuesta de BE-18:** qué estados lista, quién la ve y si lleva período.
+- **C10 y C11.** Decididos por David: B14 y B15.
+- **C12. Los nombres de las rutas y de sus parámetros,** en español como sus vecinas (ADR-0023; addendum de ADR-0002,
+  punto 1). **Dónde vive la de disponibilidad no es una propuesta:** ADR-0002 (línea 72) la cuelga del paquete
+  (`GET /packages/{id}/availability`), así que va bajo `/servicios/{id}/…`; queda traducirla, no reubicarla. También
+  la forma del parámetro de los grupos de B11 (su nombre, sus cuatro valores y qué responde la ruta cuando no se
+  envía).
+- **C13.** Decidido por David: B16.
+
+### D. Avisos para planear y ejecutar
+
+- **Mide el plan antes de entregarlo,** en copias `git archive` y nunca sobre el árbol; la petición viaja con
+  `/deuda-planear`.
+- **La disponibilidad pública no lleva cédulas ni datos de ninguna reserva** (rincón 6): solo fechas. `live_from`
+  carga al turista; hace falta una consulta que traiga solo fechas.
+- **El listado del turista (A1) lleva los grupos de B11 y nada más,** paginado y con el estado real en cada fila.
+  Un test fija que un turista no ve reservas de otra cuenta.
+- **Toda ruta nueva entra en `tests/test_route_guards.py`** (AGENTS §3): la del turista, con `TouristDep`; la del
+  admin y la de BE-18, con el guard que propongas en C9; la de disponibilidad, en `PUBLIC_ROUTES`.
+- **El router arma la respuesta** (ADR-0024) con DTO de salida que no heredan de uno de entrada.
+- **Los parámetros de consulta nuevos no están en `field_dict`** (`app/main.py:43-60`), que traduce los nombres de
+  campo de un 422.
+- **Lo que la suite sobre SQLite no ve:** SQLite guarda las horas como texto. Dependen de una comparación de horas
+  en SQL el estado real (`expires_at` frente a ahora) y el filtro de creación (B9.5). Escribe los pasos que David
+  corre a mano contra su PostgreSQL local, y avísale en el plan de cuándo lo necesita encendido (también si C3 trae
+  migración).
+- **Los pasos de David van para `cmd`,** en bloques cortos para copiar, con lo esperado aparte; un solo `set /p` por
+  bloque; nada que deje una clave o un token en la pantalla; el token de acceso dura 30 minutos
+  (`app/core/config.py:50`); en su equipo el puerto 5433 lo usa otro PostgreSQL y `docker-compose.yml` reserva el
+  8000: antes de levantar algo, `netstat`.
+- **CONTEXT §4 dice que no existe paginación** (rincón 1) y `GET /auditoria/` pagina: lo corrige el cierre del
+  ítem, no el plan.
+
+### Fuentes leídas por la sesión Mentor el 13 dic, en extracto (no son decisiones)
+
+Pedidas por David para B9. Leídas con una herramienta que devuelve un resumen de la página, no la página; quien las
+cite en un ADR las lee enteras. Son documentación de producto: dicen qué filtra el listado de reservas de cada API, y
+ninguna recomienda nada.
+
+- Rezdy, API para proveedores, `GET /v1/bookings` (https://developers.rezdy.com/rezdyapi/index-supplier.html):
+  estado, producto, rango de la fecha reservada, rango de la fecha de creación, nombre del cliente.
+- Cloudbeds, `getReservations` (https://developers.cloudbeds.com/reference/get_getreservations-2): estado, rango de
+  la fecha en que se reservó, rangos de entrada y de salida, huésped, habitación.
+- Square, Bookings API, `GET /v2/bookings`
+  (https://developer.squareup.com/reference/square/bookings-api/list-bookings): cliente, empleado y local, opcionales;
+  rango de la hora de inicio. Sin filtro por estado.
+- KennelBooker (https://developer.kennelbooker.com/Filtering): rango de entrada, estado, cliente, servicio; los
+  filtros se combinan antes de paginar. Proveedor pequeño: la fuente más débil.
+
+El rango sobre la fecha del servicio está en las cuatro; el cliente como filtro opcional, en tres; el estado, en tres;
+el rango por creación, en dos.
+
+Pedidas por David para B11 (el listado del propio cliente), leídas en los extractos de una búsqueda web; son páginas
+de ayuda de productos, salvo la última:
+
+- Airbnb (https://www.airbnb.com/help/article/2064): las reservas vigentes en "Trips", las pasadas aparte y las
+  canceladas aparte.
+- Spotnana (https://spotnana.freshdesk.com/support/solutions/articles/72000606528), Expensify Travel
+  (https://help.expensify.com/articles/travel/managing-trips/View-Upcoming-and-Past-Trips), Ostrovok
+  (https://help.ostrovok.ru/en/articles/10730671) y Travelnest
+  (https://travelnest.freshdesk.com/support/solutions/articles/101000432328-view-your-bookings): tres pestañas o
+  filtros, próximas, pasadas (o completadas) y canceladas; en Travelnest, las próximas por defecto.
+- Withlocals (https://helpcenter.withlocals.com/en/articles/633871): sin filtro; las próximas primero, y las pasadas
+  y las canceladas debajo de un separador.
+- Microsoft Dynamics 365 Commerce, historial de pedidos
+  (https://learn.microsoft.com/en-us/dynamics365/commerce/order-history-module): filtro por fecha, canal y estado.
+- Baymard Institute, investigación de usabilidad sobre el historial de pedidos
+  (https://baymard.com/research-articles/accounts-and-self-service-ux-research-2026): sin el estado de cada pedido a
+  la vista y sin medios para identificar el que se busca, el usuario se retrasa. El extracto no dice qué filtros; las
+  guías detalladas son de pago y no se leyeron.
+
+Ninguna da al cliente filtros por producto ni por fecha de creación. El grupo "vencidas" no sale de estas fuentes:
+es de David, porque en Ecotur una reserva sin pagar vence sola.
+
+### Fuera de este ítem
+
+Cancelaciones (filas BE-71 y BE-72); pagos y sus datos (BE-16, BE-75); la consulta completa de una reserva (BE-77);
+la dirección IP (BE-76); la tarea programada que vence (BE-82); los 400 de las rutas de paquetes (BE-83); el cliente
+(FE-13); `GET /servicios/{id}` (A5); el `id` de `UserResponse` (B10); el contrato de `POST /reservas/`, salvo decisión
+expresa (C2). **Y lo que pasa con las reservas vivas de un turista que borra su cuenta** (David, 13 dic, 12:16:
+borrarla obliga a liberar el cupo): hoy borrar una cuenta no mira sus reservas; va a una fila propia del backlog, no
+a este ítem.
