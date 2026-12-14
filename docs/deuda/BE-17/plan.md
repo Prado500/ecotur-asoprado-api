@@ -4253,3 +4253,172 @@ index 63935ab..bda3b51 100644
  
  ##  Security & Critical Notes
 ~~~~
+
+## Enmiendas aprobadas
+
+> Esta sección la escribe la sesión Mentor, al final del plan tal como lo entregó el planificador: las 4255 líneas
+> de arriba no se han tocado. **E1 no aprueba el plan:** recoge lo que David confirmó y decidió el 14 dic sobre siete
+> consecuencias de lo ya decidido, y lo que eligió en las propuestas P1 a P8 y en los tres puntos que el plan decide
+> sin listarlos como propuesta. Va todo en una sola enmienda porque David lo pidió así (10:08: "Todo va en la misma
+> enmienda que el nombre del paquete"). La aprobación va después, en su propia enmienda. El planificador enmienda en
+> sitio lo que esta sección mueve y vuelve a medir (regla del retoque, README de sesiones). E1 rige sobre el cuerpo
+> del plan y sobre la adenda de la verificación donde difieran.
+
+### E1 — Lo que David confirmó y decidió el 14 dic: seis consecuencias, el nombre del paquete en los listados y las diez propuestas del plan, como las recomienda (David, 14 dic 2026, 10:05, 10:08 y 10:17; recibidas por la sesión Mentor a las 10:06, 10:17 y 10:22)
+
+La sesión Mentor le presentó siete puntos como consecuencias de algo ya decidido, cada uno con su cita, para que
+los confirmara (regla suya del 14 dic, `docs/sesiones/mentor.md`). Es su respuesta, pasada a tercera persona y sin
+cambiar nada más. Las notas entre corchetes son de la sesión Mentor. El texto literal está en
+`docs/bitacora/2026-12-14.md`.
+
+**Confirmadas por David (1, 2, 3, 4, 5 y 7).** Dejan de ser propuesta en lo que dicen; lo que queda abierto de cada
+propuesta va entre corchetes, y David lo elige más abajo, en "Las diez propuestas del plan".
+
+1. **P1: lo que corrige ADR-0002 es un ADR nuevo, no un addendum** (ADR-0009, punto 3: un addendum no invierte un
+   punto). [Queda de P1: si ADR-0031 recoge las reglas de las cuatro rutas, opción (a), o solo B1, opción (b).]
+2. **P2: `created_at` va en un DTO de salida aparte;** `ReservationResponse` y la respuesta de `POST /reservas/` no
+   cambian (adenda, C2: "sin decisión expresa suya, va un DTO aparte"). [P2 queda cerrada en su opción (a).]
+3. **P5, para el paquete activo mal formado: responde `[]`** (B4; ADR-0028, punto 3: un paquete mal formado no
+   ofrece ningún día). [Queda de P5: qué responde un paquete inactivo.]
+4. **P7: son las cuatro cuentas por estado real,** con la `pending` caducada contada como vencida (B2). [Queda de
+   P7: la ruta, quién la ve y si lleva período.]
+5. **P8: el calendario cuelga de `/servicios/{id}/…` y las rutas van en español** (adenda, C12; ADR-0002, línea 72, y
+   su addendum, punto 1). [Queda de P8: los nombres, el idioma de los parámetros y el grupo por defecto.]
+7. **El calendario dice qué días están libres y no por qué uno está cerrado.** Si más adelante David quiere que los
+   días cerrados por una reserva digan "ya reservado", no hace falta cambiar esta ruta: el cliente lo obtiene
+   cruzando la respuesta con las franjas del paquete, que ya recibe en `GET /servicios/`. Un día dentro de una
+   franja que no sale como libre está reservado, o no cumple la antelación, o cae fuera del horizonte. Se anota en
+   la fila del cliente (FE-13) al cerrar el ítem; no es trabajo de BE-17. [Ningún Anexo cambia por este punto; el
+   residual R7 del plan puede nombrarlo.]
+
+**La 6 no se confirma como consecuencia: David la decide el 14 dic.** La sesión la había presentado así: "los
+listados llevan `service_id`, no el nombre del paquete", como consecuencia de A4.
+
+- **Decisión:** los dos listados, el del turista (`GET /reservas/mias`) y el del admin (`GET /reservas/`), llevan
+  el nombre del paquete, además de `service_id`.
+- **Por qué:** A4 dice cómo se pinta el identificador del paquete (`paq_001` a partir del id), no que una reserva
+  se muestre sin el nombre de lo reservado. Y si el paquete se desactivó o se borró, el turista no tiene de dónde
+  leerlo: el catálogo solo lista los activos (`app/repositories/service_repository.py:39`) y `GET /servicios/{id}`
+  no existe.
+- **Cómo:** es el nombre actual del paquete, leído por la relación, como la cédula del turista; no es una copia
+  del día de la reserva. Tiene que salir también cuando el paquete está inactivo o en la papelera. Hoy la reserva
+  no tiene esa relación con su paquete (`app/models/reservation.py:86` solo la tiene con el turista). El nombre
+  del campo lo propone el plan. Va como enmienda al plan, medida antes de escribirse.
+- **Solo el nombre** (David, 14 dic, 10:17; recibido por la sesión Mentor a las 10:22, en respuesta a su pregunta de
+  si la fila dice además el estado del paquete): no. La fila no dice en qué estado está el paquete, ni en el
+  listado del turista ni en el del admin. Desactivar un paquete no cancela sus reservas, y mostrar qué reservas
+  vivas quedan en un paquete desactivado o borrado es de BE-71. [La fila BE-71 del backlog lleva la nota de que
+  quizá necesite ese dato en la respuesta del admin. No pide medición: es lo que la sonda ya hace.]
+
+[**Medido por la sesión Mentor antes de escribir esta enmienda** (14 dic, de las 10:07 a las 10:09; Linux, CPython
+3.14.10, una copia del estado final K de los Anexos; `pytest -q --no-cov` completo y `scripts/check.py --no-tests`).
+Es una sonda de cuatro cambios para saber qué mueve la decisión, no un Anexo: el dictado y su medición son del
+planificador.
+
+- **La sonda:** `service: Mapped[TouristService] = relationship()` en `Reservation`, con su import de
+  `app.models.service` (que no importa `app.models.reservation`: sin ciclo); un campo en `OwnReservationResponse`
+  leído con `AliasPath("service", "name")`, que `AdminReservationResponse` hereda; y
+  `selectinload(Reservation.service)` en `list_of_tourist` y en `list_matching`. En la sonda el campo se llamó
+  `service_name`; el nombre es propuesta del plan, no de esta enmienda.
+- **Solo la relación y el campo, sin cargar el paquete en el repositorio:** `8 failed, 1220 passed, 60 warnings`.
+  Caen los cuatro de las claves exactas (viñeta siguiente) y cuatro tests HTTP más, que caen solo por la carga:
+  `test_the_expired_group_shows_the_real_status`, `test_without_a_group_the_upcoming_ones_answer` y
+  `test_limit_and_offset_cut_the_page` (`tests/test_own_reservations.py`), y
+  `test_the_query_string_carries_the_filters` (`tests/test_reservation_listing.py`). La sesión de la petición no
+  tiene el paquete cargado y una sesión asíncrona no lo carga sola: un olvido de la carga en cualquiera de los
+  dos listados no deja la suite en verde.
+- **Con la carga en los dos listados:** `4 failed, 1224 passed, 60 warnings`. Caen los cuatro que fijan las claves
+  exactas: `test_a_tourist_reads_an_upcoming_reservation_with_its_creation` y
+  `test_the_contract_publishes_an_optional_group_and_page` (`tests/test_own_reservations.py`), y los dos roles de
+  `test_an_admin_or_a_superadmin_lists_every_reservation` (`tests/test_reservation_listing.py`). Ningún test de
+  `POST /reservas/` cae: `ReservationResponse` no se toca.
+- **El nombre sale también del paquete inactivo y del que está en la papelera:** con un test desechable, un
+  turista con tres reservas `confirmed` (un paquete activo, uno inactivo y uno con `deleted_at`) recibe 200 y los
+  tres nombres en `GET /reservas/mias`, y un admin en `GET /reservas/`. La relación no filtra por `is_available` ni
+  por `deleted_at`.
+- **Las otras herramientas:** `95 files already formatted` · `All checks passed!` ·
+  `Success: no issues found in 90 source files` · `Contracts: 4 kept, 0 broken.`
+- **Un límite de la fábrica del Anexo C:** `persist_package` da a todos los paquetes el mismo nombre
+  (`"Ruta De Las Reservas Del Prado"`). Un test que quiera fijar que cada fila lleva el nombre de su paquete, y no
+  el de otro, necesita paquetes con nombres distintos.
+- **No medido por la sesión:** ningún mutante, ni el RED y el GREEN por fase, ni nada contra PostgreSQL.]
+
+[**Lo que esta decisión mueve, para el planificador:** el Anexo A (ADR-0031 tiene que decir que los dos listados
+llevan el nombre actual del paquete, leído por la relación y no copiado al reservar, también el de un paquete
+inactivo o en la papelera; es texto inmutable al aceptarse); los Anexos E y G (la relación y la carga en las dos
+consultas), F y H (el campo y las claves exactas de las dos respuestas y del OpenAPI), C si la fábrica cambia, y K
+(los README); la decisión bloqueada 6 y el punto 11 del Análisis, si cambian; las cifras de "Qué medí", de las
+fases y de la Verificación final. `POST /reservas/` y su respuesta siguen sin tocarse. El nombre del campo, con sus
+alternativas, va a Propuestas.]
+
+**Las diez propuestas del plan: David las acepta como las recomienda el plan** (David, 14 dic, 10:08; recibido por
+la sesión Mentor a las 10:17). Son lo que los corchetes de arriba dejaban abierto de P1, P5, P7 y P8, más P3, P4 y
+P6, y los tres puntos que el plan decide sin listarlos como propuesta. Su texto, pasado a tercera persona y sin
+cambiar nada más:
+
+1. **P1:** ADR-0031 con las reglas de las cuatro rutas. Que recoja también su decisión de hoy: los dos listados
+   llevan el nombre del paquete.
+2. **P3:** ningún índice en este ítem. Queda la fila que sugiere R4. David sabe que está medido solo en SQLite.
+3. **P4:** `limit` 20 y `offset`; el admin, por id descendente; el turista, como lo recomienda el plan.
+4. **P5:** un paquete inactivo responde `[]`. David acepta lo que declara R9.
+5. **P6:** sin tope al rango.
+6. **P7:** `GET /reservas/por-estado`, guard de admin, período opcional.
+7. **P8:** rutas en español, parámetros y valores en inglés, `upcoming` si no se envía el grupo.
+8. **Mecanismo de B8:** la subconsulta sobre `users`. Su decisión era qué ve el admin, no cómo.
+9. **B13:** `tourist_deleted_at`, fecha o `null`.
+10. **B16:** David acepta los fixtures `persist_package` y `reservation_service` en `tests/conftest.py`. Los cinco
+    archivos con fábrica propia siguen sin tocarse.
+
+"Todo va en la misma enmienda que el nombre del paquete, medida antes de escribirse." [Por eso va en E1 y no en una
+E2.]
+
+[**Contrastado y medido por la sesión Mentor antes de escribirlo** (14 dic, 10:19; la misma VM y el mismo entorno de
+la sonda de arriba):
+
+- **Cada punto es la opción que el plan ya implementa en sus Anexos:** P1 (a), `plan.md:165`; P3 (a), `:213`; P4
+  (a), `:224`; P5 (a), `:243`; P6 (a), `:256`; P7 (a), `:267`; P8 (a), `:287`; la subconsulta, Análisis, punto 4
+  (`:320`); `tourist_deleted_at`, fase H (`:688`); las tres fixtures, Análisis, punto 7 (`:345`). R4 es
+  `plan.md:1089-1091` (sugerencia de fila en `B-FUTURO`, "Índices de lectura de reservas…") y R9, `:1103-1105` (un
+  id de paquete inactivo responde 200 `[]` y uno que no existe, 404).
+- **Ninguno de los diez dicta código nuevo:** su medición es la del estado final K de los Anexos, que la sesión
+  reconstruyó y midió de las 09:37 a las 09:45 (`1228 passed, 60 warnings`; compuerta, exit 0;
+  `TOTAL 1589 10 248 6 99.13%`). Sobre esa copia, a las 10:19: `persist_package`, `persist_reservation` y
+  `reservation_service` están en `tests/conftest.py` (líneas 323, 363 y 401 de la copia);
+  `tourist_deleted_at: datetime | None` en `app/schemas/reservation.py:193`; la subconsulta
+  `Reservation.user_id.in_(select(User.id).where(User.cedula == cedula))` en
+  `app/repositories/reservation_repository.py:393`; y los tests que el plan nombra para P4, P5, P6, P7 y P8
+  (`test_with_no_filter_every_reservation_comes_newest_first`, `test_an_inactive_or_malformed_package_has_no_open_day`,
+  `test_an_inactive_package_answers_an_empty_list`, `test_a_range_of_years_answers_the_bookable_days`,
+  `test_the_period_goes_in_the_query_string`, `test_without_a_group_the_upcoming_ones_answer`): `8 passed, 1220
+  deselected`.
+- **Los diez con el nombre del paquete a la vez** es exactamente lo que midió la sonda de arriba, hecha sobre K.
+- **No medido por la sesión:** nada contra PostgreSQL (el punto 2 lo acepta David sabiéndolo), ningún mutante y
+  ninguna de las opciones no elegidas.]
+
+[**Lo que estas diez mueven, para el planificador:** ningún Anexo de código. Texto: la línea **Estado** de la
+cabecera (`plan.md:6`) y `plan.md:153` (las propuestas están elegidas; el plan sigue pendiente de aprobación);
+"Propuestas", que pasa a registrar lo elegido; las frases que dependían de una elección: `plan.md:166` ("lo que
+David elija en P2–P8"), `:324` ("Si David prefiere la letra de B8…"), `:801` ("si David elige el índice…"), R4
+(`:1089`, "si David no lo elige") y R9 (`:1104`, "si David elige P5 (c), desaparece"); y el Anexo A, donde ADR-0031
+recoge además el nombre del paquete (punto 1).]
+
+### Hallazgos del contraste de la sesión Mentor (14 dic, 09:37–09:48), para el planificador
+
+No son decisiones de David ni correcciones de dictado: los Anexos aplican y dan las cifras del plan. La sesión se los
+dijo a David a las 09:48. El planificador resuelve cada uno o declara por qué no.
+
+1. **El paso PG1 tiene una carrera de un minuto** (`plan.md:906-918`): crea la reserva con un plazo de un minuto y
+   pide el calendario en un bloque aparte, después de anotar el id a mano. Si pasa el minuto, el calendario
+   responde los cinco días y el paso parece fallar. El calendario no necesita ese id.
+2. **Los pasos devuelven el `.env` a "`30` y `3`"** (`plan.md:1015`) sin que David haya anotado antes los valores que
+   tenía. Ningún agente lee el `.env` (AGENTS §2): el paso tiene que pedirle a David que los anote antes de
+   cambiarlos y que restaure esos.
+3. **ADR-0031, decisión 5** (`plan.md:1210`): "cada día un día de Colombia (B15)" va detrás de los dos rangos, y B15
+   lo dice solo del día de creación. Es texto que no se edita una vez aceptado.
+4. **El bloque de entrada de los pasos** (`plan.md:872-878`: `curl -o`, `for /f`, `del`, `cls`) es nuevo y no lo ha
+   corrido nadie; los demás repiten la forma de los de BE-70, que David corrió el 12 dic. La sesión lo contrastó
+   solo leyendo: `TokenResponse` lleva `access_token` como primera clave, que es lo que `tokens=2 delims=:,` supone.
+5. **Dos líneas del README, copiadas tal cual, responden 422** (Anexo K, `plan.md:4222-4223` y `:4247-4248`). Medido
+   en una copia del estado final: `GET /reservas/?cedula=&service_id=&status=&date_from=&date_to=&created_from=&created_to=`
+   → 422 con seis errores; `GET /reservas/por-estado?created_from=&created_to=` → 422 con dos. Y `?cedula=` vacía
+   responde 200 `[]`, no "todas": un cliente no envía un filtro vacío (R7 puede decirlo).
