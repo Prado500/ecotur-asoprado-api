@@ -1,6 +1,6 @@
-"""Reservations: a tourist books a package on a date (BE-70; ADR-0028, ADR-0029, ADR-0030)."""
+"""Reservations: booked by a tourist (BE-70; ADR-0028 to ADR-0030) and read (BE-17; ADR-0031)."""
 
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Any
 
 from sqlalchemy.exc import IntegrityError
@@ -189,3 +189,40 @@ class ReservationService:
                 package.availability_mode, windows, reservation.reservation_date
             )
         ]
+
+    async def available_days(self, service_id: int, date_from: date, date_to: date) -> list[date]:
+        """Returns the days of a range on which a package may be booked; it reads and never writes.
+
+        The calendar of the public route (ADR-0031): a package in the recycle bin is not found,
+        as one that does not exist (ADR-0029, point 3); an inactive package has no open day; and
+        an active one opens the days of the range, from its lead time to the horizon in
+        Colombia, that it offers and no live reservation holds. A pending reservation whose
+        payment window ended holds nothing, marked expired or not (ADR-0028, point 7): this
+        query marks nothing, so it leaves no row changed and no audit row.
+
+        Args:
+            service_id: The package's id.
+            date_from: The first day asked for.
+            date_to: The last day asked for, not before date_from.
+
+        Returns:
+            The open days, by date; empty when there is none.
+
+        Raises:
+            NotFoundError: If no package has that id, or the package is in the recycle bin.
+        """
+        package = await self.service_repo.get_service_by_id(service_id)
+        if package is None:
+            raise NotFoundError(detail="Paquete no encontrado.")
+        if not package.is_available:
+            return []
+        bookable = availability_rules.bookable_span(
+            availability_rules.colombia_today(), package.min_lead_days
+        )
+        held = await self.reservation_repo.held_days(
+            package.id, bookable[0], bookable[1], availability_rules.utc_now()
+        )
+        windows = [(window.start_date, window.end_date) for window in package.availability_windows]
+        return availability_rules.open_days(
+            package.availability_mode, windows, (date_from, date_to), bookable, held
+        )

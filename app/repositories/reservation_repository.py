@@ -155,3 +155,26 @@ class ReservationRepository:
             .order_by(Reservation.reservation_date, Reservation.id)
         )
         return list((await self.db.execute(stmt)).scalars().all())
+
+    async def held_days(
+        self, service_id: int, first_day: date, last_day: date, now: datetime
+    ) -> set[date]:
+        """Returns the days, from first_day to last_day, a live reservation holds a package on.
+
+        Only dates: the public calendar reads it, so no tourist is loaded (BE-17).
+
+        Args:
+            service_id: The package's id.
+            first_day: The first day to look at.
+            last_day: The last day to look at.
+            now: The current instant, in UTC.
+
+        Returns:
+            The held days.
+        """
+        stmt = select(Reservation.reservation_date).where(
+            Reservation.service_id == service_id,
+            Reservation.reservation_date.between(first_day, last_day),
+            _holds_its_date(now),
+        )
+        return set((await self.db.execute(stmt)).scalars().all())

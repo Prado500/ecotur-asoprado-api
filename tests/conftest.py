@@ -1,5 +1,6 @@
 import itertools
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from typing import Any
 from unittest.mock import create_autospec, patch
 
@@ -17,7 +18,15 @@ from app.core.security import create_access_token
 from app.core.storage import AzureStorageClient
 from app.db.database import Base, get_db
 from app.main import app
+from app.models.reservation import Reservation, ReservationStatus
+from app.models.service import AvailabilityMode, ServiceAvailabilityWindow, TouristService
 from app.models.user import User, UserRole
+from app.repositories.audit_repository import AuditRepository
+from app.repositories.reservation_repository import ReservationRepository
+from app.repositories.service_repository import ServiceRepository
+from app.repositories.unit_of_work import UnitOfWork
+from app.services.audit_service import AuditService
+from app.services.reservation_service import ReservationService
 
 DATABASE_URL_TEST = "sqlite+aiosqlite:///:memory:"
 
@@ -301,3 +310,108 @@ async def persist_user(db_session, make_user):
         return user
 
     return _persist
+
+
+# ==========================================
+# PACKAGE AND RESERVATION FACTORIES (BE-17)
+# Residual R10 of BE-70 and decision B16 of BE-17: BE-17 is the third module that seeds them,
+# so they live here. The five files that already had their own copy keep it.
+# ==========================================
+
+
+@pytest_asyncio.fixture
+async def persist_package(db_session):
+    """
+    Centralized factory that commits a tourist package through the ORM, bypassing every rule.
+
+    Returns:
+        Callable[..., TouristService]: Async factory producing a committed package; keyword
+        arguments set its name, mode, windows, state, recycle bin and lead time. By default an
+        active package in always, without windows, with the lead time the database gives (1 day)
+        and the same name as any other: a test that tells packages apart by name gives each one
+        its own.
+    """
+
+    async def _persist(
+        *,
+        name: str = "Ruta De Las Reservas Del Prado",
+        mode: AvailabilityMode = AvailabilityMode.always,
+        windows: list[tuple[date, date]] | None = None,
+        is_available: bool = True,
+        deleted_at: datetime | None = None,
+        min_lead_days: int | None = None,
+    ) -> TouristService:
+        package = TouristService(
+            name=name,
+            base_price=Decimal("50000.00"),
+            party_size=4,
+            availability_mode=mode,
+            is_available=is_available,
+            deleted_at=deleted_at,
+        )
+        if min_lead_days is not None:
+            package.min_lead_days = min_lead_days
+        package.availability_windows = [
+            ServiceAvailabilityWindow(start_date=start, end_date=end)
+            for start, end in windows or []
+        ]
+        db_session.add(package)
+        await db_session.commit()
+        return package
+
+    return _persist
+
+
+@pytest_asyncio.fixture
+async def persist_reservation(db_session):
+    """
+    Centralized factory that commits a reservation through the ORM, bypassing every rule.
+
+    Returns:
+        Callable[..., Reservation]: Async factory taking the package, the tourist, the day and
+        the end of the payment window; status defaults to pending, and created_at to the
+        database's clock unless given. The price and the party size are the package's.
+    """
+
+    async def _persist(
+        package: TouristService,
+        tourist: User,
+        *,
+        day: date,
+        expires_at: datetime,
+        status: ReservationStatus = ReservationStatus.pending,
+        created_at: datetime | None = None,
+    ) -> Reservation:
+        reservation = Reservation(
+            service_id=package.id,
+            user_id=tourist.id,
+            reservation_date=day,
+            status=status,
+            total_amount=package.base_price,
+            party_size_snapshot=package.party_size,
+            expires_at=expires_at,
+        )
+        if created_at is not None:
+            reservation.created_at = created_at
+        db_session.add(reservation)
+        await db_session.commit()
+        return reservation
+
+    return _persist
+
+
+@pytest.fixture
+def reservation_service(db_session) -> ReservationService:
+    """
+    The reservation service over the test's own session, as get_reservation_service builds it.
+
+    Returns:
+        ReservationService: The service with the suite's settings.
+    """
+    return ReservationService(
+        ReservationRepository(db_session),
+        ServiceRepository(db_session),
+        AuditService(AuditRepository(db_session)),
+        UnitOfWork(db_session),
+        get_settings(),
+    )
