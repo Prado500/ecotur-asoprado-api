@@ -1,14 +1,30 @@
 """Data access of reservations: it adds and flushes, and never commits (ADR-0030)."""
 
 from datetime import date, datetime
+from typing import NamedTuple
 
-from sqlalchemy import ColumnElement, and_, func, or_, select, update
+from sqlalchemy import ColumnElement, Select, UnaryExpression, and_, func, not_, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.models.reservation import Reservation, ReservationStatus
+from app.models.reservation import Reservation, ReservationGroup, ReservationStatus
 
 _PENDING = ReservationStatus.pending
+
+
+class ListedReservation(NamedTuple):
+    """A reservation as a listing shows it: the stored row and its real status (BE-17).
+
+    The column says pending of a reservation whose payment window ended until a booking marks
+    it expired; the real status says expired already (ADR-0028, point 7).
+
+    Attributes:
+        reservation: The stored reservation.
+        status: Its real status.
+    """
+
+    reservation: Reservation
+    status: ReservationStatus
 
 
 def _holds_its_date(now: datetime) -> ColumnElement[bool]:
@@ -27,6 +43,71 @@ def _holds_its_date(now: datetime) -> ColumnElement[bool]:
         Reservation.status == ReservationStatus.confirmed,
         and_(Reservation.status == _PENDING, Reservation.expires_at > now),
     )
+
+
+def _window_ended(now: datetime) -> ColumnElement[bool]:
+    """Selects the pending reservations whose payment window ended: expired in fact.
+
+    Written with _holds_its_date, so the two never disagree about a row (ADR-0028, point 7).
+
+    Args:
+        now: The current instant, in UTC.
+
+    Returns:
+        The SQL condition.
+    """
+    return and_(Reservation.status == _PENDING, not_(_holds_its_date(now)))
+
+
+def _expired_in_fact(now: datetime) -> ColumnElement[bool]:
+    """Selects the reservations that expired unpaid: marked expired, or pending past their window.
+
+    Args:
+        now: The current instant, in UTC.
+
+    Returns:
+        The SQL condition.
+    """
+    return or_(Reservation.status == ReservationStatus.expired, _window_ended(now))
+
+
+def _in_group(group: ReservationGroup, today: date, now: datetime) -> ColumnElement[bool]:
+    """Selects the reservations of one of the four groups a tourist reads (BE-17).
+
+    Each reservation is in one group and only one: cancelled, whatever its day; expired, by the
+    clock and not by the column; upcoming and past, the live ones, by their day against today.
+
+    Args:
+        group: The group asked for.
+        today: Today's date in Colombia.
+        now: The current instant, in UTC.
+
+    Returns:
+        The SQL condition.
+    """
+    if group is ReservationGroup.cancelled:
+        return Reservation.status == ReservationStatus.cancelled
+    if group is ReservationGroup.expired:
+        return _expired_in_fact(now)
+    if group is ReservationGroup.upcoming:
+        return and_(_holds_its_date(now), Reservation.reservation_date >= today)
+    return and_(_holds_its_date(now), Reservation.reservation_date < today)
+
+
+def _group_order(group: ReservationGroup) -> tuple[UnaryExpression[date], UnaryExpression[int]]:
+    """Orders a group: the upcoming ones soonest first, the rest latest first, the id last.
+
+    The id breaks every tie, so a page never changes between two requests (BE-17).
+
+    Args:
+        group: The group asked for.
+
+    Returns:
+        The ORDER BY terms.
+    """
+    if group is ReservationGroup.upcoming:
+        return Reservation.reservation_date.asc(), Reservation.id.asc()
+    return Reservation.reservation_date.desc(), Reservation.id.desc()
 
 
 class ReservationRepository:
@@ -178,3 +259,56 @@ class ReservationRepository:
             _holds_its_date(now),
         )
         return set((await self.db.execute(stmt)).scalars().all())
+
+    async def list_of_tourist(
+        self,
+        user_id: int,
+        group: ReservationGroup,
+        today: date,
+        now: datetime,
+        *,
+        limit: int,
+        offset: int,
+    ) -> list[ListedReservation]:
+        """Returns a page of a tourist's reservations of one group, with their real status.
+
+        Each comes with its package loaded, whatever the package's state, so the answer shows
+        its current name (BE-17).
+
+        Args:
+            user_id: The tourist's id; nobody else's reservation is read.
+            group: The group asked for.
+            today: Today's date in Colombia.
+            now: The current instant, in UTC.
+            limit: The most reservations to return.
+            offset: How many to skip, in the group's order.
+
+        Returns:
+            The reservations, in the group's order.
+        """
+        stmt = (
+            select(Reservation, _window_ended(now))
+            .options(selectinload(Reservation.service))
+            .where(Reservation.user_id == user_id, _in_group(group, today, now))
+            .order_by(*_group_order(group))
+            .limit(limit)
+            .offset(offset)
+        )
+        return await self._listed(stmt)
+
+    async def _listed(self, stmt: Select[tuple[Reservation, bool]]) -> list[ListedReservation]:
+        """Runs a listing and gives each reservation its real status.
+
+        Args:
+            stmt: A select of the reservation and whether its payment window ended unpaid.
+
+        Returns:
+            The reservations with their real status, in the order of the select.
+        """
+        rows = (await self.db.execute(stmt)).tuples().all()
+        return [
+            ListedReservation(
+                reservation, ReservationStatus.expired if ended else reservation.status
+            )
+            for reservation, ended in rows
+        ]

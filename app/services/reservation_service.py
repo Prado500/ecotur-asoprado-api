@@ -14,10 +14,10 @@ from app.core.exceptions import (
     UnpaidReservationsCooldownError,
 )
 from app.models.audit import AuditAction
-from app.models.reservation import Reservation, ReservationStatus
+from app.models.reservation import Reservation, ReservationGroup, ReservationStatus
 from app.models.service import TouristService
 from app.models.user import User
-from app.repositories.reservation_repository import ReservationRepository
+from app.repositories.reservation_repository import ListedReservation, ReservationRepository
 from app.repositories.service_repository import ServiceRepository
 from app.repositories.unit_of_work import UnitOfWork
 from app.schemas.reservation import ReservationCreate
@@ -225,4 +225,32 @@ class ReservationService:
         windows = [(window.start_date, window.end_date) for window in package.availability_windows]
         return availability_rules.open_days(
             package.availability_mode, windows, (date_from, date_to), bookable, held
+        )
+
+    async def own_reservations(
+        self, tourist: User, group: ReservationGroup, *, limit: int, offset: int
+    ) -> list[ListedReservation]:
+        """Returns a page of a tourist's own reservations of one group (BE-17).
+
+        Only the tourist's: whoever calls reads nobody else's. The status of each is the real
+        one, so a pending reservation whose payment window ended is expired here (ADR-0028,
+        point 7). Upcoming and past are measured against today in Colombia.
+
+        Args:
+            tourist: The tourist who asks, as the tourist guard resolved them.
+            group: upcoming, past, cancelled or expired.
+            limit: The most reservations to return.
+            offset: How many to skip.
+
+        Returns:
+            The reservations with their real status: upcoming ones soonest first, the others
+            latest first.
+        """
+        return await self.reservation_repo.list_of_tourist(
+            tourist.id,
+            group,
+            availability_rules.colombia_today(),
+            availability_rules.utc_now(),
+            limit=limit,
+            offset=offset,
         )
