@@ -135,3 +135,65 @@ antes (D no añade cédula ni id); 13 → `2` y `1`, como antes; 16 → `9`, com
   esta sesión.
 - Siguiente fase: `Fase_E` (Anexo E: `ReservationGroup`, la relación de la reserva con su paquete, `list_of_tourist` y
   `own_reservations`).
+
+## PG1 — corrido por David contra PostgreSQL (14 dic 2026, 16:55–17:09)
+
+Añadido por la sesión Mentor a las 17:11, como piden `plan.md:923-924` y el residual de arriba. David corrió los
+bloques en `cmd`; la sesión transcribe las salidas de sus capturas, sin tokens ni claves. **Coincide con lo esperado
+en `plan.md:1016-1063`.** Lo que falló antes de esta corrida (el login sin `CORREO` definida y una primera pasada sin
+`set ID` ni `set R1`) y por qué está en `docs/bitacora/2026-12-14.md`.
+
+~~~~
+Preparación (ventana 1):
+
+  venv\Scripts\python.exe -c "%C%"
+  localhost 5432 ecotur_db
+
+  venv\Scripts\python.exe -m alembic current
+  b70a4c1e2d93 (head)
+
+  findstr /b "RESERVATION_PAYMENT_MINUTES= UNPAID_RESERVATIONS_LIMIT=" .env
+  RESERVATION_PAYMENT_MINUTES=30
+  UNPAID_RESERVATIONS_LIMIT=3
+
+Servidor (ventana 2): netstat -ano | findstr :8001, ninguna línea;
+  Uvicorn running on http://127.0.0.1:8001 (Press CTRL+C to quit)
+
+Entrada: admin y T1, cada uno con
+  echo [%TOKEN:~0,3%]   ->  [eyJ]
+  mi-perfil             ->  HTTP/1.1 200 OK
+
+El paquete (POST /servicios/, admin):
+  HTTP/1.1 201 Created
+  date: Mon, 14 Dec 2026 22:02:06 GMT
+  {"name":"Prueba Del Calendario En Postgresql","description":null,"category":"otro","base_price":"50000.00","party_size":2,"is_available":true,"availability_mode":"always","availability_windows":[],"id":80,"created_at":"2026-12-14T22:02:07.062094Z","deleted_at":null,"images":[]}
+
+set ID=80
+
+La reserva (POST /reservas/, T1) y el calendario, en el mismo bloque:
+  HTTP/1.1 201 Created
+  date: Mon, 14 Dec 2026 22:05:50 GMT
+  {"id":14,"service_id":80,"cedula":"0000000011","reservation_date":"2027-03-10","status":"pending","total_amount":"50000.00","party_size_snapshot":2,"expires_at":"2026-12-14T22:06:50.833220Z"}
+  ["2027-03-08","2027-03-09","2027-03-11","2027-03-12"]
+
+set R1=14
+timeout /t 65 /nobreak
+
+El calendario otra vez y las dos consultas:
+  ["2027-03-08","2027-03-09","2027-03-10","2027-03-11","2027-03-12"]
+
+   id | status  | vencio
+  ----+---------+--------
+   14 | pending | t
+  (1 row)
+
+   count
+  -------
+       0
+  (1 row)
+
+El rango invertido:
+  HTTP/1.1 422 Unprocessable Content
+  date: Mon, 14 Dec 2026 22:09:34 GMT
+  {"detalle":[{"raw_field":"query","message":"El rango de fechas termina antes de empezar."}]}
+~~~~
