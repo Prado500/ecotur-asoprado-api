@@ -228,3 +228,103 @@ Evidencia de lo comprobado (auditor con contexto fresco, rama `item/be-17`):
   - Ninguna aserción sobre texto en español: la papelera compara entre sí el `detail` de dos excepciones.
 - No es la última fase, así que la "Verificación final" todavía no se ejecuta entera. Los comandos 5, 6, 10, 11, 13,
   14, 16 y 17 se corrieron como evidencia de esta fase.
+
+## Auditoría Fase D — 2026-12-14
+**Veredicto Fase D: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Evidencia de lo comprobado (auditor con contexto fresco, rama `item/be-17`):
+
+- Árbol: HEAD `e1dccb7`; `git status --short` vacío al empezar y al terminar. Las copias de trabajo de esta auditoría
+  van fuera del repo, en `%TEMP%\be17d-audit`, sacadas con `git archive` (sin `.env`). Una sonda (`assert False,
+  app.__file__`) en una de ellas imprime `C:\Users\dalde\AppData\Local\Temp\be17d-audit\probe\app\__init__.py`: cada
+  copia importa su propio `app` (cwd y `PYTHONPATH` = la copia).
+- Commit de la fase: `git show --stat 62643e0`, padre `ef683b3` (la auditoría de C). Toca los cinco archivos de
+  "Archivos (5)" de la Fase D: `app/api/routers/service.py` (`30 +-`), `app/main.py` (`2 +`),
+  `app/schemas/reservation.py` (`41 +-`), `tests/test_reservation_availability.py` (`111 +`) y
+  `tests/test_route_guards.py` (`2 +`); `5 files changed, 183 insertions(+), 3 deletions(-)`.
+  - `git diff --name-status ef683b3 HEAD` da esos cinco, más `handoff-Fase_D.md` y `progress.json` (commit `e1dccb7`,
+    hijo de `62643e0`).
+  - `git diff 62643e0 HEAD -- app tests alembic` sale vacío; `alembic/` no cambia (la fase no trae migración).
+  - `plan.md` no cambia desde `15f9cf8`; `git diff --check ef683b3 62643e0` no da errores.
+  - `git ls-files --eol` de los cinco archivos: `i/lf w/lf`; `cmp` de cada uno contra `git show 62643e0:<archivo>`:
+    idénticos.
+- Contenido: extraje el bloque del Anexo D (`plan.md:2068-2339`, 272 líneas) a un directorio temporal. `diff` contra
+  `git diff ef683b3 62643e0` no da diferencias: es idéntico byte a byte, con las líneas `index`. E1 y E2 no mueven el
+  Anexo D (E2, nota 4: "B y D, idénticos").
+- Cambios exactos presentes:
+  - `AvailabilityQuery` (`app/schemas/reservation.py:70-89`): `date_from` y `date_to` obligatorios; el
+    `model_validator(mode="after")` llama a `_check_order` (`:12-23`), que lanza `ValueError` si el rango termina
+    antes de empezar y no juzga un extremo ausente (lo reusan F, H y J).
+  - `read_availability` en `public_router` (`app/api/routers/service.py:64-85`), `response_model=list[date]`, con
+    `query: Annotated[AvailabilityQuery, Query()]`; solo delega en `ReservationService.available_days`. Sin guard:
+    `get_reservation_service` (`app/api/dependencies.py:91-114`) no pide usuario.
+  - `field_dict` gana `date_from` y `date_to` (`app/main.py:60-61`).
+  - El inventario: la ruta en `PUBLIC_ROUTES` (`tests/test_route_guards.py:98`) y con `422` en
+    `_ANONYMOUS_ON_PUBLIC_ROUTE` (`:115`).
+  - Comandos de la Verificación final en el punto intermedio de D: 2 → `24` decoradores (eran 23), `1` en `main.py`,
+    `4` `include_router`; 4 → `4` (eran 2); 5 → `1` (era 0); 15 → `1` (era 0); 6 → `8` y `4`, como tras C; 9 → `5`;
+    10 → `1`; 11 → `5` y `0`; 12 → `8` y `0`; 13 → `2` y `1`; 14 → `0`; 16 → `9` y `13`. Todos como antes salvo los
+    que mueve la ruta.
+- Mensaje de commit: comparé `git cat-file commit 62643e0` sin la cabecera con `plan.md:648-664` sin la sangría de
+  dos espacios. Son idénticos byte a byte, con el trailer `Co-Authored-By`.
+- `progress.json` (commit `e1dccb7`): el JSON es válido.
+  - `Fase_D` está `completed` con commit `62643e0`, un hash real según `git show --stat`.
+  - `current_target` pasa de `Fase_D` a `Fase_E`, y `last_handoff` está presente.
+  - En `git diff ef683b3 e1dccb7` solo cambian esas cuatro líneas; `allowed_statuses` y `edit_rules` no cambian.
+- Tests (RED primero): los 9 casos HTTP y de contrato y el del inventario existen y pasan (`pytest -rA`):
+  - `test_anyone_reads_the_open_days_without_signing_in`;
+  - `test_the_route_marks_nothing_expired`;
+  - `test_an_inactive_package_answers_an_empty_list`;
+  - `test_a_package_in_the_recycle_bin_answers_as_one_that_does_not_exist`;
+  - los tres de `test_a_malformed_range_answers_422` (`inverted`, `without-its-end`, `no-date`);
+  - `test_a_range_of_years_answers_the_bookable_days`;
+  - `test_the_contract_publishes_a_required_range_and_a_list_of_dates`;
+  - `test_public_route_answers_without_token[GET /servicios/{service_id}/disponibilidad]`.
+- RED reproducido en una copia de `ef683b3` con solo `--include="tests/*"` del Anexo D (`pytest -q --no-cov`):
+  `10 failed, 1143 passed, 45 warnings`. Caen los ocho del módulo salvo la papelera, que pasa sin la ruta (los dos
+  reciben el 404 de una ruta que no existe), y del inventario `test_every_route_is_listed_as_protected_or_public` y
+  el caso nuevo de `test_public_route_answers_without_token`. Es lo que espera el plan (`plan.md:640-641`, fila
+  "D RED (E1)").
+- Criterio de aceptación: la compuerta (abajo) y los tres mutantes. Volví a correr MD1–MD3, cada uno en su copia de
+  `git archive 62643e0` con una sola línea cambiada (`diff -r` contra `app/`), suite completa (`pytest -q --no-cov`),
+  uno tras otro. Dan las cifras de la tabla del plan (`plan.md:457-459`):
+
+  | Mutante | Resultado | Lo mata |
+  |---|---|---|
+  | MD1 (`@admin_router.get` en vez de `@public_router.get`) | `9 failed, 1144 passed, 45 warnings` | los ocho HTTP del módulo, la papelera incluida, y `test_public_route_answers_without_token[GET /servicios/{service_id}/disponibilidad]` |
+  | MD2 (`check_order` sin `_check_order(...)`) | `1 failed, 1152 passed, 48 warnings` | `test_a_malformed_range_answers_422[inverted]` |
+  | MD3 (`field_dict` sin `date_from` ni `date_to`) | **vivo**: `1153 passed, 49 warnings` | ninguno, como declara el plan: solo cambia un texto en español del 422, que AGENTS §5 prohíbe afirmar |
+
+- Compuerta re-ejecutada con `./venv/Scripts/python.exe scripts/check.py` (`Raíz del repo: C:\projects\ecotur-asoprado ·
+  Python 3.14.3`). Salió con 0 en el primer intento, sin `DLL load failed` ni bloqueo de Application Control, y sin
+  `--soft`.
+  - Cifras: `92 files already formatted` · `All checks passed!` · `Success: no issues found in 87 source files` ·
+    `Analyzed 65 files, 204 dependencies.` · `Contracts: 4 kept, 0 broken.` · `Documentación coherente` ·
+    `1153 passed, 49 warnings` · `TOTAL 1458 10 220 6 99.05%`.
+  - Las 10 líneas sin cubrir son las de la línea base; la de `main.py` pasa de 82 a 84 por las dos líneas de
+    `field_dict`. Los avisos nuevos son el `StarletteDeprecationWarning` de los 422 (`backlog S5`):
+    `test_reservation_availability.py` 3 y `test_route_guards.py` 6.
+  - Coincide con la fila "D GREEN (E1)" (`plan.md:102`), con el criterio de aceptación (`plan.md:642-643`) y con lo
+    que pegó el handoff.
+  - Contra la línea base (`verificacion.md:185-211`): tests de 1111 a 1153, cobertura de 99,02 % a 99,05 %, 4 → 4
+    kept, ruff 0 y mypy 0.
+- Archivos tocados, aparte: `python -m ruff check` → `All checks passed!`; `ruff format --check` →
+  `5 files already formatted`; `python -m mypy` → `Success: no issues found in 5 source files`.
+- AGENTS.md:
+  - El router solo orquesta: recibe el DTO de consulta, delega en el servicio y declara `response_model`; no devuelve
+    modelos ORM ni arma textos.
+  - `AvailabilityQuery` es de entrada; la salida es `list[date]`, sin DTO que herede de uno de entrada.
+  - La ruta nueva está en el inventario (ADR-0012, punto 4) y sus parámetros en `field_dict` (aviso D).
+  - No hay excepción de dominio nueva: el 404 es `NotFoundError`, ya registrada.
+  - Docstrings Google en inglés; el único texto en español es el del `ValueError` que lee el usuario (excepción (c)
+    de AGENTS §4).
+  - Los tests no usan mocks: el reloj es el `monkeypatch` de `availability_rules.utc_now` de la fase C. Paquetes,
+    reservas y usuarios salen de las fábricas de `tests/conftest.py`, y la petición del fixture `client`, sin token.
+  - Ninguna aserción sobre texto en español: el 404 compara entre sí los cuerpos de la papelera y del id desconocido
+    y sus claves; los 422 afirman `raw_field`; `tourist.cedula not in response.text` busca un número.
+- PG1, pendiente; no es hallazgo de esta fase. El plan lo pone después del commit de D y a cargo de David
+  (`plan.md:645`, `:913`, `:1016`; E2, nota 7), con su salida literal a la bitácora y a `handoff-Fase_D.md`
+  (`plan.md:923-924`). Al auditar no hay salida de PG1 en el repo: `grep -n "PG1" docs/bitacora/2026-12-14.md` solo
+  da líneas del plan y del contraste, y el handoff lo declara pendiente (`handoff-Fase_D.md:133-135`).
+- No es la última fase, así que la "Verificación final" todavía no se ejecuta entera. Los comandos 2, 4, 5, 6, 9, 10,
+  11, 12, 13, 14, 15 y 16 se corrieron como evidencia de esta fase.
