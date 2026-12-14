@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-17/plan.md",
-  "current_target": "Fase_F",
+  "current_target": "Fase_G",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -28,8 +28,8 @@
       "description": "ReservationGroup, the reservation's package relationship (E1), ListedReservation, the real-status conditions, list_of_tourist (which loads the package) and own_reservations."
     },
     "Fase_F": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "a2d87a9",
       "description": "GET /reservas/mias for tourists (PageQuery, OwnReservationsQuery, OwnReservationResponse with service_name); David's PG2 after."
     },
     "Fase_G": {
@@ -59,6 +59,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase_E completada en fc15e20: ReservationGroup, Reservation.service (E1), ListedReservation, _window_ended/_expired_in_fact/_in_group/_group_order, list_of_tourist con selectinload y own_reservations; diff idéntico al Anexo E; RED ImportError (1153 passed, 49 warnings, 1 error); compuerta exit 0, 1165 passed, 49 warnings, 99.07 %, mypy 88, 206 dependencies, 4 kept; ME1–ME8 muertos (ME1 del plan, en _window_ended, 3 failed). Siguiente: Fase_F.",
+  "last_handoff": "Fase_F completada en a2d87a9: PageQuery, OwnReservationsQuery, OwnReservationResponse con service_name (AliasPath), _shown y GET /reservas/mias con TouristDep, field_dict 'group', inventario; diff idéntico al Anexo F; RED 18 failed, 1164 passed, 49 warnings; compuerta exit 0, 1182 passed, 53 warnings, 99.08 %, mypy 88, 208 dependencies, 4 kept; MF1–MF3 muertos (2, 1 y 5 failed). Pendiente de David: PG2 contra PostgreSQL. Siguiente: Fase_G.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
