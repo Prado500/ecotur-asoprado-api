@@ -1,18 +1,30 @@
 # PLAN — BE-17: Consultar las reservas sin escribir: el calendario público, las del turista, el listado del admin y las cuentas por estado (BE-18)
 
 > Fuente: `docs/deuda/BE-17/verificacion.md` (confirmada; **rige su adenda del 13 dic**, de las 11:36 a las 13:41,
-> donde difiera de la conclusión). Base medida: HEAD **`f08cae0`** de `item/be-17`, árbol limpio. BE-18 se salda como
-> fases I y J de este ítem (AGENTS §8): una carpeta, un plan y un PR.
-> **Estado: pendiente de aprobación humana.** Ninguna fase se ejecuta hasta que David apruebe el plan y elija en las
-> ocho propuestas (P1–P8). Los Anexos implementan la recomendada de cada una; otra elección es una enmienda que se
-> mide otra vez.
-> **Context7 no conectó** (`CONNECT_TIMEOUT`): ninguna API se contrastó con Context7. Lo que el plan usa de FastAPI,
-> Pydantic y SQLAlchemy se midió en sondas y en la suite, sobre las copias (filas S1–S3).
+> donde difiera de la conclusión). Base medida: HEAD **`f08cae0`** de `item/be-17`, árbol limpio; la enmienda E1, sobre
+> **`ac3cea6`** (entre los dos solo cambian documentos). BE-18 se salda como fases I y J de este ítem (AGENTS §8): una
+> carpeta, un plan y un PR.
+> **Estado: aprobado por David el 14 dic 2026 (E2); P9, elegida en (a), `service_name`.** El 14 dic David eligió en
+> P1–P8 y en los tres puntos que el plan decidía sin listarlos lo que el plan recomendaba, y decidió que los dos
+> listados llevan el nombre del paquete (E1, al final); al aprobar el plan eligió en P9 la opción que implementan
+> los Anexos y pidió que ADR-0031 diga, en su punto 3, que los dos extremos del rango del calendario son
+> obligatorios e incluidos (E2). Este plan está enmendado en sitio con las dos enmiendas.
+> **Context7 no conectó** (`CONNECT_TIMEOUT`, el 13 y el 14 dic): ninguna API se contrastó con Context7. Lo que el plan
+> usa de FastAPI, Pydantic y SQLAlchemy se midió en sondas y en la suite, sobre las copias (filas S1–S3; la relación
+> con el paquete y su `AliasPath`, en la suite de la enmienda).
 > ADR: **ADR-0031** (Anexo A), que supersede parcialmente ADR-0002 en "y al calcular disponibilidad".
 
 ## Qué medí y qué no
 
-Todo en copias `git archive HEAD` (`f08cae0`) en el scratchpad de esta sesión,
+**Dos mediciones.** La primera (13 dic), sobre copias de `f08cae0`, midió el plan tal como se entregó: la cadena A → K,
+las sondas S1–S5, las alternativas de P2–P8 y 39 mutantes. La segunda (14 dic), sobre copias de `ac3cea6`, mide la
+enmienda E1 (el nombre del paquete en los dos listados, P9 y los cinco hallazgos del contraste): la cadena
+reconstruida desde una copia limpia, los RED y GREEN de las fases, la compuerta del estado final, los mutantes de las
+fases cuyo estado cambió, dos sondas nuevas (S6 y S7) y los Anexos aplicados. Entre `f08cae0` y `ac3cea6` solo
+cambian documentos (ninguno de `app/`, `tests/`, `alembic/` ni `docs/adr/`). La tabla dice de cuál sale cada fila; donde
+la enmienda cambió una cifra, da la nueva.
+
+**La primera medición.** Todo en copias `git archive HEAD` (`f08cae0`) en el scratchpad de esta sesión,
 `C:\Users\dalde\AppData\Local\Temp\claude\s\357741394491\scratchpad\be17`, una carpeta por estado (`s0` limpia, `stA`
 … `stK`, nunca usadas para correr nada), una por corrida (`rX-red`, `rX-green`), una por mutante (`m-…`) y una por
 alternativa (`alt-…`); nada sobre el árbol de trabajo. Intérprete:
@@ -36,9 +48,10 @@ con `ruff format` después (con `RUFF_NO_CACHE=true`, para no dejar caché en el
 es el estado anterior más solo sus archivos de `tests/`; el GREEN, el estado de la fase. ADR-0031 se escribió al final
 y entra en la cadena como fase A: ninguna fase de código toca `docs/adr`, así que los Anexos B–K son los mismos con o
 sin él. **Comprobado:** los once Anexos, extraídos de este mismo `plan.md`, son idénticos byte a byte a los generados
-y se aplican en orden A → K sobre una copia limpia de `f08cae0` con `git -c core.autocrlf=false apply` (los de código,
-primero con `--include="tests/*"` y luego con `--exclude="tests/*"`), sin error, y dejan los archivos idénticos a la
-copia final (`diff -r` vacío); la compuerta sobre esa copia es la fila "Anexos aplicados".
+y se aplican en orden A → K sobre una copia limpia (de `f08cae0` en la primera medición; de `ac3cea6`, los de la
+enmienda) con `git -c core.autocrlf=false apply` (los de código, primero con `--include="tests/*"` y luego con
+`--exclude="tests/*"`), sin error, y dejan los archivos idénticos a la copia final (`diff -r` vacío); la compuerta
+sobre esa copia es la fila "Anexos aplicados".
 
 **Dos pasadas.** La primera dio en D–K un test menos y un mutante vivo de más: MG7 (quitar la carga del turista)
 sobrevivía porque el test de G leía el turista del mapa de identidad de la propia sesión, y P6 (b) (el tope de 366
@@ -49,51 +62,85 @@ las de la segunda pasada. Los mutantes de B y C corrieron sobre estados que no c
 de añadir el test de quince años (los de H, I y J, ya con el test de G reforzado): ese test solo recorre el
 calendario, que ninguno de ellos muta, así que sus `failed` no dependen de él (no se repitieron).
 
+**La enmienda E1 (14 dic), cómo se midió.** En copias `git archive HEAD` (`ac3cea6`) en
+`C:\Users\dalde\AppData\Local\Temp\claude\s\357741394491\scratchpad\be17-e1`, con el mismo intérprete y las mismas
+versiones. **Comprobado antes de medir:** en una copia con un test `assert False, app.__file__`, `pytest` imprime
+`…\scratchpad\be17-e1\probe\app\__init__.py`; ninguna copia tiene `.env`, y las sondas S6 y S7 son tests desechables
+que corren dentro de una copia (cwd = la copia, `pythonpath = "."` y el entorno de pruebas del `conftest.py` raíz) y
+afirman que `app.__file__` está dentro de ella. Desde una copia limpia (`s0`), los once Anexos de la versión anterior,
+extraídos de este `plan.md`, reconstruyeron la cadena (`oA` … `oZ`): fuera de `docs/`, idéntica byte a byte a la de
+la primera medición en las once fases (`diff -rq`); dentro, solo los documentos que cambiaron entre los dos commits.
+Cada estado nuevo (`nC` … `nK`) es el viejo de su fase más los reemplazos exactos de la enmienda, acumulados (C: la
+fábrica; E: la relación, su carga y su test; F: el campo y sus tests HTTP; G: la carga del admin y su test; H: las
+claves y sus tests HTTP; K: los README), con `ruff format` después (`RUFF_NO_CACHE=true`; no cambió ningún archivo);
+`nA` lleva el ADR-0031 nuevo, y `nZ` es `nK` con los dos ADR. Los Anexos son `git diff --no-index` entre estados
+seguidos, como la primera vez: cambian A, C, E, F, G, H y K por la enmienda, e I y J solo en sus líneas `index` y en
+los números de sus hunks (los archivos que tocan crecen antes, en E–H); B y D son idénticos. Se repitieron RED y
+GREEN de B a J, la compuerta de K (el estado final) y la de A; cada corrida, sola, con 400 s, y los mutantes, uno tras
+otro en un mismo proceso, con 300 s por `pytest`.
+
+**Los cinco hallazgos del contraste (E1, al final), dónde quedan:** (1) la carrera de PG1: la reserva y el calendario
+van en el mismo bloque, que no necesita el id (Pasos, PG1); (2) los valores del `.env`: David los anota con un
+`findstr` antes de cambiarlos y restaura los suyos (Pasos; `findstr` medido en S6); (3) "cada día un día de Colombia"
+sale de detrás de los dos rangos: ADR-0031, punto 5, lo dice solo del de creación (Anexo A); (4) el bloque de entrada:
+el `for /f` se corrió en `cmd` sobre los bytes exactos del login de la app (S6), y si falla en la ventana de David
+queda la forma de BE-70; `curl` contra uvicorn sigue sin correr; (5) los README llevan ejemplos con valores y dicen
+que un filtro vacío no se envía; cada `GET` de la fase K, copiado tal cual, responde 200 (S7), y R7 lo anota para el
+cliente.
+
 | Corrida | Comando | Resultado literal |
 |---|---|---|
-| Línea base (copia limpia de `f08cae0`) | `scripts/check.py` | exit 0 · `91 files already formatted` · `All checks passed!` · `Success: no issues found in 86 source files` · `Analyzed 65 files, 200 dependencies.` · `Contracts: 4 kept, 0 broken.` · `Documentación coherente` · `1111 passed, 45 warnings` · `TOTAL 1422 10 214 6 99.02%` · `Compuerta superada.` (igual que la verificación) |
-| Sonda de la copia | test `assert False` añadido, `scripts/check.py` | exit 1 · `1 failed, 1111 passed, 45 warnings` · `Compuerta NO superada: ruff check, pytest + cobertura` |
-| A (ADR-0031, ADR-0002) | `scripts/check.py --no-tests` | exit 0 · `91 files already formatted` · `All checks passed!` · `Success: no issues found in 86 source files` · `Analyzed 65 files, 200 dependencies.` · `Contracts: 4 kept, 0 broken.` · `Documentación coherente` · `Compuerta superada.` |
-| B RED (solo sus tests) | `pytest -q` | `Interrupted: 1 error during collection` (`ImportError`); con `--continue-on-collection-errors`: `1075 passed, 45 warnings, 1 error` |
-| B GREEN | `scripts/check.py` | exit 0 · `91 files already formatted` · mypy `86 source files` · `Analyzed 65 files, 200 dependencies.` · `4 kept` · `TOTAL 1430 10 214 6 99.03%` · `1124 passed, 45 warnings` · `Compuerta superada.` |
-| C RED | `pytest -q` | `19 failed, 1124 passed, 45 warnings` |
-| C GREEN | `scripts/check.py` | exit 0 · `92 files already formatted` · mypy `87 source files` · `Analyzed 65 files, 200 dependencies.` · `4 kept` · `TOTAL 1443 10 218 6 99.04%` · `1143 passed, 45 warnings` · `Compuerta superada.` |
-| D RED | `pytest -q` | `10 failed, 1143 passed, 45 warnings` (pasa sin la ruta `test_a_package_in_the_recycle_bin_answers_as_one_that_does_not_exist`: los dos reciben el 404 de una ruta que no existe) |
-| D GREEN | `scripts/check.py` | exit 0 · `92 files already formatted` · mypy `87 source files` · `Analyzed 65 files, 204 dependencies.` · `4 kept` · `TOTAL 1458 10 220 6 99.05%` · `1153 passed, 49 warnings` · `Compuerta superada.` |
-| E RED | `pytest -q` | `Interrupted: 1 error during collection` (`ImportError`); con `--continue-on-collection-errors`: `1153 passed, 49 warnings, 1 error` |
-| E GREEN | `scripts/check.py` | exit 0 · `93 files already formatted` · mypy `88 source files` · `Analyzed 65 files, 205 dependencies.` · `4 kept` · `TOTAL 1489 10 228 6 99.07%` · `1164 passed, 49 warnings` · `Compuerta superada.` |
-| F RED | `pytest -q` | `16 failed, 1163 passed, 49 warnings` |
-| F GREEN | `scripts/check.py` | exit 0 · `93 files already formatted` · mypy `88 source files` · `Analyzed 65 files, 207 dependencies.` · `4 kept` · `TOTAL 1504 10 228 6 99.08%` · `1179 passed, 53 warnings` · `Compuerta superada.` |
-| G RED | `pytest -q` | `Interrupted: 1 error during collection` (`ImportError`); con `--continue-on-collection-errors`: `1179 passed, 53 warnings, 1 error` |
-| G GREEN | `scripts/check.py` | exit 0 · `94 files already formatted` · mypy `89 source files` · `Analyzed 65 files, 208 dependencies.` · `4 kept` · `TOTAL 1549 10 248 6 99.11%` · `1199 passed, 53 warnings` · `Compuerta superada.` |
-| H RED | `pytest -q` | `13 failed, 1198 passed, 53 warnings` |
-| H GREEN | `scripts/check.py` | exit 0 · `94 files already formatted` · mypy `89 source files` · `Analyzed 65 files, 208 dependencies.` · `4 kept` · `TOTAL 1569 10 248 6 99.12%` · `1211 passed, 58 warnings` · `Compuerta superada.` |
-| I RED | `pytest -q` | `Interrupted: 1 error during collection` (`ImportError`); con `--continue-on-collection-errors`: `1211 passed, 58 warnings, 1 error` |
-| I GREEN | `scripts/check.py` | exit 0 · `95 files already formatted` · mypy `90 source files` · `Analyzed 65 files, 208 dependencies.` · `4 kept` · `TOTAL 1577 10 248 6 99.12%` · `1218 passed, 58 warnings` · `Compuerta superada.` |
-| J RED | `pytest -q` | `11 failed, 1217 passed, 58 warnings` |
-| J GREEN | `scripts/check.py` | exit 0 · `95 files already formatted` · mypy `90 source files` · `Analyzed 65 files, 208 dependencies.` · `4 kept` · `TOTAL 1589 10 248 6 99.13%` · `1228 passed, 60 warnings` · `Compuerta superada.` |
-| **K = estado final** | `scripts/check.py` | exit 0 · `95 files already formatted` · `All checks passed!` · mypy `90 source files` · `Analyzed 65 files, 208 dependencies.` · `4 kept` · `Documentación coherente` · `TOTAL 1589 10 248 6 99.13%` (las 10 líneas sin cubrir son las de la línea base; la de `main.py` pasa de 82 a 88 por las seis líneas de `field_dict`) · `1228 passed, 60 warnings` · `Compuerta superada.` |
-| S1: modelos de parámetros de consulta (FastAPI) | app mínima, `probe_query_model.py` | por defecto `{'limit': 20, 'offset': 0, 'group': 'upcoming'}`; `group=nope` → 422 `loc ['query', 'group']`, `type enum`; `limit=0`, `101` y `offset=-1` → 422 con su campo; un parámetro desconocido se ignora (200); rango invertido → 422 `loc ['query']`, `type value_error`; sin `date_to` → 422 `missing`; el OpenAPI publica cada campo como parámetro de consulta, obligatorio o no |
-| S2: alias en el modelo de consulta | `probe_alias.py` | `?desde=…&hasta=…` → 200; `?date_from=…&date_to=…` con alias → 422 `missing` en `desde` y `hasta`; `Field(alias="from")` → `?from=…&to=…` 200; el OpenAPI publica los alias |
-| S3: lo que las consultas piden a SQLAlchemy | `probe_sqla.py`, SQLite en memoria y compilación para PostgreSQL | `select(Reservation, condición)` con `selectinload`: la condición vuelve como `bool`; `expires_at` y `created_at` vuelven **sin zona** (`tzinfo None`); la subconsulta por cédula cuenta también a la cuenta en la papelera; `count(*) FILTER (WHERE …)` da `(1, 2, 1, 0)` y `(0, 0, 0, 0)` sin filas, y compila igual para PostgreSQL |
-| S4: índices (P3) | `probe_index.py`, SQLite en archivo, 100 000 reservas | con el índice, la página del turista pasa de 9,02 ms a 0,71 ms y la búsqueda por cédula de 3,85 ms a 1,43 ms; el resto no mejora (tabla en P3) |
-| S5: un rango largo en el calendario (P6) | `probe_range.py`, el servicio sobre SQLite con 300 reservas | un mes, quince años y de 0001-01-01 a 9999-12-31: 2,20 ms, 2,35 ms y 2,24 ms (media de 50 llamadas); el trabajo no crece con el rango (P6) |
-| Alternativas de P2, P4–P8 | `pytest -q` completo, una copia de la final por alternativa | las cifras de cada una, en Propuestas |
-| Mutantes | `pytest -q` completo, una copia por mutante, sobre el estado de su fase | 39 mutantes: 38 muertos y 1 vivo declarado (MD3); tabla en el Análisis, punto 10 |
-| Anexos aplicados (copia limpia + A → K extraídos de este `plan.md`) | `scripts/check.py` | 11 bloques extraídos, idénticos a los generados; `git apply` en orden, sin error; `diff -r` con la final: ninguna diferencia. Compuerta, con `plan.md` (su borrador anterior a esta fila; `docs/deuda` está fuera de `check_docs`) y `progress.json` dentro de la copia: exit 0 · `95 files already formatted` · `All checks passed!` · mypy `90 source files` · `Analyzed 65 files, 208 dependencies.` · `4 kept` · `Documentación coherente` · `1228 passed, 60 warnings` · `TOTAL 1589 10 248 6 99.13%` · `Compuerta superada.` |
-| Verificación final | comandos 1–19 y 21 sobre la copia final y la limpia | los valores que se dan allí; el 20 (`git`) no: las copias no tienen `.git`, y su cifra sale de `diff -rq` |
+| Línea base (copia limpia de `ac3cea6`, E1) | `scripts/check.py` | exit 0 · `91 files already formatted` · `All checks passed!` · `Success: no issues found in 86 source files` · `Analyzed 65 files, 200 dependencies.` · `Contracts: 4 kept, 0 broken.` · `Documentación coherente` · `1111 passed, 45 warnings` · `TOTAL 1422 10 214 6 99.02%` · `Compuerta superada.` (igual que en `f08cae0` y que la verificación) |
+| Sonda de la copia (13 dic) | test `assert False` añadido, `scripts/check.py` | exit 1 · `1 failed, 1111 passed, 45 warnings` · `Compuerta NO superada: ruff check, pytest + cobertura` |
+| Sonda de la copia (E1) | test `assert False, app.__file__` añadido, `pytest` de ese archivo | `1 failed` · `AssertionError: …\scratchpad\be17-e1\probe\app\__init__.py`; ninguna copia tiene `.env` |
+| A (ADR-0031, ADR-0002; E1) | `scripts/check.py --no-tests` | exit 0 · `91 files already formatted` · `All checks passed!` · `Success: no issues found in 86 source files` · `Analyzed 65 files, 200 dependencies.` · `Contracts: 4 kept, 0 broken.` · `Documentación coherente` · `Compuerta superada.` (igual que el 13 dic) |
+| B RED (solo sus tests; E1) | `pytest -q` | `Interrupted: 1 error during collection` (`ImportError`); con `--continue-on-collection-errors`: `1075 passed, 45 warnings, 1 error` (igual que el 13 dic) |
+| B GREEN (E1) | `scripts/check.py` | exit 0 · `91 files already formatted` · mypy `86 source files` · `Analyzed 65 files, 200 dependencies.` · `4 kept` · `TOTAL 1430 10 214 6 99.03%` · `1124 passed, 45 warnings` · `Compuerta superada.` (igual que el 13 dic) |
+| C RED (solo sus tests; E1) | `pytest -q` | `19 failed, 1124 passed, 45 warnings` (igual que el 13 dic) |
+| C GREEN (E1) | `scripts/check.py` | exit 0 · `92 files already formatted` · mypy `87 source files` · `Analyzed 65 files, 200 dependencies.` · `4 kept` · `TOTAL 1443 10 218 6 99.04%` · `1143 passed, 45 warnings` · `Compuerta superada.` (igual que el 13 dic) |
+| D RED (solo sus tests; E1) | `pytest -q` | `10 failed, 1143 passed, 45 warnings` (pasa sin la ruta `test_a_package_in_the_recycle_bin_answers_as_one_that_does_not_exist`: los dos reciben el 404 de una ruta que no existe) (igual que el 13 dic) |
+| D GREEN (E1) | `scripts/check.py` | exit 0 · `92 files already formatted` · mypy `87 source files` · `Analyzed 65 files, 204 dependencies.` · `4 kept` · `TOTAL 1458 10 220 6 99.05%` · `1153 passed, 49 warnings` · `Compuerta superada.` (igual que el 13 dic) |
+| E RED (solo sus tests; E1) | `pytest -q` | `Interrupted: 1 error during collection` (`ImportError`); con `--continue-on-collection-errors`: `1153 passed, 49 warnings, 1 error` (igual que el 13 dic) |
+| E GREEN (E1) | `scripts/check.py` | exit 0 · `93 files already formatted` · mypy `88 source files` · `Analyzed 65 files, 206 dependencies.` · `4 kept` · `TOTAL 1491 10 228 6 99.07%` · `1165 passed, 49 warnings` · `Compuerta superada.` (eran `205 dependencies` · `TOTAL 1489 10 228 6 99.07%` · `1164 passed, 49 warnings`) |
+| F RED (solo sus tests; E1) | `pytest -q` | `18 failed, 1164 passed, 49 warnings` (era `16 failed, 1163 passed, 49 warnings`) |
+| F GREEN (E1) | `scripts/check.py` | exit 0 · `93 files already formatted` · mypy `88 source files` · `Analyzed 65 files, 208 dependencies.` · `4 kept` · `TOTAL 1507 10 228 6 99.08%` · `1182 passed, 53 warnings` · `Compuerta superada.` (eran `207 dependencies` · `TOTAL 1504 10 228 6 99.08%` · `1179 passed, 53 warnings`) |
+| G RED (solo sus tests; E1) | `pytest -q` | `Interrupted: 1 error during collection` (`ImportError`); con `--continue-on-collection-errors`: `1182 passed, 53 warnings, 1 error` (era `1179 passed, 53 warnings, 1 error`) |
+| G GREEN (E1) | `scripts/check.py` | exit 0 · `94 files already formatted` · mypy `89 source files` · `Analyzed 65 files, 209 dependencies.` · `4 kept` · `TOTAL 1552 10 248 6 99.11%` · `1203 passed, 53 warnings` · `Compuerta superada.` (eran `208 dependencies` · `TOTAL 1549 10 248 6 99.11%` · `1199 passed, 53 warnings`) |
+| H RED (solo sus tests; E1) | `pytest -q` | `15 failed, 1202 passed, 53 warnings` (era `13 failed, 1198 passed, 53 warnings`) |
+| H GREEN (E1) | `scripts/check.py` | exit 0 · `94 files already formatted` · mypy `89 source files` · `Analyzed 65 files, 209 dependencies.` · `4 kept` · `TOTAL 1572 10 248 6 99.12%` · `1217 passed, 58 warnings` · `Compuerta superada.` (eran `208 dependencies` · `TOTAL 1569 10 248 6 99.12%` · `1211 passed, 58 warnings`) |
+| I RED (solo sus tests; E1) | `pytest -q` | `Interrupted: 1 error during collection` (`ImportError`); con `--continue-on-collection-errors`: `1217 passed, 58 warnings, 1 error` (era `1211 passed, 58 warnings, 1 error`) |
+| I GREEN (E1) | `scripts/check.py` | exit 0 · `95 files already formatted` · mypy `90 source files` · `Analyzed 65 files, 209 dependencies.` · `4 kept` · `TOTAL 1580 10 248 6 99.12%` · `1224 passed, 58 warnings` · `Compuerta superada.` (eran `208 dependencies` · `TOTAL 1577 10 248 6 99.12%` · `1218 passed, 58 warnings`) |
+| J RED (solo sus tests; E1) | `pytest -q` | `11 failed, 1223 passed, 58 warnings` (era `11 failed, 1217 passed, 58 warnings`) |
+| J GREEN (E1) | `scripts/check.py` | exit 0 · `95 files already formatted` · mypy `90 source files` · `Analyzed 65 files, 209 dependencies.` · `4 kept` · `TOTAL 1592 10 248 6 99.13%` · `1234 passed, 60 warnings` · `Compuerta superada.` (eran `208 dependencies` · `TOTAL 1589 10 248 6 99.13%` · `1228 passed, 60 warnings`) |
+| **K = estado final (E1)** | `scripts/check.py` | exit 0 · `95 files already formatted` · `All checks passed!` · mypy `90 source files` · `Analyzed 65 files, 209 dependencies.` · `4 kept` · `Documentación coherente` · `TOTAL 1592 10 248 6 99.13%` · `1234 passed, 60 warnings` · `Compuerta superada.` (las 10 líneas sin cubrir son las de la línea base; la de `main.py` pasa de 82 a 88 por las seis líneas de `field_dict`; eran `208 dependencies`, `TOTAL 1589 10 248 6 99.13%` y `1228 passed`) |
+| S1: modelos de parámetros de consulta (FastAPI) (13 dic) | app mínima, `probe_query_model.py` | por defecto `{'limit': 20, 'offset': 0, 'group': 'upcoming'}`; `group=nope` → 422 `loc ['query', 'group']`, `type enum`; `limit=0`, `101` y `offset=-1` → 422 con su campo; un parámetro desconocido se ignora (200); rango invertido → 422 `loc ['query']`, `type value_error`; sin `date_to` → 422 `missing`; el OpenAPI publica cada campo como parámetro de consulta, obligatorio o no |
+| S2: alias en el modelo de consulta (13 dic) | `probe_alias.py` | `?desde=…&hasta=…` → 200; `?date_from=…&date_to=…` con alias → 422 `missing` en `desde` y `hasta`; `Field(alias="from")` → `?from=…&to=…` 200; el OpenAPI publica los alias |
+| S3: lo que las consultas piden a SQLAlchemy (13 dic) | `probe_sqla.py`, SQLite en memoria y compilación para PostgreSQL | `select(Reservation, condición)` con `selectinload`: la condición vuelve como `bool`; `expires_at` y `created_at` vuelven **sin zona** (`tzinfo None`); la subconsulta por cédula cuenta también a la cuenta en la papelera; `count(*) FILTER (WHERE …)` da `(1, 2, 1, 0)` y `(0, 0, 0, 0)` sin filas, y compila igual para PostgreSQL |
+| S4: índices (P3) (13 dic) | `probe_index.py`, SQLite en archivo, 100 000 reservas | con el índice, la página del turista pasa de 9,02 ms a 0,71 ms y la búsqueda por cédula de 3,85 ms a 1,43 ms; el resto no mejora (tabla en P3) |
+| S5: un rango largo en el calendario (P6) (13 dic) | `probe_range.py`, el servicio sobre SQLite con 300 reservas | un mes, quince años y de 0001-01-01 a 9999-12-31: 2,20 ms, 2,35 ms y 2,24 ms (media de 50 llamadas); el trabajo no crece con el rango (P6) |
+| S6: el bloque de entrada de los pasos, en `cmd` (E1) | `test_zz_probe_e1.py` (desechable, en una copia de K) y `cmd < s6-input.txt` | el login de la app responde 200 con `{"access_token":"…","token_type":"bearer"}` (`access_token` primero, sin espacios); con esos bytes en `%TEMP%\be17-login.json`, las líneas `for /f …` y `del …` del bloque de entrada, dadas a `cmd` interactivo por su entrada estándar, dejan en `TOKEN` el token entero (181 caracteres, sin comillas) y borran el archivo; `findstr /b "RESERVATION_PAYMENT_MINUTES= UNPAID_RESERVATIONS_LIMIT="` sobre una copia de `.env.example` imprime solo esas dos líneas (`=30` y `=3`), no el comentario que las nombra |
+| S7: los `GET` de la fase K, tal cual (E1) | `test_zz_probe_e1.py` | con un paquete, un turista con una reserva `confirmed` y un admin: los ocho `GET` de la fase K (cuatro por README), copiados tal cual, responden 200, y las filas de los listados llevan `service_name`; `GET /reservas/?status=` → 422 (un error), `?cedula=` → 200 `[]`, `GET /reservas/por-estado?created_from=` → 422; las dos URL del README anterior → 422 con seis errores y con dos (lo que midió la sesión Mentor); el test afirma que `app.__file__` es `…\be17-e1\rS7\app\__init__.py` |
+| Alternativas de P2, P4–P8 (13 dic) | `pytest -q` completo, una copia de la final por alternativa | las cifras de cada una, en Propuestas |
+| Mutantes (E1) | `pytest -q` completo, una copia por mutante, sobre el estado de su fase | 38 corridas sobre los estados nuevos: MC1–MC7, MD1–MD3, ME1–ME8, MF1–MF3, MG1–MG8, MH1–MH3, MI1–MI2, MJ1–MJ2, ME8-K y MG8-K; todas muertas salvo MD3, vivo como el 13 dic (`1153 passed, 49 warnings`). Con MB1–MB5 (13 dic): 41 mutantes de fase, 40 muertos y 1 vivo declarado; tabla en el Análisis, punto 10 |
+| Anexos aplicados (E1: copia limpia de `ac3cea6` + A → K extraídos de este `plan.md`) | `scripts/check.py` | 11 bloques extraídos, idénticos a los generados; `git apply` en orden, sin error; `diff -r` con la final (`nZ`): ninguna diferencia. Compuerta, con este `plan.md` (su borrador sin el texto de esta fila y la siguiente; `docs/deuda` está fuera de `check_docs`) y el `progress.json` nuevo dentro de la copia: exit 0 · `95 files already formatted` · `All checks passed!` · mypy `90 source files` · `Analyzed 65 files, 209 dependencies.` · `4 kept` · `Documentación coherente` · `1234 passed, 60 warnings` · `TOTAL 1592 10 248 6 99.13%` · `Compuerta superada.` |
+| Verificación final (E1) | comandos 1–19, 21 y 22 sobre la copia final y la limpia | los valores que se dan allí, en las dos copias; el 20 (`git`) no: las copias no tienen `.git`, y su cifra (19) sale de `diff -rq`; el 23 es la fila K |
 
 **No medido, y por qué:** (1) **Nada contra un PostgreSQL real:** la comparación de horas del estado real, los bordes
-del día de Colombia, `count(*) FILTER` y los planes de consulta los prueban los pasos PG1–PG4 de David; ninguno de sus
-bloques de `cmd` (`docker`, `psql`, `netstat`, `timeout`, `curl`) se corrió en esta sesión. (2) Context7 (cabecera).
-(3) Los comandos con `git` de la Verificación final (las copias no tienen `.git`). (4) La skill `test-sanitizer` y el
-hook de formato (los Anexos ya salen formateados y con `ruff check` limpio). (5) El cliente (FE-13). (6) `mypy` e
-`import-linter` cargaron en todas las corridas, sin el bloqueo de Application Control de `AF-17`. (7) Las
-alternativas marcadas "no medida" en Propuestas; P1 son formas de documento y se midieron solo sus hechos (`grep`).
-(8) La sustitución de `<fecha>` en la fase A: en las copias el texto lleva `<fecha>`, como en el Anexo. (9) Una tanda
-de mutantes abortó antes de correr `pytest` porque el texto de la mutación ME5 no estaba tal cual en el archivo que
-`ruff format` había partido; se corrigió el texto de la mutación, no el código, y la tanda se repitió en carpetas
-nuevas.
+del día de Colombia, `count(*) FILTER` y los planes de consulta los prueban los pasos PG1–PG4 de David; de sus
+bloques de `cmd`, solo corrieron el `for /f`, el `del` y el `findstr` (S6), y ningún `docker`, `psql`, `netstat`,
+`timeout` ni `curl`. (2) Context7 (cabecera). (3) Los comandos con `git` de la Verificación final (las
+copias no tienen `.git`). (4) La skill `test-sanitizer` y el hook de formato (los Anexos ya salen formateados y con
+`ruff check` limpio). (5) El cliente (FE-13). (6) `mypy` e `import-linter` cargaron en todas las corridas de las dos
+mediciones, sin el bloqueo de Application Control de `AF-17`. (7) Las alternativas marcadas "no medida" en
+Propuestas, las de P9 entre ellas; P1 son formas de documento y se midieron solo sus hechos (`grep`); las
+alternativas medidas de P2–P8 no se repitieron en la enmienda. (8) La sustitución de `<fecha>` en la fase A: en las
+copias el texto lleva `<fecha>`, como en el Anexo. (9) En la primera medición, una tanda de mutantes abortó antes de
+correr `pytest` porque el texto de la mutación ME5 no estaba tal cual en el archivo que `ruff format` había partido;
+se corrigió el texto de la mutación, no el código, y la tanda se repitió en carpetas nuevas. (10) En la enmienda no
+se repitieron MB1–MB5 ni las sondas S1–S5: el estado B es el mismo fuera de `docs/`, y las sondas miden FastAPI,
+Pydantic y SQLAlchemy, que no cambiaron. (11) Un test que renombre un paquete y lea el nombre nuevo en sus reservas:
+no hay ningún camino que copie el nombre (ni columna ni migración, comandos 21 y 22 de la Verificación final), así
+que pasaría por construcción.
 
 ## Resumen para aprobación
 
@@ -102,14 +149,16 @@ estado real; supersede ADR-0002 solo en "y al calcular disponibilidad" (B1). (B)
 reservable, que ahora comparten la reserva y el calendario, y los días libres de un rango. (C, D) El calendario
 público `GET /servicios/{id}/disponibilidad`: solo fechas, sin tope, `[]` para un paquete inactivo, 404 para la
 papelera. (E, F) `GET /reservas/mias`: las reservas del turista en cuatro grupos, `upcoming` por defecto. (G, H) `GET
-/reservas/` para admin y superadmin, con cinco filtros, la cédula y la marca de papelera de cada turista. (I, J)
-**BE-18**, `GET /reservas/por-estado`: las cuatro cuentas por estado real, con período opcional. (K) Los README.
-Medido: 1111 → 1228 tests, 99,02 % → 99,13 %; 39 mutantes, 38 muertos y 1 vivo declarado (MD3, un texto del 422).
+/reservas/` para admin y superadmin, con cinco filtros, la cédula y la marca de papelera de cada turista. Las filas de
+los dos listados llevan además el nombre actual del paquete (`service_name`, P9), leído por una relación nueva de la
+reserva con su paquete, también de uno inactivo o en la papelera (E1). (I, J) **BE-18**, `GET /reservas/por-estado`:
+las cuatro cuentas por estado real, con período opcional. (K) Los README.
+Medido: 1111 → 1234 tests, 99,02 % → 99,13 %; 41 mutantes, 40 muertos y 1 vivo declarado (MD3, un texto del 422).
 **Riesgo principal:** lo que SQLite no ve (la hora que decide el estado real, los bordes del día de Colombia y
 `count(*) FILTER`), que solo prueban los pasos PG1–PG4 de David contra PostgreSQL. **No se toca:** `POST /reservas/` y
 su respuesta, el esquema y las migraciones, los cinco archivos de tests con fábrica propia, `UserResponse`, el
-catálogo, cancelaciones, pagos, IP, el barrido programado, el cliente y la versión. **Las ocho propuestas (P1–P8) no
-están decididas:** los Anexos implementan la recomendada de cada una, y otra elección es una enmienda.
+catálogo, cancelaciones, pagos, IP, el barrido programado, el cliente y la versión. **Las propuestas P1–P8 están
+elegidas (E1), como las recomendaba el plan, y P9, el nombre del campo, en (a): `service_name` (E2).**
 
 ## Objetivo y decisiones bloqueadas
 
@@ -129,7 +178,10 @@ Decidido por David y transcrito de la adenda (A: del 30 nov al 12 dic; B: 13 dic
 4. **A4 · B6:** cada reserva se muestra con la cédula de su turista, nunca con su id; la disponibilidad no lleva
    cédulas ni datos de ninguna reserva (aviso D).
 5. **A5 · B10:** `GET /servicios/{id}` y el `id` de `UserResponse` no son de este ítem.
-6. **A6 · B5:** el listado muestra quién, estado, creación y vencimiento; cada reserva lleva su `created_at`.
+6. **A6 · B5 · E1:** el listado muestra quién, estado, creación y vencimiento; cada reserva lleva su `created_at`. Los
+   dos listados llevan además el nombre actual del paquete (`service_name`, P9), leído por la relación de la reserva
+   con su paquete y no copiado al reservar, también de un paquete inactivo o en la papelera; solo el nombre, no su
+   estado (E1, 14 dic).
 7. **A7 · B4:** un paquete activo sin fechas reservables responde lista vacía; el catálogo no filtra por fechas.
 8. **A8:** todo lector decide con la definición única de reserva viva; cada aparición nueva de
    `ReservationStatus.pending` fuera del repositorio se justifica (este plan no añade ninguna).
@@ -147,12 +199,14 @@ Decidido por David y transcrito de la adenda (A: del 30 nov al 12 dic; B: 13 dic
     barrido programado (BE-82), los 400 de paquetes (BE-83), cliente (FE-13) y las reservas vivas de un turista que
     borra su cuenta (residual R1, fila nueva).
 
-## Propuestas (lo que la adenda marca "propón": C1–C4, C7–C9 y C12)
+## Propuestas (lo que la adenda marca "propón": C1–C4, C7–C9 y C12; y P9, de E1)
 
-**Ninguna está decidida.** Cada una con su caso, sus alternativas medidas (o marcadas "no medida") y una
-recomendación. Los Anexos implementan la recomendada de cada una; si David elige otra, es una enmienda que cambia los
-Anexos que la nombran y se mide otra vez. Las alternativas de código se midieron cada una en su copia de la final,
-con la suite completa (`pytest -q`). B1–B16 y A1–A8 no se reabren.
+**P1–P8, elegidas por David el 14 dic (E1), cada una en la opción que el plan recomendaba**, y con ellas los tres
+puntos que el plan decidía sin listarlos: la subconsulta de B8 (Análisis, punto 4), `tourist_deleted_at` (B13) y las
+fixtures de `tests/conftest.py` (B16). Quedan aquí como registro, con su caso y sus alternativas; la elegida dice
+"Elegida (E1)". **P9, nueva, la eligió David al aprobar el plan (E2):** el nombre del campo, en su opción (a). Las
+alternativas de P2–P8 se midieron el 13 dic, cada una en su copia de la final de entonces (`f08cae0`, 1228 tests),
+con la suite completa (`pytest -q`): no se repitieron, porque ninguna se eligió. B1–B16 y A1–A8 no se reabren.
 
 ### P1 — Cómo se corrige el texto de los ADR sobre vencer al calcular disponibilidad (C1)
 - **Caso:** ADR-0002 (`docs/adr/0002-modelo-de-reservas.md:78-79`) dice "Antes de crear una reserva y al calcular
@@ -162,10 +216,11 @@ con la suite completa (`pytest -q`). B1–B16 y A1–A8 no se reabren.
   alcance a casos que el ADR no cubría".
 - **Medido:** `grep -n "al calcular" docs/adr/0002-modelo-de-reservas.md` → `78`. `docs/adr` está fuera del alcance de
   `check_docs` (`scripts/check_docs.py:154-157`), así que ninguna forma cambia la compuerta: fila A de "Qué medí".
-- **(a) Recomendación — ADR-0031 nuevo, que supersede parcialmente ADR-0002 en "y al calcular disponibilidad" y recoge
-  las reglas de las cuatro consultas** (B1–B16 y lo que David elija en P2–P8); la línea de estado de ADR-0002 lo
-  nombra (precedente: ADR-0028, en la misma línea). Anexo A: 102 líneas nuevas y 2 cambiadas. Las cuatro rutas quedan
-  descritas en un ADR, como `POST /reservas/` en ADR-0028, y el cierre cita uno solo en AGENTS §3 (R2).
+- **(a) Elegida (E1) — ADR-0031 nuevo, que supersede parcialmente ADR-0002 en "y al calcular disponibilidad" y recoge
+  las reglas de las cuatro consultas** (B1–B16, lo elegido en P2–P8 y el nombre del paquete de E1); la línea de
+  estado de ADR-0002 lo nombra (precedente: ADR-0028, en la misma línea). Anexo A: 119 líneas nuevas y 2
+  cambiadas. Las cuatro rutas quedan descritas en un ADR, como `POST /reservas/` en ADR-0028, y el cierre cita uno
+  solo en AGENTS §3 (R2).
 - **(b) ADR-0031 corto, solo B1** (la consulta no vence nada), y la línea de estado: *no medida* (texto). Las reglas
   de los listados y de BE-18 quedarían en el plan y el backlog, sin un ADR que diga el contrato de las cuatro rutas.
 - **(c) Addendum a ADR-0002:** no cabe: invierte un punto (ADR-0009, punto 3).
@@ -176,8 +231,8 @@ con la suite completa (`pytest -q`). B1–B16 y A1–A8 no se reabren.
 ### P2 — `created_at` en las respuestas (C2)
 - **Caso:** B5 pide `created_at` en los listados. `ReservationResponse` no lo tiene y sus claves están congeladas
   (`tests/test_reservations.py:26`, afirmadas en `:167` y `:291`); David aceptó esas claves el 11 dic.
-- **(a) Recomendación — DTO de salida aparte para los listados** (`OwnReservationResponse` con `created_at`, y
-  `AdminReservationResponse` sobre él): `POST /reservas/` no cambia. *Medida:* la suite final, `1228 passed`, con
+- **(a) Elegida (E1) — DTO de salida aparte para los listados** (`OwnReservationResponse` con `created_at`, y
+  `AdminReservationResponse` sobre él): `POST /reservas/` no cambia. *Medida:* la suite final, `1234 passed` (E1), con
   `ANSWER_KEYS` intacto.
 - **(b) Ampliar `ReservationResponse` con `created_at`:** *medida* (copia final con el campo añadido): `5 failed, 1223
   passed, 60 warnings`: `test_a_tourist_books_and_reads_the_end_of_the_payment_window`, los dos casos de
@@ -187,7 +242,7 @@ con la suite completa (`pytest -q`). B1–B16 y A1–A8 no se reabren.
   cita la adenda, porque tres más comparan la respuesta exacta del alta. `created_at` sí llega cargado tras el alta
   (la base lo devuelve), con la hora del reloj de la base y no la de `utc_now`. Cambia, añadiendo una clave, la
   respuesta del alta.
-- Por la adenda, sin decisión expresa de David va (a).
+- David la cerró en (a) (E1: "`created_at` va en un DTO de salida aparte").
 
 ### P3 — Índices (C3)
 - **Caso:** BE-19 dejó para este ítem el índice sobre `user_id` (`docs/deuda/BE-19/plan.md:191`). Las consultas nuevas
@@ -210,7 +265,7 @@ con la suite completa (`pytest -q`). B1–B16 y A1–A8 no se reabren.
   Media de 20 llamadas; la siembra tardó 0,9 s. SQLite no usa `uq_reservation_active_service_date` para `held_days`
   (no deduce que la condición de "viva" implica la del índice parcial); qué hace PostgreSQL no se midió.
 
-- **(a) Recomendación — ningún índice nuevo en este ítem:** con 100 000 reservas, más de cinco veces las que darían 50
+- **(a) Elegida (E1) — ningún índice nuevo en este ítem:** con 100 000 reservas, más de cinco veces las que darían 50
   paquetes ocupados los 365 días de un año, la página del turista tarda 9 ms sin índice; con menos filas, menos. A
   cambio, ninguna migración, ningún paso de David antes de una fase y ningún cambio de esquema que probar en
   PostgreSQL en el último ítem del bloque. La fila de R4 deja el índice para cuando el volumen lo pida.
@@ -221,7 +276,7 @@ con la suite completa (`pytest -q`). B1–B16 y A1–A8 no se reabren.
   la tabla con o sin ellos, y el calendario ya filtra por paquete y fecha.
 
 ### P4 — Orden y tamaño de página de los dos listados (C4)
-- **(a) Recomendación:** `limit` 20 (de 1 a 100) y `offset` ≥ 0, como `GET /auditoria/`
+- **(a) Elegida (E1):** `limit` 20 (de 1 a 100) y `offset` ≥ 0, como `GET /auditoria/`
   (`app/api/routers/audit.py:12-15`). Turista: las próximas por día ascendente; pasadas, canceladas y vencidas por día
   descendente; el id desempata en el mismo sentido (orden total). Admin: por id descendente, la más nueva primero,
   como `GET /usuarios/` (`app/repositories/user_repository.py:114`). *Medida:* los tests de orden y de páginas; ME7 y
@@ -240,7 +295,7 @@ con la suite completa (`pytest -q`). B1–B16 y A1–A8 no se reabren.
 - **Caso:** el catálogo público solo lista los activos fuera de la papelera
   (`app/repositories/service_repository.py:39`); un paquete mal formado no ofrece ningún día (`offers_day`,
   `app/services/availability_rules.py:83`); `POST /reservas/` responde 409 al inactivo (ADR-0029, punto 3).
-- **(a) Recomendación — `[]` para los dos:** el calendario responde qué días se pueden reservar, y la respuesta
+- **(a) Elegida (E1) — `[]` para los dos:** el calendario responde qué días se pueden reservar, y la respuesta
   verdadera es "ninguno"; el cliente muestra lo mismo que con un paquete activo sin fechas (B4, A7). *Medida:* los
   tests `[inactive]`, `[always-with-windows]`, `[date-ranges-without-windows]` y el HTTP; MC3 muerto.
 - **(b) 409 al inactivo (`PackageNotBookableError`, la respuesta de `POST /reservas/`):** *medida*: `2 failed, 1226
@@ -253,7 +308,7 @@ con la suite completa (`pytest -q`). B1–B16 y A1–A8 no se reabren.
 
 ### P6 — Un tope al tamaño del rango del calendario (C8)
 - **Caso:** la ruta es pública; sin tope, alguien pide diez años, o de 0001 a 9999.
-- **(a) Recomendación — sin tope:** `open_days` recorre solo la intersección del rango con el tramo reservable, así
+- **(a) Elegida (E1) — sin tope:** `open_days` recorre solo la intersección del rango con el tramo reservable, así
   que el trabajo y la respuesta los acota el horizonte. *Medida (fila S5):* con 300 reservas `confirmed` del 1 ene al
   27 oct 2027 y la media de 50 llamadas, enero (0 días libres) tarda 2,20 ms; quince años (65 días), 2,35 ms; de
   0001-01-01 a 9999-12-31 (65 días), 2,24 ms. El test de quince años da los 365 días; MB3 (recorrer el rango pedido)
@@ -264,7 +319,7 @@ con la suite completa (`pytest -q`). B1–B16 y A1–A8 no se reabren.
   pasadas). Rechaza una petición que (a) responde igual de rápido.
 
 ### P7 — La forma de BE-18: qué estados, quién la ve y si lleva período (C9)
-- **(a) Recomendación:** `GET /reservas/por-estado`, para admin y superadmin (el guard de admin, como el listado);
+- **(a) Elegida (E1):** `GET /reservas/por-estado`, para admin y superadmin (el guard de admin, como el listado);
   responde `{"pending", "confirmed", "cancelled", "expired"}`, las cuatro siempre, con el estado real, y un período
   opcional de días de creación en Colombia (`created_from`, `created_to`, con las reglas de B15). Una consulta con
   cuatro `count(*) FILTER`, cada una con la condición del filtro de estado del admin. *Medida:* los 7 tests de I y los
@@ -284,7 +339,7 @@ con la suite completa (`pytest -q`). B1–B16 y A1–A8 no se reabren.
   `entity_id` (`app/api/routers/audit.py:12-19`) y `token` (`GET /usuarios/verificar-email`); de ruta, `service_id` y
   `cedula`; de cuerpo, `service_id`, `reservation_date`, `email`… La única palabra en español es `cedula`, la
   excepción (a) de AGENTS §4. "En español como sus vecinas" vale para las rutas, no para los parámetros.
-- **(a) Recomendación — rutas en español; parámetros y valores en inglés,** como los campos del JSON y los estados:
+- **(a) Elegida (E1) — rutas en español; parámetros y valores en inglés,** como los campos del JSON y los estados:
   `group` (`upcoming`, `past`, `cancelled`, `expired`; `upcoming` si no se envía, como en las fuentes de B11),
   `status` (los cuatro y `live`), `cedula`, `service_id`, `date_from`, `date_to`, `created_from`, `created_to`,
   `limit`, `offset`. Ningún alias.
@@ -297,6 +352,24 @@ con la suite completa (`pytest -q`). B1–B16 y A1–A8 no se reabren.
   `test_tourist_route_lets_tourist_through[GET /reservas/mias]` …).
 - **(d) `from` y `to`, literales de ADR-0002:** *medida* en S2: funcionan con `alias="from"` (`from` es palabra
   reservada de Python); el admin necesitaría además otros dos pares de nombres.
+
+### P9 — El nombre del campo con el nombre del paquete (E1, decisión 6)
+- **Caso:** David decidió el 14 dic (E1) que las filas de `GET /reservas/mias` y de `GET /reservas/` llevan el nombre
+  actual del paquete, además de `service_id`, leído por una relación de la reserva con su paquete, y dejó el nombre
+  del campo al plan. **Medido:** los campos de reservas que ya existen nombran al paquete con `service`
+  (`service_id` en `ReservationCreate`, `ReservationResponse` y los DTO de F y H; el modelo es `TouristService`, la
+  tabla `tourist_services`); de los JSON de la API, ninguno lleva `package`. Los campos van en inglés (AGENTS §4;
+  P8 (a)).
+- **(a) Elegida (E2) — `service_name`,** plano, junto a `service_id`: nombra al paquete con la misma palabra que el
+  campo de al lado, y se lee de la relación como `cedula` se lee del turista:
+  `Field(validation_alias=AliasPath("service", "name"))`. *Medida:* la suite final, `1234 passed`; los cuatro
+  tests del nombre (F y H), las claves exactas de las dos respuestas y del OpenAPI, ME8 y MG8 muertos.
+- **(b) `package_name`:** "paquete" es la palabra del dominio y de las rutas, pero junto a `service_id` nombraría la
+  misma cosa con dos palabras en una fila. *No medida:* el mismo código con otro nombre; caerían los tests que nombran
+  la clave.
+- **(c) Un objeto anidado (`"service": {"id", "name"}`):** *no medida*; repetiría `service_id` o lo quitaría de la
+  fila (E1 lo deja), y abre la puerta a "otro dato del paquete", que E1 excluye.
+- **(d) `name`:** *no medida*; en una reserva no dice de qué es el nombre.
 
 ## Análisis del redactor
 
@@ -321,12 +394,17 @@ con la suite completa (`pytest -q`). B1–B16 y A1–A8 no se reabren.
    B12 una cédula sin cuenta es lista vacía, así que el listado no necesita buscar antes al usuario: filtra las
    reservas cuyo `user_id` está en `SELECT id FROM users WHERE cedula = …`, sin condición sobre `deleted_at`. La
    papelera entra por construcción, con una consulta y sin rama de "no existe". Mutante MG1 (añadir `deleted_at IS
-   NULL`): muerto. Si David prefiere la letra de B8 (`get_user_by_cedula(include_deleted=True)` y después filtrar por
-   id), es una enmienda: mismas respuestas, una consulta y una rama más.
+   NULL`): muerto. David eligió este mecanismo frente a la letra de B8 (`get_user_by_cedula(include_deleted=True)` y
+   después filtrar por id): "su decisión era qué ve el admin, no cómo" (E1).
 5. **El router arma la respuesta (ADR-0024).** `_shown` valida la reserva con el DTO y pone el estado real en lugar
    del de la columna; `AdminReservationResponse` hereda de `OwnReservationResponse` (salida de salida, backlog A9) y
-   lee la cédula y `deleted_at` del turista que el repositorio carga con `selectinload`. El calendario responde
-   `list[date]`: ninguna reserva entra en la respuesta (rincón 6), y `held_days` solo trae fechas.
+   lee la cédula y `deleted_at` del turista que el repositorio carga con `selectinload`. El nombre del paquete (E1) va
+   por el mismo camino que la cédula: `OwnReservationResponse.service_name` lo lee con `AliasPath("service", "name")`
+   de la relación nueva `Reservation.service` (sin `back_populates`: `TouristService` no cambia; sin columna ni
+   migración), que `list_of_tourist` y `list_matching` cargan con `selectinload`; `AdminReservationResponse` lo hereda.
+   Sin esa carga, la sesión asíncrona de la petición no trae el paquete sola y los tests HTTP de F y H caen (ME8-K y
+   MG8-K, punto 10). El calendario responde `list[date]`: ninguna reserva entra en la respuesta (rincón 6), y
+   `held_days` solo trae fechas.
 6. **Orden de fases y dependencias.** A (documentación) fija lo que el código cumple. B antes de C (`open_days`,
    `bookable_span`); C antes de D (la ruta llama a `available_days`) y antes de E, G e I (las fábricas y el servicio
    de `tests/conftest.py`). E antes de F; F antes de H (`PageQuery`, `OwnReservationResponse`, `_shown`); E antes de G
@@ -344,6 +422,10 @@ con la suite completa (`pytest -q`). B1–B16 y A1–A8 no se reabren.
      (B16).
    - `tests/conftest.py` gana tres fixtures: las dos fábricas (B16, R10 de BE-70) y `reservation_service` (decisión
      de este plan: sin ella, cada módulo nuevo copiaría el `service_for` de `test_reservation_service.py`).
+     `persist_package` acepta `name` (por defecto, el mismo para todos), porque los tests de E1 necesitan paquetes
+     con nombres distintos.
+   - Los `ANSWER_KEYS` de `tests/test_own_reservations.py` y de `tests/test_reservation_listing.py` fijan las claves
+     exactas de las dos respuestas, `service_name` incluido; el de `tests/test_reservations.py` (el alta) no cambia.
 8. **Lo que se prueba sin mocks.** Ningún test nuevo usa un doble: el reloj es el `monkeypatch` de
    `availability_rules.utc_now` que ya usan los módulos de reservas (15 dic 2026, mediodía en Bogotá), y cada estado
    se siembra por el ORM con las fábricas.
@@ -353,7 +435,10 @@ con la suite completa (`pytest -q`). B1–B16 y A1–A8 no se reabren.
    en PostgreSQL el JSON lleva `Z`. (c) `limit`/`offset` sobre datos vivos: con un orden total, la misma página da lo
    mismo mientras los datos no cambian; si entra una reserva entre dos páginas, la siguiente puede repetir una (propio
    de `offset`; P4). (d) El calendario distingue un id inactivo de uno inexistente (R9). (e) Sin índice nuevo (P3).
-10. **Mutantes** (cada uno en su copia, suite completa, sobre el estado de su fase):
+10. **Mutantes** (cada uno en su copia, suite completa, sobre el estado de su fase). MB1–MB5 son de la primera
+    medición (el estado B no cambió); los demás se repitieron en la enmienda sobre los estados nuevos, con MG7
+    reescrito (la línea que carga al turista carga ahora también el paquete); ME8 y MG8 son nuevos (E1), y ME8-K y
+    MG8-K repiten sus cambios sobre el estado final:
 
 | Mutante | Fase · archivo | Cambio | Resultado | Lo mata (entre otros) |
 |---|---|---|---|---|
@@ -379,9 +464,10 @@ con la suite completa (`pytest -q`). B1–B16 y A1–A8 no se reabren.
 | ME5 | E · repositorio | los listados muestran el estado de la columna | muerto, `2 failed` | `test_an_ended_pending_reservation_shows_as_expired_and_stays_pending`, `test_a_pending_reservation_is_upcoming_while_payable[ended-now]` |
 | ME6 | E · repositorio | un turista lee las reservas de todos | muerto, `2 failed` | `test_each_reservation_is_in_one_group_and_only_one[upcoming]`, `test_a_tourist_never_reads_another_tourist_reservations` |
 | ME7 | E · repositorio | las pasadas por día ascendente, como las próximas | muerto, `4 failed` | `test_each_reservation_is_in_one_group_and_only_one[cancelled]`, `test_each_reservation_is_in_one_group_and_only_one[expired]` … |
+| ME8 | E · repositorio | `list_of_tourist` no carga el paquete (E1) | muerto, `1 failed` | `test_each_row_comes_with_its_own_package_loaded` |
 | MF1 | F · router de reservas | `GET /reservas/mias` con `UserDep` | muerto, `2 failed` | `test_tourist_route_rejects_admin_and_superadmin[GET /reservas/mias-admin]`, `test_tourist_route_rejects_admin_and_superadmin[GET /reservas/mias-superadmin]` |
 | MF2 | F · router de reservas | el router responde el estado de la columna | muerto, `1 failed` | `test_the_expired_group_shows_the_real_status` |
-| MF3 | F · schemas | el grupo por defecto es `past` | muerto, `3 failed` | `test_a_tourist_reads_an_upcoming_reservation_with_its_creation`, `test_without_a_group_the_upcoming_ones_answer` … |
+| MF3 | F · schemas | el grupo por defecto es `past` | muerto, `5 failed` | `test_a_tourist_reads_an_upcoming_reservation_with_its_creation`, `test_each_row_shows_the_name_of_its_own_package` … |
 | MG1 | G · repositorio | la cédula deja fuera la papelera | muerto, `2 failed` | `test_the_cedula_filter_finds_the_reservations_of_its_tourist[a-tourist-in-the-recycle-bin]`, `test_the_filters_combine` |
 | MG2 | G · repositorio | el filtro `pending` por la columna | muerto, `1 failed` | `test_the_status_filter_reads_the_real_status[pending-means-payable]` |
 | MG3 | G · repositorio | `live` por la columna (`pending` o `confirmed`) | muerto, `1 failed` | `test_the_status_filter_reads_the_real_status[live]` |
@@ -389,6 +475,7 @@ con la suite completa (`pytest -q`). B1–B16 y A1–A8 no se reabren.
 | MG5 | G · servicio | el último día de creación queda fuera | muerto, `2 failed` | `test_a_day_of_creation_is_a_day_in_colombia[up-to-the-12th]`, `test_a_day_of_creation_is_a_day_in_colombia[only-the-13th]` |
 | MG6 | G · repositorio | la más antigua primero | muerto, `14 failed` | `test_with_no_filter_every_reservation_comes_newest_first`, `test_the_cedula_filter_finds_the_reservations_of_its_tourist[an-active-tourist]` … |
 | MG7 | G · repositorio | sin cargar el turista | muerto, `1 failed` | `test_each_row_shows_the_real_status_and_its_tourist` |
+| MG8 | G · repositorio | `list_matching` no carga el paquete (E1) | muerto, `1 failed` | `test_each_row_comes_with_its_own_package` |
 | MH1 | H · router de reservas | `GET /reservas/` sin su guard | muerto, `3 failed` | `test_protected_route_rejects_request_without_token[GET /reservas/]`, `test_protected_route_rejects_verification_token_as_bearer[GET /reservas/]` … |
 | MH2 | H · schemas | la respuesta no dice si la cuenta está en la papelera | muerto, `2 failed` | `test_an_admin_or_a_superadmin_lists_every_reservation[admin]`, `test_an_admin_or_a_superadmin_lists_every_reservation[superadmin]` |
 | MH3 | H · schemas | un rango de creación invertido se acepta | muerto, `1 failed` | `test_a_malformed_filter_answers_422[creation-inverted]` |
@@ -396,20 +483,24 @@ con la suite completa (`pytest -q`). B1–B16 y A1–A8 no se reabren.
 | MI2 | I · repositorio | las cuentas no miran el período | muerto, `4 failed` | `test_the_period_is_a_range_of_creation_days_in_colombia[from-the-13th]`, `test_the_period_is_a_range_of_creation_days_in_colombia[up-to-the-12th]` … |
 | MJ1 | J · router de reservas | `GET /reservas/por-estado` sin su guard | muerto, `3 failed` | `test_protected_route_rejects_request_without_token[GET /reservas/por-estado]`, `test_protected_route_rejects_verification_token_as_bearer[GET /reservas/por-estado]` … |
 | MJ2 | J · schemas | un período invertido se acepta | muerto, `1 failed` | `test_a_malformed_period_answers_422[inverted]` |
+| ME8-K | K · repositorio | ME8 sobre el estado final | muerto, `7 failed` | el test de E y seis HTTP de F: `test_a_tourist_reads_an_upcoming_reservation_with_its_creation`, `test_the_expired_group_shows_the_real_status` … |
+| MG8-K | K · repositorio | MG8 sobre el estado final | muerto, `6 failed` | el test de G y cinco HTTP de H: `test_an_admin_or_a_superadmin_lists_every_reservation[admin]`, `test_the_query_string_carries_the_filters` … |
 
 11. **Qué NO se toca.** `POST /reservas/` y `ReservationResponse` (P2); `live_from`, `expire_overdue`, `has_unpaid`,
     `holds_date` y `count_expired_unpaid`; `get_user_by_cedula` (punto 4); `UserResponse` (B10); `GET /servicios/`
-    (A7) y `GET /servicios/{id}` (A5); el esquema y las migraciones (P3); los cinco archivos de tests con fábrica
-    propia (B16); `field_dict` para `limit` y `offset` (R5); AGENTS.md (R2); CONTEXT, PLAN y backlog (R3); el número
-    de versión.
+    (A7) y `GET /servicios/{id}` (A5); el modelo `TouristService` y el estado del paquete en las filas (E1: solo el
+    nombre; lo demás es BE-71); el esquema y las migraciones (P3; la relación con el paquete no es una columna); los
+    cinco archivos de tests con fábrica propia (B16); `field_dict` para `limit` y `offset` (R5); AGENTS.md (R2);
+    CONTEXT, PLAN y backlog (R3); el número de versión.
 
 ## Regla de alcance
 
 **Sí:** ADR-0031 y la línea de estado de ADR-0002; `bookable_span` y `open_days` (y `check_reservation_day` sobre
-`bookable_span`); los dos enumerados que no se guardan (`ReservationGroup`, `ReservationStatusFilter`); en el
-repositorio de reservas, `ListedReservation`, `ReservationCounts`, las condiciones del estado real y las cuatro
-consultas; en el servicio, los cuatro métodos de lectura y los límites del día de Colombia; los DTO de consulta y de
-salida; las cuatro rutas, su inventario y sus nombres en `field_dict`; las dos fábricas y el servicio de
+`bookable_span`); los dos enumerados que no se guardan (`ReservationGroup`, `ReservationStatusFilter`); la relación de
+la reserva con su paquete (E1); en el repositorio de reservas, `ListedReservation`, `ReservationCounts`, las
+condiciones del estado real y las cuatro consultas, con el paquete cargado en los dos listados; en el servicio, los
+cuatro métodos de lectura y los límites del día de Colombia; los DTO de consulta y de salida (con `service_name`); las
+cuatro rutas, su inventario y sus nombres en `field_dict`; las dos fábricas y el servicio de
 `tests/conftest.py`; los tests de todo eso; los README. Diecinueve archivos: `app` 8, `tests` 7, `docs/adr` 2,
 README 2.
 **No:** lo del punto 11 del Análisis y lo que la adenda deja fuera. Lo que aparezca fuera va a Residuales.
@@ -453,8 +544,9 @@ sin código (K tiene menos líneas que A, como L frente a A en BE-70). BE-18 se 
   ADR-0031 supersedes ADR-0002 in that phrase only and records the rules
   of the four routes: every answer shows the real status, the calendar
   gives only dates, the admin's five filters, the tourist's four groups,
-  the counts and the 422 of a malformed range. The status line of
-  ADR-0002 names it, as it names ADR-0028.
+  the package's current name in both listings (amendment E1), the counts
+  and the 422 of a malformed range. The status line of ADR-0002 names
+  it, as it names ADR-0028.
 
   Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
   ```
@@ -503,7 +595,7 @@ sin código (K tiene menos líneas que A, como L frente a A en BE-70). BE-18 se 
   `[]` (P5); si no, `open_days` con `bookable_span` de hoy en Colombia. No llama a `expire_overdue`, no confirma, no
   audita (B1). En `tests/conftest.py`: `persist_package` y `persist_reservation` (B16) y `reservation_service` (el
   servicio sobre la sesión del test, para que los cuatro módulos nuevos no copien el `service_for` de
-  `test_reservation_service.py`).
+  `test_reservation_service.py`). `persist_package` acepta `name`, por defecto el mismo para todos (E1).
 - **Tests (RED primero):** 19 sobre la base de la suite: el rango con ayer y hoy; cinco estados (solo la `pending`
   pagable y la `confirmed` ocupan; la que vence justo ahora, la `expired` y la `cancelled` no); la consulta no marca
   ni audita nada (B1); la reserva de otro paquete no ocupa; las franjas; la antelación propia; tres rangos fuera de lo
@@ -528,7 +620,9 @@ sin código (K tiene menos líneas que A, como L frente a A en BE-70). BE-18 se 
   - tests/conftest.py: persist_package and persist_reservation, the
     common factories BE-70's residual R10 asked for once a third module
     needed them (decision B16), and the reservation service over the
-    test's own session. The five files with their own copies keep them.
+    test's own session. persist_package takes a name, so a test can tell
+    packages apart by it. The five files with their own copies keep
+    theirs.
 
   Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
   ```
@@ -573,18 +667,22 @@ sin código (K tiene menos líneas que A, como L frente a A en BE-70). BE-18 se 
 ### Fase E — Las reservas del turista por grupos, en el modelo, el repositorio y el servicio
 - **Archivos (4):** `app/models/reservation.py`, `app/repositories/reservation_repository.py`,
   `app/services/reservation_service.py`, `tests/test_own_reservations.py` (nuevo).
-- **Cambios exactos:** Anexo E. `ReservationGroup` (`upcoming`, `past`, `cancelled`, `expired`; no se guarda);
+- **Cambios exactos:** Anexo E. `ReservationGroup` (`upcoming`, `past`, `cancelled`, `expired`; no se guarda); la
+  relación `Reservation.service` (`Mapped[TouristService]`, sin `back_populates`, sin columna; E1);
   `ListedReservation(reservation, status)`; `_window_ended(now)` escrita con `_holds_its_date` y `_expired_in_fact`;
   `_in_group`; `_group_order` (próximas por día ascendente, las demás descendente, el id desempata);
-  `list_of_tourist(user_id, group, today, now, *, limit, offset)` y `_listed` (una consulta: la fila y el booleano "su
-  plazo terminó", y de ahí el estado real); `ReservationService.own_reservations(tourist, group, *, limit, offset)`.
-- **Tests (RED primero):** 11 sobre la base de la suite: cada grupo con lo suyo y nada más (hoy es próxima, ayer
+  `list_of_tourist(user_id, group, today, now, *, limit, offset)`, que carga el paquete de cada reserva
+  (`selectinload`), y `_listed` (una consulta: la fila y el booleano "su plazo terminó", y de ahí el estado real);
+  `ReservationService.own_reservations(tourist, group, *, limit, offset)`.
+- **Tests (RED primero):** 12 sobre la base de la suite: cada grupo con lo suyo y nada más (hoy es próxima, ayer
   pasada, la vencida sin marcar es vencida); la vencida sin marcar se muestra `expired` y la fila sigue `pending`; una
   `pending` con un segundo de plazo es próxima y la que vence ahora no; un turista sin reservas no lee ninguna, en
-  ningún grupo; el orden con dos del mismo día; páginas consecutivas; hoy en Colombia a las 23:30. Esperado:
+  ningún grupo; el orden con dos del mismo día; páginas consecutivas; hoy en Colombia a las 23:30; cada fila trae
+  cargado su propio paquete, también uno inactivo y uno en la papelera, con la sesión vaciada antes (`expunge_all`;
+  E1). Esperado:
   `Interrupted: 1 error during collection` (`ImportError`); con `--continue-on-collection-errors`:
   `1153 passed, 49 warnings, 1 error`.
-- **Criterio de aceptación:** compuerta en 0 con `1164 passed`, 99,07 %, mypy 88; ME1–ME7 muertos.
+- **Criterio de aceptación:** compuerta en 0 con `1165 passed`, 99,07 %, mypy 88; ME1–ME8 muertos.
 - **Fuera de alcance:** la ruta (F); el listado del admin (G).
 - **Commit:**
   ```
@@ -596,10 +694,13 @@ sin código (K tiene menos líneas que A, como L frente a A en BE-70). BE-18 se 
   expired, by the clock and not by the column, so a pending reservation
   whose window ended is there although nobody marked it.
 
-  - app/models/reservation.py: ReservationGroup, not stored.
+  - app/models/reservation.py: ReservationGroup, not stored, and the
+    reservation's package as a relationship, so a listing reads its
+    current name (amendment E1); no column and no migration.
   - reservation_repository.py: ListedReservation (the row and its real
     status), the conditions of each group written with _holds_its_date,
-    and list_of_tourist with a total order (day, then id).
+    and list_of_tourist with a total order (day, then id), which loads
+    each reservation's package.
   - reservation_service.py: own_reservations reads today and now from
     availability_rules, as the rest of the service.
 
@@ -610,16 +711,18 @@ sin código (K tiene menos líneas que A, como L frente a A en BE-70). BE-18 se 
 - **Archivos (5):** `app/schemas/reservation.py`, `app/api/routers/reservation.py`, `app/main.py`,
   `tests/test_route_guards.py`, `tests/test_own_reservations.py`.
 - **Cambios exactos:** Anexo F. `PageQuery` (`limit` 20, de 1 a 100; `offset` ≥ 0), `OwnReservationsQuery` (`group`,
-  `upcoming` si no se envía) y `OwnReservationResponse` (DTO de salida sobre `BaseModel`, con `created_at` y sin
-  cédula ni id de la cuenta); `_shown` (el router pone el estado real en lugar del de la columna, ADR-0024); la ruta
+  `upcoming` si no se envía) y `OwnReservationResponse` (DTO de salida sobre `BaseModel`, con `created_at`, con
+  `service_name` leído de la relación con `AliasPath("service", "name")` (P9, E1) y sin cédula ni id de la cuenta);
+  `_shown` (el router pone el estado real en lugar del de la columna, ADR-0024); la ruta
   con `TouristDep`; `field_dict` gana `group`; el inventario la pone como `"tourist"` con 200 en
   `_TOURIST_PAST_TOURIST_GUARD`.
-- **Tests (RED primero):** 10 HTTP y 5 del inventario (401 sin token, 401 con el token de verificación, 403 a admin y
-  a superadmin, 200 al turista): el 200 exacto con `created_at` y sin la cédula; el grupo `expired` con el estado real
-  y la fila intacta; sin `group` responde lo mismo que `upcoming`; otro turista recibe `[]` en los cuatro grupos;
-  `limit` y `offset`; cuatro 422 (grupo desconocido, `limit` 0 y 101, `offset` −1); el OpenAPI. Esperado:
-  `16 failed, 1163 passed, 49 warnings` (los 15 nuevos y el inventario existente).
-- **Criterio de aceptación:** compuerta en 0 con `1179 passed`, 99,08 %, mypy 88, `53 warnings`; MF1–MF3 muertos.
+- **Tests (RED primero):** 12 HTTP y 5 del inventario (401 sin token, 401 con el token de verificación, 403 a admin y
+  a superadmin, 200 al turista): el 200 exacto con `created_at` y `service_name` y sin la cédula; cada fila con el
+  nombre de su propio paquete (dos paquetes, dos nombres), y el nombre de un paquete inactivo y de uno en la papelera
+  (E1); el grupo `expired` con el estado real y la fila intacta; sin `group` responde lo mismo que `upcoming`; otro
+  turista recibe `[]` en los cuatro grupos; `limit` y `offset`; cuatro 422 (grupo desconocido, `limit` 0 y 101,
+  `offset` −1); el OpenAPI. Esperado: `18 failed, 1164 passed, 49 warnings` (los 17 nuevos y el inventario existente).
+- **Criterio de aceptación:** compuerta en 0 con `1182 passed`, 99,08 %, mypy 88, `53 warnings`; MF1–MF3 muertos.
 - **Fuera de alcance:** `POST /reservas/` y su `ReservationResponse` (P2).
 - **Después del commit:** paso PG2 de David.
 - **Commit:**
@@ -627,16 +730,19 @@ sin código (K tiene menos líneas que A, como L frente a A en BE-70). BE-18 se 
   feat(reservations): add GET /reservas/mias for the tourist's reservations
 
   A tourist pages through their own reservations of one group (upcoming
-  when none is sent), each with its real status and created_at (decision
-  B5), and never another account's, whatever the query. The answer is a
-  new output DTO, so POST /reservas/ keeps the keys David accepted.
+  when none is sent), each with its real status, created_at (decision
+  B5) and the current name of its package (amendment E1), and never
+  another account's, whatever the query. The answer is a new output DTO,
+  so POST /reservas/ keeps the keys David accepted.
 
   - app/schemas/reservation.py: PageQuery (limit and offset as GET
-    /auditoria/), OwnReservationsQuery and OwnReservationResponse.
+    /auditoria/), OwnReservationsQuery and OwnReservationResponse, whose
+    service_name is read from the reservation's package.
   - app/api/routers/reservation.py: the route under the tourist guard;
     the router puts the real status in place of the column's.
   - tests: the route inventory knows it; HTTP tests of the answer, the
-    default group, the page, the 422s and the OpenAPI.
+    package's name, the default group, the page, the 422s and the
+    OpenAPI.
 
   Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
   ```
@@ -647,26 +753,28 @@ sin código (K tiene menos líneas que A, como L frente a A en BE-70). BE-18 se 
 - **Cambios exactos:** Anexo G. `ReservationStatusFilter` (los cuatro estados y `live`; no se guarda); `_in_status`
   (cada estado real con las mismas condiciones que los grupos); `_created_within`; `list_matching(now, *, cedula,
   service_id, status, first_day, last_day, created_since, created_before, limit, offset)`, con `selectinload` del
-  turista, de la más nueva a la más antigua por id, y la cédula buscada entre todas las cuentas, papelera incluida
-  (B8), con una subconsulta y sin `get_user_by_cedula` (Análisis, punto 4); en el servicio,
+  turista y del paquete (E1), de la más nueva a la más antigua por id, y la cédula buscada entre todas las cuentas,
+  papelera incluida (B8), con una subconsulta y sin `get_user_by_cedula` (Análisis, punto 4); en el servicio,
   `_midnight_in_colombia` y `_creation_bounds` (un día de creación de Colombia → `[desde, hasta)` en UTC, B15) y
   `matching_reservations`.
-- **Tests (RED primero):** 20 sobre la base de la suite, con dos turistas (uno en la papelera), un admin, dos paquetes
-  y cinco reservas creadas en los bordes del día de Colombia: sin filtros, todas y por id descendente; la cédula de
-  una activa, de una en la papelera y de un admin; una cédula y un paquete de nadie → vacío; el paquete; los cinco
-  estados (la `pending` vencida sin marcar sale en `expired` y no en `pending` ni en `live`); el estado real y el
-  turista cargado de cada fila, con la sesión vaciada antes (`expunge_all`, como el test de `live_from` de BE-70); los
+- **Tests (RED primero):** 21 sobre la base de la suite, con dos turistas (uno en la papelera), un admin, dos paquetes
+  con nombres distintos y cinco reservas creadas en los bordes del día de Colombia: sin filtros, todas y por id
+  descendente; la cédula de una activa, de una en la papelera y de un admin; una cédula y un paquete de nadie → vacío;
+  el paquete; los cinco estados (la `pending` vencida sin marcar sale en `expired` y no en `pending` ni en `live`); el
+  estado real y el turista cargado de cada fila, con la sesión vaciada antes (`expunge_all`, como el test de
+  `live_from` de BE-70); el paquete cargado de cada fila, el suyo y no el del otro, igual (E1); los
   rangos del día del servicio con un extremo o los dos; los rangos de creación (las 04:59 UTC del 13 son el 12 en
   Bogotá); dos combinaciones; una página. Esperado: `Interrupted: 1 error during collection`; con
-  `--continue-on-collection-errors`: `1179 passed, 53 warnings, 1 error`.
-- **Criterio de aceptación:** compuerta en 0 con `1199 passed`, 99,11 %, mypy 89; MG1–MG7 muertos.
+  `--continue-on-collection-errors`: `1182 passed, 53 warnings, 1 error`.
+- **Criterio de aceptación:** compuerta en 0 con `1203 passed`, 99,11 %, mypy 89; MG1–MG8 muertos.
 - **Fuera de alcance:** la ruta (H); el `id` de `UserResponse` (B10).
 - **Commit:**
   ```
   feat(reservations): filter the platform's reservations for an admin
 
   Decision B9 of BE-17: an admin lists every reservation with five
-  optional filters that combine, newest first.
+  optional filters that combine, newest first, each with its tourist and
+  its package loaded for the answer (amendment E1).
 
   - the cedula is looked up among every account, the recycle bin
     included (B8); one of nobody, or of an admin, matches nothing (B12);
@@ -686,14 +794,16 @@ sin código (K tiene menos líneas que A, como L frente a A en BE-70). BE-18 se 
   `tests/test_route_guards.py`, `tests/test_reservation_listing.py`.
 - **Cambios exactos:** Anexo H. `ReservationFilters(PageQuery)` (los cinco filtros, `service_id` > 0, los dos rangos
   comprobados) y `AdminReservationResponse(OwnReservationResponse)` (`cedula` y `tourist_deleted_at`, leídos del
-  turista: B13); la ruta con `dependencies=[Depends(get_current_admin_user)]` (no necesita la identidad, como
-  `GET /auditoria/`); `field_dict` gana `status`, `created_from` y `created_to`; el inventario la pone como `"admin"`.
-- **Tests (RED primero):** 9 HTTP y 3 del inventario (401, 401 con el token de verificación, 403 al turista): admin y
-  superadmin listan todo con las claves exactas, la `pending` vencida como `expired`, la cédula y la marca de
-  papelera; los filtros en la cadena de consulta; cinco 422 (los dos rangos invertidos, estado desconocido,
-  `service_id` 0, `limit` 101); el OpenAPI. Esperado: `13 failed, 1198 passed, 53 warnings` (sin la ruta, `GET
-  /reservas/` es 405).
-- **Criterio de aceptación:** compuerta en 0 con `1211 passed`, 99,12 %, mypy 89, `58 warnings`; MH1–MH3 muertos.
+  turista: B13; hereda `service_name`); la ruta con `dependencies=[Depends(get_current_admin_user)]` (no necesita
+  la identidad, como `GET /auditoria/`); `field_dict` gana `status`, `created_from` y `created_to`; el inventario la
+  pone como `"admin"`.
+- **Tests (RED primero):** 11 HTTP y 3 del inventario (401, 401 con el token de verificación, 403 al turista): admin
+  y superadmin listan todo con las claves exactas (`service_name` incluido), la `pending` vencida como `expired`, la
+  cédula y la marca de papelera; cada fila con el nombre de su propio paquete, y el nombre de un paquete inactivo y de
+  uno en la papelera (E1); los filtros en la cadena de consulta; cinco 422 (los dos rangos invertidos, estado
+  desconocido, `service_id` 0, `limit` 101); el OpenAPI. Esperado: `15 failed, 1202 passed, 53 warnings` (sin la
+  ruta, `GET /reservas/` es 405).
+- **Criterio de aceptación:** compuerta en 0 con `1217 passed`, 99,12 %, mypy 89, `58 warnings`; MH1–MH3 muertos.
 - **Fuera de alcance:** BE-77 (la consulta completa de una reserva), BE-76 (IP).
 - **Después del commit:** paso PG3 de David.
 - **Commit:**
@@ -702,16 +812,17 @@ sin código (K tiene menos líneas que A, como L frente a A en BE-70). BE-18 se 
 
   Admins and superadmins list the platform's reservations, filtered and
   paged. Each shows its real status, the cedula of its tourist and never
-  the account's id, and tourist_deleted_at, which says whether that
-  account is in the recycle bin (decision B13). A filter that matches
-  nothing answers []; an inverted range, an unknown status or a package
-  id below 1 answers 422.
+  the account's id, tourist_deleted_at, which says whether that account
+  is in the recycle bin (decision B13), and the current name of its
+  package, as the tourist's listing (amendment E1). A filter that
+  matches nothing answers []; an inverted range, an unknown status or a
+  package id below 1 answers 422.
 
   - app/schemas/reservation.py: ReservationFilters and
     AdminReservationResponse, an output DTO on top of the tourist's.
   - app/main.py: the Spanish names of status, created_from, created_to.
-  - tests: the route inventory; HTTP tests of both roles, the filters in
-    the query string, the 422s and the OpenAPI.
+  - tests: the route inventory; HTTP tests of both roles, the package's
+    name, the filters in the query string, the 422s and the OpenAPI.
 
   Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
   ```
@@ -726,8 +837,8 @@ sin código (K tiene menos líneas que A, como L frente a A en BE-70). BE-18 se 
 - **Tests (RED primero):** 7 sobre la base de la suite, con siete reservas de cuatro turistas: cada una cuenta una vez
   por su estado real (dos `pending` vencidas cuentan como `expired`); sin reservas, cuatro ceros; cuatro períodos
   (desde el 13, hasta el 12, solo el 13, uno sin ninguna); contar no escribe. Esperado: `Interrupted: 1 error during
-  collection`; con `--continue-on-collection-errors`: `1211 passed, 58 warnings, 1 error`.
-- **Criterio de aceptación:** compuerta en 0 con `1218 passed`, 99,12 %, mypy 90; MI1 y MI2 muertos.
+  collection`; con `--continue-on-collection-errors`: `1217 passed, 58 warnings, 1 error`.
+- **Criterio de aceptación:** compuerta en 0 con `1224 passed`, 99,12 %, mypy 90; MI1 y MI2 muertos.
 - **Fuera de alcance:** ingresos y proporción de pagadas (BE-75).
 - **Commit:**
   ```
@@ -751,9 +862,8 @@ sin código (K tiene menos líneas que A, como L frente a A en BE-70). BE-18 se 
   `ReservationCountsResponse` (las cuatro claves, siempre); la ruta con el guard de admin; el inventario la pone como
   `"admin"`. `field_dict` ya tiene `created_from` y `created_to` (H).
 - **Tests (RED primero):** 7 HTTP y 3 del inventario: admin y superadmin leen las cuatro cuentas; el período en la
-  cadena de consulta; sin reservas, cuatro ceros; dos 422; el OpenAPI. Esperado: `11 failed, 1217 passed, 58
-  warnings`.
-- **Criterio de aceptación:** compuerta en 0 con `1228 passed`, 99,13 %, mypy 90, `60 warnings`; MJ1 y MJ2 muertos.
+  cadena de consulta; sin reservas, cuatro ceros; dos 422; el OpenAPI. Esperado: `11 failed, 1223 passed, 58 warnings`.
+- **Criterio de aceptación:** compuerta en 0 con `1234 passed`, 99,13 %, mypy 90, `60 warnings`; MJ1 y MJ2 muertos.
 - **Fuera de alcance:** BE-75.
 - **Después del commit:** paso PG4 de David.
 - **Commit:**
@@ -776,10 +886,12 @@ sin código (K tiene menos líneas que A, como L frente a A en BE-70). BE-18 se 
 ### Fase K — Los README muestran cómo se consultan las reservas
 - **Archivos (2):** `README.md`, `README.es.md`.
 - **Cambios exactos:** Anexo K: la ruta pública en "Public Routes"/"Rutas Públicas" y las tres de reservas, con un
-  párrafo sobre el estado real, la paginación, los filtros y el 422.
+  párrafo sobre el estado real, el nombre del paquete (E1), la paginación, los filtros y el 422. Cada ejemplo lleva
+  valores y el texto dice que un filtro que no se usa no se envía: uno vacío responde 422 (hallazgo 5 del contraste;
+  S7 comprueba que cada `GET` de esta fase, copiado tal cual, responde 200).
 - **Tests (RED primero):** no aplica. Comprobación: `grep -c "/reservas/\|disponibilidad" README.md README.es.md` →
   `6` y `6` (eran 2 y 2).
-- **Criterio de aceptación:** compuerta en 0 con `1228 passed` (sin cambios).
+- **Criterio de aceptación:** compuerta en 0 con `1234 passed` (sin cambios).
 - **Fuera de alcance:** las notas de versión (PR `chore(release)`, ADR-0025).
 - **Commit:**
   ```
@@ -789,6 +901,7 @@ sin código (K tiene menos líneas que A, como L frente a A en BE-70). BE-18 se 
   calendar of a package, a tourist's own reservations by group, the
   admin's filtered listing and the counts by status, with what each
   answers and that every one shows the real status (ADR-0028, ADR-0031).
+  The examples carry values, since an empty filter answers 422.
 
   Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
   ```
@@ -798,15 +911,16 @@ sin código (K tiene menos líneas que A, como L frente a A en BE-70). BE-18 se 
 Lo que la suite sobre SQLite no ve (SQLite guarda las horas como texto): la comparación de `expires_at` con ahora que
 decide el estado real, los bordes del día de creación en Colombia y `count(*) FILTER`. **Cuándo hace falta PostgreSQL
 encendido:** después de los commits de D (PG1), F (PG2), H (PG3) y J (PG4); ninguna fase lo necesita antes, porque
-este plan no trae migración (P3, recomendación; si David elige el índice, la fase que lo cree añade su paso antes y
-después).
+este plan no trae migración (P3, elegida en E1: ningún índice; la relación con el paquete no es una columna).
 
 Desde `C:\projects\ecotur-asoprado`, con el contenedor `ecotur_postgres` (PostgreSQL 16, puerto **5432**; en este
 Windows otro PostgreSQL escucha en el 5433) y el `.env` apuntando a él. **Medido por este plan:** el comportamiento de
-la API, en la suite. **Sin medir, de memoria:** las salidas de `docker`, `psql` (macro `Q`), `netstat`, `timeout` y
-`curl` contra uvicorn; ninguno de estos bloques se corrió en esta sesión. Repiten la forma de los de BE-70, con otras
-rutas, salvo el bloque de entrada, que es nuevo: lee el token con `for /f` para que no quede en la pantalla (aviso D).
-Los pasos se llaman PG1–PG4 para no confundirlos con las propuestas P1–P8. Cada salida, literal, a la bitácora y al
+la API, en la suite; y en `cmd` (sonda S6), el `for /f` y el `del` del bloque de entrada, sobre los bytes exactos que
+responde el login de la app, y el `findstr` de los dos ajustes. **Sin medir, de memoria:** las salidas de `docker`,
+`psql` (macro `Q`), `netstat`, `timeout` y `curl` contra uvicorn; ninguno de esos bloques se corrió. Repiten la forma
+de los de BE-70, con otras rutas, salvo el bloque de entrada, que es nuevo: lee el token con `for /f` para que no
+quede en la pantalla (aviso D); si falla, queda la forma de BE-70 (abajo).
+Los pasos se llaman PG1–PG4 para no confundirlos con las propuestas P1–P9. Cada salida, literal, a la bitácora y al
 handoff de la fase, salvo la del login y los tokens. Si una no coincide, se detiene y se avisa. Ningún paso borra
 datos.
 
@@ -832,8 +946,17 @@ venv\Scripts\python.exe -m alembic current
 
 Esperado: `b70a4c1e2d93 (head)` (la base no cambia en este ítem).
 
-**Antes de PG1, David cambia él mismo dos líneas de su `.env`** (ningún agente lo lee) y las devuelve a su valor al
-terminar PG4: sin pagos toda reserva vence, y con plazo de un minuto los pasos no esperan media hora.
+**Antes de PG1, David anota el valor que tienen hoy dos líneas de su `.env`** (ningún agente lo lee; no son
+secretos):
+
+```cmd
+findstr /b "RESERVATION_PAYMENT_MINUTES= UNPAID_RESERVATIONS_LIMIT=" .env
+```
+
+Esperado: esas dos líneas, con sus valores, que David copia a la bitácora antes de tocar nada. Si una no sale, el
+`.env` no la tiene y rige su valor por defecto (`30` y `3`, `app/core/config.py:56` y `:59`). Después cambia él mismo
+las dos líneas (o añade la que falte), y al terminar PG4 les devuelve los valores que anotó (o borra la que añadió):
+sin pagos toda reserva vence, y con plazo de un minuto los pasos no esperan media hora.
 
 ```
 RESERVATION_PAYMENT_MINUTES=1
@@ -885,7 +1008,10 @@ curl -s -i http://127.0.0.1:8001/usuarios/mi-perfil -H "Authorization: Bearer %A
 
 Esperado: `HTTP/1.1 200 OK`. Igual para T1 (`set T1=%TOKEN%`) y T2 (`set T2=%TOKEN%`), con su correo y su clave. Si
 sale `401`, la clave o el correo no eran esos: se repiten los tres bloques. Ni el token ni la clave se pegan en
-ninguna parte.
+ninguna parte. **Medido en S6:** sobre los bytes exactos que responde `POST /usuarios/login` (`access_token` es la
+primera clave), ese `for /f` deja en `TOKEN` el token sin comillas, y el `del` borra el archivo. **Si con la clave
+correcta `mi-perfil` sigue dando `401`,** se entra como en P2.1 de BE-70, que David corrió el 12 dic: el mismo `curl`
+sin `-o`, el token se copia de la pantalla a `set ADMIN=…` (o `T1`, `T2`) y después `cls`.
 
 **PG1 — después del commit de D: el calendario lee por la hora y no escribe.**
 
@@ -900,23 +1026,21 @@ curl -s -i http://127.0.0.1:8001/servicios/ ^
  -H "Content-Type: application/json" -d "%J%"
 ```
 
-Esperado: `HTTP/1.1 201 Created`; se anota el id: `set ID=pegue-aqui`. T1 reserva el 10 de marzo de 2027:
+Esperado: `HTTP/1.1 201 Created`; se anota el id: `set ID=pegue-aqui`. T1 reserva el 10 de marzo de 2027 y, en el
+mismo bloque, se pide el calendario sin token: el plazo es de un minuto y el calendario no necesita el id de la
+reserva.
 
 ```cmd
 set J={\"service_id\": %ID%, \"reservation_date\": \"2027-03-10\"}
 curl -s -i http://127.0.0.1:8001/reservas/ ^
  -H "Authorization: Bearer %T1%" ^
  -H "Content-Type: application/json" -d "%J%"
-```
-
-Esperado: `201 Created` con `"status":"pending"`; se anota el id: `set R1=pegue-aqui`. El calendario, sin token:
-
-```cmd
 curl -s "http://127.0.0.1:8001/servicios/%ID%/disponibilidad?date_from=2027-03-08&date_to=2027-03-12"
 ```
 
-Esperado: `["2027-03-08","2027-03-09","2027-03-11","2027-03-12"]` (el 10 está ocupado). Pasado el minuto (`timeout`
-solo en su bloque y con `/nobreak`):
+Esperado: `201 Created` con `"status":"pending"` y, después, `["2027-03-08","2027-03-09","2027-03-11","2027-03-12"]`
+(el 10 está ocupado). Luego se anota el id de la reserva: `set R1=pegue-aqui`. Pasado el minuto (`timeout` solo en
+su bloque y con `/nobreak`):
 
 ```cmd
 timeout /t 65 /nobreak
@@ -947,8 +1071,9 @@ curl -s -i http://127.0.0.1:8001/reservas/ ^
 curl -s http://127.0.0.1:8001/reservas/mias -H "Authorization: Bearer %T2%"
 ```
 
-Esperado: `201 Created` (se anota `set R2=pegue-aqui`) y una lista con esa reserva, `"status":"pending"` y su
-`"created_at"`. Esta creación vence `R1` (ADR-0028, punto 8). Pasado el minuto:
+Esperado: `201 Created` (se anota `set R2=pegue-aqui`) y una lista con esa reserva, `"status":"pending"`, su
+`"created_at"` y `"service_name":"Prueba Del Calendario En Postgresql"` (E1). Esta creación vence `R1` (ADR-0028,
+punto 8). Pasado el minuto:
 
 ```cmd
 timeout /t 65 /nobreak
@@ -984,7 +1109,8 @@ curl -s "http://127.0.0.1:8001/reservas/?service_id=%ID%&created_to=%AYER%" -H "
 ```
 
 Esperado: `201 Created` (se anota `set R3=pegue-aqui`); con `status=pending`, solo `R3`; con `HOY`, `R1`, `R2` y `R3`
-si PG1 y PG2 fueron hoy (si no, solo las de hoy), cada una con `"cedula"` de su turista y `"tourist_deleted_at":null`;
+si PG1 y PG2 fueron hoy (si no, solo las de hoy), cada una con `"cedula"` de su turista, `"tourist_deleted_at":null`
+y `"service_name":"Prueba Del Calendario En Postgresql"`;
 con `AYER`, ninguna creada hoy. Pasado el minuto:
 
 ```cmd
@@ -1012,14 +1138,16 @@ de la API = `pending` de la tabla − `pending_vencidas`; `expired` de la API = 
 `pending_vencidas`; `confirmed` y `cancelled`, iguales. Con `created_from=%HOY%`, solo las creadas hoy en Colombia. Si
 la aritmética no cuadra, se detiene: es `count(*) FILTER` en PostgreSQL.
 
-**Al terminar PG4:** `Ctrl+C` en la ventana 2 y las dos líneas del `.env` a su valor (`30` y `3`).
+**Al terminar PG4:** `Ctrl+C` en la ventana 2 y las dos líneas del `.env` a los valores que David anotó antes de PG1
+(la que no estaba, se borra).
 
 ## Verificación final
 
 Desde la raíz del repo, en Git Bash, con todas las fases hechas. Los números cuentan también el texto que este plan
-dicta (docstrings, comentarios, nombres de tests). Medidos con `grep` sobre la copia final (`stZ`, la del estado K
-con los dos ADR) y, donde se da "eran", sobre la copia limpia de `f08cae0`; el 20 es `git` y salió de `diff -rq`
-entre las dos copias (no tienen `.git`). Los patrones 1, 4, 5, 6, 7, 8, 9, 10, 11 y 12 son los de la verificación.
+dicta (docstrings, comentarios, nombres de tests). Medidos con `grep` sobre la copia final de la enmienda (`nZ`, la
+del estado K con los dos ADR) y, donde se da "eran", sobre la copia limpia de `ac3cea6` (en esas rutas, igual que
+`f08cae0`); el 20 es `git` y salió de `diff -rq` entre las dos copias (no tienen `.git`). Los patrones 1, 4, 5, 6, 7,
+8, 9, 10, 11 y 12 son los de la verificación; el 21 y el 22, los de la enmienda E1.
 
 ```bash
 # 1. Rutas del router de reservas → 4 (era 1): POST /, GET /mias, GET /, GET /por-estado
@@ -1062,7 +1190,11 @@ ls docs/adr/0031-* | wc -l; grep -c "<fecha>" docs/adr/0031-*.md docs/adr/0002-*
 grep -c "/reservas/\|disponibilidad" README.md README.es.md
 # 20. Alcance → 19 archivos: app 8, tests 7, docs/adr 2, README 2 (medido con diff -rq entre la copia limpia y la final)
 git diff --name-only f08cae0..HEAD -- app tests alembic docs/adr README.md README.es.md conftest.py .env.example | wc -l
-# 21. Compuerta → exit 0; 1228 passed; cobertura ≥ 99,02 % (medido 99,13 %); 95 files; mypy 0 en 90; 4 kept
+# 21. E1: la relación con el paquete → 1 (era 0); su carga en los dos listados → 2 (era 0); service_name en el schema → 2, el campo y su docstring (era 0)
+grep -c "service: Mapped\[TouristService\] = relationship()" app/models/reservation.py; grep -c "selectinload(Reservation.service)" app/repositories/reservation_repository.py; grep -c "service_name" app/schemas/reservation.py
+# 22. E1: el nombre no se copia: service_name en el modelo y las migraciones → 0; ningún ejemplo de los README con un filtro vacío → 0 y 0
+grep -rn "service_name" app/models alembic | wc -l; grep -cE '=&|=`' README.md README.es.md
+# 23. Compuerta → exit 0; 1234 passed; cobertura ≥ 99,02 % (medido 99,13 %); 95 files; mypy 0 en 90; 4 kept
 ./venv/Scripts/python.exe scripts/check.py
 ```
 
@@ -1086,7 +1218,8 @@ git diff --name-only f08cae0..HEAD -- app tests alembic docs/adr README.md READM
   existe paginación (`docs/CONTEXT.md:241`) y `GET /auditoria/` paginaba ya; la fila BE-17 cita
   `app/schemas/user.py:158` y `:163`, que son `:157` y `:162`; y la verificación contaba 23 decoradores de ruta en
   `app/` cuando eran 24 (la adenda lo corrige); después de este plan son 28.
-- **R4 — El índice sobre `user_id`** (P3, si David no lo elige): sugerencia de fila en `B-FUTURO`, "Índices de lectura
+- **R4 — El índice sobre `user_id`** (P3: en E1 David eligió no crear ninguno en este ítem y dejar esta fila,
+  sabiendo que está medido solo en SQLite): sugerencia de fila en `B-FUTURO`, "Índices de lectura
   de reservas (`user_id`, y `created_at` si BE-18 se consulta por períodos largos), cuando el volumen lo pida",
   con la medición de P3 y el `EXPLAIN` de PostgreSQL de David como punto de partida.
 - **R5 — `limit` y `offset` no están en `field_dict`** (`app/main.py`), tampoco para `GET /auditoria/`, así que un
@@ -1094,15 +1227,20 @@ git diff --name-only f08cae0..HEAD -- app tests alembic docs/adr README.md READM
   Sugerencia: nota en la fila P2 del backlog (códigos estables), que es quien unifica esos textos.
 - **R6 — Los avisos de la suite pasan de 45 a 60:** el `StarletteDeprecationWarning` de
   `HTTP_422_UNPROCESSABLE_ENTITY` de los 15 casos 422 nuevos; ya es `(backlog S5)`.
-- **R7 — El cliente** `(backlog FE-13)`: el calendario (`[]` → "PRÓXIMAMENTE", A7; pedir meses enteros), los cuatro
-  grupos del turista con `upcoming` por defecto, los cinco filtros del admin y `tourist_deleted_at`, las cuatro
-  cuentas de BE-18, y que las horas de las respuestas vienen en UTC. Sugerencia: nota en FE-13.
+- **R7 — El cliente** `(backlog FE-13)`: el calendario (`[]` → "PRÓXIMAMENTE", A7; pedir meses enteros), que dice qué
+  días están libres y no por qué uno está cerrado: un día dentro de una franja que no sale como libre está reservado,
+  no cumple la antelación o cae fuera del horizonte, y el cliente lo distingue cruzando la respuesta con las franjas
+  que ya recibe en `GET /servicios/` (E1, punto 7); los cuatro grupos del turista con `upcoming` por defecto; los
+  cinco filtros del admin y `tourist_deleted_at`, y que un filtro que no se usa no se envía (vacío responde 422, y
+  `cedula` vacía responde `[]`, no todas; hallazgo 5 del contraste, S7); el nombre del paquete en cada fila de los
+  dos listados (`service_name`, el actual: renombrar un paquete cambia el de sus reservas pasadas; E1); las cuatro
+  cuentas de BE-18; y que las horas de las respuestas vienen en UTC. Sugerencia: nota en FE-13.
 - **R8 — Las cinco copias locales de `_package`/`_seed`/`_reservation`** siguen en sus archivos (B16). Migrarlas a
   las fábricas de `tests/conftest.py` es una limpieza aparte. Sugerencia: nota en la fila que retome esos módulos
   (BE-71 o BE-72).
 - **R9 — Un id de paquete inactivo se distingue de uno que no existe** en el calendario público (200 `[]` frente a
-  404), como ya pasa en `POST /reservas/` (409 frente a 404). Lo recoge ADR-0031, Consecuencias; si David elige P5
-  (c), desaparece.
+  404), como ya pasa en `POST /reservas/` (409 frente a 404). Lo recoge ADR-0031, Consecuencias; David lo aceptó al
+  elegir P5 (a) (E1).
 
 ## Referencias
 
@@ -1116,11 +1254,15 @@ git diff --name-only f08cae0..HEAD -- app tests alembic docs/adr README.md READM
   expresión con `selectinload`, `Select.limit/offset` · https://docs.sqlalchemy.org/en/20/core/functions.html ·
   https://docs.sqlalchemy.org/en/20/orm/queryguide/select.html · medido en `probe_sqla.py` (fila S3): el booleano
   vuelve como `bool`, las horas de SQLite vuelven sin zona, y `FILTER` compila igual en los dos dialectos.
+- SQLAlchemy · 2.0.48 · `relationship()` de muchos a uno sin `back_populates` (`Reservation.service`, E1) y dos
+  `selectinload` en una misma `select` · https://docs.sqlalchemy.org/en/20/orm/basic_relationships.html#many-to-one ·
+  https://docs.sqlalchemy.org/en/20/orm/queryguide/relationships.html#selectin-eager-loading · medido en la suite de
+  la enmienda: los tests de E y G leen el paquete con la sesión vaciada; ME8 y MG8 quitan la carga y mueren.
 - SQLite · 3.50.4 · `FILTER` en agregados (desde 3.30) y `EXPLAIN QUERY PLAN` ·
   https://www.sqlite.org/lang_aggfunc.html · https://www.sqlite.org/eqp.html
 - PostgreSQL · 16 · `count(*) FILTER (WHERE …)` y `AT TIME ZONE` (pasos de David, sin medir aquí) ·
   https://www.postgresql.org/docs/16/sql-expressions.html#SYNTAX-AGGREGATES
-- **Context7 no conectó** (`CONNECT_TIMEOUT`): los enlaces son de memoria, no se abrieron en esta sesión; el
+- **Context7 no conectó** (`CONNECT_TIMEOUT`, el 13 y el 14 dic): los enlaces son de memoria, no se abrieron; el
   comportamiento que el plan usa se midió en las sondas y en la suite, sobre las copias.
 - Las fuentes de producto que leyó la sesión Mentor para B9 y B11 (adenda, "Fuentes leídas…") no se releyeron: el plan
   no las cita.
@@ -1128,7 +1270,8 @@ git diff --name-only f08cae0..HEAD -- app tests alembic docs/adr README.md READM
 ## Anexos — parches exactos de cada fase
 
 Generados con `git diff --no-index` entre las copias de dos fases seguidas (rutas relativas a la raíz del repo) y
-comprobados con `git apply`, en orden, sobre una copia limpia de `f08cae0` ("Qué medí"). El texto de ADR-0031 y
+comprobados con `git apply`, en orden, sobre una copia limpia de `ac3cea6` (los de la enmienda E1; los de la primera
+versión, sobre `f08cae0`; "Qué medí"). El texto de ADR-0031 y
 la línea de estado de ADR-0002 van dentro del Anexo A, con `<fecha>` por sustituir al ejecutar la fase.
 
 ### Anexo A — fase A (ADR-0031 y la línea de estado de ADR-0002)
@@ -1151,26 +1294,26 @@ index 82ec35e..e69fe8c 100644
  ## Decisión (resumen)
 diff --git a/docs/adr/0031-las-consultas-de-reservas-solo-leen-y-muestran-el-estado-real.md b/docs/adr/0031-las-consultas-de-reservas-solo-leen-y-muestran-el-estado-real.md
 new file mode 100644
-index 0000000..c51d141
+index 0000000..491dc6e
 --- /dev/null
 +++ b/docs/adr/0031-las-consultas-de-reservas-solo-leen-y-muestran-el-estado-real.md
-@@ -0,0 +1,102 @@
+@@ -0,0 +1,119 @@
 +# ADR-0031 — Las consultas de reservas solo leen y muestran el estado real
 +
 +- **Estado:** aceptado (David, <fecha>, al aprobar el plan de BE-17)
-+- **Propuesta:** Claude, `plan-redactor` (13 dic 2026), sobre las decisiones de David en las filas BE-17 y BE-18 del
-+  backlog (30 nov a 12 dic), en la adenda de la verificación (13 dic, de las 11:36 a las 13:41) y las propuestas P1 a
-+  P8 del plan
++- **Propuesta:** Claude, `plan-redactor` (13 dic 2026; enmendada el 14 dic), sobre las decisiones de David en las
++  filas BE-17 y BE-18 del backlog (30 nov a 12 dic), en la adenda de la verificación (13 dic, de las 11:36 a las
++  13:41), en las propuestas P1 a P9 del plan y en su enmienda E1 (14 dic)
 +- **Ubicación en el repo:** `docs/adr/0031-las-consultas-de-reservas-solo-leen-y-muestran-el-estado-real.md`
 +- **Supersede parcialmente:** ADR-0002, en "y al calcular disponibilidad" (su "Máquina de estados"): calcular la
 +  disponibilidad no vence ninguna reserva. Sigue vigente el resto de ADR-0002, incluida la expiración perezosa antes
 +  de crear una reserva, que ADR-0028 (punto 8) cumple y amplía.
 +- **Origen:** backlog BE-17 y BE-18 (fila hija, fases I y J de este ítem); `docs/deuda/BE-17/verificacion.md`
-+  (adenda: A1 a A8, B1 a B16; propuestas C1 a C4, C7 a C9 y C12); `docs/deuda/BE-17/plan.md` (P1 a P8). Relación:
-+  ADR-0002 (el endpoint de disponibilidad y sus condiciones), ADR-0009 (punto 3: invertir un punto es un ADR nuevo),
-+  ADR-0012 (un guard por regla de solo rol), ADR-0024 (el router arma la respuesta), ADR-0027 (hoy en Colombia, el
-+  horizonte de 365 días y el 422 de la forma), ADR-0028 (punto 7: la reserva viva; punto 13: la cédula y nunca el id;
-+  punto 15: dejó fuera la disponibilidad y el historial), ADR-0029 (los códigos).
++  (adenda: A1 a A8, B1 a B16; propuestas C1 a C4, C7 a C9 y C12); `docs/deuda/BE-17/plan.md` (P1 a P9 y la
++  enmienda E1). Relación: ADR-0002 (el endpoint de disponibilidad y sus condiciones), ADR-0009 (punto 3: invertir un
++  punto es un ADR nuevo), ADR-0012 (un guard por regla de solo rol), ADR-0024 (el router arma la respuesta),
++  ADR-0027 (hoy en Colombia, el horizonte de 365 días y el 422 de la forma), ADR-0028 (punto 7: la reserva viva;
++  punto 13: la cédula y nunca el id; punto 15: dejó fuera la disponibilidad y el historial), ADR-0029 (los códigos).
 +
 +## Contexto
 +
@@ -1194,6 +1337,8 @@ index 0000000..c51d141
 +   iniciar sesión, responde la lista de los días del rango en que el paquete se puede reservar: los que van de hoy más
 +   su antelación a hoy más 365 días (hoy en Colombia), que ofrece su modo y sus franjas, y que ninguna reserva viva
 +   ocupa. Ninguna reserva ni ninguna cédula sale en la respuesta (rincón 6).
++   - Los dos extremos del rango (`date_from` y `date_to`) son obligatorios e incluidos: sin uno de ellos, la ruta
++     responde 422. En eso el calendario difiere del listado del admin (punto 5), que acepta un solo extremo (B15).
 +   - Un día fuera de lo reservable se omite, no se rechaza; un rango entero fuera de lo reservable responde `[]`
 +     (B7). Un paquete activo sin días libres responde `[]` (B4), y también uno inactivo o mal formado (P5).
 +   - Un paquete en la papelera responde 404, con el código y el cuerpo de un id que no es de ningún paquete
@@ -1207,20 +1352,29 @@ index 0000000..c51d141
 +5. **Un admin o un superadmin lista las reservas de la plataforma** (B9): `GET /reservas/`, con el guard de admin.
 +   Cinco filtros opcionales que se combinan: `cedula` (también la de una cuenta en la papelera, B8), `service_id`,
 +   `status` (los cuatro estados reales y `live`, B14), el rango del día del servicio (`date_from`, `date_to`) y el
-+   del día de creación (`created_from`, `created_to`), cada día un día de Colombia (B15). Un filtro que no encuentra
-+   nada responde `[]` (B12). De la más nueva a la más antigua, por id. Cada reserva lleva la cédula de su turista y
-+   `tourist_deleted_at`, que dice si esa cuenta está en la papelera (B13); nunca el id de la cuenta (B6).
-+6. **Reservas por estado** (BE-18): `GET /reservas/por-estado`, con el guard de admin, responde las cuatro cuentas
++   del día de creación (`created_from`, `created_to`), en el que un día es un día de Colombia (B15). Un filtro que no
++   encuentra nada responde `[]` (B12). De la más nueva a la más antigua, por id. Cada reserva lleva la cédula de su
++   turista y `tourist_deleted_at`, que dice si esa cuenta está en la papelera (B13); nunca el id de la cuenta (B6).
++6. **Los dos listados llevan el nombre del paquete** (E1; David, 14 dic). Cada reserva de `GET /reservas/mias` y de
++   `GET /reservas/` lleva, además de `service_id`, `service_name`: el nombre actual del paquete, leído por la
++   relación de la reserva con su paquete, como la cédula se lee de su turista; no es una copia hecha al reservar, y
++   no hay columna ni migración. Sale también de un paquete inactivo o en la papelera. Solo el nombre: la fila no
++   dice en qué estado está el paquete ni lleva otro dato suyo. Por qué: A4 dice cómo se pinta el identificador del
++   paquete (`paq_001` a partir del id), no que una reserva se muestre sin el nombre de lo reservado; y si el paquete
++   se desactivó o se borró, el turista no tiene de dónde leer su nombre, porque el catálogo solo lista los activos y
++   `GET /servicios/{id}` no existe. Qué reservas vivas quedan en un paquete desactivado o borrado es de
++   `(backlog BE-71)`.
++7. **Reservas por estado** (BE-18): `GET /reservas/por-estado`, con el guard de admin, responde las cuatro cuentas
 +   (`pending`, `confirmed`, `cancelled`, `expired`), cero incluido, con el estado real, y un período opcional de días
 +   de creación en Colombia (P7). Los ingresos y la proporción de pagadas son `(backlog BE-75)`.
-+7. **Paginación:** `limit` (20 por defecto, de 1 a 100) y `offset`, como `GET /auditoria/`, sobre un orden total
++8. **Paginación:** `limit` (20 por defecto, de 1 a 100) y `offset`, como `GET /auditoria/`, sobre un orden total
 +   (P4).
-+8. **La forma de una consulta es del DTO.** Los parámetros de cada ruta viven en un modelo de Pydantic que FastAPI
++9. **La forma de una consulta es del DTO.** Los parámetros de cada ruta viven en un modelo de Pydantic que FastAPI
 +   lee de la cadena de consulta; un rango que termina antes de empezar, un valor desconocido de `group` o de `status`
 +   y un `limit` fuera de sus límites son 422, como ADR-0027 (punto 6) trata la forma de una franja (B7, B15).
-+9. **Ninguna respuesta de estas rutas cambia `POST /reservas/`** (P2): sus claves siguen siendo las de ADR-0028,
-+   punto 13. Las listas llevan además `created_at` (B5) en sus propios DTO de salida.
-+10. **Sin índices nuevos en este ítem** (P3): las consultas se resuelven con la tabla y los dos índices parciales que
++10. **Ninguna respuesta de estas rutas cambia `POST /reservas/`** (P2): sus claves siguen siendo las de ADR-0028,
++    punto 13. Las listas llevan además `created_at` (B5) y `service_name` (punto 6) en sus propios DTO de salida.
++11. **Sin índices nuevos en este ítem** (P3): las consultas se resuelven con la tabla y los dos índices parciales que
 +    ya existen; el índice sobre `user_id` que BE-19 dejó para este ítem espera a que el volumen lo pida.
 +
 +## Consecuencias
@@ -1236,6 +1390,8 @@ index 0000000..c51d141
 +  la papelera responde como un id que no existe.
 +- El cliente (`(backlog FE-13)`) pide meses enteros sin conocer el "hoy" del servidor, y muestra "PRÓXIMAMENTE"
 +  cuando el calendario responde `[]` (A7).
++- El nombre que muestran las reservas es el actual: si un admin renombra un paquete, todas sus reservas, también las
++  pasadas, muestran el nombre nuevo (punto 6).
 +
 +## Alternativas consideradas
 +
@@ -1251,6 +1407,10 @@ index 0000000..c51d141
 +   exacta del alta, cuyas claves David aceptó el 11 dic.
 +6. **Un índice sobre `user_id`** (P3). Medido en SQLite con 100 000 reservas: la página del turista baja de unos
 +   9 ms a menos de 1 ms. No elegido para el MVP: pide migración y la tabla es pequeña.
++7. **Los listados sin el nombre del paquete (solo `service_id`), con el nombre copiado al reservar o con el estado
++   del paquete** (E1). No elegidas por David: sin el nombre, el turista no sabe qué reservó cuando el paquete ya no
++   está en el catálogo; la copia pediría una columna y una migración y no es lo que David pidió; y el estado del
++   paquete en la fila es de `(backlog BE-71)`.
 +
 +## Evidencia
 +
@@ -1555,7 +1715,7 @@ index 925a708..885a43f 100644
 +            package.availability_mode, windows, (date_from, date_to), bookable, held
 +        )
 diff --git a/tests/conftest.py b/tests/conftest.py
-index 3f9dea2..f6d1ed8 100644
+index 3f9dea2..82e15d7 100644
 --- a/tests/conftest.py
 +++ b/tests/conftest.py
 @@ -1,5 +1,6 @@
@@ -1582,7 +1742,7 @@ index 3f9dea2..f6d1ed8 100644
  
  DATABASE_URL_TEST = "sqlite+aiosqlite:///:memory:"
  
-@@ -301,3 +310,105 @@ async def persist_user(db_session, make_user):
+@@ -301,3 +310,108 @@ async def persist_user(db_session, make_user):
          return user
  
      return _persist
@@ -1602,12 +1762,15 @@ index 3f9dea2..f6d1ed8 100644
 +
 +    Returns:
 +        Callable[..., TouristService]: Async factory producing a committed package; keyword
-+        arguments set its mode, windows, state, recycle bin and lead time. By default an active
-+        package in always, without windows, with the lead time the database gives (1 day).
++        arguments set its name, mode, windows, state, recycle bin and lead time. By default an
++        active package in always, without windows, with the lead time the database gives (1 day)
++        and the same name as any other: a test that tells packages apart by name gives each one
++        its own.
 +    """
 +
 +    async def _persist(
 +        *,
++        name: str = "Ruta De Las Reservas Del Prado",
 +        mode: AvailabilityMode = AvailabilityMode.always,
 +        windows: list[tuple[date, date]] | None = None,
 +        is_available: bool = True,
@@ -1615,7 +1778,7 @@ index 3f9dea2..f6d1ed8 100644
 +        min_lead_days: int | None = None,
 +    ) -> TouristService:
 +        package = TouristService(
-+            name="Ruta De Las Reservas Del Prado",
++            name=name,
 +            base_price=Decimal("50000.00"),
 +            party_size=4,
 +            availability_mode=mode,
@@ -2180,10 +2343,18 @@ index 8c79741..f65f8d2 100644
 
 ~~~~diff
 diff --git a/app/models/reservation.py b/app/models/reservation.py
-index e1eeadb..f1f6ebd 100644
+index e1eeadb..17c1e7b 100644
 --- a/app/models/reservation.py
 +++ b/app/models/reservation.py
-@@ -35,6 +35,26 @@ class ReservationStatus(str, enum.Enum):  # noqa: UP042 (backlog D2)
+@@ -7,6 +7,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
+ from sqlalchemy.sql import func
+ 
+ from app.db.database import Base
++from app.models.service import TouristService
+ from app.models.user import User
+ 
+ # A reservation holds its service and date while it is pending or confirmed (ADR-0002). The same
+@@ -35,6 +36,26 @@ class ReservationStatus(str, enum.Enum):  # noqa: UP042 (backlog D2)
      expired = "expired"
  
  
@@ -2210,8 +2381,23 @@ index e1eeadb..f1f6ebd 100644
  class Reservation(Base):
      """SQLAlchemy domain model for one tourist service booked on one date by one user.
  
+@@ -46,7 +67,8 @@ class Reservation(Base):
+     when booking, so a later change to the service does not change the reservation. Deleting a
+     service or a user never deletes its reservations: both foreign keys are
+     ``ON DELETE RESTRICT`` (BE-19). ``user`` is its tourist, read to show the cedula and never
+-    the id (BE-70).
++    the id (BE-70). ``service`` is its package, read to show its current name, also of a
++    package that is inactive or in the recycle bin (BE-17).
+     """
+ 
+     __tablename__ = "reservations"
+@@ -84,3 +106,4 @@ class Reservation(Base):
+     )
+ 
+     user: Mapped[User] = relationship()
++    service: Mapped[TouristService] = relationship()
 diff --git a/app/repositories/reservation_repository.py b/app/repositories/reservation_repository.py
-index 60ca303..2f655b1 100644
+index 60ca303..bd5b7e3 100644
 --- a/app/repositories/reservation_repository.py
 +++ b/app/repositories/reservation_repository.py
 @@ -1,16 +1,32 @@
@@ -2321,7 +2507,7 @@ index 60ca303..2f655b1 100644
  class ReservationRepository:
      """Handles data access regarding the Reservation entity; the service commits (ADR-0030)."""
  
-@@ -178,3 +259,52 @@ class ReservationRepository:
+@@ -178,3 +259,56 @@ class ReservationRepository:
              _holds_its_date(now),
          )
          return set((await self.db.execute(stmt)).scalars().all())
@@ -2338,6 +2524,9 @@ index 60ca303..2f655b1 100644
 +    ) -> list[ListedReservation]:
 +        """Returns a page of a tourist's reservations of one group, with their real status.
 +
++        Each comes with its package loaded, whatever the package's state, so the answer shows
++        its current name (BE-17).
++
 +        Args:
 +            user_id: The tourist's id; nobody else's reservation is read.
 +            group: The group asked for.
@@ -2351,6 +2540,7 @@ index 60ca303..2f655b1 100644
 +        """
 +        stmt = (
 +            select(Reservation, _window_ended(now))
++            .options(selectinload(Reservation.service))
 +            .where(Reservation.user_id == user_id, _in_group(group, today, now))
 +            .order_by(*_group_order(group))
 +            .limit(limit)
@@ -2425,10 +2615,10 @@ index 885a43f..5e1aab6 100644
 +        )
 diff --git a/tests/test_own_reservations.py b/tests/test_own_reservations.py
 new file mode 100644
-index 0000000..78d0770
+index 0000000..5200ad0
 --- /dev/null
 +++ b/tests/test_own_reservations.py
-@@ -0,0 +1,200 @@
+@@ -0,0 +1,222 @@
 +"""Tests of a tourist's own reservations, by group (BE-17; ADR-0028, point 7).
 +
 +Four groups and each reservation in one: upcoming and past are the live ones by their day,
@@ -2450,6 +2640,7 @@ index 0000000..78d0770
 +PENDING, CONFIRMED = ReservationStatus.pending, ReservationStatus.confirmed
 +CANCELLED, EXPIRED = ReservationStatus.cancelled, ReservationStatus.expired
 +UPCOMING, PAST = ReservationGroup.upcoming, ReservationGroup.past
++NAMES = ("Ruta Del Cafe", "Ruta Del Cacao", "Ruta Del Rio")
 +
 +
 +@pytest.fixture(autouse=True)
@@ -2629,6 +2820,27 @@ index 0000000..78d0770
 +    upcoming = await reservation_service.own_reservations(tourist, UPCOMING, limit=100, offset=0)
 +
 +    assert [row.reservation.id for row in upcoming] == [reservation.id]
++
++
++async def test_each_row_comes_with_its_own_package_loaded(
++    reservation_service, persist_package, persist_reservation, persist_user, db_session
++):
++    """Edge case (E1): each row comes with its own package, inactive or in the bin too."""
++    tourist = await persist_user()
++    packages = [
++        await persist_package(name=NAMES[0]),
++        await persist_package(name=NAMES[1], is_available=False),
++        await persist_package(name=NAMES[2], deleted_at=NOW - timedelta(days=1)),
++    ]
++    for n, package in enumerate(packages):
++        await persist_reservation(
++            package, tourist, day=date(2027, 1, 6 + n), status=CONFIRMED, expires_at=PAST_WINDOW
++        )
++    db_session.expunge_all()
++
++    rows = await reservation_service.own_reservations(tourist, UPCOMING, limit=100, offset=0)
++
++    assert [row.reservation.service.name for row in rows] == list(NAMES)
 ~~~~
 
 ### Anexo F — fase F (`GET /reservas/mias`)
@@ -2722,7 +2934,7 @@ index 27b8f69..1934adc 100644
  
      for error in exc.errors():
 diff --git a/app/schemas/reservation.py b/app/schemas/reservation.py
-index 6934544..c4ff0b9 100644
+index 6934544..16bdccb 100644
 --- a/app/schemas/reservation.py
 +++ b/app/schemas/reservation.py
 @@ -6,7 +6,7 @@ from typing import Self
@@ -2734,7 +2946,7 @@ index 6934544..c4ff0b9 100644
  
  
  def _check_order(first: date | None, last: date | None) -> None:
-@@ -87,3 +87,58 @@ class AvailabilityQuery(BaseModel):
+@@ -87,3 +87,62 @@ class AvailabilityQuery(BaseModel):
          """Rejects a range that ends before it starts."""
          _check_order(self.date_from, self.date_to)
          return self
@@ -2770,11 +2982,14 @@ index 6934544..c4ff0b9 100644
 +    An output DTO on BaseModel, with no input rule (backlog A9). The status is the real one,
 +    which the router puts in place of the column's: a pending reservation whose payment window
 +    ended shows as expired (ADR-0028, point 7). The tourist is whoever reads, so neither the
-+    cedula nor the id of the account is shown.
++    cedula nor the id of the account is shown. The package's name is read from the
++    reservation's package, which the repository loads: its current name and not a copy made
++    when booking, also of a package that is inactive or in the recycle bin.
 +
 +    Attributes:
 +        id: The reservation's id.
 +        service_id: The package booked.
++        service_name: The package's current name.
 +        reservation_date: The day of the service.
 +        status: The real status.
 +        total_amount: The package's price when booked.
@@ -2787,6 +3002,7 @@ index 6934544..c4ff0b9 100644
 +
 +    id: int
 +    service_id: int
++    service_name: str = Field(validation_alias=AliasPath("service", "name"))
 +    reservation_date: date
 +    status: ReservationStatus
 +    total_amount: Decimal
@@ -2794,7 +3010,7 @@ index 6934544..c4ff0b9 100644
 +    expires_at: datetime
 +    created_at: datetime
 diff --git a/tests/test_own_reservations.py b/tests/test_own_reservations.py
-index 78d0770..ddeffdd 100644
+index 5200ad0..7d72293 100644
 --- a/tests/test_own_reservations.py
 +++ b/tests/test_own_reservations.py
 @@ -10,6 +10,7 @@ from datetime import UTC, date, datetime, timedelta
@@ -2805,10 +3021,10 @@ index 78d0770..ddeffdd 100644
  from app.models.reservation import ReservationGroup, ReservationStatus
  from app.services import availability_rules
  
-@@ -198,3 +199,150 @@ async def test_today_is_the_date_in_colombia(
-     upcoming = await reservation_service.own_reservations(tourist, UPCOMING, limit=100, offset=0)
+@@ -220,3 +221,191 @@ async def test_each_row_comes_with_its_own_package_loaded(
+     rows = await reservation_service.own_reservations(tourist, UPCOMING, limit=100, offset=0)
  
-     assert [row.reservation.id for row in upcoming] == [reservation.id]
+     assert [row.reservation.service.name for row in rows] == list(NAMES)
 +
 +
 +# --- GET /reservas/mias ---
@@ -2816,6 +3032,7 @@ index 78d0770..ddeffdd 100644
 +ANSWER_KEYS = {
 +    "id",
 +    "service_id",
++    "service_name",
 +    "reservation_date",
 +    "status",
 +    "total_amount",
@@ -2855,6 +3072,7 @@ index 78d0770..ddeffdd 100644
 +    assert {key: answer[key] for key in ANSWER_KEYS - {"expires_at", "created_at"}} == {
 +        "id": reservation.id,
 +        "service_id": package.id,
++        "service_name": package.name,
 +        "reservation_date": "2027-01-06",
 +        "status": "confirmed",
 +        "total_amount": "50000.00",
@@ -2865,6 +3083,45 @@ index 78d0770..ddeffdd 100644
 +        CREATED,
 +    )
 +    assert tourist.cedula not in response.text
++
++
++async def test_each_row_shows_the_name_of_its_own_package(
++    client, persist_package, persist_reservation, persist_user, make_auth_headers
++):
++    """Happy path (E1): two packages with two names; each row shows its own."""
++    tourist = await persist_user()
++    first = await persist_package(name=NAMES[0])
++    second = await persist_package(name=NAMES[1])
++    in_first, in_second = [
++        await persist_reservation(
++            package, tourist, day=day, status=CONFIRMED, expires_at=PAST_WINDOW
++        )
++        for package, day in ((first, date(2027, 1, 6)), (second, date(2027, 1, 7)))
++    ]
++
++    response = await client.get("/reservas/mias", headers=make_auth_headers(tourist))
++
++    assert response.status_code == 200
++    shown = [(item["id"], item["service_id"], item["service_name"]) for item in response.json()]
++    assert shown == [(in_first.id, first.id, NAMES[0]), (in_second.id, second.id, NAMES[1])]
++
++
++async def test_an_inactive_package_or_one_in_the_recycle_bin_still_gives_its_name(
++    client, persist_package, persist_reservation, persist_user, make_auth_headers
++):
++    """Edge case (E1): the name is the package's current one, whatever the package's state."""
++    tourist = await persist_user()
++    inactive = await persist_package(name=NAMES[1], is_available=False)
++    binned = await persist_package(name=NAMES[2], deleted_at=NOW - timedelta(days=1))
++    for package, day in ((inactive, date(2027, 1, 6)), (binned, date(2027, 1, 7))):
++        await persist_reservation(
++            package, tourist, day=day, status=CONFIRMED, expires_at=PAST_WINDOW
++        )
++
++    response = await client.get("/reservas/mias", headers=make_auth_headers(tourist))
++
++    assert response.status_code == 200
++    assert [item["service_name"] for item in response.json()] == [NAMES[1], NAMES[2]]
 +
 +
 +async def test_the_expired_group_shows_the_real_status(
@@ -2986,10 +3243,10 @@ index f65f8d2..4be3f97 100644
 
 ~~~~diff
 diff --git a/app/models/reservation.py b/app/models/reservation.py
-index f1f6ebd..5a53305 100644
+index 17c1e7b..1efbc4e 100644
 --- a/app/models/reservation.py
 +++ b/app/models/reservation.py
-@@ -55,6 +55,27 @@ class ReservationGroup(str, enum.Enum):  # noqa: UP042 (backlog D2)
+@@ -56,6 +56,27 @@ class ReservationGroup(str, enum.Enum):  # noqa: UP042 (backlog D2)
      expired = "expired"
  
  
@@ -3018,7 +3275,7 @@ index f1f6ebd..5a53305 100644
      """SQLAlchemy domain model for one tourist service booked on one date by one user.
  
 diff --git a/app/repositories/reservation_repository.py b/app/repositories/reservation_repository.py
-index 2f655b1..4ce7a95 100644
+index bd5b7e3..8ff5b30 100644
 --- a/app/repositories/reservation_repository.py
 +++ b/app/repositories/reservation_repository.py
 @@ -7,7 +7,13 @@ from sqlalchemy import ColumnElement, Select, UnaryExpression, and_, func, not_,
@@ -3080,7 +3337,7 @@ index 2f655b1..4ce7a95 100644
  def _group_order(group: ReservationGroup) -> tuple[UnaryExpression[date], UnaryExpression[int]]:
      """Orders a group: the upcoming ones soonest first, the rest latest first, the id last.
  
-@@ -292,6 +335,62 @@ class ReservationRepository:
+@@ -296,6 +339,63 @@ class ReservationRepository:
          )
          return await self._listed(stmt)
  
@@ -3102,7 +3359,8 @@ index 2f655b1..4ce7a95 100644
 +
 +        A filter left as None filters nothing. The cedula is looked up among every account, in
 +        the recycle bin or not (BE-17, decision B8); one of nobody, or of an account that does
-+        not book, matches nothing. Each reservation comes with its tourist and its real status.
++        not book, matches nothing. Each reservation comes with its tourist, its package and its
++        real status.
 +
 +        Args:
 +            now: The current instant, in UTC.
@@ -3132,7 +3390,7 @@ index 2f655b1..4ce7a95 100644
 +            conditions.append(Reservation.reservation_date <= last_day)
 +        stmt = (
 +            select(Reservation, _window_ended(now))
-+            .options(selectinload(Reservation.user))
++            .options(selectinload(Reservation.user), selectinload(Reservation.service))
 +            .where(*conditions)
 +            .order_by(Reservation.id.desc())
 +            .limit(limit)
@@ -3262,10 +3520,10 @@ index 5e1aab6..1d5f168 100644
 +        )
 diff --git a/tests/test_reservation_listing.py b/tests/test_reservation_listing.py
 new file mode 100644
-index 0000000..3b7c1f1
+index 0000000..2613af1
 --- /dev/null
 +++ b/tests/test_reservation_listing.py
-@@ -0,0 +1,212 @@
+@@ -0,0 +1,231 @@
 +"""Tests of the platform's reservations as an admin lists them (BE-17; ADR-0028, point 7).
 +
 +Five optional filters that combine (decision B9): the tourist's cedula, the package, the real
@@ -3286,6 +3544,7 @@ index 0000000..3b7c1f1
 +PAST_WINDOW = NOW - timedelta(days=30)
 +PENDING, CONFIRMED = ReservationStatus.pending, ReservationStatus.confirmed
 +CANCELLED, EXPIRED = ReservationStatus.cancelled, ReservationStatus.expired
++FIRST_NAME, SECOND_NAME = "Ruta Del Cafe", "Ruta Del Cacao"
 +NO_FILTER: dict[str, Any] = {
 +    "cedula": None,
 +    "service_id": None,
@@ -3313,7 +3572,8 @@ index 0000000..3b7c1f1
 +    ana = await persist_user()
 +    bea = await persist_user(deleted_at=NOW - timedelta(days=1), is_active=False)
 +    admin = await persist_user(role=UserRole.admin)
-+    first, second = await persist_package(), await persist_package()
++    first = await persist_package(name=FIRST_NAME)
++    second = await persist_package(name=SECOND_NAME)
 +    rows = {}
 +    for name, tourist, package, day, status, expires_at, created_at in [
 +        ("a1", ana, first, date(2027, 1, 6), CONFIRMED, PAST_WINDOW, datetime(2026, 12, 10, 10, 0)),
@@ -3423,6 +3683,23 @@ index 0000000..3b7c1f1
 +    assert b1.reservation.user.cedula == platform["bea"].cedula
 +    assert b1.reservation.user.deleted_at is not None
 +    assert by_id[platform["ids"]["a1"]].reservation.user.deleted_at is None
++
++
++async def test_each_row_comes_with_its_own_package(reservation_service, platform, db_session):
++    """Edge case (E1): each reservation comes with its package loaded, and not another's."""
++    db_session.expunge_all()
++
++    rows = await reservation_service.matching_reservations(**NO_FILTER, limit=100, offset=0)
++
++    shown = {row.reservation.id: row.reservation.service.name for row in rows}
++    ids = platform["ids"]
++    assert shown == {
++        ids["a1"]: FIRST_NAME,
++        ids["a2"]: SECOND_NAME,
++        ids["b1"]: FIRST_NAME,
++        ids["b2"]: SECOND_NAME,
++        ids["b3"]: FIRST_NAME,
++    }
 +
 +
 +@pytest.mark.parametrize(
@@ -3561,7 +3838,7 @@ index 1934adc..4a3b971 100644
  
      for error in exc.errors():
 diff --git a/app/schemas/reservation.py b/app/schemas/reservation.py
-index c4ff0b9..e2a5586 100644
+index 16bdccb..4b27bee 100644
 --- a/app/schemas/reservation.py
 +++ b/app/schemas/reservation.py
 @@ -6,7 +6,7 @@ from typing import Self
@@ -3573,7 +3850,7 @@ index c4ff0b9..e2a5586 100644
  
  
  def _check_order(first: date | None, last: date | None) -> None:
-@@ -142,3 +142,52 @@ class OwnReservationResponse(BaseModel):
+@@ -146,3 +146,52 @@ class OwnReservationResponse(BaseModel):
      party_size_snapshot: int
      expires_at: datetime
      created_at: datetime
@@ -3627,7 +3904,7 @@ index c4ff0b9..e2a5586 100644
 +    cedula: str = Field(validation_alias=AliasPath("user", "cedula"))
 +    tourist_deleted_at: datetime | None = Field(validation_alias=AliasPath("user", "deleted_at"))
 diff --git a/tests/test_reservation_listing.py b/tests/test_reservation_listing.py
-index 3b7c1f1..cac799f 100644
+index 2613af1..18cb2a2 100644
 --- a/tests/test_reservation_listing.py
 +++ b/tests/test_reservation_listing.py
 @@ -10,6 +10,7 @@ from typing import Any
@@ -3638,7 +3915,7 @@ index 3b7c1f1..cac799f 100644
  from app.models.reservation import ReservationStatus, ReservationStatusFilter
  from app.models.user import UserRole
  from app.services import availability_rules
-@@ -210,3 +211,120 @@ async def test_a_page_is_a_slice_of_the_same_order(reservation_service, platform
+@@ -229,3 +230,159 @@ async def test_a_page_is_a_slice_of_the_same_order(reservation_service, platform
      rows = await reservation_service.matching_reservations(**NO_FILTER, limit=2, offset=1)
  
      assert [row.reservation.id for row in rows] == [platform["ids"]["b2"], platform["ids"]["b1"]]
@@ -3649,6 +3926,7 @@ index 3b7c1f1..cac799f 100644
 +ANSWER_KEYS = {
 +    "id",
 +    "service_id",
++    "service_name",
 +    "reservation_date",
 +    "status",
 +    "total_amount",
@@ -3682,6 +3960,44 @@ index 3b7c1f1..cac799f 100644
 +        platform["ana"].cedula,
 +        None,
 +    )
++
++
++async def test_each_row_shows_the_name_of_its_own_package(
++    client, platform, persist_user, make_auth_headers
++):
++    """Happy path (E1): two packages with two names; each row shows its own."""
++    reader = await persist_user(role=UserRole.admin)
++
++    response = await client.get("/reservas/", headers=make_auth_headers(reader))
++
++    assert response.status_code == 200
++    shown = {item["id"]: (item["service_id"], item["service_name"]) for item in response.json()}
++    ids, first, second = platform["ids"], platform["first"].id, platform["second"].id
++    assert shown == {
++        ids["a1"]: (first, FIRST_NAME),
++        ids["a2"]: (second, SECOND_NAME),
++        ids["b1"]: (first, FIRST_NAME),
++        ids["b2"]: (second, SECOND_NAME),
++        ids["b3"]: (first, FIRST_NAME),
++    }
++
++
++async def test_an_inactive_package_or_one_in_the_recycle_bin_still_gives_its_name(
++    client, persist_package, persist_reservation, persist_user, make_auth_headers
++):
++    """Edge case (E1): the name is the package's current one, whatever the package's state."""
++    tourist, reader = await persist_user(), await persist_user(role=UserRole.admin)
++    inactive = await persist_package(name=FIRST_NAME, is_available=False)
++    binned = await persist_package(name=SECOND_NAME, deleted_at=NOW - timedelta(days=1))
++    for package, day in ((inactive, date(2027, 1, 6)), (binned, date(2027, 1, 7))):
++        await persist_reservation(
++            package, tourist, day=day, status=CONFIRMED, expires_at=PAST_WINDOW
++        )
++
++    response = await client.get("/reservas/", headers=make_auth_headers(reader))
++
++    assert response.status_code == 200
++    assert [item["service_name"] for item in response.json()] == [SECOND_NAME, FIRST_NAME]
 +
 +
 +async def test_the_query_string_carries_the_filters(
@@ -3777,7 +4093,7 @@ index 4be3f97..3137970 100644
 
 ~~~~diff
 diff --git a/app/repositories/reservation_repository.py b/app/repositories/reservation_repository.py
-index 4ce7a95..2083f9e 100644
+index 8ff5b30..c35ff67 100644
 --- a/app/repositories/reservation_repository.py
 +++ b/app/repositories/reservation_repository.py
 @@ -33,6 +33,24 @@ class ListedReservation(NamedTuple):
@@ -3805,7 +4121,7 @@ index 4ce7a95..2083f9e 100644
  def _holds_its_date(now: datetime) -> ColumnElement[bool]:
      """Selects the live reservations: confirmed, or pending within their payment window.
  
-@@ -391,6 +409,35 @@ class ReservationRepository:
+@@ -396,6 +414,35 @@ class ReservationRepository:
          )
          return await self._listed(stmt)
  
@@ -4044,10 +4360,10 @@ index f72ba32..7de8df9 100644
 +    counts = await reservation_service.counts_by_status(query.created_from, query.created_to)
 +    return ReservationCountsResponse.model_validate(counts._asdict())
 diff --git a/app/schemas/reservation.py b/app/schemas/reservation.py
-index e2a5586..93cb67d 100644
+index 4b27bee..7efd924 100644
 --- a/app/schemas/reservation.py
 +++ b/app/schemas/reservation.py
-@@ -191,3 +191,44 @@ class AdminReservationResponse(OwnReservationResponse):
+@@ -195,3 +195,44 @@ class AdminReservationResponse(OwnReservationResponse):
  
      cedula: str = Field(validation_alias=AliasPath("user", "cedula"))
      tourist_deleted_at: datetime | None = Field(validation_alias=AliasPath("user", "deleted_at"))
@@ -4203,7 +4519,7 @@ index 3137970..0e92c9c 100644
 
 ~~~~diff
 diff --git a/README.es.md b/README.es.md
-index a00499c..9fa966f 100644
+index a00499c..9fd54bb 100644
 --- a/README.es.md
 +++ b/README.es.md
 @@ -168,6 +168,7 @@ docker-compose exec web alembic upgrade head
@@ -4219,16 +4535,16 @@ index a00499c..9fa966f 100644
  La respuesta (201) es la reserva `pending`, con la `cedula` del turista, el precio y el tamaño del grupo del paquete congelados y `expires_at`, el instante (UTC) en que vence su plazo para pagar; la duración del plazo es el ajuste `RESERVATION_PAYMENT_MINUTES`. La fecha debe cumplir la antelación del paquete (1 día) y estar como mucho a 365 días, en hora de Colombia (400). Un paquete en la papelera responde 404, igual que uno que no existe. El paquete debe estar activo y ofrecer la fecha; un turista tiene una sola reserva sin pagar a la vez; quien dejó vencer `UNPAID_RESERVATIONS_LIMIT` reservas sin pagar en las últimas `UNPAID_RESERVATIONS_WINDOW_HOURS` horas espera; una fecha que ocupa otra reserva viva está tomada (todos 409, ADR-0029). `PUT /servicios/{id}` responde además `reservations_left_outside`: las reservas vivas, de hoy en adelante, en fechas que el paquete ya no ofrece (ADR-0028).
  
 +* **`GET /reservas/mias?group=upcoming&limit=20&offset=0`**: Las reservas de quien llama, por grupo (Solo Turistas): `upcoming` (el valor por defecto) y `past` son las vivas según su día en Colombia; `cancelled` y `expired`, las que no ocurrieron.
-+* **`GET /reservas/?cedula=&service_id=&status=&date_from=&date_to=&created_from=&created_to=`**: Las reservas de la plataforma, de la más nueva a la más antigua, con cinco filtros opcionales que se combinan; `status` acepta `pending`, `confirmed`, `cancelled`, `expired` o `live` (Solo Admins/Superadmins).
-+* **`GET /reservas/por-estado?created_from=&created_to=`**: Cuántas reservas hay en cada estado (Solo Admins/Superadmins).
++* **`GET /reservas/?status=live&date_from=2027-01-01&date_to=2027-01-31`**: Las reservas de la plataforma, de la más nueva a la más antigua, con cinco filtros opcionales que se combinan: `cedula`, `service_id`, `status` (`pending`, `confirmed`, `cancelled`, `expired` o `live`), el día del servicio (`date_from`, `date_to`) y el día de creación (`created_from`, `created_to`) (Solo Admins/Superadmins). Un filtro que no se usa no se envía: vacío responde 422, y `cedula` vacía, `[]`.
++* **`GET /reservas/por-estado?created_from=2026-12-01&created_to=2026-12-31`**: Cuántas reservas hay en cada estado; sin período, todas (Solo Admins/Superadmins).
 +
-+Todo listado y todo conteo muestra el estado real: una reserva `pending` cuyo plazo para pagar terminó es `expired`, la haya marcado ya una creación o no (ADR-0028). Los listados se paginan con `limit` (20 por defecto, de 1 a 100) y `offset`; el del admin muestra la `cedula` de cada turista y `tourist_deleted_at`, nunca el id de la cuenta; un filtro que no encuentra nada responde `[]`. Un día de creación es un día de Colombia, y un rango que termina antes de empezar responde 422.
++Todo listado y todo conteo muestra el estado real: una reserva `pending` cuyo plazo para pagar terminó es `expired`, la haya marcado ya una creación o no (ADR-0028). Los listados se paginan con `limit` (20 por defecto, de 1 a 100) y `offset`. Cada reserva lleva `service_id` y `service_name`, el nombre actual del paquete, también si está inactivo o en la papelera; el listado del admin muestra además la `cedula` de cada turista y `tourist_deleted_at`, nunca el id de la cuenta; un filtro que no encuentra nada responde `[]`. Un día de creación es un día de Colombia, y un rango que termina antes de empezar responde 422.
 +
  ---
  
  ## Seguridad y Notas Críticas
 diff --git a/README.md b/README.md
-index 63935ab..bda3b51 100644
+index 63935ab..c148815 100644
 --- a/README.md
 +++ b/README.md
 @@ -171,6 +171,7 @@ Run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once per clone, so
@@ -4244,10 +4560,10 @@ index 63935ab..bda3b51 100644
  The answer (201) is the `pending` reservation, with the tourist's `cedula`, the package's price and party size frozen, and `expires_at`, the instant (UTC) its payment window ends; the window's length is the `RESERVATION_PAYMENT_MINUTES` setting. The date must be past the package's lead time (1 day) and at most 365 days ahead, in Colombian time (400). A package in the recycle bin answers 404, as one that does not exist. The package must be active and offer the date; a tourist holds one unpaid reservation at a time; one who let `UNPAID_RESERVATIONS_LIMIT` reservations expire unpaid within `UNPAID_RESERVATIONS_WINDOW_HOURS` hours waits; a date held by another live reservation is taken (all 409, ADR-0029). `PUT /servicios/{id}` also answers `reservations_left_outside`: the live reservations, from today on, on dates the package no longer offers (ADR-0028).
  
 +* **`GET /reservas/mias?group=upcoming&limit=20&offset=0`**: The caller's own reservations, by group (Tourists Only): `upcoming` (the default) and `past` are the live ones by their day in Colombia; `cancelled` and `expired` the ones that did not happen.
-+* **`GET /reservas/?cedula=&service_id=&status=&date_from=&date_to=&created_from=&created_to=`**: The platform's reservations, newest first, with five optional filters that combine; `status` takes `pending`, `confirmed`, `cancelled`, `expired` or `live` (Admins/Superadmins Only).
-+* **`GET /reservas/por-estado?created_from=&created_to=`**: How many reservations have each status (Admins/Superadmins Only).
++* **`GET /reservas/?status=live&date_from=2027-01-01&date_to=2027-01-31`**: The platform's reservations, newest first, with five optional filters that combine: `cedula`, `service_id`, `status` (`pending`, `confirmed`, `cancelled`, `expired` or `live`), the day of the service (`date_from`, `date_to`) and the day of creation (`created_from`, `created_to`) (Admins/Superadmins Only). A filter not in use is not sent: an empty one answers 422, and an empty `cedula`, `[]`.
++* **`GET /reservas/por-estado?created_from=2026-12-01&created_to=2026-12-31`**: How many reservations have each status; without a period, all of them (Admins/Superadmins Only).
 +
-+Every listing and count shows the real status: a `pending` reservation whose payment window ended is `expired`, whether or not a booking has marked it yet (ADR-0028). Listings page with `limit` (20 by default, 1 to 100) and `offset`; the admin's shows each tourist's `cedula` and `tourist_deleted_at`, never the account's id; a filter that matches nothing answers `[]`. A day of creation is a day in Colombia, and a range that ends before it starts answers 422.
++Every listing and count shows the real status: a `pending` reservation whose payment window ended is `expired`, whether or not a booking has marked it yet (ADR-0028). Listings page with `limit` (20 by default, 1 to 100) and `offset`. Each reservation carries `service_id` and `service_name`, the package's current name, also when it is inactive or in the recycle bin; the admin's listing also shows each tourist's `cedula` and `tourist_deleted_at`, never the account's id; a filter that matches nothing answers `[]`. A day of creation is a day in Colombia, and a range that ends before it starts answers 422.
 +
  ---
  
@@ -4422,3 +4738,70 @@ dijo a David a las 09:48. El planificador resuelve cada uno o declara por qué n
    en una copia del estado final: `GET /reservas/?cedula=&service_id=&status=&date_from=&date_to=&created_from=&created_to=`
    → 422 con seis errores; `GET /reservas/por-estado?created_from=&created_to=` → 422 con dos. Y `?cedula=` vacía
    responde 200 `[]`, no "todas": un cliente no envía un filtro vacío (R7 puede decirlo).
+
+### E2 — Aprobación de David, con el nombre del campo (`service_name`) y una precisión en ADR-0031, punto 3 (David, 14 dic 2026, 11:52; recibida por la sesión Mentor a las 11:54)
+
+Literal:
+
+~~~~
+Apruebo el plan de BE-17 (David, 14 dic, 11:52), con dos cosas. Escríbelo como enmienda E2 en
+"Enmiendas aprobadas", con mi texto literal.
+
+1. P9: elijo `service_name`, la opción (a), que es la que ya implementan los Anexos.
+
+2. Una precisión en ADR-0031, punto 3, antes de aceptarlo: que diga que los dos extremos del
+   rango del calendario (`date_from` y `date_to`) son obligatorios e incluidos, y que sin uno
+   la ruta responde 422. Hoy el ADR no lo dice; el código sí (`AvailabilityQuery`, en el
+   Anexo D: "Both ends are included and required"). El listado del admin acepta un solo
+   extremo (B15), así que la diferencia tiene que quedar escrita. Un ADR aceptado no se edita.
+
+Contrastado por la otra sesión Mentor (14 dic, 11:40 a 11:49; Linux, CPython 3.14.10; copia
+limpia de `ac3cea6` con los once Anexos del `plan.md` del árbol de trabajo): `git apply` sin
+error; compuerta exit 0, `95 files already formatted`, mypy `90 source files`,
+`Analyzed 65 files, 209 dependencies`, `4 kept`, `1234 passed, 60 warnings`,
+`TOTAL 1592 10 248 6 99.13%`; las 10 líneas sin cubrir son las de la línea base. Midió que el
+calendario sin parámetros o con uno solo responde 422. No midió nada contra PostgreSQL, ni los
+mutantes del plan, ni el RED y GREEN por fase.
+
+La precisión del punto 2 mueve solo texto del Anexo A (y la línea Estado de la cabecera). El
+planificador la enmienda en sitio y vuelve a medir. `plan.md` y `progress.json` están sin
+commitear: el commit va antes de la fase A.
+~~~~
+
+Las notas que siguen son de la sesión Mentor (escritas a las 11:56, hora de `date`).
+
+1. **Qué versión aprueba.** El plan tal como volvió del planificador con E1 aplicada: las 4570 líneas anteriores a
+   esta sección, sin commitear sobre `ac3cea6` al escribir E2 (sha256 de ese tramo, primeros doce: `c25546a50c6b`). La
+   sección "Enmiendas aprobadas" de esa versión era idéntica a la de `ac3cea6` (`diff`, sin salida): el
+   planificador no la tocó.
+2. **P9 queda en (a), `service_name`** (`plan.md:356-374`). No mueve ningún Anexo: es la que implementan.
+3. **La precisión de ADR-0031, punto 3, está pendiente al escribir E2.** El punto 3 que dicta el Anexo A
+   (`plan.md:1336-1345`) no dice que los dos extremos del rango son obligatorios ni que están incluidos; lo dice el
+   docstring de `AvailabilityQuery` en el Anexo D (`plan.md:2175`). El planificador enmienda en sitio ese punto y la
+   línea Estado de la cabecera, y vuelve a medir. La frase queda en un ADR que no se edita una vez aceptado: David
+   la lee en el `diff` del Anexo A antes del commit del plan.
+4. **Contrastado por esta sesión antes de escribir E2** (14 dic, de las 11:54 a las 11:56; Linux, CPython 3.14.10;
+   una copia `git archive` de `ac3cea6` con los once Anexos extraídos del `plan.md` del árbol de trabajo). Es una
+   medición aparte de la de la otra sesión Mentor, que David cita arriba; las cifras coinciden.
+   - Los once Anexos aplican en orden con `git -c core.autocrlf=false apply`, sin error; `diff -rq` contra la copia
+     limpia: 19 archivos, los mismos que en la versión entregada. Comparados con `cmp` contra los de la versión
+     entregada: B y D, idénticos; los otros nueve cambian.
+   - `scripts/check.py` sobre el estado final: exit 0 · `95 files already formatted` · `All checks passed!` ·
+     `Success: no issues found in 90 source files` · `Analyzed 65 files, 209 dependencies.` ·
+     `Contracts: 4 kept, 0 broken.` · `Documentación coherente` · `TOTAL 1592 10 248 6 99.13%` ·
+     `1234 passed, 60 warnings` · `Compuerta superada.`
+   - Un test desechable en otra copia: `GET /servicios/{id}/disponibilidad` sin parámetros, solo con `date_from` y
+     solo con `date_to` responde 422 las tres veces (`3 passed`). Lo que David pide escribir en el ADR es lo que
+     el código hace.
+   - **No medido por esta sesión en esta versión:** el RED y el GREEN de cada fase, los comandos de la Verificación
+     final, ningún mutante, nada contra PostgreSQL, ni que "incluidos" valga en los dos extremos con un test propio
+     (lo fija la suite del plan, que pasa).
+5. **`<fecha>` es `14 dic 2026`.** La fase A la sustituye después de aplicar su Anexo, una vez en ADR-0031 y una en
+   ADR-0002 (`plan.md:514` y `:525-529`). Con la aprobación queda aceptado ADR-0031, que escribe la fase A.
+6. **El orden que deja E2:** el planificador enmienda el punto 3 y la línea Estado, y vuelve a medir; la sesión
+   contrasta la vuelta (los Anexos B a K, idénticos con `cmp` a los de esta versión; el A, distinto solo en el
+   punto 3; los once aplican; la compuerta); David commitea `plan.md` y `progress.json`; después, la fase A.
+7. **El paso PG1 de David va después de la fase D,** con `ecotur_postgres` encendido, y su salida, literal, a la
+   bitácora del día en que se corra. Las fases A, B y C no lo necesitan.
+8. **La aprobación se da también en la sesión de Claude Code,** remitiendo a la línea Estado de la cabecera y a esta
+   enmienda.

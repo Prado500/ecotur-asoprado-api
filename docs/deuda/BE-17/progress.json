@@ -5,7 +5,7 @@
     "Fase_A": {
       "status": "pending",
       "commit": null,
-      "description": "ADR-0031 (Anexo A): reservation queries only read and show the real status; it supersedes ADR-0002 in 'and when computing availability'; the status line of ADR-0002 names it."
+      "description": "ADR-0031 (Anexo A): reservation queries only read and show the real status, and both listings carry the package's current name (amendment E1); it supersedes ADR-0002 in 'and when computing availability'; the status line of ADR-0002 names it."
     },
     "Fase_B": {
       "status": "pending",
@@ -15,7 +15,7 @@
     "Fase_C": {
       "status": "pending",
       "commit": null,
-      "description": "ReservationRepository.held_days and ReservationService.available_days, which write nothing; persist_package, persist_reservation and reservation_service in tests/conftest.py (B16)."
+      "description": "ReservationRepository.held_days and ReservationService.available_days, which write nothing; persist_package (with an optional name), persist_reservation and reservation_service in tests/conftest.py (B16)."
     },
     "Fase_D": {
       "status": "pending",
@@ -25,22 +25,22 @@
     "Fase_E": {
       "status": "pending",
       "commit": null,
-      "description": "ReservationGroup, ListedReservation, the real-status conditions, list_of_tourist and own_reservations."
+      "description": "ReservationGroup, the reservation's package relationship (E1), ListedReservation, the real-status conditions, list_of_tourist (which loads the package) and own_reservations."
     },
     "Fase_F": {
       "status": "pending",
       "commit": null,
-      "description": "GET /reservas/mias for tourists (PageQuery, OwnReservationsQuery, OwnReservationResponse); David's PG2 after."
+      "description": "GET /reservas/mias for tourists (PageQuery, OwnReservationsQuery, OwnReservationResponse with service_name); David's PG2 after."
     },
     "Fase_G": {
       "status": "pending",
       "commit": null,
-      "description": "ReservationStatusFilter, list_matching with five filters and matching_reservations with creation days in Colombia."
+      "description": "ReservationStatusFilter, list_matching with five filters (loading the tourist and the package) and matching_reservations with creation days in Colombia."
     },
     "Fase_H": {
       "status": "pending",
       "commit": null,
-      "description": "GET /reservas/ for admins and superadmins (ReservationFilters, AdminReservationResponse with tourist_deleted_at); David's PG3 after."
+      "description": "GET /reservas/ for admins and superadmins (ReservationFilters, AdminReservationResponse with tourist_deleted_at and the inherited service_name); David's PG3 after."
     },
     "Fase_I": {
       "status": "pending",
@@ -55,7 +55,7 @@
     "Fase_K": {
       "status": "pending",
       "commit": null,
-      "description": "Both READMEs show the four read routes."
+      "description": "Both READMEs show the four read routes, the package's name and examples with values."
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
