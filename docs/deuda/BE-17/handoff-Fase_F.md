@@ -140,3 +140,45 @@ antes; 17 → `3` con `grep -rl --include=*.py` (`conftest.py`, `test_reservatio
   puede borrar David.
 - Siguiente fase: `Fase_G` (Anexo G: `ReservationStatusFilter`, `list_matching` con cinco filtros y
   `matching_reservations`). Antes, el paso **PG2** de David contra PostgreSQL.
+
+## PG2 — corrido por David contra PostgreSQL (14 dic 2026, 18:10–18:15)
+
+Añadido por la sesión Mentor a las 18:15, como piden `plan.md:923-924` y el residual de arriba. David corrió los
+bloques en `cmd`; la sesión transcribe las salidas de sus capturas, sin tokens ni claves. **Coincide con lo esperado
+en `plan.md:1064-1089`.** `ID` es el paquete 80 y `R1` la reserva 14, de PG1 (`handoff-Fase_D.md`).
+
+~~~~
+Servidor reiniciado tras el commit de F. En la ventana 1: echo %ID% %R1%  ->  80 14
+
+Entrada de T2:
+  echo [%TOKEN:~0,3%]   ->  [eyJ]
+  mi-perfil             ->  HTTP/1.1 200 OK
+
+La reserva (POST /reservas/, T2) y sus reservas (GET /reservas/mias):
+  HTTP/1.1 201 Created
+  date: Mon, 14 Dec 2026 23:11:51 GMT
+  {"id":15,"service_id":80,"cedula":"0000000021","reservation_date":"2027-03-11","status":"pending","total_amount":"50000.00","party_size_snapshot":2,"expires_at":"2026-12-14T23:12:52.590301Z"}
+  [{"id":15,"service_id":80,"service_name":"Prueba Del Calendario En Postgresql","reservation_date":"2027-03-11","status":"pending","total_amount":"50000.00","party_size_snapshot":2,"expires_at":"2026-12-14T23:12:52.590301Z","created_at":"2026-12-14T23:11:52.588911Z"}]
+
+set R2=15
+timeout /t 65 /nobreak
+
+GET /reservas/mias?group=expired:
+  [{"id":15,"service_id":80,"service_name":"Prueba Del Calendario En Postgresql","reservation_date":"2027-03-11","status":"expired","total_amount":"50000.00","party_size_snapshot":2,"expires_at":"2026-12-14T23:12:52.590301Z","created_at":"2026-12-14T23:11:52.588911Z"},{"id":10,"service_id":78,"service_name":"Prueba De Reservas En Postgresql","reservation_date":"2027-02-14","status":"expired","total_amount":"50000.00","party_size_snapshot":2,"expires_at":"2026-12-12T20:59:01.680687Z","created_at":"2026-12-12T20:58:01.679596Z"},{"id":4,"service_id":78,"service_name":"Prueba De Reservas En Postgresql","reservation_date":"2027-02-10","status":"expired","total_amount":"50000.00","party_size_snapshot":2,"expires_at":"2026-12-12T20:51:26.907785Z","created_at":"2026-12-12T20:50:26.906340Z"}]
+
+GET /reservas/mias:
+  []
+
+Q "SELECT id, status, expires_at <= now() AS vencio FROM reservations WHERE id = %R2%;"
+   id | status  | vencio
+  ----+---------+--------
+   15 | pending | t
+  (1 row)
+
+Fuera del plan, añadido por la sesión Mentor:
+Q "SELECT id, status FROM reservations WHERE id = %R1%;"
+   id | status
+  ----+---------
+   14 | expired
+  (1 row)
+~~~~
