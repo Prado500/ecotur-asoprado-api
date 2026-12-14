@@ -431,3 +431,112 @@ Sin hallazgos. Evidencia de lo comprobado (auditor con contexto fresco, rama `it
     siembra.
 - No es la última fase, así que la "Verificación final" todavía no se ejecuta entera. Los comandos 6, 7, 8, 9, 10,
   11, 13, 14, 16, 17, 21 y 22 se corrieron como evidencia de esta fase. PG2 es de David, después de F.
+
+## Auditoría Fase F — 2026-12-14
+**Veredicto Fase F: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Evidencia de lo comprobado (auditor con contexto fresco, rama `item/be-17`):
+
+- Árbol: HEAD `64d341d`; `git status --short` vacío al empezar y al terminar. Las copias de esta auditoría van fuera
+  del repo, en `%TEMP%\be17f-audit` (carpeta nueva), sacadas con `git archive` (sin `.env`). Una sonda (`assert False,
+  app.__file__`) en la copia de `a2d87a9` imprime `C:\Users\dalde\AppData\Local\Temp\be17f-audit\probe\app\__init__.py`:
+  cada copia importa su propio `app` (cwd y `PYTHONPATH` = la copia).
+- Commit de la fase: `git show --stat a2d87a9`, padre `18403e0` (la auditoría de E). Toca los cinco archivos de
+  "Archivos (5)" de la Fase F: `app/api/routers/reservation.py` (`54 +-`), `app/main.py` (`1 +`),
+  `app/schemas/reservation.py` (`61 +-`), `tests/test_own_reservations.py` (`189 +`) y `tests/test_route_guards.py`
+  (`4 +-`); `5 files changed, 304 insertions(+), 5 deletions(-)`.
+  - `git diff --name-status 18403e0 HEAD` da esos cinco, más `handoff-Fase_F.md` y `progress.json` (commit `64d341d`,
+    hijo de `a2d87a9`). `git diff a2d87a9 HEAD -- app tests alembic conftest.py` sale vacío; `alembic/` no cambia
+    (la fase no trae migración).
+  - `plan.md` no cambia desde `15f9cf8` (`git diff 15f9cf8 HEAD -- docs/deuda/BE-17/plan.md`, 0 líneas);
+    `git diff --check 18403e0 a2d87a9` no da errores.
+  - `git ls-files --eol` de los cinco archivos: `i/lf w/lf`; `cmp` de cada uno contra `git show a2d87a9:<archivo>` y
+    contra la copia `git archive`: idénticos.
+- Contenido: extraje el bloque del Anexo F (`plan.md:2849-3239`) a un directorio temporal y lo comparé con
+  `git diff 18403e0 a2d87a9`: el cuerpo y las cabeceras `@@` son idénticos, y las cinco líneas `index` coinciden
+  (`3ab306e..54dd8a2`, `27b8f69..1934adc`, `6934544..16bdccb`, `5200ad0..7d72293`, `f65f8d2..4be3f97`): los blobs que
+  deja el commit son los que dicta el Anexo.
+- Cambios exactos presentes:
+  - `PageQuery` (`app/schemas/reservation.py:92`): `limit` 20, de 1 a 100; `offset` ≥ 0. `OwnReservationsQuery(PageQuery)`
+    (`:106`) con `group` = `ReservationGroup.upcoming` (`:113`).
+  - `OwnReservationResponse` (`:116`) sobre `BaseModel`, sin heredar de ningún DTO de entrada (A9), `from_attributes`,
+    con `created_at` y `service_name` con `AliasPath("service", "name")`; sin cédula ni `user_id`
+    (`grep -c "user_id" app/schemas/reservation.py` → 0).
+  - `_shown` (`app/api/routers/reservation.py:21-31`) pone `row.status` (el estado real) en lugar del de la columna;
+    `list_own_reservations` (`:56-80`) con `TouristDep`, `Annotated[OwnReservationsQuery, Query()]` y
+    `response_model=list[OwnReservationResponse]`; solo delega en `own_reservations` (ADR-0024).
+  - `field_dict` gana `"group": "grupo"` (`app/main.py:62`).
+  - El inventario: `ProtectedRoute("GET", "/reservas/mias", "tourist")` (`tests/test_route_guards.py:59`), que
+    `TOURIST_ROUTES` (`:74`) toma de `PROTECTED_ROUTES`, y `("GET", "/reservas/mias"): 200` en
+    `_TOURIST_PAST_TOURIST_GUARD` (`:90`).
+  - Comandos de la Verificación final en el punto intermedio de F (HEAD frente a una copia de `18403e0`): 1 → `2`
+    (era 1); 2 → `25`, `1`, `4` (eran 24, 1, 4); 3 → `1` (era 0); 4 → `6` (era 4); 7 → `27` (era 26); 12 → `11` y
+    `0` (eran 8 y 0); 15 → `2` (era 1); 21 → `1`, `1` y `2` (eran 1, 1 y 0). Sin cambio: 5 → `1`; 6 → `10` y `5`;
+    8 → `0` y `0`; 9 → `5`; 10 → `1`; 11 → `8` y `0`; 13 → `2` y `1`; 14 → `0`; 16 → `9` y `13`; 17 → `3` fuentes
+    `.py`; 22 → `0`. Solo se mueven los que mueve la ruta.
+- Mensaje de commit: comparé `git log -1 --format=%B a2d87a9`, sin la línea vacía final, con `plan.md:730-747` sin la
+  sangría de dos espacios. Son idénticos, con el trailer `Co-Authored-By`.
+- `progress.json` (commit `64d341d`): el JSON es válido.
+  - `Fase_F` está `completed` con commit `a2d87a9`, un hash real según `git show --stat`.
+  - `current_target` pasa de `Fase_F` a `Fase_G`, y `last_handoff` está presente.
+  - En `git show 64d341d -- docs/deuda/BE-17/progress.json` solo cambian esas cuatro líneas; `allowed_statuses` y
+    `edit_rules` no cambian.
+- Tests (RED primero): los 17 casos existen y pasan (`pytest tests/test_own_reservations.py tests/test_route_guards.py
+  -rA --no-cov`, `99 passed`): los 12 HTTP y de contrato (`test_a_tourist_reads_an_upcoming_reservation_with_its_creation`,
+  `test_each_row_shows_the_name_of_its_own_package`,
+  `test_an_inactive_package_or_one_in_the_recycle_bin_still_gives_its_name`, `test_the_expired_group_shows_the_real_status`,
+  `test_without_a_group_the_upcoming_ones_answer`, `test_a_tourist_reads_only_their_own_whatever_the_query`,
+  `test_limit_and_offset_cut_the_page`, los cuatro de `test_a_malformed_query_answers_422` (`unknown-group`,
+  `limit-zero`, `limit-over-100`, `negative-offset`) y `test_the_contract_publishes_an_optional_group_and_page`) y los 5
+  del inventario para `GET /reservas/mias` (401 sin token, 401 con el token de verificación, 403 a admin, 403 a
+  superadmin, 200 al turista).
+- RED reproducido en una copia de `18403e0` con solo `--include="tests/*"` del Anexo F (`pytest -q --no-cov`):
+  `18 failed, 1164 passed, 49 warnings`, sin errores de fixture. Caen los 12 del módulo, los 5 casos nuevos del
+  inventario y `test_every_route_is_listed_as_protected_or_public`. Es lo que espera el plan (`plan.md:724`, fila
+  "F RED (E1)", `plan.md:105`).
+- Criterio de aceptación: la compuerta (abajo) y los tres mutantes. Volví a correr MF1–MF3, cada uno en su copia de
+  `git archive a2d87a9` con un solo cambio (`diff -r` contra la copia limpia: solo las líneas mutadas; `tests/` sin
+  diferencias), suite completa (`pytest -q --no-cov`). Todos muertos, con las cifras de la tabla del plan
+  (`plan.md:468-470`):
+
+  | Mutante | Cambio | Resultado | Lo mata |
+  |---|---|---|---|
+  | MF1 | `list_own_reservations` con `tourist: UserDep` (y `UserDep` importado) | `2 failed, 1180 passed, 53 warnings` | `test_tourist_route_rejects_admin_and_superadmin[GET /reservas/mias-admin]` y `[…-superadmin]` |
+  | MF2 | `_shown` devuelve `answer.model_validate(row.reservation)` | `1 failed, 1181 passed, 53 warnings` | `test_the_expired_group_shows_the_real_status` |
+  | MF3 | `OwnReservationsQuery.group` por defecto `ReservationGroup.past` | `5 failed, 1177 passed, 53 warnings` | `test_a_tourist_reads_an_upcoming_…`, `test_each_row_shows_the_name_…`, `test_an_inactive_package_…`, `test_without_a_group_…`, `test_limit_and_offset_cut_the_page` |
+
+- Compuerta re-ejecutada con `./venv/Scripts/python.exe scripts/check.py` (`Raíz del repo: C:\projects\ecotur-asoprado ·
+  Python 3.14.3`). Salió con 0 en el primer intento, sin `DLL load failed` ni bloqueo de Application Control, y sin
+  `--soft`.
+  - Cifras: `93 files already formatted` · `All checks passed!` · `Success: no issues found in 88 source files` ·
+    `Analyzed 65 files, 208 dependencies.` · `Contracts: 4 kept, 0 broken.` · `Documentación coherente` ·
+    `1182 passed, 53 warnings` · `TOTAL 1507 10 228 6 99.08%`.
+  - Las 10 líneas sin cubrir son las de la línea base; la de `main.py` pasa de 84 a 85 por la línea de `field_dict`.
+    Los cuatro avisos nuevos son el `StarletteDeprecationWarning` de los 422 (`tests/test_own_reservations.py:
+    4 warnings`; backlog S5).
+  - Coincide con la fila "F GREEN (E1)" (`plan.md:106`), con el criterio de aceptación (`plan.md:725`) y con lo que
+    pegó el handoff.
+  - Contra la línea base (`verificacion.md:185-211`): tests de 1111 a 1182, cobertura de 99,02 % a 99,08 %, 4 → 4
+    kept, ruff 0 y mypy 0.
+- Archivos tocados, aparte: `python -m ruff check` → `All checks passed!`; `ruff format --check` →
+  `5 files already formatted`; `python -m mypy` → `Success: no issues found in 5 source files`.
+- AGENTS.md:
+  - El router solo orquesta: recibe el DTO de consulta y el turista del guard, delega en el servicio, arma la respuesta
+    con `_shown` y declara `response_model`; no devuelve modelos ORM ni textos (ADR-0024). Importar el `NamedTuple`
+    `ListedReservation` del repositorio lo permite el contrato de capas (`import-linter`, 4 kept).
+  - `OwnReservationResponse` es de salida y hereda de `BaseModel`; `PageQuery` y `OwnReservationsQuery` son de entrada.
+  - La ruta nueva está en el inventario como `"tourist"`, con su código en `_TOURIST_PAST_TOURIST_GUARD` (ADR-0012,
+    punto 4), y su parámetro `group` en `field_dict`.
+  - No hay excepción de dominio nueva; no hay modelo nuevo.
+  - Docstrings Google en inglés.
+  - Los tests no usan mocks: el reloj es el `monkeypatch` de `availability_rules.utc_now` de la fase E. Turistas,
+    paquetes, reservas y cabeceras salen de las fábricas de `tests/conftest.py` y del fixture `one_of_each` del módulo.
+  - Ninguna aserción sobre texto en español: ids, enumerados, claves, códigos, `raw_field` y los nombres de paquete que
+    el propio test siembra; `tourist.cedula not in response.text` busca un número. La mutación de estado se afirma con
+    `db_session.refresh(ended)` (la fila sigue `pending`).
+- PG2, pendiente; no es hallazgo de esta fase. El plan lo pone después del commit de F y a cargo de David
+  (`plan.md:727`, `:913`, `:1064`), con su salida literal a la bitácora y a `handoff-Fase_F.md` (`plan.md:923-924`).
+  Al auditar no hay salida de PG2 en el repo: `grep -rn "PG2" docs/bitacora/` solo da `2026-12-14.md:30`, que lo
+  anuncia, y el handoff lo declara pendiente (`handoff-Fase_F.md:8-9`).
+- No es la última fase, así que la "Verificación final" todavía no se ejecuta entera. Los comandos 1 a 17, 21, 22 y
+  23 (la compuerta) se corrieron como evidencia de esta fase. PG2 es de David, después del commit de F.
