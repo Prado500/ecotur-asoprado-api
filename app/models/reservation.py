@@ -56,6 +56,27 @@ class ReservationGroup(str, enum.Enum):  # noqa: UP042 (backlog D2)
     expired = "expired"
 
 
+class ReservationStatusFilter(str, enum.Enum):  # noqa: UP042 (backlog D2)
+    """What an admin filters the platform's reservations by (BE-17).
+
+    Not stored: it is how the admin's listing asks. The four statuses are the real ones
+    (ADR-0028, point 7), and live is either of the two that hold a date.
+
+    Attributes:
+        pending: Pending, within its payment window.
+        confirmed: Paid.
+        cancelled: Cancelled.
+        expired: Its payment window ended unpaid, marked expired or not.
+        live: Confirmed, or pending within its payment window.
+    """
+
+    pending = "pending"
+    confirmed = "confirmed"
+    cancelled = "cancelled"
+    expired = "expired"
+    live = "live"
+
+
 class Reservation(Base):
     """SQLAlchemy domain model for one tourist service booked on one date by one user.
 

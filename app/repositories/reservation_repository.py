@@ -7,7 +7,13 @@ from sqlalchemy import ColumnElement, Select, UnaryExpression, and_, func, not_,
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.models.reservation import Reservation, ReservationGroup, ReservationStatus
+from app.models.reservation import (
+    Reservation,
+    ReservationGroup,
+    ReservationStatus,
+    ReservationStatusFilter,
+)
+from app.models.user import User
 
 _PENDING = ReservationStatus.pending
 
@@ -92,6 +98,43 @@ def _in_group(group: ReservationGroup, today: date, now: datetime) -> ColumnElem
     if group is ReservationGroup.upcoming:
         return and_(_holds_its_date(now), Reservation.reservation_date >= today)
     return and_(_holds_its_date(now), Reservation.reservation_date < today)
+
+
+def _in_status(status: ReservationStatusFilter, now: datetime) -> ColumnElement[bool]:
+    """Selects the reservations whose real status is the one asked for, or the live ones.
+
+    Args:
+        status: The status asked for, or live.
+        now: The current instant, in UTC.
+
+    Returns:
+        The SQL condition.
+    """
+    if status is ReservationStatusFilter.live:
+        return _holds_its_date(now)
+    if status is ReservationStatusFilter.pending:
+        return and_(Reservation.status == _PENDING, _holds_its_date(now))
+    if status is ReservationStatusFilter.expired:
+        return _expired_in_fact(now)
+    return Reservation.status == ReservationStatus(status.value)
+
+
+def _created_within(since: datetime | None, before: datetime | None) -> list[ColumnElement[bool]]:
+    """Selects the reservations created in [since, before); a missing bound is no bound.
+
+    Args:
+        since: The first instant, included, in UTC.
+        before: The instant the range ends, excluded, in UTC.
+
+    Returns:
+        The SQL conditions, none when neither bound is given.
+    """
+    conditions: list[ColumnElement[bool]] = []
+    if since is not None:
+        conditions.append(Reservation.created_at >= since)
+    if before is not None:
+        conditions.append(Reservation.created_at < before)
+    return conditions
 
 
 def _group_order(group: ReservationGroup) -> tuple[UnaryExpression[date], UnaryExpression[int]]:
@@ -291,6 +334,63 @@ class ReservationRepository:
             .options(selectinload(Reservation.service))
             .where(Reservation.user_id == user_id, _in_group(group, today, now))
             .order_by(*_group_order(group))
+            .limit(limit)
+            .offset(offset)
+        )
+        return await self._listed(stmt)
+
+    async def list_matching(
+        self,
+        now: datetime,
+        *,
+        cedula: str | None,
+        service_id: int | None,
+        status: ReservationStatusFilter | None,
+        first_day: date | None,
+        last_day: date | None,
+        created_since: datetime | None,
+        created_before: datetime | None,
+        limit: int,
+        offset: int,
+    ) -> list[ListedReservation]:
+        """Returns a page of the platform's reservations that match every filter given.
+
+        A filter left as None filters nothing. The cedula is looked up among every account, in
+        the recycle bin or not (BE-17, decision B8); one of nobody, or of an account that does
+        not book, matches nothing. Each reservation comes with its tourist, its package and its
+        real status.
+
+        Args:
+            now: The current instant, in UTC.
+            cedula: The cedula of the tourist.
+            service_id: The package.
+            status: The real status, or live.
+            first_day: The first day of the service, included.
+            last_day: The last day of the service, included.
+            created_since: The first instant of creation, included, in UTC.
+            created_before: The instant the creation range ends, excluded, in UTC.
+            limit: The most reservations to return.
+            offset: How many to skip.
+
+        Returns:
+            The reservations, newest first (by id).
+        """
+        conditions = _created_within(created_since, created_before)
+        if cedula is not None:
+            conditions.append(Reservation.user_id.in_(select(User.id).where(User.cedula == cedula)))
+        if service_id is not None:
+            conditions.append(Reservation.service_id == service_id)
+        if status is not None:
+            conditions.append(_in_status(status, now))
+        if first_day is not None:
+            conditions.append(Reservation.reservation_date >= first_day)
+        if last_day is not None:
+            conditions.append(Reservation.reservation_date <= last_day)
+        stmt = (
+            select(Reservation, _window_ended(now))
+            .options(selectinload(Reservation.user), selectinload(Reservation.service))
+            .where(*conditions)
+            .order_by(Reservation.id.desc())
             .limit(limit)
             .offset(offset)
         )
