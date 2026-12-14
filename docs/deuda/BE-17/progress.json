@@ -1,10 +1,10 @@
 {
   "plan_file": "docs/deuda/BE-17/plan.md",
-  "current_target": "Fase_A",
+  "current_target": "Fase_B",
   "phases": {
     "Fase_A": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "f33b3d5",
       "description": "ADR-0031 (Anexo A): reservation queries only read and show the real status, and both listings carry the package's current name (amendment E1); it supersedes ADR-0002 in 'and when computing availability'; the status line of ADR-0002 names it."
     },
     "Fase_B": {
@@ -59,6 +59,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Estado inicial.",
+  "last_handoff": "Fase_A completada en f33b3d5: ADR-0031 nuevo y la línea de estado de ADR-0002, idénticos al Anexo A con la fecha 14 dic 2026; compuerta exit 0, 1111 passed, 99.02 %, 4 kept, igual que la línea base. Siguiente: Fase_B.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
