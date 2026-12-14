@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-17/plan.md",
-  "current_target": "Fase_B",
+  "current_target": "Fase_C",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -8,8 +8,8 @@
       "description": "ADR-0031 (Anexo A): reservation queries only read and show the real status, and both listings carry the package's current name (amendment E1); it supersedes ADR-0002 in 'and when computing availability'; the status line of ADR-0002 names it."
     },
     "Fase_B": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "a2c8493",
       "description": "Pure rules in availability_rules.py: bookable_span (also used by check_reservation_day) and open_days."
     },
     "Fase_C": {
@@ -59,6 +59,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase_A completada en f33b3d5: ADR-0031 nuevo y la línea de estado de ADR-0002, idénticos al Anexo A con la fecha 14 dic 2026; compuerta exit 0, 1111 passed, 99.02 %, 4 kept, igual que la línea base. Siguiente: Fase_B.",
+  "last_handoff": "Fase_B completada en a2c8493: bookable_span y open_days, diff idéntico al Anexo B; RED 1075 passed + 1 error de colección; compuerta exit 0, 1124 passed, 99.03 %, mypy 86, 4 kept; MB1–MB5 muertos (6, 1, 7, 3 y 4 failed). Siguiente: Fase_C.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
