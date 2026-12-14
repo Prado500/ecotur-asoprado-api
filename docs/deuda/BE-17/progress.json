@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-17/plan.md",
-  "current_target": "Fase_D",
+  "current_target": "Fase_E",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -18,8 +18,8 @@
       "description": "ReservationRepository.held_days and ReservationService.available_days, which write nothing; persist_package (with an optional name), persist_reservation and reservation_service in tests/conftest.py (B16)."
     },
     "Fase_D": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "62643e0",
       "description": "Public GET /servicios/{service_id}/disponibilidad with AvailabilityQuery, its inventory entry and field_dict names; David's PG1 after."
     },
     "Fase_E": {
@@ -59,6 +59,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase_C completada en 623d716: held_days, available_days y las tres fixtures de tests/conftest.py, diff idéntico al Anexo C; RED 19 failed, 1124 passed; compuerta exit 0, 1143 passed, 99.04 %, mypy 87, 4 kept; MC1–MC7 muertos (4, 2, 1, 1, 1, 1 y 1 failed). Siguiente: Fase_D.",
+  "last_handoff": "Fase_D completada en 62643e0: GET /servicios/{service_id}/disponibilidad pública, AvailabilityQuery con _check_order, inventario y field_dict, diff idéntico al Anexo D; RED 10 failed, 1143 passed; compuerta exit 0, 1153 passed, 49 warnings, 99.05 %, mypy 87, 204 dependencies, 4 kept; MD1 y MD2 muertos (9 y 1 failed), MD3 vivo y declarado. Pendiente: PG1 de David. Siguiente: Fase_E.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
