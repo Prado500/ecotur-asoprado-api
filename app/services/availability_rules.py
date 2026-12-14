@@ -6,7 +6,7 @@ UTC-5 as in scripts/check_docs.py: the country has no daylight saving time, and 
 needs no time zone database, which Windows lacks without the tzdata package.
 """
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import UTC, date, datetime, timedelta, timezone
 
 from app.core.exceptions import BusinessRuleViolationError
@@ -117,14 +117,62 @@ def check_reservation_day(day: date, today: date, min_lead_days: int) -> None:
         BusinessRuleViolationError: If the day comes before today plus min_lead_days, or after
             today plus OFFER_HORIZON_DAYS.
     """
-    if day < today + timedelta(days=min_lead_days):
+    first_day, last_day = bookable_span(today, min_lead_days)
+    if day < first_day:
         raise BusinessRuleViolationError(
             detail="La fecha de la reserva no cumple la antelación mínima del paquete."
         )
-    if day > today + timedelta(days=OFFER_HORIZON_DAYS):
+    if day > last_day:
         raise BusinessRuleViolationError(
             detail=f"La fecha de la reserva no puede estar a más de {OFFER_HORIZON_DAYS} días."
         )
+
+
+def bookable_span(today: date, min_lead_days: int) -> Span:
+    """Returns the days a package may be booked today: from its lead time to the horizon.
+
+    It is the one definition of those bounds: check_reservation_day judges a booking with it
+    and the availability query (BE-17) answers within it, so both say the same of every day.
+
+    Args:
+        today: Today's date in Colombia.
+        min_lead_days: The package's minimum lead time, in days; at least 1.
+
+    Returns:
+        The first and the last day that may be booked, both included; the first comes after
+        the last when the lead time passes the horizon.
+    """
+    return today + timedelta(days=min_lead_days), today + timedelta(days=OFFER_HORIZON_DAYS)
+
+
+def open_days(
+    mode: AvailabilityMode,
+    windows: Sequence[Span],
+    requested: Span,
+    bookable: Span,
+    held: Collection[date],
+) -> list[date]:
+    """Returns the days of a range a package may be booked on, by date (BE-17, ADR-0002).
+
+    A day is open when it lies in the requested range and in the bookable span, the package
+    offers it (offers_day) and no live reservation holds it. A day outside the bookable span
+    is left out, not refused: a client asks for whole months without knowing today. Only the
+    days of both spans are walked, so a range of years costs no more than the horizon.
+
+    Args:
+        mode: The package's mode.
+        windows: The package's windows.
+        requested: The range asked for, both ends included.
+        bookable: The days that may be booked today (bookable_span).
+        held: The days a live reservation of the package holds.
+
+    Returns:
+        The open days, from the first to the last; empty when there is none.
+    """
+    first_day = max(requested[0], bookable[0])
+    last_day = min(requested[1], bookable[1])
+    days = (first_day + timedelta(days=n) for n in range((last_day - first_day).days + 1))
+    return [day for day in days if offers_day(mode, windows, day) and day not in held]
 
 
 def _merged(spans: Sequence[Span]) -> list[Span]:
