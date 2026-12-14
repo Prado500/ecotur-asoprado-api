@@ -1,0 +1,64 @@
+{
+  "plan_file": "docs/deuda/BE-17/plan.md",
+  "current_target": "Fase_A",
+  "phases": {
+    "Fase_A": {
+      "status": "pending",
+      "commit": null,
+      "description": "ADR-0031 (Anexo A): reservation queries only read and show the real status; it supersedes ADR-0002 in 'and when computing availability'; the status line of ADR-0002 names it."
+    },
+    "Fase_B": {
+      "status": "pending",
+      "commit": null,
+      "description": "Pure rules in availability_rules.py: bookable_span (also used by check_reservation_day) and open_days."
+    },
+    "Fase_C": {
+      "status": "pending",
+      "commit": null,
+      "description": "ReservationRepository.held_days and ReservationService.available_days, which write nothing; persist_package, persist_reservation and reservation_service in tests/conftest.py (B16)."
+    },
+    "Fase_D": {
+      "status": "pending",
+      "commit": null,
+      "description": "Public GET /servicios/{service_id}/disponibilidad with AvailabilityQuery, its inventory entry and field_dict names; David's PG1 after."
+    },
+    "Fase_E": {
+      "status": "pending",
+      "commit": null,
+      "description": "ReservationGroup, ListedReservation, the real-status conditions, list_of_tourist and own_reservations."
+    },
+    "Fase_F": {
+      "status": "pending",
+      "commit": null,
+      "description": "GET /reservas/mias for tourists (PageQuery, OwnReservationsQuery, OwnReservationResponse); David's PG2 after."
+    },
+    "Fase_G": {
+      "status": "pending",
+      "commit": null,
+      "description": "ReservationStatusFilter, list_matching with five filters and matching_reservations with creation days in Colombia."
+    },
+    "Fase_H": {
+      "status": "pending",
+      "commit": null,
+      "description": "GET /reservas/ for admins and superadmins (ReservationFilters, AdminReservationResponse with tourist_deleted_at); David's PG3 after."
+    },
+    "Fase_I": {
+      "status": "pending",
+      "commit": null,
+      "description": "BE-18: ReservationCounts, count_by_status (four count FILTER) and counts_by_status."
+    },
+    "Fase_J": {
+      "status": "pending",
+      "commit": null,
+      "description": "BE-18: GET /reservas/por-estado for admins and superadmins (CreationPeriod, ReservationCountsResponse); David's PG4 after."
+    },
+    "Fase_K": {
+      "status": "pending",
+      "commit": null,
+      "description": "Both READMEs show the four read routes."
+    }
+  },
+  "allowed_statuses": ["pending", "partial", "completed"],
+  "last_handoff": "Estado inicial.",
+  "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
+}
