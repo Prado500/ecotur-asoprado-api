@@ -10,6 +10,7 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
+from app.main import app
 from app.models.reservation import ReservationGroup, ReservationStatus
 from app.services import availability_rules
 
@@ -220,3 +221,191 @@ async def test_each_row_comes_with_its_own_package_loaded(
     rows = await reservation_service.own_reservations(tourist, UPCOMING, limit=100, offset=0)
 
     assert [row.reservation.service.name for row in rows] == list(NAMES)
+
+
+# --- GET /reservas/mias ---
+
+ANSWER_KEYS = {
+    "id",
+    "service_id",
+    "service_name",
+    "reservation_date",
+    "status",
+    "total_amount",
+    "party_size_snapshot",
+    "expires_at",
+    "created_at",
+}
+CREATED = datetime(2026, 12, 10, 15, 30, tzinfo=UTC)
+
+
+def _instant(text: str) -> datetime:
+    """Reads an instant of the JSON; SQLite gives it back without a zone, and it is UTC (BE-31)."""
+    moment = datetime.fromisoformat(text)
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+
+
+async def test_a_tourist_reads_an_upcoming_reservation_with_its_creation(
+    client, persist_package, persist_reservation, persist_user, make_auth_headers
+):
+    """Happy path: 200 with the reservation, its real status and created_at (B5); no cedula."""
+    tourist = await persist_user()
+    package = await persist_package()
+    reservation = await persist_reservation(
+        package,
+        tourist,
+        day=date(2027, 1, 6),
+        status=CONFIRMED,
+        expires_at=PAST_WINDOW,
+        created_at=CREATED,
+    )
+
+    response = await client.get("/reservas/mias", headers=make_auth_headers(tourist))
+
+    assert response.status_code == 200
+    [answer] = response.json()
+    assert set(answer) == ANSWER_KEYS
+    assert {key: answer[key] for key in ANSWER_KEYS - {"expires_at", "created_at"}} == {
+        "id": reservation.id,
+        "service_id": package.id,
+        "service_name": package.name,
+        "reservation_date": "2027-01-06",
+        "status": "confirmed",
+        "total_amount": "50000.00",
+        "party_size_snapshot": 4,
+    }
+    assert (_instant(answer["expires_at"]), _instant(answer["created_at"])) == (
+        PAST_WINDOW,
+        CREATED,
+    )
+    assert tourist.cedula not in response.text
+
+
+async def test_each_row_shows_the_name_of_its_own_package(
+    client, persist_package, persist_reservation, persist_user, make_auth_headers
+):
+    """Happy path (E1): two packages with two names; each row shows its own."""
+    tourist = await persist_user()
+    first = await persist_package(name=NAMES[0])
+    second = await persist_package(name=NAMES[1])
+    in_first, in_second = [
+        await persist_reservation(
+            package, tourist, day=day, status=CONFIRMED, expires_at=PAST_WINDOW
+        )
+        for package, day in ((first, date(2027, 1, 6)), (second, date(2027, 1, 7)))
+    ]
+
+    response = await client.get("/reservas/mias", headers=make_auth_headers(tourist))
+
+    assert response.status_code == 200
+    shown = [(item["id"], item["service_id"], item["service_name"]) for item in response.json()]
+    assert shown == [(in_first.id, first.id, NAMES[0]), (in_second.id, second.id, NAMES[1])]
+
+
+async def test_an_inactive_package_or_one_in_the_recycle_bin_still_gives_its_name(
+    client, persist_package, persist_reservation, persist_user, make_auth_headers
+):
+    """Edge case (E1): the name is the package's current one, whatever the package's state."""
+    tourist = await persist_user()
+    inactive = await persist_package(name=NAMES[1], is_available=False)
+    binned = await persist_package(name=NAMES[2], deleted_at=NOW - timedelta(days=1))
+    for package, day in ((inactive, date(2027, 1, 6)), (binned, date(2027, 1, 7))):
+        await persist_reservation(
+            package, tourist, day=day, status=CONFIRMED, expires_at=PAST_WINDOW
+        )
+
+    response = await client.get("/reservas/mias", headers=make_auth_headers(tourist))
+
+    assert response.status_code == 200
+    assert [item["service_name"] for item in response.json()] == [NAMES[1], NAMES[2]]
+
+
+async def test_the_expired_group_shows_the_real_status(
+    client, persist_package, persist_reservation, persist_user, make_auth_headers, db_session
+):
+    """Edge case (A8): an ended pending reservation answers expired; its row stays pending."""
+    tourist = await persist_user()
+    ended = await persist_reservation(
+        await persist_package(), tourist, day=date(2027, 1, 6), expires_at=NOW
+    )
+
+    response = await client.get(
+        "/reservas/mias", params={"group": "expired"}, headers=make_auth_headers(tourist)
+    )
+
+    assert response.status_code == 200
+    assert [(item["id"], item["status"]) for item in response.json()] == [(ended.id, "expired")]
+    await db_session.refresh(ended)
+    assert ended.status is PENDING
+
+
+async def test_without_a_group_the_upcoming_ones_answer(client, one_of_each, make_auth_headers):
+    """Edge case (C12): the group defaults to upcoming, as the sources put them first."""
+    headers = make_auth_headers(one_of_each["tourist"])
+
+    default = await client.get("/reservas/mias", headers=headers)
+    upcoming = await client.get("/reservas/mias", params={"group": "upcoming"}, headers=headers)
+
+    assert default.status_code == upcoming.status_code == 200
+    assert default.json() == upcoming.json()
+    ids = one_of_each["ids"]
+    assert [item["id"] for item in default.json()] == [ids["today"], ids["january"]]
+
+
+async def test_a_tourist_reads_only_their_own_whatever_the_query(
+    client, one_of_each, persist_user, make_auth_headers
+):
+    """Unhappy path (D3): another tourist gets an empty page in every group."""
+    stranger = await persist_user()
+
+    for group in ReservationGroup:
+        response = await client.get(
+            "/reservas/mias",
+            params={"group": group.value, "limit": 100},
+            headers=make_auth_headers(stranger),
+        )
+        assert (response.status_code, response.json()) == (200, [])
+
+
+async def test_limit_and_offset_cut_the_page(client, one_of_each, make_auth_headers):
+    """Happy path: the second page of one holds the second upcoming reservation."""
+    response = await client.get(
+        "/reservas/mias",
+        params={"limit": 1, "offset": 1},
+        headers=make_auth_headers(one_of_each["tourist"]),
+    )
+
+    assert response.status_code == 200
+    assert [item["id"] for item in response.json()] == [one_of_each["ids"]["january"]]
+
+
+@pytest.mark.parametrize(
+    ("params", "raw_field"),
+    [
+        pytest.param({"group": "proximas"}, "group", id="unknown-group"),
+        pytest.param({"limit": 0}, "limit", id="limit-zero"),
+        pytest.param({"limit": 101}, "limit", id="limit-over-100"),
+        pytest.param({"offset": -1}, "offset", id="negative-offset"),
+    ],
+)
+async def test_a_malformed_query_answers_422(
+    client, persist_user, make_auth_headers, params: dict, raw_field: str
+):
+    """Unhappy path: the group and the page are the DTO's to judge."""
+    response = await client.get(
+        "/reservas/mias", params=params, headers=make_auth_headers(await persist_user())
+    )
+
+    assert response.status_code == 422
+    assert [error["raw_field"] for error in response.json()["detalle"]] == [raw_field]
+
+
+def test_the_contract_publishes_an_optional_group_and_page() -> None:
+    """The OpenAPI of the route: three optional query parameters and the four groups."""
+    operation = app.openapi()["paths"]["/reservas/mias"]["get"]
+
+    query = {p["name"]: p["required"] for p in operation["parameters"] if p["in"] == "query"}
+    assert query == {"group": False, "limit": False, "offset": False}
+    schemas = app.openapi()["components"]["schemas"]
+    assert schemas["ReservationGroup"]["enum"] == ["upcoming", "past", "cancelled", "expired"]
+    assert set(schemas["OwnReservationResponse"]["properties"]) == ANSWER_KEYS

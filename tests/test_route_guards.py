@@ -56,6 +56,7 @@ PROTECTED_ROUTES: tuple[ProtectedRoute, ...] = (
     ProtectedRoute("DELETE", "/usuarios/{cedula}", "user"),
     ProtectedRoute("PATCH", "/usuarios/{cedula}", "user", _EMPTY_BODY),
     ProtectedRoute("POST", "/reservas/", "tourist", _EMPTY_BODY),
+    ProtectedRoute("GET", "/reservas/mias", "tourist"),
 )
 
 # Every route a tourist may not enter: the admin ones and the superadmin ones.
@@ -83,9 +84,10 @@ _TOURIST_PAST_USER_GUARD: dict[tuple[str, str], int] = {
 }
 
 # What each tourist route answers a tourist once its guard lets them through, with the table's
-# body: validation's 422 for the empty body.
+# body: validation's 422 for the empty body, and the tourist's own (empty) listing.
 _TOURIST_PAST_TOURIST_GUARD: dict[tuple[str, str], int] = {
     ("POST", "/reservas/"): 422,
+    ("GET", "/reservas/mias"): 200,
 }
 
 PUBLIC_ROUTES: frozenset[tuple[str, str]] = frozenset(

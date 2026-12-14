@@ -6,7 +6,7 @@ from typing import Self
 
 from pydantic import AliasPath, BaseModel, ConfigDict, Field, model_validator
 
-from app.models.reservation import ReservationStatus
+from app.models.reservation import ReservationGroup, ReservationStatus
 
 
 def _check_order(first: date | None, last: date | None) -> None:
@@ -87,3 +87,62 @@ class AvailabilityQuery(BaseModel):
         """Rejects a range that ends before it starts."""
         _check_order(self.date_from, self.date_to)
         return self
+
+
+class PageQuery(BaseModel):
+    """A page of a listing: at most limit items, after skipping offset (BE-17).
+
+    The same bounds as GET /auditoria/, the first listing of the API: 20 by default, 1 to 100.
+
+    Attributes:
+        limit: The most items to return.
+        offset: How many items to skip.
+    """
+
+    limit: int = Field(20, ge=1, le=100)
+    offset: int = Field(0, ge=0)
+
+
+class OwnReservationsQuery(PageQuery):
+    """What a tourist sends to read their own reservations: a group and a page (BE-17).
+
+    Attributes:
+        group: upcoming, past, cancelled or expired; upcoming when it is not sent.
+    """
+
+    group: ReservationGroup = ReservationGroup.upcoming
+
+
+class OwnReservationResponse(BaseModel):
+    """A reservation of the tourist who reads it (BE-17).
+
+    An output DTO on BaseModel, with no input rule (backlog A9). The status is the real one,
+    which the router puts in place of the column's: a pending reservation whose payment window
+    ended shows as expired (ADR-0028, point 7). The tourist is whoever reads, so neither the
+    cedula nor the id of the account is shown. The package's name is read from the
+    reservation's package, which the repository loads: its current name and not a copy made
+    when booking, also of a package that is inactive or in the recycle bin.
+
+    Attributes:
+        id: The reservation's id.
+        service_id: The package booked.
+        service_name: The package's current name.
+        reservation_date: The day of the service.
+        status: The real status.
+        total_amount: The package's price when booked.
+        party_size_snapshot: The package's party size when booked.
+        expires_at: When its payment window ends or ended, in UTC.
+        created_at: When it was booked, in UTC.
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    service_id: int
+    service_name: str = Field(validation_alias=AliasPath("service", "name"))
+    reservation_date: date
+    status: ReservationStatus
+    total_amount: Decimal
+    party_size_snapshot: int
+    expires_at: datetime
+    created_at: datetime

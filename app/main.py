@@ -59,6 +59,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         "reservation_date": "fecha de la reserva",
         "date_from": "fecha desde",
         "date_to": "fecha hasta",
+        "group": "grupo",
     }
 
     for error in exc.errors():
