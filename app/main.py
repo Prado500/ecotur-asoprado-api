@@ -57,6 +57,8 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         "end_date": "fecha final",
         "service_id": "paquete",
         "reservation_date": "fecha de la reserva",
+        "date_from": "fecha desde",
+        "date_to": "fecha hasta",
     }
 
     for error in exc.errors():

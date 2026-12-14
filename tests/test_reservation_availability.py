@@ -11,6 +11,7 @@ import pytest
 from sqlalchemy import select
 
 from app.core.exceptions import NotFoundError
+from app.main import app
 from app.models.audit import AuditLog
 from app.models.reservation import ReservationStatus
 from app.models.service import AvailabilityMode
@@ -201,3 +202,113 @@ async def test_today_is_the_date_in_colombia(
     days = await reservation_service.available_days(package.id, TOMORROW, date(2026, 12, 18))
 
     assert days == _days(TOMORROW, date(2026, 12, 18))
+
+
+# --- GET /servicios/{service_id}/disponibilidad ---
+
+
+async def _calendar(client, package_id: int, date_from: date, date_to: date):
+    """Asks the public route for a range, with no token."""
+    return await client.get(
+        f"/servicios/{package_id}/disponibilidad",
+        params={"date_from": date_from.isoformat(), "date_to": date_to.isoformat()},
+    )
+
+
+async def test_anyone_reads_the_open_days_without_signing_in(
+    client, persist_package, persist_reservation, persist_user
+):
+    """Happy path: 200 with the open days as dates, and nothing of the reservation holding one."""
+    tourist = await persist_user()
+    package = await persist_package()
+    await persist_reservation(package, tourist, day=date(2026, 12, 18), expires_at=PAYABLE)
+
+    response = await _calendar(client, package.id, date(2026, 12, 14), date(2026, 12, 20))
+
+    assert response.status_code == 200
+    assert response.json() == ["2026-12-16", "2026-12-17", "2026-12-19", "2026-12-20"]
+    assert tourist.cedula not in response.text
+
+
+async def test_the_route_marks_nothing_expired(
+    client, persist_package, persist_reservation, persist_user, db_session
+):
+    """Edge case (B1): an ended pending reservation frees its day; its row stays pending."""
+    package = await persist_package()
+    ended = await persist_reservation(
+        package, await persist_user(), day=date(2027, 1, 6), expires_at=NOW - timedelta(hours=1)
+    )
+
+    response = await _calendar(client, package.id, *JANUARY)
+
+    assert response.status_code == 200
+    assert "2027-01-06" in response.json()
+    await db_session.refresh(ended)
+    assert ended.status is PENDING
+    assert (await db_session.execute(select(AuditLog))).scalars().all() == []
+
+
+async def test_an_inactive_package_answers_an_empty_list(client, persist_package):
+    """Edge case (B4 and the recommendation of C7): no error, no day."""
+    package = await persist_package(is_available=False)
+
+    response = await _calendar(client, package.id, *JANUARY)
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+async def test_a_package_in_the_recycle_bin_answers_as_one_that_does_not_exist(
+    client, persist_package
+):
+    """Unhappy path (B3, ADR-0029): the same 404 and body, so no id shows it existed."""
+    package = await persist_package(deleted_at=NOW - timedelta(days=1))
+
+    in_the_bin = await _calendar(client, package.id, *JANUARY)
+    unknown = await _calendar(client, package.id + 1, *JANUARY)
+
+    assert in_the_bin.status_code == unknown.status_code == 404
+    assert in_the_bin.json() == unknown.json()
+    assert set(in_the_bin.json()) == {"detail"}
+
+
+@pytest.mark.parametrize(
+    ("params", "raw_field"),
+    [
+        pytest.param({"date_from": "2027-01-10", "date_to": "2027-01-05"}, "query", id="inverted"),
+        pytest.param({"date_from": "2027-01-05"}, "date_to", id="without-its-end"),
+        pytest.param({"date_from": "enero", "date_to": "2027-01-05"}, "date_from", id="no-date"),
+    ],
+)
+async def test_a_malformed_range_answers_422(
+    client, persist_package, params: dict[str, str], raw_field: str
+):
+    """Unhappy path (B7): the form of the range is the DTO's to judge, before any lookup."""
+    package = await persist_package()
+
+    response = await client.get(f"/servicios/{package.id}/disponibilidad", params=params)
+
+    assert response.status_code == 422
+    assert [error["raw_field"] for error in response.json()["detalle"]] == [raw_field]
+
+
+async def test_a_range_of_years_answers_the_bookable_days(client, persist_package):
+    """Edge case (B7, P6): the range has no cap; the answer stops at the horizon."""
+    package = await persist_package()
+
+    response = await _calendar(client, package.id, date(2020, 1, 1), date(2035, 12, 31))
+
+    assert response.status_code == 200
+    days = response.json()
+    assert (len(days), days[0], days[-1]) == (365, "2026-12-16", "2027-12-15")
+
+
+def test_the_contract_publishes_a_required_range_and_a_list_of_dates() -> None:
+    """The OpenAPI of the route: two required dates in the query, an array of dates back."""
+    operation = app.openapi()["paths"]["/servicios/{service_id}/disponibilidad"]["get"]
+
+    query = {p["name"]: p["required"] for p in operation["parameters"] if p["in"] == "query"}
+    assert query == {"date_from": True, "date_to": True}
+    answer = operation["responses"]["200"]["content"]["application/json"]["schema"]
+    assert answer["type"] == "array"
+    assert answer["items"] == {"type": "string", "format": "date"}

@@ -1,11 +1,26 @@
-"""Bodies of the reservation routes (BE-70)."""
+"""Bodies and query strings of the reservation routes (BE-70, BE-17)."""
 
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Self
 
-from pydantic import AliasPath, BaseModel, ConfigDict, Field
+from pydantic import AliasPath, BaseModel, ConfigDict, Field, model_validator
 
 from app.models.reservation import ReservationStatus
+
+
+def _check_order(first: date | None, last: date | None) -> None:
+    """Rejects a range of days that ends before it starts; a missing end is no range to check.
+
+    Args:
+        first: The first day of the range, if given.
+        last: The last day of the range, if given.
+
+    Raises:
+        ValueError: If both are given and last comes before first; the 422 handler shows it.
+    """
+    if first is not None and last is not None and last < first:
+        raise ValueError("El rango de fechas termina antes de empezar.")
 
 
 class ReservationCreate(BaseModel):
@@ -50,3 +65,25 @@ class ReservationResponse(BaseModel):
     total_amount: Decimal
     party_size_snapshot: int
     expires_at: datetime
+
+
+class AvailabilityQuery(BaseModel):
+    """The range of days the public calendar of a package is asked for (BE-17, ADR-0031).
+
+    Both ends are included and required. A range that ends before it starts is malformed: 422,
+    as ADR-0027 answers a backwards window (decision B7). Days before the lead time or past the
+    horizon are not refused here: the service leaves them out.
+
+    Attributes:
+        date_from: The first day asked for.
+        date_to: The last day asked for.
+    """
+
+    date_from: date
+    date_to: date
+
+    @model_validator(mode="after")
+    def check_order(self) -> Self:
+        """Rejects a range that ends before it starts."""
+        _check_order(self.date_from, self.date_to)
+        return self
