@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-17/plan.md",
-  "current_target": "Fase_C",
+  "current_target": "Fase_D",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -13,8 +13,8 @@
       "description": "Pure rules in availability_rules.py: bookable_span (also used by check_reservation_day) and open_days."
     },
     "Fase_C": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "623d716",
       "description": "ReservationRepository.held_days and ReservationService.available_days, which write nothing; persist_package (with an optional name), persist_reservation and reservation_service in tests/conftest.py (B16)."
     },
     "Fase_D": {
@@ -59,6 +59,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase_B completada en a2c8493: bookable_span y open_days, diff idéntico al Anexo B; RED 1075 passed + 1 error de colección; compuerta exit 0, 1124 passed, 99.03 %, mypy 86, 4 kept; MB1–MB5 muertos (6, 1, 7, 3 y 4 failed). Siguiente: Fase_C.",
+  "last_handoff": "Fase_C completada en 623d716: held_days, available_days y las tres fixtures de tests/conftest.py, diff idéntico al Anexo C; RED 19 failed, 1124 passed; compuerta exit 0, 1143 passed, 99.04 %, mypy 87, 4 kept; MC1–MC7 muertos (4, 2, 1, 1, 1, 1 y 1 failed). Siguiente: Fase_D.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
