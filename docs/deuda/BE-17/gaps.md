@@ -328,3 +328,106 @@ Sin hallazgos. Evidencia de lo comprobado (auditor con contexto fresco, rama `it
   da líneas del plan y del contraste, y el handoff lo declara pendiente (`handoff-Fase_D.md:133-135`).
 - No es la última fase, así que la "Verificación final" todavía no se ejecuta entera. Los comandos 2, 4, 5, 6, 9, 10,
   11, 12, 13, 14, 15 y 16 se corrieron como evidencia de esta fase.
+
+## Auditoría Fase E — 2026-12-14
+**Veredicto Fase E: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Evidencia de lo comprobado (auditor con contexto fresco, rama `item/be-17`):
+
+- Árbol: HEAD `f3c1e33`; `git status --short` vacío al empezar y al terminar. Las copias de esta auditoría van fuera
+  del repo, en `%TEMP%\be17e-audit`, sacadas con `git archive` (sin `.env`). Una sonda (`assert False, app.__file__`)
+  en la copia de `fc15e20` imprime `C:\Users\dalde\AppData\Local\Temp\be17e-audit\probe\app\__init__.py`: cada copia
+  importa su propio `app` (cwd y `PYTHONPATH` = la copia).
+- Commit de la fase: `git show --stat fc15e20`, padre `2e424fc` (el PG1 de David, commit de la sesión Mentor, no de
+  la fase). Toca los cuatro archivos de "Archivos (4)" de la Fase E: `app/models/reservation.py` (`25 +-`),
+  `app/repositories/reservation_repository.py` (`138 +-`), `app/services/reservation_service.py` (`32 +-`) y
+  `tests/test_own_reservations.py` (`222 +`, nuevo); `4 files changed, 412 insertions(+), 5 deletions(-)`.
+  - `git diff --name-status 2e424fc HEAD` da esos cuatro, más `handoff-Fase_E.md` y `progress.json` (commit
+    `f3c1e33`, hijo de `fc15e20`).
+  - `alembic/` no cambia (`git diff --stat 2e424fc HEAD -- alembic` vacío): la relación de E1 no trae columna ni
+    migración.
+  - `plan.md` no cambia desde `15f9cf8`; `git diff --check 2e424fc fc15e20` no da errores.
+  - `git ls-files --eol` de los cuatro archivos: `i/lf w/lf`; `cmp` de cada uno contra `git show fc15e20:<archivo>`:
+    idénticos.
+- Contenido: extraje el bloque del Anexo E (`plan.md:2345-2843`, 499 líneas) a un directorio temporal. `diff` contra
+  `git diff 2e424fc fc15e20` no da diferencias: es idéntico byte a byte, con las líneas `index` (`17c1e7b`, `bd5b7e3`,
+  `5e1aab6`, `5200ad0`).
+- Cambios exactos presentes:
+  - `ReservationGroup` (`app/models/reservation.py:39-56`), sin columna; `service: Mapped[TouristService] =
+    relationship()` (`:109`), sin `back_populates` (E1); la docstring de `Reservation` la nombra.
+  - En el repositorio: `ListedReservation`; `_window_ended` escrita con `not_(_holds_its_date(now))` (`:59`);
+    `_expired_in_fact`; `_in_group`; `_group_order`; `list_of_tourist` con `selectinload(Reservation.service)`
+    (`:291`); `_listed`, una sola consulta.
+  - `ReservationService.own_reservations` lee `colombia_today()` y `utc_now()` de `availability_rules`.
+  - `expires_at` es `Mapped[datetime]` (NOT NULL), así que `not_(_holds_its_date(now))` no deja una `pending` sin
+    grupo por un `NULL`.
+  - Comandos de la Verificación final en el punto intermedio de E: 6 → `10` y `5`; 7 → `26`; 8 → `0` y `0`; 9 → `5`;
+    10 → `1`; 11 → `8` y `0`; 13 → `2` y `1`; 14 → `0`; 16 → `9` y `13`; 17 → `3` fuentes `.py` con
+    `persist_reservation` en `tests/`; 21 → `1`, `1` y `0` (`service_name` llega en F); 22 → `0`. Todos como antes
+    salvo los que mueve la fase.
+- Mensaje de commit: comparé `git log -1 --format=%B fc15e20`, sin la línea vacía final, con `plan.md:689-707` sin
+  la sangría de dos espacios. Son idénticos, con el trailer `Co-Authored-By`.
+- `progress.json` (commit `f3c1e33`): el JSON es válido.
+  - `Fase_E` está `completed` con commit `fc15e20`, un hash real según `git show --stat`.
+  - `current_target` pasa de `Fase_E` a `Fase_F`, y `last_handoff` está presente.
+  - En `git show f3c1e33 -- docs/deuda/BE-17/progress.json` solo cambian esas cuatro líneas; `allowed_statuses` y
+    `edit_rules` no cambian.
+- Tests (RED primero): los 12 casos existen y pasan (`pytest tests/test_own_reservations.py -rA --no-cov`,
+  `12 passed`): los cuatro de `test_each_reservation_is_in_one_group_and_only_one` (`upcoming`, `past`, `cancelled`,
+  `expired`); `test_an_ended_pending_reservation_shows_as_expired_and_stays_pending`; los dos de
+  `test_a_pending_reservation_is_upcoming_while_payable` (`a-second-left`, `ended-now`);
+  `test_a_tourist_never_reads_another_tourist_reservations`;
+  `test_upcoming_come_soonest_first_and_the_rest_latest_first`;
+  `test_pages_follow_the_order_without_repeating_or_skipping`; `test_today_is_the_date_in_colombia`;
+  `test_each_row_comes_with_its_own_package_loaded` (con `expunge_all`).
+- RED reproducido en una copia de `2e424fc` con solo `--include="tests/*"` del Anexo E (`pytest -q --no-cov`):
+  `ImportError: cannot import name 'ReservationGroup' from 'app.models.reservation'` e
+  `Interrupted: 1 error during collection`. Con `--continue-on-collection-errors`: `1153 passed, 49 warnings,
+  1 error`. Es lo que espera el plan (`plan.md:683-684`, fila "E RED (E1)", `plan.md:103`).
+- Criterio de aceptación: la compuerta (abajo) y los ocho mutantes. Volví a correr ME1–ME8, cada uno en su copia de
+  `git archive fc15e20` con un solo cambio (`diff -r` contra la copia limpia: solo la línea mutada; `tests/` sin
+  diferencias), suite completa (`pytest -q --no-cov`), de cuatro en cuatro. Todos muertos, con las cifras de la tabla
+  del plan (`plan.md:460-467`):
+
+  | Mutante | Cambio | Resultado | Lo mata |
+  |---|---|---|---|
+  | ME1 | `_window_ended` con `Reservation.expires_at < now` | `3 failed, 1162 passed` | `[expired]`, `test_an_ended_pending_…`, `test_a_pending_…[ended-now]` |
+  | ME2 | el grupo `expired` por la columna | `3 failed, 1162 passed` | los mismos tres |
+  | ME3 | próximas `> today`, pasadas `<= today` | `4 failed, 1161 passed` | `[upcoming]`, `[past]`, `test_pages_…`, `test_today_is_the_date_in_colombia` |
+  | ME4 | `own_reservations` con `utc_now().date()` | `1 failed, 1164 passed` | `test_today_is_the_date_in_colombia` |
+  | ME5 | `_listed` con el estado de la columna | `2 failed, 1163 passed` | `test_an_ended_pending_…`, `test_a_pending_…[ended-now]` |
+  | ME6 | `list_of_tourist` sin `user_id == user_id` | `2 failed, 1163 passed` | `[upcoming]`, `test_a_tourist_never_reads_…` |
+  | ME7 | `_group_order` siempre ascendente | `4 failed, 1161 passed` | `[cancelled]`, `[expired]`, `test_an_ended_pending_…`, `test_upcoming_come_soonest_first_…` |
+  | ME8 | `list_of_tourist` sin `selectinload(Reservation.service)` | `1 failed, 1164 passed` | `test_each_row_comes_with_its_own_package_loaded` |
+
+  Todos con `49 warnings`. La tabla del plan describe ME1 por su efecto; la variante en `_window_ended`, la que la
+  fase escribe, reproduce los `3 failed` y los tests que cita (el handoff lo declara en "Residuales y dudas").
+- Compuerta re-ejecutada con `./venv/Scripts/python.exe scripts/check.py` (`Raíz del repo: C:\projects\ecotur-asoprado ·
+  Python 3.14.3`). Salió con 0 en el primer intento, sin `DLL load failed` ni bloqueo de Application Control, y sin
+  `--soft`.
+  - Cifras: `93 files already formatted` · `All checks passed!` · `Success: no issues found in 88 source files` ·
+    `Analyzed 65 files, 206 dependencies.` · `Contracts: 4 kept, 0 broken.` · `Documentación coherente` ·
+    `1165 passed, 49 warnings` · `TOTAL 1491 10 228 6 99.07%`.
+  - Las 10 líneas sin cubrir son las de la línea base (`main.py` 84 desde D). Los 49 avisos son todos
+    `StarletteDeprecationWarning` (`backlog S5`), como en D: ninguno de SQLAlchemy por la relación nueva.
+  - Coincide con la fila "E GREEN (E1)" (`plan.md:104`), con el criterio de aceptación (`plan.md:685`) y con lo que
+    pegó el handoff.
+  - Contra la línea base (`verificacion.md:185-211`): tests de 1111 a 1165, cobertura de 99,02 % a 99,07 %, 4 → 4
+    kept, ruff 0 y mypy 0.
+- Archivos tocados, aparte: `python -m ruff check` → `All checks passed!`; `ruff format --check` →
+  `4 files already formatted`; `python -m mypy` → `Success: no issues found in 4 source files`.
+- AGENTS.md:
+  - El modelo sigue el estilo 2.0: la relación va anotada (`Mapped[TouristService]`) y no hay `nullable=`.
+    `ReservationGroup` no es tabla, así que no entra en `app/models/__init__.py`.
+  - El repositorio no hace `commit()` y la definición de reserva viva sigue siendo una sola: `_window_ended` es la
+    negación de `_holds_its_date` (ADR-0028, ADR-0031).
+  - El servicio no importa FastAPI ni Starlette y devuelve un dato del dominio (`list[ListedReservation]`), sin
+    `dict` ni texto (ADR-0024).
+  - No hay excepción de dominio nueva. La relación nueva no la lee ningún DTO todavía (`service_name` llega en F).
+  - Docstrings Google en inglés.
+  - Los tests no usan mocks: el reloj es un `monkeypatch` de `availability_rules.utc_now`. Turistas, paquetes,
+    reservas y servicio salen de las fábricas de `tests/conftest.py`.
+  - Ninguna aserción sobre texto en español: se comparan ids, enumerados y los nombres de paquete que el propio test
+    siembra.
+- No es la última fase, así que la "Verificación final" todavía no se ejecuta entera. Los comandos 6, 7, 8, 9, 10,
+  11, 13, 14, 16, 17, 21 y 22 se corrieron como evidencia de esta fase. PG2 es de David, después de F.
