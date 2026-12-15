@@ -859,3 +859,117 @@ Evidencia de lo comprobado (auditor con contexto fresco, rama `item/be-17`):
     21 → `1`, `2` y `2`; 22 → `0`, `0` y `0`.
   - El 20 da `17` (app 8, tests 7, docs/adr 2; faltan los dos README de K). El comando 23 es la compuerta de arriba.
 - La fase I no necesita PostgreSQL. El paso PG4 de David va después de J (`plan.md:868`).
+
+## Auditoría Fase J — 2026-12-15
+**Veredicto Fase J: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Evidencia de lo comprobado (auditor con contexto fresco, rama `item/be-17`):
+
+- Árbol: HEAD `d077afa`; `git status --short` vacío al empezar y antes de escribir este bloque. Las copias de esta
+  auditoría van fuera del repo, en `%TEMP%\audit-be17-J-1`, una carpeta nueva con una subcarpeta por copia (`probe`,
+  `red`, `mj1`, `mj2`), todas sacadas con `git archive` y ninguna con `.env`. En la copia `probe` de `98907cf`, un test
+  desechable `assert False, app.__file__`, con cwd y `PYTHONPATH` = la copia, imprime
+  `C:\Users\dalde\AppData\Local\Temp\audit-be17-J-1\probe\app\__init__.py`: cada copia importa su propio `app`.
+- Commits:
+  - `git show --stat 98907cf`, padre `ac6eb65` (E3 del plan). Toca los cuatro archivos de "Archivos (4)" de la Fase J
+    (`plan.md:859-860`) y ninguno más: `app/api/routers/reservation.py` (`28 +`), `app/schemas/reservation.py`
+    (`41 +`), `tests/test_reservation_counts.py` (`77 +`) y `tests/test_route_guards.py` (`1 +`);
+    `4 files changed, 147 insertions(+)`.
+  - `d077afa` (hijo de `98907cf`) toca solo `handoff-Fase_J.md` y `progress.json`. La fase no trae migración.
+  - `plan.md`: `git diff 15f9cf8 HEAD` da `70 insertions(+)` y ninguna línea quitada, todas de E3 (`ac6eb65`, que
+    además toca solo `docs/bitacora/2026-12-15.md`). Entre `ac6eb65` y HEAD no cambia. `git diff --check ac6eb65
+    98907cf` no da errores; `git ls-files --eol` de los cuatro: `i/lf w/lf`.
+- Contenido: extraje el bloque `~~~~diff` del Anexo J (`plan.md:4317-4515`, 199 líneas, ningún `\r`) y lo comparé con
+  `diff` contra `git diff 98907cf^ 98907cf` (199 líneas): idénticos byte a byte, líneas `index` incluidas
+  (`f72ba32..7de8df9`, `4b27bee..7efd924`, `d0e8f5b..9b83816`, `3137970..0e92c9c`, confirmadas con
+  `git rev-parse <commit>:<ruta>` en `ac6eb65` y `98907cf`).
+- Cambios exactos presentes:
+  - `CreationPeriod(BaseModel)` (`app/schemas/reservation.py:200`): `created_from` y `created_to` opcionales;
+    `check_order` llama a `_check_order` (`:217`), así que un período invertido da 422.
+  - `ReservationCountsResponse(BaseModel)` (`:221`): `pending`, `confirmed`, `cancelled` y `expired`, las cuatro
+    obligatorias (`:235-238`). Es un DTO de salida que no hereda de uno de entrada (A9).
+  - La ruta `GET /reservas/por-estado` (`app/api/routers/reservation.py:125-148`, `count_reservations_by_status`):
+    `response_model=ReservationCountsResponse`, `dependencies=[Depends(get_current_admin_user)]`,
+    `query: Annotated[CreationPeriod, Query()]`; delega en `counts_by_status` y arma la respuesta con
+    `ReservationCountsResponse.model_validate(counts._asdict())` (`:148`).
+  - El inventario: `ProtectedRoute("GET", "/reservas/por-estado", "admin")` (`tests/test_route_guards.py:56`).
+    `field_dict` ya tenía `created_from` y `created_to` desde H (`app/main.py:64-65`), como dice el plan.
+  - Fuera de alcance respetado: ni ingresos ni proporción de pagadas (BE-75).
+- Mensaje de commit: el cuerpo de `git cat-file commit 98907cf` (sin la cabecera) comparado con `cmp` contra
+  `plan.md:871-883` sin la sangría de dos espacios: idéntico, con el trailer `Co-Authored-By`.
+- `progress.json` (commit `d077afa`): el JSON es válido.
+  - `Fase_J` está `completed` con commit `98907cf`, un hash real según `git show --stat`.
+  - `current_target` pasa de `Fase_J` a `Fase_K`, y `last_handoff` está presente.
+  - En `git show d077afa -- docs/deuda/BE-17/progress.json` solo cambian esas cuatro líneas; `allowed_statuses` y
+    `edit_rules` no cambian (`edit_rules` igual que en `596207c`).
+- Tests (RED primero): los 7 casos HTTP y los 3 del inventario existen y pasan (`pytest -rA` en el repo: `11 passed`,
+  contando `test_every_route_is_listed_as_protected_or_public`):
+  - HTTP (`tests/test_reservation_counts.py:111-179`): `test_an_admin_or_a_superadmin_reads_the_counts[admin]` y
+    `[superadmin]`, `test_the_period_goes_in_the_query_string`,
+    `test_with_no_reservation_the_four_counts_answer_zero`, `test_a_malformed_period_answers_422[inverted]` y
+    `[no-date]`, y `test_the_contract_publishes_an_optional_period_and_four_counts`.
+  - Inventario: `…without_token[GET /reservas/por-estado]`, `…verification_token_as_bearer[GET /reservas/por-estado]`
+    y `test_admin_route_rejects_tourist[GET /reservas/por-estado]`.
+- RED reproducido en una copia de `ac6eb65` con solo los dos archivos de `tests/` de `98907cf` (`diff -rq` contra la
+  copia de `98907cf`: solo los dos de `app`), suite completa (`pytest -q -p no:cacheprovider --no-cov`):
+  `11 failed, 1223 passed, 58 warnings in 134.65s`. Los once son los diez de arriba y el inventario global; fallan con
+  `assert 404 == 200` (4), `assert 404 == 422` (2), `assert 404 == 401` (2), `assert 404 == 403` (1),
+  `KeyError: '/reservas/por-estado'` y el `AssertionError` del inventario. Es lo que espera el plan (`plan.md:865`,
+  fila "J RED (E1)", `plan.md:113`).
+- Criterio de aceptación (`plan.md:866`): la compuerta (abajo) y los dos mutantes. Cada mutante va en su copia de
+  `git archive 98907cf` con un solo cambio (`diff -r` contra la copia limpia: solo la línea quitada), suite completa,
+  uno tras otro. Los dos mueren con las cifras y los tests de la tabla del plan (`plan.md:484-485`):
+
+  | Mutante | Cambio | Resultado | Lo mata |
+  |---|---|---|---|
+  | MJ1 | sin `dependencies=[Depends(get_current_admin_user)]` en `GET /reservas/por-estado` (`128d127`) | `3 failed, 1231 passed, 60 warnings` | `…without_token[GET /reservas/por-estado]`, `…verification_token_as_bearer[GET /reservas/por-estado]`, `test_admin_route_rejects_tourist[GET /reservas/por-estado]` |
+  | MJ2 | sin `_check_order(self.created_from, self.created_to)` en `CreationPeriod.check_order` (`217d216`) | `1 failed, 1233 passed, 59 warnings` | `test_a_malformed_period_answers_422[inverted]` |
+
+- Compuerta re-ejecutada con `./venv/Scripts/python.exe scripts/check.py` (`Raíz del repo: C:\projects\ecotur-asoprado ·
+  Python 3.14.3`). Salió con 0 en el primer intento, sin `DLL load failed` ni bloqueo de Application Control, y sin
+  `--soft`.
+  - Cifras: `95 files already formatted` · `All checks passed!` · `Success: no issues found in 90 source files` ·
+    `Analyzed 65 files, 209 dependencies.` · `Contracts: 4 kept, 0 broken.` · `Documentación coherente` ·
+    `1234 passed, 60 warnings in 131.19s` · `TOTAL 1592 10 248 6 99.13%`.
+  - Las 10 líneas sin cubrir son las de la línea base (`database.py` 31-35, `main.py` 88, `user_repository.py` 95,
+    `user.py` 112 y 126, `tourist_services_service.py` 76 y 352). Los dos archivos de `app` tocados están entre los
+    `41 files skipped due to complete coverage`. Avisos: 58 → 60, los dos 422 nuevos (`StarletteDeprecationWarning`
+    de `HTTP_422_UNPROCESSABLE_ENTITY`, fila S5 del backlog, ya conocida; MJ2, con un 422 menos, da 59).
+  - Coincide con la fila "J GREEN (E1)" (`plan.md:114`), con el criterio de aceptación (`plan.md:866`) y con lo que
+    pegó el handoff.
+  - Contra la línea base (`verificacion.md:185-213`): tests de 1111 a 1234, cobertura de 99,02 % a 99,13 %, 4 → 4
+    kept, ruff 0 y mypy 0. Contra la auditoría de I: 1224 → 1234, 99,12 % → 99,13 %, 95 archivos y mypy 90 sin
+    cambio.
+- Archivos tocados, aparte: `python -m ruff format --check` → `4 files already formatted`; `python -m ruff check` →
+  `All checks passed!`; `python -m mypy` → `Success: no issues found in 4 source files`.
+- AGENTS.md:
+  - Capas: el router recibe, delega en el servicio y devuelve un DTO (`response_model`), nunca el modelo ORM; el
+    servicio devuelve el `NamedTuple` `ReservationCounts` y el router arma el cuerpo (ADR-0024). `import-linter`:
+    4 kept.
+  - Autorización: el guard de admin en la ruta es su único control de rol (ADR-0012); ningún `if role ==`. La ruta
+    está en el inventario de `tests/test_route_guards.py` como `"admin"`, y por eso entra en `ADMIN_ROUTES` (turista
+    → 403).
+  - No hay excepción de dominio nueva, ni modelo, ni variable de entorno, ni migración. Docstrings Google en inglés.
+  - Los tests no usan mocks. Usuarios, cabeceras, paquetes y reservas salen de `persist_user`, `make_auth_headers`,
+    `persist_package` y `persist_reservation` de `tests/conftest.py`, vía el fixture `seven`.
+  - Ninguna aserción sobre texto en español: se comparan códigos HTTP, el cuerpo exacto de las cuatro cuentas, el
+    `raw_field` de cada error del 422 (bajo la clave `detalle` del handler, el mismo contrato que afirma H) y el
+    OpenAPI.
+  - Caminos: feliz (admin y superadmin; el período), borde (sin reservas, cuatro ceros; el OpenAPI) y fallo (dos 422;
+    y en el inventario, sin token y con token de verificación → 401, turista → 403).
+- No es la última fase, así que la "Verificación final" todavía no se ejecuta entera. Los comandos 1 a 19, 21 y 22 se
+  corrieron en HEAD; el 17, con el `--include=*.py` de E3, punto 1. Se mueven solo los que mueve J, y quedan en sus
+  cifras finales: 1 → `4` (era 3); 2 → `27`, `1`, `4` (eran 26, 1, 4); 3 → `3` (era 2); 4 → `8` (era 7); 15 → `4`
+  (era 3).
+  - Sin cambio: 5 → `1`; 6 → `12` y `7`; 7 → `41`; 8 → `0` y `4`; 9 → `5`; 10 → `1`; 11 → `10` y `0`; 12 → `16` y
+    `0`; 13 → `2` y `1`; 14 → `0`; 16 → `9` y `13`; 17 → `5` (`10` sin el filtro, por los `.pyc` de
+    `tests/__pycache__`); 18 → `1`, `0` y `0`; 19 → `2` y `2` (los pone en 6 y 6 la fase K); 21 → `1`, `2` y `2`;
+    22 → `0`, `0` y `0`.
+  - El 20 da `17`, como después de I: J no añade archivos (app 8, tests 7, docs/adr 2; faltan los dos README de K).
+    El comando 23 es la compuerta de arriba.
+- Lo que queda fuera de esta auditoría, por el plan:
+  - PG4 es de David, después del commit de J (`plan.md:868`, `plan.md:1127-1142`). Al cerrar esta auditoría no hay
+    salida suya en el repo, y el handoff lo declara pendiente (`handoff-Fase_J.md:8-9`).
+  - El parche del docstring de E3 (`plan.md:4830-4843`) va después de esta auditoría y antes de K. No está aplicado:
+    `grep -c "four tourists" tests/test_reservation_counts.py` → `1` y `"seven tourists"` → `0`. Por eso el opcional
+    de la auditoría de I sigue abierto, y el commit de J es idéntico al Anexo J.
