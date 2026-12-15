@@ -136,3 +136,34 @@ README); 21 → `1`, `2` y `2`; 22 → `0`, `0` y `0`. Todos los demás ya tiene
   de los mutantes y de las dos compuertas en `%TEMP%\be17j`, y el script en `%TEMP%\be17j-scripts`; no se borró nada.
   Los puede borrar David.
 - Siguiente fase: `Fase_K` (Anexo K: los README).
+
+## PG4 — corrido por David contra PostgreSQL (15 dic 2026, hacia las 09:50)
+
+Añadido por la sesión Mentor a las 09:52, como pide `plan.md:923-924`. David corrió los bloques en `cmd`; la sesión
+transcribe las salidas de sus capturas, sin tokens ni claves. **Coincide con lo esperado en `plan.md:1127-1139`:**
+`pending` de la API = `pending` de la tabla − `pending_vencidas` (0 = 1 − 1); `expired` de la API = `expired` de la
+tabla + `pending_vencidas` (10 = 9 + 1); `confirmed` y `cancelled`, cero en los dos lados. En la base de David no hay
+reservas confirmadas ni canceladas: esas dos claves solo se comprobaron en cero.
+
+~~~~
+Uvicorn reiniciado tras el commit de J. Entrada del admin: [eyJ]; echo %HOY% -> 2026-12-15
+
+GET /reservas/por-estado (admin):
+  {"pending":0,"confirmed":0,"cancelled":0,"expired":10}
+
+GET /reservas/por-estado?created_from=2026-12-15:
+  {"pending":0,"confirmed":0,"cancelled":0,"expired":1}
+
+Q "SELECT status, count(*) FROM reservations GROUP BY status ORDER BY status;"
+   status  | count
+  ---------+-------
+   pending |     1
+   expired |     9
+  (2 rows)
+
+Q "SELECT count(*) AS pending_vencidas FROM reservations WHERE status = 'pending' AND expires_at <= now();"
+   pending_vencidas
+  ------------------
+                  1
+  (1 row)
+~~~~
