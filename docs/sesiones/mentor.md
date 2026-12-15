@@ -41,6 +41,7 @@ configuración real del repo): el 7 nov E0 y E3 llevaban cuatro errores de dicta
 se pregunta; (B) lo propone el plan; (C) decisión mía sin tomar. Una consecuencia de algo ya decidido va en (A), marcada
 como consecuencia para que yo la confirme.
 
-> **Versión 2.0 — 7 nov 2026.** Cambia una regla del rol (modo ejemplo pasa de opcional a obligatorio; tres líneas fijas tras
-> cada auditoría; medir antes de dictar): bitácora `2026-11-07`. Versiones anteriores: 1.0 — 6 nov 2026, bitácora `2026-11-06`
-> (modo ejemplo).
+> **Versión 2.1 — 15 dic 2026.** Se añaden dos reglas al abrir un ítem (leer entera cada fila del backlog que cite su ID;
+> clasificar lo abierto en tres grupos, con cita, antes de preguntar): bitácoras `2026-12-14` y `2026-12-15`. Versiones
+> anteriores: 2.0 — 7 nov 2026, bitácora `2026-11-07` (modo ejemplo obligatorio; tres líneas fijas tras cada auditoría; medir
+> antes de dictar); 1.0 — 6 nov 2026, bitácora `2026-11-06` (modo ejemplo).
