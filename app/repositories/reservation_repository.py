@@ -33,6 +33,24 @@ class ListedReservation(NamedTuple):
     status: ReservationStatus
 
 
+class ReservationCounts(NamedTuple):
+    """How many reservations have each real status (BE-18).
+
+    A pending reservation whose payment window ended counts as expired (ADR-0028, point 7).
+
+    Attributes:
+        pending: Pending, within their payment window.
+        confirmed: Paid.
+        cancelled: Cancelled.
+        expired: Their payment window ended unpaid, marked expired or not.
+    """
+
+    pending: int
+    confirmed: int
+    cancelled: int
+    expired: int
+
+
 def _holds_its_date(now: datetime) -> ColumnElement[bool]:
     """Selects the live reservations: confirmed, or pending within their payment window.
 
@@ -395,6 +413,35 @@ class ReservationRepository:
             .offset(offset)
         )
         return await self._listed(stmt)
+
+    async def count_by_status(
+        self, now: datetime, *, created_since: datetime | None, created_before: datetime | None
+    ) -> ReservationCounts:
+        """Counts the reservations by real status, in one query (BE-18).
+
+        Each count uses the condition the admin's status filter uses, so a count and a filtered
+        listing never disagree. A missing creation bound is no bound.
+
+        Args:
+            now: The current instant, in UTC.
+            created_since: The first instant of creation, included, in UTC.
+            created_before: The instant the creation range ends, excluded, in UTC.
+
+        Returns:
+            The four counts; zero where there is none.
+        """
+        stmt = (
+            select(
+                func.count().filter(_in_status(ReservationStatusFilter.pending, now)),
+                func.count().filter(_in_status(ReservationStatusFilter.confirmed, now)),
+                func.count().filter(_in_status(ReservationStatusFilter.cancelled, now)),
+                func.count().filter(_in_status(ReservationStatusFilter.expired, now)),
+            )
+            .select_from(Reservation)
+            .where(*_created_within(created_since, created_before))
+        )
+        pending, confirmed, cancelled, expired = (await self.db.execute(stmt)).one()
+        return ReservationCounts(pending, confirmed, cancelled, expired)
 
     async def _listed(self, stmt: Select[tuple[Reservation, bool]]) -> list[ListedReservation]:
         """Runs a listing and gives each reservation its real status.

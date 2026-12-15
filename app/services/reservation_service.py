@@ -22,7 +22,11 @@ from app.models.reservation import (
 )
 from app.models.service import TouristService
 from app.models.user import User
-from app.repositories.reservation_repository import ListedReservation, ReservationRepository
+from app.repositories.reservation_repository import (
+    ListedReservation,
+    ReservationCounts,
+    ReservationRepository,
+)
 from app.repositories.service_repository import ServiceRepository
 from app.repositories.unit_of_work import UnitOfWork
 from app.schemas.reservation import ReservationCreate
@@ -338,4 +342,27 @@ class ReservationService:
             created_before=created_before,
             limit=limit,
             offset=offset,
+        )
+
+    async def counts_by_status(
+        self, created_from: date | None, created_to: date | None
+    ) -> ReservationCounts:
+        """Counts the platform's reservations by real status, for an admin (BE-18).
+
+        Before payments exist none is paid: in practice it tells live unpaid ones from expired
+        ones (decision B2). A pending reservation whose payment window ended counts as expired.
+        The optional period is a range of days of creation in Colombia, as in the listing.
+
+        Args:
+            created_from: The first day of creation in Colombia, included.
+            created_to: The last day of creation in Colombia, included.
+
+        Returns:
+            The four counts.
+        """
+        created_since, created_before = _creation_bounds(created_from, created_to)
+        return await self.reservation_repo.count_by_status(
+            availability_rules.utc_now(),
+            created_since=created_since,
+            created_before=created_before,
         )
