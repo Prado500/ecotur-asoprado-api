@@ -171,6 +171,7 @@ Run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once per clone, so 
 * **`POST /usuarios/login`**: Returns HTTP 403 if the user is inactive or HTTP 401 for invalid credentials.
 * **`POST /usuarios/reenviar-verificacion`**: Asks for a new verification link; always answers 200 with the same body.
 * **`GET /servicios/`**: Public catalog (automatically omits soft-deleted services via ORM filters).
+* **`GET /servicios/{id}/disponibilidad?date_from=2027-01-01&date_to=2027-01-31`**: The days of the range a package can be booked on, as a list of dates. Days before its lead time or more than 365 days ahead are left out, not refused; an inactive package, or one with no free day, answers `[]`; a package in the recycle bin answers 404; a range that ends before it starts, 422. It only reads (ADR-0031).
 
 **Payload Example (`/usuarios/registro`):**
 
@@ -236,6 +237,12 @@ Run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once per clone, so 
 ```
 
 The answer (201) is the `pending` reservation, with the tourist's `cedula`, the package's price and party size frozen, and `expires_at`, the instant (UTC) its payment window ends; the window's length is the `RESERVATION_PAYMENT_MINUTES` setting. The date must be past the package's lead time (1 day) and at most 365 days ahead, in Colombian time (400). A package in the recycle bin answers 404, as one that does not exist. The package must be active and offer the date; a tourist holds one unpaid reservation at a time; one who let `UNPAID_RESERVATIONS_LIMIT` reservations expire unpaid within `UNPAID_RESERVATIONS_WINDOW_HOURS` hours waits; a date held by another live reservation is taken (all 409, ADR-0029). `PUT /servicios/{id}` also answers `reservations_left_outside`: the live reservations, from today on, on dates the package no longer offers (ADR-0028).
+
+* **`GET /reservas/mias?group=upcoming&limit=20&offset=0`**: The caller's own reservations, by group (Tourists Only): `upcoming` (the default) and `past` are the live ones by their day in Colombia; `cancelled` and `expired` the ones that did not happen.
+* **`GET /reservas/?status=live&date_from=2027-01-01&date_to=2027-01-31`**: The platform's reservations, newest first, with five optional filters that combine: `cedula`, `service_id`, `status` (`pending`, `confirmed`, `cancelled`, `expired` or `live`), the day of the service (`date_from`, `date_to`) and the day of creation (`created_from`, `created_to`) (Admins/Superadmins Only). A filter not in use is not sent: an empty one answers 422, and an empty `cedula`, `[]`.
+* **`GET /reservas/por-estado?created_from=2026-12-01&created_to=2026-12-31`**: How many reservations have each status; without a period, all of them (Admins/Superadmins Only).
+
+Every listing and count shows the real status: a `pending` reservation whose payment window ended is `expired`, whether or not a booking has marked it yet (ADR-0028). Listings page with `limit` (20 by default, 1 to 100) and `offset`. Each reservation carries `service_id` and `service_name`, the package's current name, also when it is inactive or in the recycle bin; the admin's listing also shows each tourist's `cedula` and `tourist_deleted_at`, never the account's id; a filter that matches nothing answers `[]`. A day of creation is a day in Colombia, and a range that ends before it starts answers 422.
 
 ---
 
