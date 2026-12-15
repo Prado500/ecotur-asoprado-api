@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-17/plan.md",
-  "current_target": "Fase_J",
+  "current_target": "Fase_K",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -48,8 +48,8 @@
       "description": "BE-18: ReservationCounts, count_by_status (four count FILTER) and counts_by_status."
     },
     "Fase_J": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "98907cf",
       "description": "BE-18: GET /reservas/por-estado for admins and superadmins (CreationPeriod, ReservationCountsResponse); David's PG4 after."
     },
     "Fase_K": {
@@ -59,6 +59,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase_I completada en 77e8bba: ReservationCounts, count_by_status (cuatro count(*) FILTER con la condición de _in_status y el período de _created_within) y counts_by_status con _creation_bounds; diff idéntico al Anexo I; RED Interrupted: 1 error during collection (ImportError), con --continue-on-collection-errors 1217 passed, 58 warnings, 1 error; compuerta exit 0, 1224 passed, 58 warnings, 99.12 %, mypy 90, 209 dependencies, 4 kept; MI1 y MI2 muertos (4 y 4 failed). No necesita PostgreSQL (PG4 va después de J). Siguiente: Fase_J.",
+  "last_handoff": "Fase_J completada en 98907cf: GET /reservas/por-estado para admin y superadmin (CreationPeriod, ReservationCountsResponse, la ruta en el inventario como admin); diff y mensaje idénticos al Anexo J y al plan; RED 11 failed, 1223 passed, 58 warnings; compuerta exit 0, 1234 passed, 60 warnings, 99.13 %, mypy 90, 209 dependencies, 4 kept; MJ1 y MJ2 muertos (3 y 1 failed). Pendiente de David: PG4 contra PostgreSQL; después, la auditoría de J y el parche de E3 (por mensaje directo de David), y luego Fase_K.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
