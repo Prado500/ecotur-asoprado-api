@@ -143,3 +143,69 @@ y `2`; 22 → `0` (la parte de `app/models` y `alembic`).
   David.
 - Siguiente fase: `Fase_I` (Anexo I: las cuentas por estado real de BE-18). Antes, el paso **PG3** de David contra
   PostgreSQL.
+
+## PG3 — corrido por David contra PostgreSQL (15 dic 2026, 08:22–08:27)
+
+Añadido por la sesión Mentor a las 08:28, como pide `plan.md:923-924`. David corrió los bloques en `cmd`; la sesión
+transcribe las salidas de sus capturas, sin tokens ni claves. **Coincide con lo esperado en `plan.md:1091-1124`.**
+`ID` es el paquete 80, `R1` la reserva 14 y `R2` la 15, de PG1 y PG2 (`handoff-Fase_D.md`, `handoff-Fase_F.md`).
+Corrido un día después que PG1 y PG2: por eso el filtro de hoy trae solo `R3` y el de ayer, `R2` y `R1`. No probó el
+borde del día de creación en Colombia: `hoy_colombia` y `hoy_utc` eran el mismo día.
+
+~~~~
+Ventana de cmd de ayer, con ID=80, R1=14 y R2=15; uvicorn reiniciado con el código de H.
+Entrada del admin y de T1: [eyJ] y HTTP/1.1 200 OK cada uno.
+
+Comprobación de la base, pedida por David antes de seguir (fuera del plan):
+
+  docker ps --filter name=ecotur_postgres
+  CONTAINER ID   IMAGE                COMMAND                  CREATED       STATUS        PORTS                                         NAMES
+  605fd044b7e4   postgres:16-alpine   "docker-entrypoint.s…"   2 weeks ago   Up 45 hours   0.0.0.0:5432->5432/tcp, [::]:5432->5432/tcp   ecotur_postgres
+
+  venv\Scripts\python.exe -c "%C%"
+  localhost 5432 ecotur_db
+
+  Q "SELECT id, status FROM reservations WHERE id IN (14, 15);"
+   id | status
+  ----+---------
+   14 | expired
+   15 | pending
+  (2 rows)
+
+  curl -s "http://127.0.0.1:8001/reservas/?service_id=%ID%" (admin)
+  [{"id":15,"service_id":80,"service_name":"Prueba Del Calendario En Postgresql","reservation_date":"2027-03-11","status":"expired","total_amount":"50000.00","party_size_snapshot":2,"expires_at":"2026-12-14T23:12:52.590301Z","created_at":"2026-12-14T23:11:52.588911Z","cedula":"0000000021","tourist_deleted_at":null},{"id":14,"service_id":80,"service_name":"Prueba Del Calendario En Postgresql","reservation_date":"2027-03-10","status":"expired","total_amount":"50000.00","party_size_snapshot":2,"expires_at":"2026-12-14T22:06:50.833220Z","created_at":"2026-12-14T22:05:50.831956Z","cedula":"0000000011","tourist_deleted_at":null}]
+
+PG3:
+
+  Q "SELECT (now() AT TIME ZONE 'America/Bogota')::date AS hoy_colombia, (now() AT TIME ZONE 'UTC')::date AS hoy_utc;"
+   hoy_colombia |  hoy_utc
+  --------------+------------
+   2026-12-15   | 2026-12-15
+  (1 row)
+
+set HOY=2026-12-15
+set AYER=2026-12-14
+
+La reserva (POST /reservas/, T1):
+  HTTP/1.1 201 Created
+  date: Tue, 15 Dec 2026 13:22:57 GMT
+  {"id":16,"service_id":80,"cedula":"0000000011","reservation_date":"2027-03-12","status":"pending","total_amount":"50000.00","party_size_snapshot":2,"expires_at":"2026-12-15T13:23:58.277198Z"}
+
+GET /reservas/?service_id=80&status=pending (admin):
+  [{"id":16,"service_id":80,"service_name":"Prueba Del Calendario En Postgresql","reservation_date":"2027-03-12","status":"pending","total_amount":"50000.00","party_size_snapshot":2,"expires_at":"2026-12-15T13:23:58.277198Z","created_at":"2026-12-15T13:22:58.275806Z","cedula":"0000000011","tourist_deleted_at":null}]
+
+GET /reservas/?service_id=80&created_from=2026-12-15&created_to=2026-12-15:
+  [{"id":16,"service_id":80,"service_name":"Prueba Del Calendario En Postgresql","reservation_date":"2027-03-12","status":"pending","total_amount":"50000.00","party_size_snapshot":2,"expires_at":"2026-12-15T13:23:58.277198Z","created_at":"2026-12-15T13:22:58.275806Z","cedula":"0000000011","tourist_deleted_at":null}]
+
+GET /reservas/?service_id=80&created_to=2026-12-14:
+  [{"id":15,"service_id":80,"service_name":"Prueba Del Calendario En Postgresql","reservation_date":"2027-03-11","status":"expired","total_amount":"50000.00","party_size_snapshot":2,"expires_at":"2026-12-14T23:12:52.590301Z","created_at":"2026-12-14T23:11:52.588911Z","cedula":"0000000021","tourist_deleted_at":null},{"id":14,"service_id":80,"service_name":"Prueba Del Calendario En Postgresql","reservation_date":"2027-03-10","status":"expired","total_amount":"50000.00","party_size_snapshot":2,"expires_at":"2026-12-14T22:06:50.833220Z","created_at":"2026-12-14T22:05:50.831956Z","cedula":"0000000011","tourist_deleted_at":null}]
+
+set R3=16
+timeout /t 65 /nobreak
+
+GET /reservas/?service_id=80&status=expired:
+  [{"id":16,"service_id":80,"service_name":"Prueba Del Calendario En Postgresql","reservation_date":"2027-03-12","status":"expired","total_amount":"50000.00","party_size_snapshot":2,"expires_at":"2026-12-15T13:23:58.277198Z","created_at":"2026-12-15T13:22:58.275806Z","cedula":"0000000011","tourist_deleted_at":null},{"id":15,"service_id":80,"service_name":"Prueba Del Calendario En Postgresql","reservation_date":"2027-03-11","status":"expired","total_amount":"50000.00","party_size_snapshot":2,"expires_at":"2026-12-14T23:12:52.590301Z","created_at":"2026-12-14T23:11:52.588911Z","cedula":"0000000021","tourist_deleted_at":null},{"id":14,"service_id":80,"service_name":"Prueba Del Calendario En Postgresql","reservation_date":"2027-03-10","status":"expired","total_amount":"50000.00","party_size_snapshot":2,"expires_at":"2026-12-14T22:06:50.833220Z","created_at":"2026-12-14T22:05:50.831956Z","cedula":"0000000011","tourist_deleted_at":null}]
+
+GET /reservas/?service_id=80&status=live:
+  []
+~~~~
