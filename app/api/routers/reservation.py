@@ -1,13 +1,38 @@
-"""Reservation routes (BE-70): a tourist books a package on a date."""
+"""Reservation routes: a tourist books a package on a date (BE-70) and reads them (BE-17)."""
 
-from fastapi import APIRouter, Depends, status
+from typing import Annotated
 
-from app.api.dependencies import TouristDep, get_reservation_service
+from fastapi import APIRouter, Depends, Query, status
+
+from app.api.dependencies import TouristDep, get_current_admin_user, get_reservation_service
 from app.models.reservation import Reservation
-from app.schemas.reservation import ReservationCreate, ReservationResponse
+from app.repositories.reservation_repository import ListedReservation
+from app.schemas.reservation import (
+    AdminReservationResponse,
+    CreationPeriod,
+    OwnReservationResponse,
+    OwnReservationsQuery,
+    ReservationCountsResponse,
+    ReservationCreate,
+    ReservationFilters,
+    ReservationResponse,
+)
 from app.services.reservation_service import ReservationService
 
 router = APIRouter()
+
+
+def _shown[T: OwnReservationResponse](answer: type[T], row: ListedReservation) -> T:
+    """Builds the answer for a listed reservation, with its real status and not the column's.
+
+    Args:
+        answer: The DTO of the route.
+        row: The reservation and its real status, as the service listed them.
+
+    Returns:
+        The DTO, ready to send.
+    """
+    return answer.model_validate(row.reservation).model_copy(update={"status": row.status})
 
 
 @router.post("/", response_model=ReservationResponse, status_code=status.HTTP_201_CREATED)
@@ -30,3 +55,94 @@ async def create_reservation(
         ReservationResponse: The stored reservation, with the cedula of its tourist.
     """
     return await reservation_service.create_reservation(booking, tourist)
+
+
+@router.get("/mias", response_model=list[OwnReservationResponse])
+async def list_own_reservations(
+    query: Annotated[OwnReservationsQuery, Query()],
+    tourist: TouristDep,
+    reservation_service: ReservationService = Depends(get_reservation_service),
+) -> list[OwnReservationResponse]:
+    """Protected endpoint: a page of the caller's own reservations of one group (BE-17).
+
+    upcoming (the default) and past are the live ones by their day against today in Colombia;
+    cancelled and expired, the ones that did not happen. Each shows its real status. Only the
+    caller's: whatever the query, nobody reads another account's reservations.
+
+    Args:
+        query (OwnReservationsQuery): The group and the page.
+        tourist (User): The tourist who asks, resolved by the tourist guard.
+        reservation_service (ReservationService): Injected business-logic service.
+
+    Returns:
+        list[OwnReservationResponse]: The page: upcoming ones soonest first, the others latest
+            first.
+    """
+    rows = await reservation_service.own_reservations(
+        tourist, query.group, limit=query.limit, offset=query.offset
+    )
+    return [_shown(OwnReservationResponse, row) for row in rows]
+
+
+@router.get(
+    "/",
+    response_model=list[AdminReservationResponse],
+    dependencies=[Depends(get_current_admin_user)],
+)
+async def list_reservations(
+    query: Annotated[ReservationFilters, Query()],
+    reservation_service: ReservationService = Depends(get_reservation_service),
+) -> list[AdminReservationResponse]:
+    """Protected endpoint: a page of the platform's reservations, filtered (BE-17).
+
+    For an admin or a superadmin; the route's admin guard is its only role check (ADR-0012,
+    point 3). Five optional filters that combine: the tourist's cedula, the package, the real
+    status or live, the days of the service and the days of creation in Colombia. Each
+    reservation shows its real status, its tourist's cedula and whether that account is in the
+    recycle bin; a filter that matches nothing answers an empty list.
+
+    Args:
+        query (ReservationFilters): The filters and the page.
+        reservation_service (ReservationService): Injected business-logic service.
+
+    Returns:
+        list[AdminReservationResponse]: The page, newest first.
+    """
+    rows = await reservation_service.matching_reservations(
+        cedula=query.cedula,
+        service_id=query.service_id,
+        status=query.status,
+        date_from=query.date_from,
+        date_to=query.date_to,
+        created_from=query.created_from,
+        created_to=query.created_to,
+        limit=query.limit,
+        offset=query.offset,
+    )
+    return [_shown(AdminReservationResponse, row) for row in rows]
+
+
+@router.get(
+    "/por-estado",
+    response_model=ReservationCountsResponse,
+    dependencies=[Depends(get_current_admin_user)],
+)
+async def count_reservations_by_status(
+    query: Annotated[CreationPeriod, Query()],
+    reservation_service: ReservationService = Depends(get_reservation_service),
+) -> ReservationCountsResponse:
+    """Protected endpoint: how many reservations have each real status (BE-18).
+
+    For an admin or a superadmin; the route's admin guard is its only role check. A pending
+    reservation whose payment window ended counts as expired. The optional period is a range of
+    days of creation in Colombia.
+
+    Args:
+        query (CreationPeriod): The period, if any.
+        reservation_service (ReservationService): Injected business-logic service.
+
+    Returns:
+        ReservationCountsResponse: The four counts.
+    """
+    counts = await reservation_service.counts_by_status(query.created_from, query.created_to)
+    return ReservationCountsResponse.model_validate(counts._asdict())

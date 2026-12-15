@@ -1,0 +1,64 @@
+{
+  "plan_file": "docs/deuda/BE-17/plan.md",
+  "current_target": null,
+  "phases": {
+    "Fase_A": {
+      "status": "completed",
+      "commit": "f33b3d5",
+      "description": "ADR-0031 (Anexo A): reservation queries only read and show the real status, and both listings carry the package's current name (amendment E1); it supersedes ADR-0002 in 'and when computing availability'; the status line of ADR-0002 names it."
+    },
+    "Fase_B": {
+      "status": "completed",
+      "commit": "a2c8493",
+      "description": "Pure rules in availability_rules.py: bookable_span (also used by check_reservation_day) and open_days."
+    },
+    "Fase_C": {
+      "status": "completed",
+      "commit": "623d716",
+      "description": "ReservationRepository.held_days and ReservationService.available_days, which write nothing; persist_package (with an optional name), persist_reservation and reservation_service in tests/conftest.py (B16)."
+    },
+    "Fase_D": {
+      "status": "completed",
+      "commit": "62643e0",
+      "description": "Public GET /servicios/{service_id}/disponibilidad with AvailabilityQuery, its inventory entry and field_dict names; David's PG1 after."
+    },
+    "Fase_E": {
+      "status": "completed",
+      "commit": "fc15e20",
+      "description": "ReservationGroup, the reservation's package relationship (E1), ListedReservation, the real-status conditions, list_of_tourist (which loads the package) and own_reservations."
+    },
+    "Fase_F": {
+      "status": "completed",
+      "commit": "a2d87a9",
+      "description": "GET /reservas/mias for tourists (PageQuery, OwnReservationsQuery, OwnReservationResponse with service_name); David's PG2 after."
+    },
+    "Fase_G": {
+      "status": "completed",
+      "commit": "8fa4f4a",
+      "description": "ReservationStatusFilter, list_matching with five filters (loading the tourist and the package) and matching_reservations with creation days in Colombia."
+    },
+    "Fase_H": {
+      "status": "completed",
+      "commit": "6089f8c",
+      "description": "GET /reservas/ for admins and superadmins (ReservationFilters, AdminReservationResponse with tourist_deleted_at and the inherited service_name); David's PG3 after."
+    },
+    "Fase_I": {
+      "status": "completed",
+      "commit": "77e8bba",
+      "description": "BE-18: ReservationCounts, count_by_status (four count FILTER) and counts_by_status."
+    },
+    "Fase_J": {
+      "status": "completed",
+      "commit": "98907cf",
+      "description": "BE-18: GET /reservas/por-estado for admins and superadmins (CreationPeriod, ReservationCountsResponse); David's PG4 after."
+    },
+    "Fase_K": {
+      "status": "completed",
+      "commit": "d9f3df5",
+      "description": "Both READMEs show the four read routes, the package's name and examples with values."
+    }
+  },
+  "allowed_statuses": ["pending", "partial", "completed"],
+  "last_handoff": "Fase_K completada en d9f3df5: los dos README muestran la ruta pública del calendario y las tres de reservas (Anexo K con git apply, diff y mensaje idénticos al Anexo y al plan); grep /reservas/|disponibilidad 6 y 6 (eran 2 y 2); compuerta exit 0, 1234 passed, 60 warnings, 99.13 %, mypy 0 en 90, 209 dependencies, 4 kept; Verificación final 1-22 como el plan (17 con --include=*.py, E3: 5; 20: 19 archivos). Todas las fases hechas. Ver handoff-Fase_K.md.",
+  "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
+}

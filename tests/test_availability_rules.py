@@ -1,4 +1,4 @@
-"""Unit tests of the availability rules of a package (ADR-0027, BE-73; ADR-0028, BE-70).
+"""Unit tests of the availability rules of a package (ADR-0027, BE-73; ADR-0028, BE-70; BE-17).
 
 Pure functions over spans of dates: no database and no request. Today is 15 Dec 2026, the day
 of the table David decided on (docs/deuda/BE-73/verificacion.md, addendum, decision 11).
@@ -13,10 +13,12 @@ from app.models.service import AvailabilityMode
 from app.services import availability_rules
 from app.services.availability_rules import (
     Span,
+    bookable_span,
     check_availability,
     check_reservation_day,
     colombia_today,
     offers_day,
+    open_days,
 )
 
 TODAY = date(2026, 12, 15)
@@ -192,3 +194,98 @@ def test_the_lead_time_is_the_package_own() -> None:
     with pytest.raises(BusinessRuleViolationError):
         check_reservation_day(date(2026, 12, 17), TODAY, 3)
     check_reservation_day(date(2026, 12, 18), TODAY, 3)
+
+
+@pytest.mark.parametrize(
+    ("min_lead_days", "expected"),
+    [
+        pytest.param(1, (date(2026, 12, 16), HORIZON), id="a-day-of-lead-time"),
+        pytest.param(3, (date(2026, 12, 18), HORIZON), id="three-days-of-lead-time"),
+    ],
+)
+def test_the_bookable_span_runs_from_the_lead_time_to_the_horizon(
+    min_lead_days: int, expected: Span
+) -> None:
+    """Happy path and edge: the span check_reservation_day judges by, and the calendar uses."""
+    assert bookable_span(TODAY, min_lead_days) == expected
+
+
+BOOKABLE: Span = (date(2026, 12, 16), HORIZON)
+
+
+def _days(first: date, last: date) -> list[date]:
+    """Every day from first to last, both included."""
+    return [first + timedelta(days=n) for n in range((last - first).days + 1)]
+
+
+@pytest.mark.parametrize(
+    ("requested", "expected"),
+    [
+        pytest.param(
+            (date(2026, 12, 14), date(2026, 12, 20)),
+            _days(date(2026, 12, 16), date(2026, 12, 20)),
+            id="from-yesterday-leaves-out-yesterday-and-today",
+        ),
+        pytest.param(
+            (HORIZON - timedelta(days=1), HORIZON + timedelta(days=5)),
+            [HORIZON - timedelta(days=1), HORIZON],
+            id="past-the-horizon-is-left-out",
+        ),
+        pytest.param((date(2026, 11, 1), date(2026, 11, 30)), [], id="a-month-in-the-past"),
+        pytest.param((date(2028, 1, 1), date(2028, 1, 31)), [], id="a-month-past-the-horizon"),
+        pytest.param((TODAY, TODAY), [], id="only-today"),
+        pytest.param(
+            (date(2026, 12, 16), date(2026, 12, 16)), [date(2026, 12, 16)], id="only-tomorrow"
+        ),
+        pytest.param(
+            (date(2020, 1, 1), date(2035, 12, 31)), _days(*BOOKABLE), id="years-give-the-span"
+        ),
+    ],
+)
+def test_open_days_are_the_bookable_days_of_the_range(
+    requested: Span, expected: list[date]
+) -> None:
+    """Happy path and edges: a day out of the bookable span is left out, never refused (B7)."""
+    assert open_days(ALWAYS, [], requested, BOOKABLE, set()) == expected
+
+
+def test_open_days_follow_the_windows_and_leave_out_the_held_ones() -> None:
+    """Happy path: in date_ranges only the days of its windows; a held day is not open."""
+    held = {date(2027, 1, 6), date(2027, 1, 20)}
+
+    days = open_days(
+        DATE_RANGES,
+        [LATE_DECEMBER, JANUARY],
+        (date(2026, 12, 30), date(2027, 1, 31)),
+        BOOKABLE,
+        held,
+    )
+
+    assert days == [
+        date(2026, 12, 30),
+        date(2026, 12, 31),
+        date(2027, 1, 5),
+        date(2027, 1, 7),
+        date(2027, 1, 8),
+        date(2027, 1, 9),
+        date(2027, 1, 10),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("mode", "windows"),
+    [
+        pytest.param(ALWAYS, [JANUARY], id="always-with-windows"),
+        pytest.param(DATE_RANGES, [], id="date-ranges-without-windows"),
+    ],
+)
+def test_a_malformed_package_has_no_open_day(mode: AvailabilityMode, windows: list[Span]) -> None:
+    """Unhappy path: a package only SQL leaves malformed offers no day (ADR-0027)."""
+    assert open_days(mode, windows, JANUARY, BOOKABLE, set()) == []
+
+
+def test_a_lead_time_past_the_horizon_leaves_no_open_day() -> None:
+    """Edge case: the first bookable day comes after the last, so nothing is open."""
+    bookable = bookable_span(TODAY, 400)
+
+    assert open_days(ALWAYS, [], (TODAY, date(2028, 12, 31)), bookable, set()) == []

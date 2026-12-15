@@ -1,11 +1,26 @@
-"""Bodies of the reservation routes (BE-70)."""
+"""Bodies and query strings of the reservation routes (BE-70, BE-17)."""
 
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Self
 
-from pydantic import AliasPath, BaseModel, ConfigDict, Field
+from pydantic import AliasPath, BaseModel, ConfigDict, Field, model_validator
 
-from app.models.reservation import ReservationStatus
+from app.models.reservation import ReservationGroup, ReservationStatus, ReservationStatusFilter
+
+
+def _check_order(first: date | None, last: date | None) -> None:
+    """Rejects a range of days that ends before it starts; a missing end is no range to check.
+
+    Args:
+        first: The first day of the range, if given.
+        last: The last day of the range, if given.
+
+    Raises:
+        ValueError: If both are given and last comes before first; the 422 handler shows it.
+    """
+    if first is not None and last is not None and last < first:
+        raise ValueError("El rango de fechas termina antes de empezar.")
 
 
 class ReservationCreate(BaseModel):
@@ -50,3 +65,174 @@ class ReservationResponse(BaseModel):
     total_amount: Decimal
     party_size_snapshot: int
     expires_at: datetime
+
+
+class AvailabilityQuery(BaseModel):
+    """The range of days the public calendar of a package is asked for (BE-17, ADR-0031).
+
+    Both ends are included and required. A range that ends before it starts is malformed: 422,
+    as ADR-0027 answers a backwards window (decision B7). Days before the lead time or past the
+    horizon are not refused here: the service leaves them out.
+
+    Attributes:
+        date_from: The first day asked for.
+        date_to: The last day asked for.
+    """
+
+    date_from: date
+    date_to: date
+
+    @model_validator(mode="after")
+    def check_order(self) -> Self:
+        """Rejects a range that ends before it starts."""
+        _check_order(self.date_from, self.date_to)
+        return self
+
+
+class PageQuery(BaseModel):
+    """A page of a listing: at most limit items, after skipping offset (BE-17).
+
+    The same bounds as GET /auditoria/, the first listing of the API: 20 by default, 1 to 100.
+
+    Attributes:
+        limit: The most items to return.
+        offset: How many items to skip.
+    """
+
+    limit: int = Field(20, ge=1, le=100)
+    offset: int = Field(0, ge=0)
+
+
+class OwnReservationsQuery(PageQuery):
+    """What a tourist sends to read their own reservations: a group and a page (BE-17).
+
+    Attributes:
+        group: upcoming, past, cancelled or expired; upcoming when it is not sent.
+    """
+
+    group: ReservationGroup = ReservationGroup.upcoming
+
+
+class OwnReservationResponse(BaseModel):
+    """A reservation of the tourist who reads it (BE-17).
+
+    An output DTO on BaseModel, with no input rule (backlog A9). The status is the real one,
+    which the router puts in place of the column's: a pending reservation whose payment window
+    ended shows as expired (ADR-0028, point 7). The tourist is whoever reads, so neither the
+    cedula nor the id of the account is shown. The package's name is read from the
+    reservation's package, which the repository loads: its current name and not a copy made
+    when booking, also of a package that is inactive or in the recycle bin.
+
+    Attributes:
+        id: The reservation's id.
+        service_id: The package booked.
+        service_name: The package's current name.
+        reservation_date: The day of the service.
+        status: The real status.
+        total_amount: The package's price when booked.
+        party_size_snapshot: The package's party size when booked.
+        expires_at: When its payment window ends or ended, in UTC.
+        created_at: When it was booked, in UTC.
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    service_id: int
+    service_name: str = Field(validation_alias=AliasPath("service", "name"))
+    reservation_date: date
+    status: ReservationStatus
+    total_amount: Decimal
+    party_size_snapshot: int
+    expires_at: datetime
+    created_at: datetime
+
+
+class ReservationFilters(PageQuery):
+    """What an admin sends to list the platform's reservations: five optional filters (BE-17).
+
+    They combine, and none is required (decision B9). Either end of a range may come alone; a
+    range that ends before it starts is malformed: 422, as in the calendar (B15).
+
+    Attributes:
+        cedula: The cedula of the tourist, also of an account in the recycle bin.
+        service_id: The package.
+        status: A real status, or live: confirmed, or pending within its window (B14).
+        date_from: The first day of the service.
+        date_to: The last day of the service.
+        created_from: The first day of creation, a day in Colombia.
+        created_to: The last day of creation, a day in Colombia.
+    """
+
+    cedula: str | None = None
+    service_id: int | None = Field(None, gt=0)
+    status: ReservationStatusFilter | None = None
+    date_from: date | None = None
+    date_to: date | None = None
+    created_from: date | None = None
+    created_to: date | None = None
+
+    @model_validator(mode="after")
+    def check_ranges(self) -> Self:
+        """Rejects a range of service days, or of creation days, that ends before it starts."""
+        _check_order(self.date_from, self.date_to)
+        _check_order(self.created_from, self.created_to)
+        return self
+
+
+class AdminReservationResponse(OwnReservationResponse):
+    """A reservation as an admin or a superadmin lists it: whose it is, too (BE-17).
+
+    Extends OwnReservationResponse, another output DTO (backlog A9). The tourist is shown by
+    the cedula and never by the id (ADR-0028, point 13), read from the reservation's tourist,
+    which the repository loads.
+
+    Attributes:
+        cedula: The cedula of the tourist who booked it.
+        tourist_deleted_at: When that account went to the recycle bin; null while it is not
+            there (decision B13).
+    """
+
+    cedula: str = Field(validation_alias=AliasPath("user", "cedula"))
+    tourist_deleted_at: datetime | None = Field(validation_alias=AliasPath("user", "deleted_at"))
+
+
+class CreationPeriod(BaseModel):
+    """The period the counts by status are asked for: days of creation in Colombia (BE-18).
+
+    Both ends are optional and either may come alone; without them, every reservation counts.
+    A period that ends before it starts is malformed: 422, as in the listing (decision B15).
+
+    Attributes:
+        created_from: The first day of creation, a day in Colombia.
+        created_to: The last day of creation, a day in Colombia.
+    """
+
+    created_from: date | None = None
+    created_to: date | None = None
+
+    @model_validator(mode="after")
+    def check_order(self) -> Self:
+        """Rejects a period that ends before it starts."""
+        _check_order(self.created_from, self.created_to)
+        return self
+
+
+class ReservationCountsResponse(BaseModel):
+    """How many reservations have each real status (BE-18).
+
+    The four are always there, zero included. A pending reservation whose payment window ended
+    counts as expired (ADR-0028, point 7); before payments exist none is confirmed by the
+    application (decision B2).
+
+    Attributes:
+        pending: Pending, within their payment window.
+        confirmed: Paid.
+        cancelled: Cancelled.
+        expired: Their payment window ended unpaid.
+    """
+
+    pending: int
+    confirmed: int
+    cancelled: int
+    expired: int

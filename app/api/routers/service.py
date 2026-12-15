@@ -1,4 +1,7 @@
-from fastapi import APIRouter, Depends, File, UploadFile, status
+from datetime import date
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, File, Query, UploadFile, status
 
 from app.api.dependencies import (
     AdminDep,
@@ -8,6 +11,7 @@ from app.api.dependencies import (
 )
 from app.core.storage import StagedImage
 from app.schemas.message import MessageResponse
+from app.schemas.reservation import AvailabilityQuery
 from app.schemas.service import (
     ServiceCreate,
     ServiceDetailResponse,
@@ -55,6 +59,30 @@ async def listar_paquetes(service_service: TouristServicesService = Depends(get_
         List[ServiceListResponse]: Public catalog of active tourist packages.
     """
     return await service_service.list_active_packages()
+
+
+@public_router.get("/{service_id}/disponibilidad", response_model=list[date])
+async def read_availability(
+    service_id: int,
+    query: Annotated[AvailabilityQuery, Query()],
+    reservation_service: ReservationService = Depends(get_reservation_service),
+) -> list[date]:
+    """Public endpoint: the days of a range on which a package may be booked (BE-17, ADR-0031).
+
+    The calendar of the client, asked without signing in. Only dates: no reservation and no
+    tourist is shown. Days before the package's lead time or past the horizon are left out, not
+    refused, so a client asks for whole months; an active package with no open day answers an
+    empty list. The query writes nothing.
+
+    Args:
+        service_id (int): The package's id.
+        query (AvailabilityQuery): The first and the last day asked for.
+        reservation_service (ReservationService): Injected business-logic service.
+
+    Returns:
+        list[date]: The open days, by date.
+    """
+    return await reservation_service.available_days(service_id, query.date_from, query.date_to)
 
 
 # -------------------------------------------------------------------

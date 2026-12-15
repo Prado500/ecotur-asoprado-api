@@ -34,6 +34,14 @@ que hay que hacer antes de la siguiente fase, con el mensaje en un archivo para 
 interpreta heredoc). Una enmienda que dicta código se mide antes de escribirse (columnas con el intérprete, el RED con la
 configuración real del repo): el 7 nov E0 y E3 llevaban cuatro errores de dictado que el flujo tuvo que corregir.
 
-> **Versión 2.0 — 7 nov 2026.** Cambia una regla del rol (modo ejemplo pasa de opcional a obligatorio; tres líneas fijas tras
-> cada auditoría; medir antes de dictar): bitácora `2026-11-07`. Versiones anteriores: 1.0 — 6 nov 2026, bitácora `2026-11-06`
-> (modo ejemplo).
+**Filas que citan el ítem y tres grupos antes de preguntar (decidido el 14 dic, bitácora `2026-12-14`).** Al abrir un
+ítem, además de las filas del bloque en curso, lee entera cada fila del backlog que cite su ID
+(`grep -n "<ID>" docs/backlog.md`), sea del bloque que sea, y di cuáles leíste. Antes de presentarme algo como
+"abierto", clasifícalo en tres grupos, cada punto con su cita (archivo y línea): (A) ya decidido, que se transcribe y no
+se pregunta; (B) lo propone el plan; (C) decisión mía sin tomar. Una consecuencia de algo ya decidido va en (A), marcada
+como consecuencia para que yo la confirme.
+
+> **Versión 2.1 — 15 dic 2026.** Se añaden dos reglas al abrir un ítem (leer entera cada fila del backlog que cite su ID;
+> clasificar lo abierto en tres grupos, con cita, antes de preguntar): bitácoras `2026-12-14` y `2026-12-15`. Versiones
+> anteriores: 2.0 — 7 nov 2026, bitácora `2026-11-07` (modo ejemplo obligatorio; tres líneas fijas tras cada auditoría; medir
+> antes de dictar); 1.0 — 6 nov 2026, bitácora `2026-11-06` (modo ejemplo).

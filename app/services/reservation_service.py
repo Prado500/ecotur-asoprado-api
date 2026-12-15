@@ -1,6 +1,6 @@
-"""Reservations: a tourist books a package on a date (BE-70; ADR-0028, ADR-0029, ADR-0030)."""
+"""Reservations: booked by a tourist (BE-70; ADR-0028 to ADR-0030) and read (BE-17; ADR-0031)."""
 
-from datetime import timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
 from sqlalchemy.exc import IntegrityError
@@ -14,10 +14,19 @@ from app.core.exceptions import (
     UnpaidReservationsCooldownError,
 )
 from app.models.audit import AuditAction
-from app.models.reservation import Reservation, ReservationStatus
+from app.models.reservation import (
+    Reservation,
+    ReservationGroup,
+    ReservationStatus,
+    ReservationStatusFilter,
+)
 from app.models.service import TouristService
 from app.models.user import User
-from app.repositories.reservation_repository import ReservationRepository
+from app.repositories.reservation_repository import (
+    ListedReservation,
+    ReservationCounts,
+    ReservationRepository,
+)
 from app.repositories.service_repository import ServiceRepository
 from app.repositories.unit_of_work import UnitOfWork
 from app.schemas.reservation import ReservationCreate
@@ -38,6 +47,38 @@ _AUDITED_COLUMNS = (
 def _expired_change() -> dict[str, Any]:
     """Returns what the UPDATE row of a reservation that expired records (ADR-0021)."""
     return {"status": {"old": "pending", "new": "expired"}}
+
+
+def _midnight_in_colombia(day: date) -> datetime:
+    """Returns the instant, in UTC, at which a day starts in Colombia (UTC-5 fixed, ADR-0027).
+
+    Args:
+        day: A calendar date in Colombia.
+
+    Returns:
+        Its first instant, in UTC, the zone every stored instant is in.
+    """
+    return datetime.combine(day, time.min, availability_rules.COLOMBIA_TZ).astimezone(UTC)
+
+
+def _creation_bounds(
+    first: date | None, last: date | None
+) -> tuple[datetime | None, datetime | None]:
+    """Turns a range of creation days in Colombia into instants in UTC: [since, before).
+
+    Whoever filters "created on 13 December" thinks of the day in Colombia (BE-17, decision
+    B15): from 00:00 of the 13th to 00:00 of the 14th in Bogotá. A missing day is no bound.
+
+    Args:
+        first: The first day of creation, included.
+        last: The last day of creation, included.
+
+    Returns:
+        The first instant, included, and the instant the range ends, excluded.
+    """
+    since = None if first is None else _midnight_in_colombia(first)
+    before = None if last is None else _midnight_in_colombia(last + timedelta(days=1))
+    return since, before
 
 
 class ReservationService:
@@ -189,3 +230,139 @@ class ReservationService:
                 package.availability_mode, windows, reservation.reservation_date
             )
         ]
+
+    async def available_days(self, service_id: int, date_from: date, date_to: date) -> list[date]:
+        """Returns the days of a range on which a package may be booked; it reads and never writes.
+
+        The calendar of the public route (ADR-0031): a package in the recycle bin is not found,
+        as one that does not exist (ADR-0029, point 3); an inactive package has no open day; and
+        an active one opens the days of the range, from its lead time to the horizon in
+        Colombia, that it offers and no live reservation holds. A pending reservation whose
+        payment window ended holds nothing, marked expired or not (ADR-0028, point 7): this
+        query marks nothing, so it leaves no row changed and no audit row.
+
+        Args:
+            service_id: The package's id.
+            date_from: The first day asked for.
+            date_to: The last day asked for, not before date_from.
+
+        Returns:
+            The open days, by date; empty when there is none.
+
+        Raises:
+            NotFoundError: If no package has that id, or the package is in the recycle bin.
+        """
+        package = await self.service_repo.get_service_by_id(service_id)
+        if package is None:
+            raise NotFoundError(detail="Paquete no encontrado.")
+        if not package.is_available:
+            return []
+        bookable = availability_rules.bookable_span(
+            availability_rules.colombia_today(), package.min_lead_days
+        )
+        held = await self.reservation_repo.held_days(
+            package.id, bookable[0], bookable[1], availability_rules.utc_now()
+        )
+        windows = [(window.start_date, window.end_date) for window in package.availability_windows]
+        return availability_rules.open_days(
+            package.availability_mode, windows, (date_from, date_to), bookable, held
+        )
+
+    async def own_reservations(
+        self, tourist: User, group: ReservationGroup, *, limit: int, offset: int
+    ) -> list[ListedReservation]:
+        """Returns a page of a tourist's own reservations of one group (BE-17).
+
+        Only the tourist's: whoever calls reads nobody else's. The status of each is the real
+        one, so a pending reservation whose payment window ended is expired here (ADR-0028,
+        point 7). Upcoming and past are measured against today in Colombia.
+
+        Args:
+            tourist: The tourist who asks, as the tourist guard resolved them.
+            group: upcoming, past, cancelled or expired.
+            limit: The most reservations to return.
+            offset: How many to skip.
+
+        Returns:
+            The reservations with their real status: upcoming ones soonest first, the others
+            latest first.
+        """
+        return await self.reservation_repo.list_of_tourist(
+            tourist.id,
+            group,
+            availability_rules.colombia_today(),
+            availability_rules.utc_now(),
+            limit=limit,
+            offset=offset,
+        )
+
+    async def matching_reservations(
+        self,
+        *,
+        cedula: str | None,
+        service_id: int | None,
+        status: ReservationStatusFilter | None,
+        date_from: date | None,
+        date_to: date | None,
+        created_from: date | None,
+        created_to: date | None,
+        limit: int,
+        offset: int,
+    ) -> list[ListedReservation]:
+        """Returns a page of the platform's reservations, filtered, for an admin (BE-17).
+
+        Five optional filters, combined (decision B9): the tourist's cedula, also of an account
+        in the recycle bin (B8); the package; the real status, or live (B14); a range of days
+        of the service; and a range of days of creation, each a day in Colombia (B15). With no
+        filter, every reservation. A filter that matches nothing gives an empty page (B12).
+
+        Args:
+            cedula: The cedula of the tourist.
+            service_id: The package.
+            status: The real status, or live.
+            date_from: The first day of the service, included.
+            date_to: The last day of the service, included.
+            created_from: The first day of creation in Colombia, included.
+            created_to: The last day of creation in Colombia, included.
+            limit: The most reservations to return.
+            offset: How many to skip.
+
+        Returns:
+            The reservations with their tourist and their real status, newest first.
+        """
+        created_since, created_before = _creation_bounds(created_from, created_to)
+        return await self.reservation_repo.list_matching(
+            availability_rules.utc_now(),
+            cedula=cedula,
+            service_id=service_id,
+            status=status,
+            first_day=date_from,
+            last_day=date_to,
+            created_since=created_since,
+            created_before=created_before,
+            limit=limit,
+            offset=offset,
+        )
+
+    async def counts_by_status(
+        self, created_from: date | None, created_to: date | None
+    ) -> ReservationCounts:
+        """Counts the platform's reservations by real status, for an admin (BE-18).
+
+        Before payments exist none is paid: in practice it tells live unpaid ones from expired
+        ones (decision B2). A pending reservation whose payment window ended counts as expired.
+        The optional period is a range of days of creation in Colombia, as in the listing.
+
+        Args:
+            created_from: The first day of creation in Colombia, included.
+            created_to: The last day of creation in Colombia, included.
+
+        Returns:
+            The four counts.
+        """
+        created_since, created_before = _creation_bounds(created_from, created_to)
+        return await self.reservation_repo.count_by_status(
+            availability_rules.utc_now(),
+            created_since=created_since,
+            created_before=created_before,
+        )

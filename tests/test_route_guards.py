@@ -52,10 +52,13 @@ PROTECTED_ROUTES: tuple[ProtectedRoute, ...] = (
     ProtectedRoute("DELETE", "/servicios/{service_id}", "admin"),
     ProtectedRoute("PATCH", "/servicios/{service_id}/recuperar", "admin"),
     ProtectedRoute("GET", "/auditoria/", "admin"),
+    ProtectedRoute("GET", "/reservas/", "admin"),
+    ProtectedRoute("GET", "/reservas/por-estado", "admin"),
     ProtectedRoute("GET", "/usuarios/mi-perfil", "user"),
     ProtectedRoute("DELETE", "/usuarios/{cedula}", "user"),
     ProtectedRoute("PATCH", "/usuarios/{cedula}", "user", _EMPTY_BODY),
     ProtectedRoute("POST", "/reservas/", "tourist", _EMPTY_BODY),
+    ProtectedRoute("GET", "/reservas/mias", "tourist"),
 )
 
 # Every route a tourist may not enter: the admin ones and the superadmin ones.
@@ -83,9 +86,10 @@ _TOURIST_PAST_USER_GUARD: dict[tuple[str, str], int] = {
 }
 
 # What each tourist route answers a tourist once its guard lets them through, with the table's
-# body: validation's 422 for the empty body.
+# body: validation's 422 for the empty body, and the tourist's own (empty) listing.
 _TOURIST_PAST_TOURIST_GUARD: dict[tuple[str, str], int] = {
     ("POST", "/reservas/"): 422,
+    ("GET", "/reservas/mias"): 200,
 }
 
 PUBLIC_ROUTES: frozenset[tuple[str, str]] = frozenset(
@@ -95,6 +99,7 @@ PUBLIC_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/usuarios/reenviar-verificacion"),
         ("POST", "/usuarios/login"),
         ("GET", "/servicios/"),
+        ("GET", "/servicios/{service_id}/disponibilidad"),
         ("GET", "/"),
         ("GET", "/openapi.json"),
         ("GET", "/docs"),
@@ -111,6 +116,7 @@ _ANONYMOUS_ON_PUBLIC_ROUTE: dict[tuple[str, str], int] = {
     ("POST", "/usuarios/reenviar-verificacion"): 422,
     ("POST", "/usuarios/login"): 422,
     ("GET", "/servicios/"): 200,
+    ("GET", "/servicios/{service_id}/disponibilidad"): 422,
     ("GET", "/"): 200,
     ("GET", "/openapi.json"): 200,
     ("GET", "/docs"): 200,

@@ -7,6 +7,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
 from app.db.database import Base
+from app.models.service import TouristService
 from app.models.user import User
 
 # A reservation holds its service and date while it is pending or confirmed (ADR-0002). The same
@@ -35,6 +36,47 @@ class ReservationStatus(str, enum.Enum):  # noqa: UP042 (backlog D2)
     expired = "expired"
 
 
+class ReservationGroup(str, enum.Enum):  # noqa: UP042 (backlog D2)
+    """The four groups a tourist reads their own reservations by (BE-17).
+
+    Not stored: it is how the tourist's listing asks. Each reservation is in one group and only
+    one, by its real status (ADR-0028, point 7) and, when live, by its day against today in
+    Colombia.
+
+    Attributes:
+        upcoming: Live, on today or a later day.
+        past: Live, on yesterday or an earlier day.
+        cancelled: Cancelled, whatever its day.
+        expired: Its payment window ended unpaid, marked expired or not.
+    """
+
+    upcoming = "upcoming"
+    past = "past"
+    cancelled = "cancelled"
+    expired = "expired"
+
+
+class ReservationStatusFilter(str, enum.Enum):  # noqa: UP042 (backlog D2)
+    """What an admin filters the platform's reservations by (BE-17).
+
+    Not stored: it is how the admin's listing asks. The four statuses are the real ones
+    (ADR-0028, point 7), and live is either of the two that hold a date.
+
+    Attributes:
+        pending: Pending, within its payment window.
+        confirmed: Paid.
+        cancelled: Cancelled.
+        expired: Its payment window ended unpaid, marked expired or not.
+        live: Confirmed, or pending within its payment window.
+    """
+
+    pending = "pending"
+    confirmed = "confirmed"
+    cancelled = "cancelled"
+    expired = "expired"
+    live = "live"
+
+
 class Reservation(Base):
     """SQLAlchemy domain model for one tourist service booked on one date by one user.
 
@@ -46,7 +88,8 @@ class Reservation(Base):
     when booking, so a later change to the service does not change the reservation. Deleting a
     service or a user never deletes its reservations: both foreign keys are
     ``ON DELETE RESTRICT`` (BE-19). ``user`` is its tourist, read to show the cedula and never
-    the id (BE-70).
+    the id (BE-70). ``service`` is its package, read to show its current name, also of a
+    package that is inactive or in the recycle bin (BE-17).
     """
 
     __tablename__ = "reservations"
@@ -84,3 +127,4 @@ class Reservation(Base):
     )
 
     user: Mapped[User] = relationship()
+    service: Mapped[TouristService] = relationship()

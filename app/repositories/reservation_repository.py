@@ -1,14 +1,54 @@
 """Data access of reservations: it adds and flushes, and never commits (ADR-0030)."""
 
 from datetime import date, datetime
+from typing import NamedTuple
 
-from sqlalchemy import ColumnElement, and_, func, or_, select, update
+from sqlalchemy import ColumnElement, Select, UnaryExpression, and_, func, not_, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.models.reservation import Reservation, ReservationStatus
+from app.models.reservation import (
+    Reservation,
+    ReservationGroup,
+    ReservationStatus,
+    ReservationStatusFilter,
+)
+from app.models.user import User
 
 _PENDING = ReservationStatus.pending
+
+
+class ListedReservation(NamedTuple):
+    """A reservation as a listing shows it: the stored row and its real status (BE-17).
+
+    The column says pending of a reservation whose payment window ended until a booking marks
+    it expired; the real status says expired already (ADR-0028, point 7).
+
+    Attributes:
+        reservation: The stored reservation.
+        status: Its real status.
+    """
+
+    reservation: Reservation
+    status: ReservationStatus
+
+
+class ReservationCounts(NamedTuple):
+    """How many reservations have each real status (BE-18).
+
+    A pending reservation whose payment window ended counts as expired (ADR-0028, point 7).
+
+    Attributes:
+        pending: Pending, within their payment window.
+        confirmed: Paid.
+        cancelled: Cancelled.
+        expired: Their payment window ended unpaid, marked expired or not.
+    """
+
+    pending: int
+    confirmed: int
+    cancelled: int
+    expired: int
 
 
 def _holds_its_date(now: datetime) -> ColumnElement[bool]:
@@ -27,6 +67,108 @@ def _holds_its_date(now: datetime) -> ColumnElement[bool]:
         Reservation.status == ReservationStatus.confirmed,
         and_(Reservation.status == _PENDING, Reservation.expires_at > now),
     )
+
+
+def _window_ended(now: datetime) -> ColumnElement[bool]:
+    """Selects the pending reservations whose payment window ended: expired in fact.
+
+    Written with _holds_its_date, so the two never disagree about a row (ADR-0028, point 7).
+
+    Args:
+        now: The current instant, in UTC.
+
+    Returns:
+        The SQL condition.
+    """
+    return and_(Reservation.status == _PENDING, not_(_holds_its_date(now)))
+
+
+def _expired_in_fact(now: datetime) -> ColumnElement[bool]:
+    """Selects the reservations that expired unpaid: marked expired, or pending past their window.
+
+    Args:
+        now: The current instant, in UTC.
+
+    Returns:
+        The SQL condition.
+    """
+    return or_(Reservation.status == ReservationStatus.expired, _window_ended(now))
+
+
+def _in_group(group: ReservationGroup, today: date, now: datetime) -> ColumnElement[bool]:
+    """Selects the reservations of one of the four groups a tourist reads (BE-17).
+
+    Each reservation is in one group and only one: cancelled, whatever its day; expired, by the
+    clock and not by the column; upcoming and past, the live ones, by their day against today.
+
+    Args:
+        group: The group asked for.
+        today: Today's date in Colombia.
+        now: The current instant, in UTC.
+
+    Returns:
+        The SQL condition.
+    """
+    if group is ReservationGroup.cancelled:
+        return Reservation.status == ReservationStatus.cancelled
+    if group is ReservationGroup.expired:
+        return _expired_in_fact(now)
+    if group is ReservationGroup.upcoming:
+        return and_(_holds_its_date(now), Reservation.reservation_date >= today)
+    return and_(_holds_its_date(now), Reservation.reservation_date < today)
+
+
+def _in_status(status: ReservationStatusFilter, now: datetime) -> ColumnElement[bool]:
+    """Selects the reservations whose real status is the one asked for, or the live ones.
+
+    Args:
+        status: The status asked for, or live.
+        now: The current instant, in UTC.
+
+    Returns:
+        The SQL condition.
+    """
+    if status is ReservationStatusFilter.live:
+        return _holds_its_date(now)
+    if status is ReservationStatusFilter.pending:
+        return and_(Reservation.status == _PENDING, _holds_its_date(now))
+    if status is ReservationStatusFilter.expired:
+        return _expired_in_fact(now)
+    return Reservation.status == ReservationStatus(status.value)
+
+
+def _created_within(since: datetime | None, before: datetime | None) -> list[ColumnElement[bool]]:
+    """Selects the reservations created in [since, before); a missing bound is no bound.
+
+    Args:
+        since: The first instant, included, in UTC.
+        before: The instant the range ends, excluded, in UTC.
+
+    Returns:
+        The SQL conditions, none when neither bound is given.
+    """
+    conditions: list[ColumnElement[bool]] = []
+    if since is not None:
+        conditions.append(Reservation.created_at >= since)
+    if before is not None:
+        conditions.append(Reservation.created_at < before)
+    return conditions
+
+
+def _group_order(group: ReservationGroup) -> tuple[UnaryExpression[date], UnaryExpression[int]]:
+    """Orders a group: the upcoming ones soonest first, the rest latest first, the id last.
+
+    The id breaks every tie, so a page never changes between two requests (BE-17).
+
+    Args:
+        group: The group asked for.
+
+    Returns:
+        The ORDER BY terms.
+    """
+    if group is ReservationGroup.upcoming:
+        return Reservation.reservation_date.asc(), Reservation.id.asc()
+    return Reservation.reservation_date.desc(), Reservation.id.desc()
 
 
 class ReservationRepository:
@@ -155,3 +297,165 @@ class ReservationRepository:
             .order_by(Reservation.reservation_date, Reservation.id)
         )
         return list((await self.db.execute(stmt)).scalars().all())
+
+    async def held_days(
+        self, service_id: int, first_day: date, last_day: date, now: datetime
+    ) -> set[date]:
+        """Returns the days, from first_day to last_day, a live reservation holds a package on.
+
+        Only dates: the public calendar reads it, so no tourist is loaded (BE-17).
+
+        Args:
+            service_id: The package's id.
+            first_day: The first day to look at.
+            last_day: The last day to look at.
+            now: The current instant, in UTC.
+
+        Returns:
+            The held days.
+        """
+        stmt = select(Reservation.reservation_date).where(
+            Reservation.service_id == service_id,
+            Reservation.reservation_date.between(first_day, last_day),
+            _holds_its_date(now),
+        )
+        return set((await self.db.execute(stmt)).scalars().all())
+
+    async def list_of_tourist(
+        self,
+        user_id: int,
+        group: ReservationGroup,
+        today: date,
+        now: datetime,
+        *,
+        limit: int,
+        offset: int,
+    ) -> list[ListedReservation]:
+        """Returns a page of a tourist's reservations of one group, with their real status.
+
+        Each comes with its package loaded, whatever the package's state, so the answer shows
+        its current name (BE-17).
+
+        Args:
+            user_id: The tourist's id; nobody else's reservation is read.
+            group: The group asked for.
+            today: Today's date in Colombia.
+            now: The current instant, in UTC.
+            limit: The most reservations to return.
+            offset: How many to skip, in the group's order.
+
+        Returns:
+            The reservations, in the group's order.
+        """
+        stmt = (
+            select(Reservation, _window_ended(now))
+            .options(selectinload(Reservation.service))
+            .where(Reservation.user_id == user_id, _in_group(group, today, now))
+            .order_by(*_group_order(group))
+            .limit(limit)
+            .offset(offset)
+        )
+        return await self._listed(stmt)
+
+    async def list_matching(
+        self,
+        now: datetime,
+        *,
+        cedula: str | None,
+        service_id: int | None,
+        status: ReservationStatusFilter | None,
+        first_day: date | None,
+        last_day: date | None,
+        created_since: datetime | None,
+        created_before: datetime | None,
+        limit: int,
+        offset: int,
+    ) -> list[ListedReservation]:
+        """Returns a page of the platform's reservations that match every filter given.
+
+        A filter left as None filters nothing. The cedula is looked up among every account, in
+        the recycle bin or not (BE-17, decision B8); one of nobody, or of an account that does
+        not book, matches nothing. Each reservation comes with its tourist, its package and its
+        real status.
+
+        Args:
+            now: The current instant, in UTC.
+            cedula: The cedula of the tourist.
+            service_id: The package.
+            status: The real status, or live.
+            first_day: The first day of the service, included.
+            last_day: The last day of the service, included.
+            created_since: The first instant of creation, included, in UTC.
+            created_before: The instant the creation range ends, excluded, in UTC.
+            limit: The most reservations to return.
+            offset: How many to skip.
+
+        Returns:
+            The reservations, newest first (by id).
+        """
+        conditions = _created_within(created_since, created_before)
+        if cedula is not None:
+            conditions.append(Reservation.user_id.in_(select(User.id).where(User.cedula == cedula)))
+        if service_id is not None:
+            conditions.append(Reservation.service_id == service_id)
+        if status is not None:
+            conditions.append(_in_status(status, now))
+        if first_day is not None:
+            conditions.append(Reservation.reservation_date >= first_day)
+        if last_day is not None:
+            conditions.append(Reservation.reservation_date <= last_day)
+        stmt = (
+            select(Reservation, _window_ended(now))
+            .options(selectinload(Reservation.user), selectinload(Reservation.service))
+            .where(*conditions)
+            .order_by(Reservation.id.desc())
+            .limit(limit)
+            .offset(offset)
+        )
+        return await self._listed(stmt)
+
+    async def count_by_status(
+        self, now: datetime, *, created_since: datetime | None, created_before: datetime | None
+    ) -> ReservationCounts:
+        """Counts the reservations by real status, in one query (BE-18).
+
+        Each count uses the condition the admin's status filter uses, so a count and a filtered
+        listing never disagree. A missing creation bound is no bound.
+
+        Args:
+            now: The current instant, in UTC.
+            created_since: The first instant of creation, included, in UTC.
+            created_before: The instant the creation range ends, excluded, in UTC.
+
+        Returns:
+            The four counts; zero where there is none.
+        """
+        stmt = (
+            select(
+                func.count().filter(_in_status(ReservationStatusFilter.pending, now)),
+                func.count().filter(_in_status(ReservationStatusFilter.confirmed, now)),
+                func.count().filter(_in_status(ReservationStatusFilter.cancelled, now)),
+                func.count().filter(_in_status(ReservationStatusFilter.expired, now)),
+            )
+            .select_from(Reservation)
+            .where(*_created_within(created_since, created_before))
+        )
+        pending, confirmed, cancelled, expired = (await self.db.execute(stmt)).one()
+        return ReservationCounts(pending, confirmed, cancelled, expired)
+
+    async def _listed(self, stmt: Select[tuple[Reservation, bool]]) -> list[ListedReservation]:
+        """Runs a listing and gives each reservation its real status.
+
+        Args:
+            stmt: A select of the reservation and whether its payment window ended unpaid.
+
+        Returns:
+            The reservations with their real status, in the order of the select.
+        """
+        rows = (await self.db.execute(stmt)).tuples().all()
+        return [
+            ListedReservation(
+                reservation, ReservationStatus.expired if ended else reservation.status
+            )
+            for reservation, ended in rows
+        ]
