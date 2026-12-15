@@ -973,3 +973,112 @@ Sin hallazgos. Evidencia de lo comprobado (auditor con contexto fresco, rama `it
   - El parche del docstring de E3 (`plan.md:4830-4843`) va después de esta auditoría y antes de K. No está aplicado:
     `grep -c "four tourists" tests/test_reservation_counts.py` → `1` y `"seven tourists"` → `0`. Por eso el opcional
     de la auditoría de I sigue abierto, y el commit de J es idéntico al Anexo J.
+
+## Auditoría Fase K — 2026-12-15
+**Veredicto Fase K: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Evidencia de lo comprobado (auditor con contexto fresco, rama `item/be-17`):
+
+- Árbol: HEAD `578a4b1`; `git status --short` vacío al empezar y antes de escribir este bloque. La fase no trae tests
+  ni mutantes, así que no hizo falta ninguna copia del repo. Los archivos de comparación (el bloque del Anexo, el diff
+  del commit y los mensajes) van en `%TEMP%\audit-be17-K1`, una carpeta nueva fuera del repo.
+- Commits:
+  - `git show --stat d9f3df5`, padre `4047924`: `README.es.md | 7 +++++++`, `README.md | 7 +++++++`,
+    `2 files changed, 14 insertions(+)`. Son los dos de "Archivos (2)" de la Fase K (`plan.md:887`) y ninguno más.
+  - `578a4b1` (hijo de `d9f3df5`) toca solo `handoff-Fase_K.md` y `progress.json`.
+  - Entre `d077afa` (progreso de J) y `d9f3df5` hay tres commits que no son de ninguna fase: `d4dd3ea` (solo
+    `gaps.md`), `14df6c1` (solo `tests/test_reservation_counts.py`, 1 línea) y `4047924`
+    (`docs/bitacora/2026-12-15.md` y `handoff-Fase_J.md`, con la salida de PG4). Ninguno toca los README.
+  - `plan.md`: `git diff 15f9cf8 HEAD` da `70 insertions(+)` y ninguna línea quitada. El único commit que lo toca
+    después de `15f9cf8` es `ac6eb65` (E3).
+- Contenido: extraje el bloque `~~~~diff` del Anexo K (`plan.md:4521-4570`, 50 líneas) y lo comparé con `diff`
+  contra `git diff 4047924 d9f3df5` (50 líneas). Son idénticos, líneas `index` incluidas. `git rev-parse` de los
+  README da `a00499c` (`README.es.md`) y `63935ab` (`README.md`) en `4047924`, y `9fd54bb` y `c148815` en `d9f3df5`,
+  como dice el Anexo. `git diff --check 4047924 d9f3df5` no da errores, y `git ls-files --eol` da `i/lf w/lf`.
+- Cambios exactos presentes (`plan.md:888-891`):
+  - En "Public Routes"/"Rutas Públicas":
+    `GET /servicios/{id}/disponibilidad?date_from=2027-01-01&date_to=2027-01-31`.
+  - Después del párrafo de `POST /reservas/`: `GET /reservas/mias?group=upcoming&limit=20&offset=0`,
+    `GET /reservas/?status=live&date_from=2027-01-01&date_to=2027-01-31` y
+    `GET /reservas/por-estado?created_from=2026-12-01&created_to=2026-12-31`.
+  - Un párrafo sobre el estado real, `service_name` (E1), la paginación, los filtros, el `[]` y el 422.
+  - Cada ejemplo lleva valores, y el texto dice que un filtro que no se usa no se envía: uno vacío responde 422 y una
+    `cedula` vacía, `[]`.
+  - Lo contrasté con el código: `limit` es `Field(20, ge=1, le=100)` y `offset` es `Field(0, ge=0)`
+    (`app/schemas/reservation.py:102-103`); `group` vale `upcoming` por defecto (`:113`). Las cuatro rutas reciben su
+    modelo con `Query()` (`app/api/routers/reservation.py:60-62`, `:87-93` y `:125-131`;
+    `app/api/routers/service.py:64-67`).
+  - Fuera de alcance respetado: no hay notas de versión.
+- Mensaje de commit: comparé `git log -1 --format=%B d9f3df5` con `diff` contra `plan.md:898-906` sin la sangría de
+  dos espacios. Es idéntico, con el trailer `Co-Authored-By`.
+- `progress.json` (commit `578a4b1`): el JSON es válido.
+  - `Fase_K` está `completed` con commit `d9f3df5`, un hash real según `git show --stat`.
+  - `current_target` pasa de `Fase_K` a `null`. Es la última fase, y así quedan los ítems cerrados (p. ej. `BE-15`,
+    `BE-19`).
+  - `last_handoff` está presente.
+  - En el diff solo cambian esas cuatro líneas; `allowed_statuses` y `edit_rules` no cambian. Las once fases están
+    `completed`.
+- Tests (RED primero): no aplica (`plan.md:892`). La comprobación de la fase,
+  `grep -c "/reservas/\|disponibilidad" README.md README.es.md`, da `6` y `6`; en `4047924` daba `2` y `2`.
+- Criterio de aceptación (`plan.md:894`): la compuerta sale en 0 con `1234 passed`, sin cambios (abajo).
+- Compuerta re-ejecutada con `./venv/Scripts/python.exe scripts/check.py`. Salió con 0 en el primer intento, sin
+  `DLL load failed` ni bloqueo de Application Control, y sin `--soft`.
+  - Cifras: `95 files already formatted` · `All checks passed!` · `Success: no issues found in 90 source files` ·
+    `Analyzed 65 files, 209 dependencies.` · `Contracts: 4 kept, 0 broken.` (los cuatro KEPT) ·
+    `Documentación coherente` · `1234 passed, 60 warnings in 145.31s (0:02:25)` · `TOTAL 1592 10 248 6 99.13%`.
+  - Las 10 líneas sin cubrir son las de la línea base (`database.py` 31-35, `main.py` 88, `user_repository.py` 95,
+    `user.py` 112 y 126, `tourist_services_service.py` 76 y 352).
+  - Contra la línea base (`verificacion.md:185-213`): tests de 1111 a 1234, cobertura de 99,02 % a 99,13 %, 4 → 4
+    kept, ruff 0 y mypy 0 (en 90 archivos; eran 86). Contra la auditoría de J y el handoff de K: las mismas cifras.
+  - `ruff` y `mypy` sobre los archivos tocados no aplican: son dos `.md`, sin ningún `.py`.
+- Verificación final (`plan.md:1152-1198`), entera, en Git Bash desde la raíz, después de la compuerta. El 17 se corre
+  con el `--include=*.py` de E3, punto 1:
+
+  | # | Esperado | Medido |
+  |---|---|---|
+  | 1 | 4 | `4` |
+  | 2 | 27; 1; 4 | `27`; `1`; `4` |
+  | 3 | 3 | `3` |
+  | 4 | 8 | `8` |
+  | 5 | 1 | `1` |
+  | 6 | 12 y 7 | `12` y `7` |
+  | 7 | 41 | `41` |
+  | 8 | 0; 4 | `0`; `4` |
+  | 9 | 5 | `5` |
+  | 10 | 1 | `1` |
+  | 11 | 10; 0 | `10`; `0` |
+  | 12 | 16; 0 | `16`; `0` |
+  | 13 | 2; 1 | `2`; `1` |
+  | 14 | 0 | `0` |
+  | 15 | 4 | `4` |
+  | 16 | 9; 13 | `9`; `13` |
+  | 17 (E3) | 5 | `5` (sin el filtro, `10`: los `.pyc` de `tests/__pycache__/`) |
+  | 18 | 1; 0 y 0 | `1`; `0` y `0` |
+  | 19 | 6 y 6 | `6` y `6` |
+  | 20 | 19: app 8, tests 7, docs/adr 2, README 2 | `19`: app 8, tests 7, docs/adr 2, README 2 |
+  | 21 | 1; 2; 2 | `1`; `2`; `2` |
+  | 22 | 0; 0 y 0 | `0`; `0` y `0` |
+  | 23 | exit 0; 1234 passed; ≥ 99,02 %; 95 files; mypy 0 en 90; 4 kept | la compuerta de arriba: igual |
+
+  - Los 19 archivos del 20 son exactamente los de la Regla de alcance (`plan.md:498-505`). Fuera de `app`, `tests`,
+    `docs/adr` y los README, desde `f08cae0` solo cambian documentos: `docs/deuda/BE-17/`, las bitácoras del 14 y el
+    15 de dic, `docs/sesiones/mentor.md`, y `docs/CONTEXT.md`, `docs/PLAN.md` y `docs/backlog.md`. Esos tres últimos
+    los tocan `382836a`, `1fe1674` y `0c6bfdc`, todos anteriores a la aprobación y a la fase A.
+- E3:
+  - Punto 2: `grep -c "seven tourists" tests/test_reservation_counts.py` → `1`, y
+    `grep -rn --include=*.py "four tourists" tests app | wc -l` → `0`.
+  - El commit `14df6c1` (padre `d4dd3ea`, después de la auditoría de J y antes de K) cambia una sola línea. Su hunk
+    es idéntico al parche de `plan.md:4831-4842`, y su mensaje es el de `plan.md:4855-4859` más el trailer
+    `Co-Authored-By`. Ese archivo no cambia entre `14df6c1` y HEAD.
+  - Con eso quedan atendidos los dos opcionales anteriores: el de la Fase C (el comando 17, `ac6eb65`, E3 punto 1) y
+    el de la Fase I (el docstring, `14df6c1`).
+- AGENTS.md: la fase solo toca documentación. El commit sigue Conventional Commits, en inglés, con un cuerpo que
+  explica el porqué (§9). `check_docs` sale en verde.
+- Una observación que no es hallazgo de K y no cambia nada: el asunto del commit `d4dd3ea` dice
+  `(0 blocking, 1 optional)`, pero su bloque en este archivo dice `0 opcionales`. `check_docs` lee el bloque.
+- Lo que queda por el plan después de esta auditoría (no son hallazgos):
+  - R2: la viñeta de AGENTS §3, que commitea David.
+  - R3: el cierre (CONTEXT, PLAN §2b y backlog, con BE-17 y BE-18 "Hecho").
+  - Las filas sugeridas de R1 y de R4 a R9.
+  - Las dos líneas del `.env` de David, de vuelta a sus valores (`plan.md:1141-1142`).
+  - El PR, que lo abre David.
