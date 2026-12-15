@@ -30,7 +30,7 @@ def now_is_december_15_noon_in_bogota(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 async def seven(persist_package, persist_reservation, persist_user) -> dict[str, Any]:
-    """Seven reservations of four tourists, created on the edges of the days in Colombia.
+    """Seven reservations of seven tourists, created on the edges of the days in Colombia.
 
     By real status: one pending, one confirmed, two cancelled and three expired, two of them
     still pending in the column.
