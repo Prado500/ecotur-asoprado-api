@@ -748,3 +748,114 @@ Sin hallazgos. Evidencia de lo comprobado (auditor con contexto fresco, rama `it
   de arriba.
 - PG3 es de David, después del commit de H; al cerrar esta auditoría no hay salida suya en el repo, como el plan
   anuncia (`plan.md:808`, `plan.md:1091`), y el handoff lo declara pendiente (`handoff-Fase_H.md:8-10`).
+
+## Auditoría Fase I — 2026-12-15
+**Veredicto Fase I: PASS (0 bloqueantes, 1 opcionales).**
+
+[OPCIONAL] — Fase I — El docstring del fixture `seven` dice "Seven reservations of four tourists"
+(`tests/test_reservation_counts.py:31`), y la línea "Tests" de la fase dice lo mismo ("siete reservas de cuatro
+turistas", `plan.md:837`). Pero el bucle llama a `persist_user()` una vez por reserva (`tests/test_reservation_counts.py:49`),
+y `make_user` da a cada llamada una cédula y un correo nuevos (`tests/conftest.py:218-221`), así que el fixture crea
+siete turistas. Las cuentas no dependen de eso; lo que está mal es el texto. El ejecutor copió el Anexo I tal cual
+(`plan.md:4240`), así que no se desvió del plan. Se arregla con una enmienda del plan o se anota en Residuales: J toca
+este módulo, pero solo con su Anexo exacto. No pide cambiar nada en esta fase. — Medido en una copia de `77e8bba` con
+un test desechable que cuenta las filas de `users` después del fixture: `AssertionError: tourists=7 reservations=7`.
+
+Evidencia de lo comprobado (auditor con contexto fresco, rama `item/be-17`):
+
+- Árbol: HEAD `596207c`; `git status --short` vacío al empezar y antes de escribir este bloque. Las copias de esta
+  auditoría van fuera del repo, en `%TEMP%\audit-be17-I-1`, una carpeta nueva con una subcarpeta por copia, todas
+  sacadas con `git archive` y ninguna con `.env`. La subcarpeta `red` se descartó sin usar porque salió del commit
+  equivocado, y el RED se corrió en `red2`. En la copia `probe` de `77e8bba`, un test desechable
+  `assert False, app.__file__`, con cwd y `PYTHONPATH` = la copia, imprime
+  `C:\Users\dalde\AppData\Local\Temp\audit-be17-I-1\probe\app\__init__.py`: cada copia importa su propio `app`.
+- Commits:
+  - `git show --stat 77e8bba`, padre `3494683`. Toca los tres archivos de "Archivos (3)" de la Fase I
+    (`plan.md:831-832`) y ninguno más: `app/repositories/reservation_repository.py` (`47 +`),
+    `app/services/reservation_service.py` (`29 +-`) y `tests/test_reservation_counts.py` (`102 +`, nuevo);
+    `3 files changed, 177 insertions(+), 1 deletion(-)`.
+  - `3494683` (el PG3 de David, sesión Mentor) toca solo `docs/bitacora/2026-12-15.md` y `handoff-Fase_H.md`.
+    `596207c` (hijo de `77e8bba`) toca solo `handoff-Fase_I.md` y `progress.json`. La fase no trae migración.
+  - `plan.md` es el mismo en `15f9cf8` y en HEAD (`git show 15f9cf8:…` contra el archivo con `cmp`, idénticos;
+    ningún commit lo toca desde entonces). `git diff --check 3494683 77e8bba` no da errores; `git ls-files --eol` de
+    los tres: `i/lf w/lf`.
+- Contenido: extraje el bloque `~~~~diff` del Anexo I (`plan.md:4095-4311`, 217 líneas) y lo comparé con `diff`
+  contra `git diff 3494683 77e8bba` (217 líneas): idénticos byte a byte, líneas `index` incluidas (`8ff5b30..c35ff67`,
+  `1d5f168..2ff5747`, `0000000..d0e8f5b`, confirmadas con `git rev-parse <commit>:<ruta>`).
+- Cambios exactos presentes:
+  - `ReservationCounts(NamedTuple)` con `pending`, `confirmed`, `cancelled` y `expired`
+    (`app/repositories/reservation_repository.py:36`).
+  - `count_by_status(now, *, created_since, created_before)` (`:417`): un solo `select` con cuatro
+    `func.count().filter(_in_status(ReservationStatusFilter.<x>, now))` (`:435-438`), es decir, la misma condición
+    que usa el filtro de estado del listado del admin. Lleva `.select_from(Reservation)` y
+    `.where(*_created_within(created_since, created_before))` (`:440-441`); no hace `commit()`.
+  - `ReservationService.counts_by_status(created_from, created_to)` (`app/services/reservation_service.py:347`) pasa
+    por `_creation_bounds` (`:363`) y le da al repositorio `availability_rules.utc_now()`. Devuelve un dato del dominio
+    (ADR-0024).
+  - Fuera de alcance respetado: ni ingresos ni proporción de pagadas (BE-75); ninguna ruta (eso es J).
+- Mensaje de commit: `git log -1 --format=%B 77e8bba` comparado con `diff` contra `plan.md:845-855` sin la sangría de
+  dos espacios: idéntico, con el trailer `Co-Authored-By`.
+- `progress.json` (commit `596207c`): el JSON es válido.
+  - `Fase_I` está `completed` con commit `77e8bba`, un hash real según `git show --stat`.
+  - `current_target` pasa de `Fase_I` a `Fase_J`, y `last_handoff` está presente.
+  - En `git show 596207c -- docs/deuda/BE-17/progress.json` solo cambian esas cuatro líneas; `allowed_statuses` y
+    `edit_rules` no cambian (`edit_rules` igual que en `15f9cf8`).
+- Tests (RED primero): los 7 casos existen y pasan (`pytest --collect-only` en el repo: `7 tests collected`; el módulo
+  solo, `7 passed`). Son `test_every_reservation_counts_once_by_its_real_status`,
+  `test_with_no_reservation_every_count_is_zero`, los cuatro casos de
+  `test_the_period_is_a_range_of_creation_days_in_colombia` (`from-the-13th`, `up-to-the-12th`, `only-the-13th`,
+  `a-period-with-none`) y `test_counting_writes_nothing`. Repasé a mano las cifras esperadas contra el `created_at` de
+  cada reserva y los bordes de 04:59 y 05:00 UTC, y cuadran.
+- RED reproducido en una copia de `3494683` con solo `tests/test_reservation_counts.py` de `77e8bba`, suite completa
+  (`pytest -q -p no:cacheprovider`): `ImportError: cannot import name 'ReservationCounts'` ·
+  `Interrupted: 1 error during collection` · `1 error in 1.15s`. Con `--continue-on-collection-errors`:
+  `1217 passed, 58 warnings, 1 error in 128.09s`. Es lo que espera el plan (`plan.md:839-840`, fila "I RED (E1)",
+  `plan.md:111`).
+- Criterio de aceptación (`plan.md:841`): la compuerta (abajo) y los dos mutantes. Cada mutante va en su copia de
+  `git archive 77e8bba` con un solo cambio (`diff -r` contra la copia limpia: solo la línea mutada), suite completa,
+  los dos en paralelo (base SQLite en memoria). Los dos mueren con las cifras y los tests de la tabla del plan
+  (`plan.md:482-483`):
+
+  | Mutante | Cambio | Resultado | Lo mata |
+  |---|---|---|---|
+  | MI1 | la cuenta `pending` con `Reservation.status == ReservationStatus.pending` (`435c435`) | `4 failed, 1220 passed, 58 warnings` | `test_every_reservation_counts_once_by_its_real_status`, `test_the_period_is_a_range_of_creation_days_in_colombia[from-the-13th]`, `[up-to-the-12th]`, `[only-the-13th]` |
+  | MI2 | sin `.where(*_created_within(created_since, created_before))` (`441d440`) | `4 failed, 1220 passed, 58 warnings` | `test_the_period_is_a_range_of_creation_days_in_colombia[from-the-13th]`, `[up-to-the-12th]`, `[only-the-13th]`, `[a-period-with-none]` |
+
+- Compuerta re-ejecutada con `./venv/Scripts/python.exe scripts/check.py` (`Raíz del repo: C:\projects\ecotur-asoprado ·
+  Python 3.14.3`). Salió con 0 en el primer intento, sin `DLL load failed` ni bloqueo de Application Control, y sin
+  `--soft`.
+  - Cifras: `95 files already formatted` · `All checks passed!` · `Success: no issues found in 90 source files` ·
+    `Analyzed 65 files, 209 dependencies.` · `Contracts: 4 kept, 0 broken.` · `Documentación coherente` ·
+    `1224 passed, 58 warnings in 140.17s` · `TOTAL 1580 10 248 6 99.12%`.
+  - Las 10 líneas sin cubrir son las de la línea base (`database.py` 31-35, `main.py` 88, `user_repository.py` 95,
+    `user.py` 112 y 126, `tourist_services_service.py` 76 y 352). Los dos archivos de `app` tocados están entre los
+    `41 files skipped due to complete coverage`. Avisos: 58 → 58.
+  - Coincide con la fila "I GREEN (E1)" (`plan.md:112`), con el criterio de aceptación (`plan.md:841`) y con lo que
+    pegó el handoff.
+  - Contra la línea base (`verificacion.md:185-211`): tests de 1111 a 1224, cobertura de 99,02 % a 99,12 %, 4 → 4
+    kept, ruff 0 y mypy 0. Contra la auditoría de H: 1217 → 1224, 94 → 95 archivos formateados, mypy 89 → 90.
+- Archivos tocados, aparte: `python -m ruff format --check` → `3 files already formatted`; `python -m ruff check` →
+  `All checks passed!`; `python -m mypy` → `Success: no issues found in 3 source files`.
+- AGENTS.md:
+  - Capas: el repositorio solo arma la consulta y no decide la transacción. El servicio no importa FastAPI ni
+    Starlette y devuelve un `NamedTuple` del dominio (ADR-0024). `import-linter`: 4 kept.
+  - La definición de reserva viva la sigue decidiendo el repositorio (ADR-0028/0030): las cuatro cuentas reutilizan
+    `_in_status`, y quien compara la columna `status` fuera del repositorio sigue en 0 (comando 11).
+  - No hay excepción de dominio nueva, ni modelo, ni ruta, ni variable de entorno, ni migración.
+  - Docstrings Google en inglés.
+  - Los tests no usan mocks: el reloj es el `monkeypatch` de `availability_rules.utc_now`. Paquetes, turistas,
+    reservas y servicio salen de `persist_package`, `persist_user`, `persist_reservation` y `reservation_service` de
+    `tests/conftest.py` (B16).
+  - Ninguna aserción sobre texto en español: se comparan valores de `ReservationCounts`, su suma y el enumerado
+    `status`.
+  - La fase no tiene caminos de fallo propios (el servicio no lanza nada); los 422 y el guard son de J, como fija el
+    plan.
+- No es la última fase, así que la "Verificación final" todavía no se ejecuta entera. Los comandos 1 a 19, 21 y 22 se
+  corrieron en HEAD frente a una copia de `3494683`. Se mueven solo los que mueve I: 6 → `12` y `7` (eran 11 y 6; ya
+  son las cifras finales); 8 → `0` y `4` (eran 0 y 0; finales); 17 → `5` fuentes `.py` (era 4; final; `10` con los
+  `.pyc` de `tests/__pycache__`, el opcional de la auditoría de C).
+  - Sin cambio: 1 → `3`; 2 → `26`, `1`, `4`; 3 → `2`; 4 → `7`; 5 → `1`; 7 → `41`; 9 → `5`; 10 → `1`; 11 → `10` y `0`;
+    12 → `16` y `0`; 13 → `2` y `1`; 14 → `0`; 15 → `3`; 16 → `9` y `13`; 18 → `1`, `0` y `0`; 19 → `2` y `2`;
+    21 → `1`, `2` y `2`; 22 → `0`, `0` y `0`.
+  - El 20 da `17` (app 8, tests 7, docs/adr 2; faltan los dos README de K). El comando 23 es la compuerta de arriba.
+- La fase I no necesita PostgreSQL. El paso PG4 de David va después de J (`plan.md:868`).
