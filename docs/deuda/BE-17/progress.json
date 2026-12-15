@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-17/plan.md",
-  "current_target": "Fase_I",
+  "current_target": "Fase_J",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -43,8 +43,8 @@
       "description": "GET /reservas/ for admins and superadmins (ReservationFilters, AdminReservationResponse with tourist_deleted_at and the inherited service_name); David's PG3 after."
     },
     "Fase_I": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "77e8bba",
       "description": "BE-18: ReservationCounts, count_by_status (four count FILTER) and counts_by_status."
     },
     "Fase_J": {
@@ -59,6 +59,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase_H completada en 6089f8c: GET /reservas/ con el guard de admin, ReservationFilters (cinco filtros, service_id > 0, dos rangos comprobados), AdminReservationResponse (cedula y tourist_deleted_at del turista; hereda service_name), status/created_from/created_to en field_dict y la ruta en el inventario como admin; diff idéntico al Anexo H; RED 15 failed, 1202 passed, 53 warnings (405 sin la ruta); compuerta exit 0, 1217 passed, 58 warnings, 99.12 %, mypy 89, 209 dependencies, 4 kept; MH1–MH3 muertos (3, 2 y 1 failed). Pendiente de David: PG3 contra PostgreSQL. Siguiente: Fase_I.",
+  "last_handoff": "Fase_I completada en 77e8bba: ReservationCounts, count_by_status (cuatro count(*) FILTER con la condición de _in_status y el período de _created_within) y counts_by_status con _creation_bounds; diff idéntico al Anexo I; RED Interrupted: 1 error during collection (ImportError), con --continue-on-collection-errors 1217 passed, 58 warnings, 1 error; compuerta exit 0, 1224 passed, 58 warnings, 99.12 %, mypy 90, 209 dependencies, 4 kept; MI1 y MI2 muertos (4 y 4 failed). No necesita PostgreSQL (PG4 va después de J). Siguiente: Fase_J.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
