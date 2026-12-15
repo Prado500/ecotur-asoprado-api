@@ -193,3 +193,176 @@ scheduler" (ADR-0002:78; ADR-0028, punto 8). Antes de planear, David decide dón
 en cada entorno: el repo no lo responde (rincón 8). No tocar la definición de reserva viva ni los lectores (ADR-0028,
 punto 7; ADR-0031) ni el barrido de la creación. Riesgos: carrera tarea ↔ creación sin medir en PostgreSQL (rincón 5,
 BE-31); `app/cli/` definido como "a mano" (rincón 4); barrido sin índice (rincón 6, BE-86).
+
+## Adenda — decisiones de David antes de planear (15 dic 2026, de las 12:06 a las 17:16; escrita el 15 dic; sesión Mentor)
+
+Resuelve lo que la conclusión deja abierto. Donde la "Conclusión para el planificador" y esta adenda difieran, rige la
+adenda. El planificador toma como dadas las líneas que dicen "Decidido"; donde dice "propón", espera alternativas
+medidas y la elección la aprueba David en el plan; lo demás (fases, tests, commits) es suyo. Regla del verificador: no
+reescribir, añadir. **Veredicto aceptado: confirmada. Línea base aceptada:** `1c9aab2`, con la compuerta completa en
+verde (1234 passed · 99,13 % · ruff 0 en 95 · mypy 0 en 90 · 4 kept).
+
+**Tu prompt no lee `docs/backlog.md` ni las bitácoras.** Por eso la sección A transcribe lo que David ya había decidido
+en la fila BE-82 (`docs/backlog.md:140`). La sección B son sus decisiones del 15 dic. El texto literal de cada mensaje
+suyo, y las salidas de la prueba que corrió en Azure, están en `docs/bitacora/2026-12-15.md`.
+
+Contraste de la sesión Mentor contra el código de `1c9aab2` (solo lectura; no corrió la compuerta ni `pytest`):
+coinciden las citas de "El barrido existe", de "No hay nada que lo ejecute" y de "Los documentos que lo dicen", y los
+rincones 2 y 3. Sin contrastar: la sección de tests y los rincones 5 a 9. Dos precisiones:
+
+- **Línea 85, `Settings` (`:40-60`):** la clase empieza en `app/core/config.py:40` y no termina en la 60; sus campos
+  obligatorios están en `:48`, `:62`, `:63` y `:68`, además de `database_url`, que hereda (`:37`).
+- **Línea 106, "(ver informe)":** el informe es el que el orquestador dio a David en Claude Code. Su única frase que
+  este archivo no trae: si la regla de `app/cli/` cambia, AGENTS §3 lo edita David en un PR.
+
+### A. Decidido antes de esta adenda (David, del 11 al 14 dic; transcrito de la fila BE-82)
+
+- **A1. Qué es** (11 dic, 16:27): una tarea programada que ejecuta, sin que ningún usuario haga una petición, el
+  mismo barrido que la creación de una reserva llama (`expire_overdue`), con su fila de auditoría de autor `system`
+  por reserva vencida. Es la alternativa 4 de ADR-0028, que BE-70 no eligió.
+- **A2. Por qué:** si nadie reserva en dos días, la tabla sigue diciendo `pending` y la fila del vencimiento no
+  existe hasta la siguiente creación confirmada. El caso de David es el de la reclamación: un admin abre la reserva
+  un día sin movimiento.
+- **A3. Qué contiene:** el comando o proceso que llama al barrido; dónde y cada cuánto se programa en cada entorno;
+  quién vigila que siga corriendo; y un ADR nuevo, no un addendum, porque ADR-0002 dice "no hay scheduler" y esto lo
+  cambia (ADR-0009, punto 3).
+- **A4. Qué no contiene:** cambiar cómo leen los lectores. **La tarea no reemplaza la regla de ADR-0028, punto 7**
+  (14 dic): entre dos corridas la tabla puede seguir diciendo `pending`, y todo lector, también el pago cuando
+  exista, decide por la hora. El barrido que la creación hace en su transacción (ADR-0028, punto 8) se queda.
+- **A5.** Severidad Baja; bloque `B-RESERVAS`, después de BE-17; depende de BE-70, ya hecho. Al cliente no le pide
+  nada.
+
+### B. Decidido por David el 15 dic
+
+- **B1. Dónde corre: en un Azure Container Apps Job de tipo Schedule** (17:01). Un job arranca un contenedor propio
+  con la imagen que el CD ya publica en Docker Hub, corre el comando y termina; no pasa por la Web App ni depende
+  de que esté despierta. Lo decidió después de probarlo él mismo en su suscripción (sección D). **Alternativas que
+  no eligió, para el ADR** (la razón contra el pipeline es de David; las otras dos las dio la sesión Mentor y él no
+  las discutió)**:** un bucle dentro de la web app (`lifespan`) o un WebJob, porque el plan gratuito de App
+  Service no tiene Always On y la app se descarga cuando nadie la usa, que es justo el caso de A2; un pipeline
+  programado de Azure DevOps, porque la capa gratuita da un solo trabajo a la vez y el CI de un PR tendría que
+  esperar a que termine cada corrida programada; y `pg_cron`, que obligaría a reescribir el barrido y su fila de
+  auditoría en SQL, fuera de `expire_overdue` y de lo que la suite ve.
+- **B2. Cada cuánto: cada 10 minutos** (17:08). Es el cron del job (`*/10 * * * *`, que Azure evalúa en UTC):
+  configuración del job en Azure, no código ni un campo de `Settings`. Con los 24 segundos por corrida que midió la
+  prueba, tres entornos a ese ritmo gastan el 43 % de la franja gratuita mensual de Container Apps (calculado por la
+  sesión Mentor). "Cada minuto" no cabe en esa franja ni con un solo entorno.
+- **B3. En qué entornos: primero en `develop`; en `staging` y en `main`, cuando cada uno reciba la migración del
+  esquema de reservas** (17:08). Hoy solo la base de `develop` tiene la tabla `reservations`. Lectura de la sesión
+  Mentor, que David no ha confirmado: crear el job de un entorno es un paso de operador, como correr el comando del
+  primer superadmin (ADR-0015, punto 2), y no un paso del CD.
+- **B4. Cómo se compara el estado final del plan con la línea base** (instrucción de David del 13 dic, traída el 15
+  a las 12:06; literal): "el estado final del plan se compara lado a lado con la línea base de su verificación
+  (formato, ruff, mypy, contratos, tests, cobertura y líneas sin cubrir). Cada cifra que baje lleva su explicación
+  con archivo y línea. Los tests no pueden bajar. Una bajada sin explicar detiene el ítem y me la traes: que la
+  compuerta pase con 92 % no la da por buena." La tabla va en "Qué medí y qué no". La línea base está en este
+  archivo, líneas 174 a 184.
+
+- **B5. Quién vigila: lo mínimo** (17:16). El comando sale con código distinto de 0 si falla y la ejecución queda
+  `Failed` en el historial del job; el README o el manual dicen cómo mirar ese historial y traen la consulta de las
+  `pending` vencidas (`status = 'pending' AND expires_at <= now()`), que con la tarea viva da 0 poco después de cada
+  corrida. Sin alertas y sin registros guardados. Dato que lo sostiene: si la tarea deja de correr, el sistema se
+  comporta como hoy (se lee por la hora y la siguiente creación barre): es un retraso, no un dato falso. Límite que
+  se declara: con los registros del entorno en `none`, una ejecución fallida no deja salida para diagnosticar.
+- **B6. La cobertura no baja** (17:16): "rige lo más estricto, que es lo que el flujo ya hace cumplir". En ninguna
+  fase baja de la línea base, 99,13 %. De B4 queda todo lo demás: la tabla lado a lado, los tests que no bajan y
+  las líneas sin cubrir comparadas una a una.
+- **B7. El ADR nuevo supersede parcialmente a ADR-0002 y a ADR-0028** (17:16): "ya hay tarea programada y se debe
+  reflejar esa realidad". A ADR-0002, en "no hay scheduler" (línea 78); a ADR-0028, en la primera frase de su punto
+  8 ("no hay tarea programada", línea 59) y en su alternativa 4. El resto de los dos sigue vigente. Será ADR-0032.
+- **B8. El comando vive en `app/cli/`** (17:16), "a menos que hayan razones de peso que hagan mucho sentido
+  cambiarlo de lugar sin que se trate de sobreingeniería". Si el planificador encuentra una, la trae como propuesta
+  medida; si no, no propone otro sitio. El ADR dice entonces que `app/cli/` acoge también un comando que dispara un
+  planificador (rincón 4): la frase de AGENTS §3 ("lo que un operador ejecuta a mano") la edita David, y el
+  docstring de `app/cli/__init__.py:1` es del plan.
+
+### C. Propón (alternativas medidas; la elección la aprueba David en el plan)
+
+David decidió C1 y C6 a las 17:16 (son B5, B7 y B8). Los demás siguen abiertos: donde la sesión Mentor recomienda
+algo, es su recomendación y no una decisión de David.
+
+- **C1.** Decidido por David: B5.
+- **C2. Dónde vive el bucle del barrido** (rincón 1). Lectura de la sesión, que David no ha confirmado: vencer y
+  auditar van en una transacción que cierra un servicio con `UnitOfWork` (ADR-0030, puntos 1 a 3), así que el bucle
+  de `app/services/reservation_service.py:162-169` pasa a un método que comparten la creación y la tarea.
+- **C3. Qué necesita el comando para construirse** (rincón 2): `ReservationService` pide `Settings` entera, con
+  cuatro secretos que el barrido no usa. El job recibe solo `DATABASE_URL`, como el contenedor de migraciones del CD
+  y como el comando del superadmin (ADR-0015, alternativa 4).
+- **C4. Cómo se invoca el comando.** La CLI de Azure rechazó en la prueba un argumento que empieza por guion (`--args
+  "-c" "print(1)"` dio `unrecognized arguments`), y `python -m app.cli.<módulo>` lleva un `-m`. Alternativas a medir,
+  las dos con el módulo en `app/cli/` (B8): un punto de entrada de consola en `pyproject.toml` (hoy no hay
+  `[project.scripts]`), que deja un comando sin guiones; o conservar `python -m`, como el comando existente, y crear
+  el job por el portal o con un archivo (`az containerapp job create --yaml`), cosa que nadie ha probado.
+- **C5. Qué imprime y con qué código sale:** cuántas reservas venció (0 es un resultado normal), sin ningún dato
+  personal ni secreto; 0 cuando termina bien, también si no había nada que vencer; distinto de 0 ante cualquier
+  fallo. Y el motor, sin `echo` (rincón 3).
+- **C6.** Decidido por David: B7 y B8. El ADR lleva además B1 a B3 con sus alternativas y B5.
+- **C7. La carrera entre la tarea y una creación** (rincón 5): qué puede fijar la suite sobre SQLite y qué queda
+  para los pasos de David contra su PostgreSQL local (el comando corrido a mano con reservas ya vencidas; el comando
+  y una creación lanzados juntos; que ninguna reserva recibe dos filas de `system`).
+- **C8. Un índice para el `WHERE` del barrido** (rincón 6): la fila BE-86 del backlog dejó los índices de lectura de
+  reservas para cuando el volumen lo pida, con severidad Media. Propón con una medición si este ítem lo necesita; si
+  no, ninguno.
+- **C9. Dónde queda escrito cómo se crea el job de un entorno** (el README, el docstring del módulo, como hace el
+  comando del superadmin, o los dos), con los comandos de la sección D, y qué reintentos y qué tiempo máximo lleva
+  cada ejecución.
+
+### D. Avisos para planear y ejecutar
+
+- **La cobertura** no baja de 99,13 % en ninguna fase (B6); es también lo que exige el prompt del auditor. El
+  comando existente está cubierto entero (`app/cli/bootstrap_superadmin.py` no figura entre las líneas sin cubrir
+  de la línea base).
+- **Mide antes de entregar,** como en BE-17 y BE-70: en copias `git archive` del `HEAD`, nunca sobre el árbol, con
+  `./venv/Scripts/python.exe` por ruta; RED y GREEN de cada fase, la compuerta completa del estado final, los
+  mutantes de cada fase en su copia, y los comandos de la Verificación final. Declara qué mediste y qué no.
+- **Lo que no puedes medir:** nada de Azure. Lo que sigue lo midió David el 15 dic en su suscripción (Azure para
+  estudiantes), en Azure Cloud Shell, y es lo que el ADR y el README pueden citar como probado:
+  - Azure crea hoy un entorno de Container Apps en modo "express" si no se le nombra el modo, y un entorno express no
+    admite jobs (`ExpressEnvironmentResourceNotSupported`). Funcionó:
+    `az containerapp env create --name <entorno> --resource-group <grupo> --location canadacentral
+    --logs-destination none --environment-mode WorkloadProfiles` (la CLI marca esa bandera como Preview). Ese entorno
+    quedó con un solo perfil, `Consumption`.
+  - Funcionó, con disparo manual: `az containerapp job create --name <job> --resource-group <grupo> --environment
+    <entorno> --trigger-type Manual --replica-timeout 300 --replica-retry-limit 0 --image
+    "docker.io/daldeoscoder/ecotur-api:develop" --cpu 0.25 --memory 0.5Gi --secrets "db-url=<valor>" --env-vars
+    "DATABASE_URL=secretref:db-url" --command alembic --args current`, y `az containerapp job start`. La ejecución
+    terminó `Succeeded` en 24 segundos contra la base de `develop`; otra, con `pip list`, en 24.
+  - **Nadie corrió un job de tipo `Schedule`:** `--trigger-type Schedule --cron-expression "*/10 * * * *"` sale de la
+    documentación, leída en extracto.
+  - La URL de la base no se escribe en ningún comando que quede en pantalla: David la guarda con `read -rs`.
+- **Lo que nadie verificó:** si los segundos que Azure factura son los que van del inicio al fin de una ejecución; si
+  las bases de `staging` y de `main` dejan entrar al job; la creación de un job con `--yaml` o por el portal.
+- **Los pasos de David contra su PostgreSQL local** van para `cmd`: cada `set` en un bloque aparte, líneas cortas, lo
+  esperado al lado, ninguna clave ni token en lo que se pega, y antes del primero una comprobación de que la app y el
+  contenedor ven la misma fila. **El paso de Azure** (crear el job de `develop`) va para Bash de Cloud Shell y solo
+  puede correrse después del merge, cuando el CD haya publicado la imagen con el comando: no puede ser criterio de
+  ninguna fase.
+- **No leas `.env`.** El ítem no toca `app/models/` ni `alembic/`; sí compara horas en SQL.
+- **La viñeta de AGENTS §3** de este ítem la commitea David después de la última auditoría.
+
+### Fuentes leídas por la sesión Mentor el 15 dic, en extracto (no son decisiones)
+
+Leídas en resultados de búsqueda o en el resumen que una herramienta hizo de la página, no en la página entera. Un
+ADR no las cita sin leerlas enteras.
+
+- App Service, "Configure an App Service app" (https://learn.microsoft.com/azure/app-service/configure-common): sin
+  Always On la app se descarga a los 20 minutos sin peticiones; Always On hace falta para un WebJob disparado por
+  cron. Que el plan F1 no tiene Always On sale de respuestas del foro de Microsoft.
+- Azure Pipelines, "Configure schedules for pipelines"
+  (https://learn.microsoft.com/en-us/azure/devops/pipelines/process/scheduled-triggers) y su página de precios: unas
+  1000 corridas por pipeline por semana; en un proyecto privado, un trabajo a la vez y 1800 minutos al mes.
+- Container Apps: "Jobs in Azure Container Apps" (https://learn.microsoft.com/azure/container-apps/jobs), "Create a
+  job with Azure Container Apps" (https://learn.microsoft.com/azure/container-apps/jobs-get-started-cli), la
+  referencia de `az containerapp job` (https://learn.microsoft.com/cli/azure/containerapp/job), "Azure Container Apps
+  express overview" (https://learn.microsoft.com/en-us/azure/container-apps/express-overview; lista los jobs entre lo
+  no soportado) y "Billing in Azure Container Apps" (https://learn.microsoft.com/en-us/azure/container-apps/billing):
+  180 000 vCPU-segundo y 360 000 GiB-segundo gratis por suscripción y mes; un job se cobra al precio activo mientras
+  su réplica corre; "You aren't billed any plan management charges unless you use a Dedicated workload profile in
+  your environment"; los puntos de conexión privados y el mantenimiento planificado sí llevan esa tarifa.
+
+### Fuera de este ítem
+
+Las alertas y los registros guardados del job; pausar un job sin borrarlo; los jobs de `staging` y de `main`, que se
+crean en su promoción; los índices de lectura de reservas (BE-86); que la imagen de Docker Hub sea pública (visto en
+la prueba; la fila del `.dockerignore` es BE-43); y dónde vive B4 para los ítems siguientes, que David no ha decidido
+(propuesto por la sesión: AGENTS §6 y los prompts de `plan-redactor` y de `handoff-auditor`).
