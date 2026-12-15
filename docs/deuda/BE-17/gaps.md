@@ -540,3 +540,110 @@ Sin hallazgos. Evidencia de lo comprobado (auditor con contexto fresco, rama `it
   anuncia, y el handoff lo declara pendiente (`handoff-Fase_F.md:8-9`).
 - No es la última fase, así que la "Verificación final" todavía no se ejecuta entera. Los comandos 1 a 17, 21, 22 y
   23 (la compuerta) se corrieron como evidencia de esta fase. PG2 es de David, después del commit de F.
+
+## Auditoría Fase G — 2026-12-14
+**Veredicto Fase G: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Evidencia de lo comprobado (auditor con contexto fresco, rama `item/be-17`):
+
+- Árbol: HEAD `86d2fa3`; `git status --short` vacío al empezar y antes de escribir este bloque. Las copias de esta
+  auditoría van fuera del repo, en `%TEMP%\be17-audit-g1` (carpeta nueva; una subcarpeta por copia, ninguna
+  reutilizada), sacadas con `git archive` (ninguna lleva `.env`). En la copia limpia de `8fa4f4a`, con cwd y
+  `PYTHONPATH` = la copia, `import app.services.reservation_service` traza
+  `C:\Users\dalde\AppData\Local\Temp\be17-audit-g1\mut\clean\app\services\reservation_service.py`: cada copia importa
+  su propio `app`.
+- Commit de la fase: `git show --stat 8fa4f4a`, padre `3bb553a` (PG2 de la sesión Mentor, solo
+  `docs/bitacora/2026-12-14.md` y `handoff-Fase_F.md`). Toca los cuatro archivos de "Archivos (4)" de la Fase G:
+  `app/models/reservation.py` (`21 +`), `app/repositories/reservation_repository.py` (`102 +-`),
+  `app/services/reservation_service.py` (`89 +-`) y `tests/test_reservation_listing.py` (`231 +`, nuevo);
+  `4 files changed, 440 insertions(+), 3 deletions(-)`.
+  - `git diff --name-only 3bb553a HEAD` da esos cuatro, más `handoff-Fase_G.md` y `progress.json` (commit `86d2fa3`,
+    hijo de `8fa4f4a`). `git diff 8fa4f4a HEAD -- app tests alembic conftest.py` sale vacío; la fase no trae
+    migración.
+  - `plan.md` no cambia desde `15f9cf8` (`git diff --stat 15f9cf8 HEAD -- docs/deuda/BE-17/plan.md`, sin salida);
+    `git diff --check 3bb553a 8fa4f4a` no da errores; `git ls-files --eol` de los cuatro: `i/lf w/lf`.
+- Contenido: extraje el bloque del Anexo G (`plan.md:3245-3757`, 0 `\r`) y lo comparé con `diff` contra
+  `git -c core.autocrlf=false diff 3bb553a 8fa4f4a`: idénticos, líneas `index` incluidas (`17c1e7b..1efbc4e`,
+  `bd5b7e3..8ff5b30`, `5e1aab6..1d5f168`, `0000000..2613af1`).
+- Cambios exactos presentes:
+  - `ReservationStatusFilter` (`app/models/reservation.py:59`): `pending`, `confirmed`, `cancelled`, `expired`, `live`;
+    no se guarda ni se exporta en `app/models/__init__.py`, como `ReservationGroup`.
+  - `_in_status` (`app/repositories/reservation_repository.py:103`): `live` → `_holds_its_date`; `pending` → columna y
+    `_holds_its_date`; `expired` → `_expired_in_fact`; `confirmed` y `cancelled` → la columna. `_created_within`
+    (`:122`): `[since, before)`, un extremo ausente no filtra.
+  - `list_matching` (`:342`), con la firma del plan; la cédula por subconsulta sobre `users`, sin condición sobre
+    `deleted_at` ni `get_user_by_cedula` (`:380`); `selectinload` del turista y del paquete (`:391`); `id` descendente
+    (`:393`); el estado real con `_listed`.
+  - `_midnight_in_colombia` (`app/services/reservation_service.py:48`, con `availability_rules.COLOMBIA_TZ`),
+    `_creation_bounds` (`:60`) y `matching_reservations` (`:295`), que lee `availability_rules.utc_now()` y delega; no
+    vence, no confirma, no audita.
+  - Fuera de alcance respetado: ninguna ruta, schema, `main.py` ni inventario (son de H); `UserResponse` sin tocar.
+- Mensaje de commit: `git cat-file commit 8fa4f4a` sin la cabecera, comparado con `cmp` contra `plan.md:773-789` sin la
+  sangría de dos espacios: idéntico (774 bytes), con el trailer `Co-Authored-By`.
+- `progress.json` (commit `86d2fa3`): el JSON es válido.
+  - `Fase_G` está `completed` con commit `8fa4f4a`, un hash real según `git show --stat`.
+  - `current_target` pasa de `Fase_G` a `Fase_H`, y `last_handoff` está presente.
+  - En `git show 86d2fa3 -- docs/deuda/BE-17/progress.json` solo cambian esas cuatro líneas; `allowed_statuses` y
+    `edit_rules` no cambian.
+- Tests (RED primero): los 21 casos existen y pasan (`pytest tests/test_reservation_listing.py --no-cov` en la copia
+  limpia: `21 passed`): 11 funciones (`:94` a `:227`) que cubren cada punto de la lista del plan (sin filtros; la cédula
+  de una activa, de una en la papelera y de un admin; cédula y paquete de nadie; el paquete; los cinco estados; el
+  estado real y el turista con `expunge_all`; el paquete de cada fila con `expunge_all`; los tres rangos del día del
+  servicio; los tres de creación con 04:59/05:00 UTC; dos combinaciones; una página).
+- RED reproducido en una copia de `3bb553a` con solo `tests/test_reservation_listing.py` de `8fa4f4a`:
+  `ImportError: cannot import name 'ReservationStatusFilter' from 'app.models.reservation'` ·
+  `Interrupted: 1 error during collection`. Es lo que espera el plan (`plan.md:767-768`, fila "G RED (E1)",
+  `plan.md:107`).
+- Criterio de aceptación: la compuerta (abajo) y los ocho mutantes. Ningún test fuera de
+  `tests/test_reservation_listing.py` alcanza el código de G (`grep` de `list_matching`, `matching_reservations`,
+  `ReservationStatusFilter`, `_in_status`, `_created_within`, `_creation_bounds` y `_midnight_in_colombia` en `tests/`:
+  solo ese módulo), así que corrí cada mutante sobre ese módulo (`pytest -q --no-cov`): un fallo ahí es un fallo de la
+  suite completa, con el mismo número. Cada uno en su copia de `git archive 8fa4f4a` con un solo cambio (`diff -r`
+  contra la copia limpia: solo la línea mutada). Todos muertos, con las cifras y los tests de la tabla del plan
+  (`plan.md:471-478`):
+
+  | Mutante | Cambio | Resultado | Lo mata |
+  |---|---|---|---|
+  | MG1 | la subconsulta con `User.deleted_at.is_(None)` | `2 failed, 19 passed` | `test_the_cedula_filter_…[a-tourist-in-the-recycle-bin]`, `test_the_filters_combine` |
+  | MG2 | `_in_status(pending)` → `Reservation.status == _PENDING` | `1 failed, 20 passed` | `test_the_status_filter_reads_the_real_status[pending-means-payable]` |
+  | MG3 | `_in_status(live)` → `status.in_([_PENDING, confirmed])` | `1 failed, 20 passed` | `test_the_status_filter_reads_the_real_status[live]` |
+  | MG4 | `_midnight_in_colombia` → `datetime.combine(day, time.min, UTC)` | `3 failed, 18 passed` | los tres de `test_a_day_of_creation_is_a_day_in_colombia` |
+  | MG5 | `before = … _midnight_in_colombia(last)` | `2 failed, 19 passed` | `test_a_day_of_creation_…[up-to-the-12th]`, `[only-the-13th]` |
+  | MG6 | `order_by(Reservation.id.asc())` | `14 failed, 7 passed` | `test_with_no_filter_every_reservation_comes_newest_first`, `test_a_page_is_a_slice_of_the_same_order` … |
+  | MG7 | `.options(selectinload(Reservation.service))` | `1 failed, 20 passed` (`MissingGreenlet`) | `test_each_row_shows_the_real_status_and_its_tourist` |
+  | MG8 | `.options(selectinload(Reservation.user))` | `1 failed, 20 passed` (`MissingGreenlet`) | `test_each_row_comes_with_its_own_package` |
+
+- Compuerta re-ejecutada con `./venv/Scripts/python.exe scripts/check.py` (`Raíz del repo: C:\projects\ecotur-asoprado ·
+  Python 3.14.3`). Salió con 0 en el primer intento, sin `DLL load failed` ni bloqueo de Application Control, y sin
+  `--soft`.
+  - Cifras: `94 files already formatted` · `All checks passed!` · `Success: no issues found in 89 source files` ·
+    `Analyzed 65 files, 209 dependencies.` · `Contracts: 4 kept, 0 broken.` · `Documentación coherente` ·
+    `1203 passed, 53 warnings` · `TOTAL 1552 10 248 6 99.11%`.
+  - Las 10 líneas sin cubrir son las de la línea base (`database.py` 31-35, `main.py` 85, `user_repository.py` 95,
+    `user.py` 112 y 126, `tourist_services_service.py` 76 y 352); los tres archivos de `app` tocados están entre los
+    `41 files skipped due to complete coverage`. Avisos: 53, como tras F (la fase no tiene tests HTTP).
+  - Coincide con la fila "G GREEN (E1)" (`plan.md:108`), con el criterio de aceptación (`plan.md:769`) y con lo que
+    pegó el handoff.
+  - Contra la línea base (`verificacion.md:185-211`): tests de 1111 a 1203, cobertura de 99,02 % a 99,11 %, 4 → 4
+    kept, ruff 0 y mypy 0.
+- Archivos tocados, aparte: `python -m ruff format --check` → `4 files already formatted`; `python -m ruff check` →
+  `All checks passed!`; `python -m mypy` → `Success: no issues found in 4 source files`.
+- AGENTS.md:
+  - Capas: el repositorio importa solo SQLAlchemy y modelos (`User`, para la subconsulta); el servicio no importa
+    FastAPI ni Starlette y devuelve `list[ListedReservation]`, un dato del dominio (ADR-0024); `import-linter`, 4 kept.
+  - El repositorio no hace `commit()` ni `flush()`: `list_matching` solo lee. El estado real sale de las condiciones
+    de `reservation_repository.py` (`_holds_its_date`, `_expired_in_fact`), la definición de reserva viva de
+    ADR-0028/0030.
+  - No hay excepción de dominio nueva, ni modelo nuevo, ni ruta, ni variable de entorno.
+  - Docstrings Google en inglés.
+  - Los tests no usan mocks: el reloj es el `monkeypatch` de `availability_rules.utc_now`. Turistas, admin, paquetes,
+    reservas y servicio salen de `persist_user`, `persist_package`, `persist_reservation` y `reservation_service` de
+    `tests/conftest.py`, compuestos en el fixture `platform` del módulo.
+  - Ninguna aserción sobre texto en español: se comparan ids, enumerados, cédulas, `deleted_at` y los nombres de
+    paquete que el propio test siembra.
+- No es la última fase, así que la "Verificación final" todavía no se ejecuta entera. Los comandos 1 a 17, 21 y 22 se
+  corrieron en HEAD frente a una copia de `3bb553a`. Se mueven solo los que mueve G: 6 → `11` y `6` (eran 10 y 5);
+  7 → `39` (era 27); 11 → `10` y `0` (eran 8 y 0); 21 → `1`, `2` y `2` (eran 1, 1 y 2). Sin cambio: 1 → `2`; 2 → `25`,
+  `1`, `4`; 3 → `1`; 4 → `6`; 5 → `1`; 8 → `0` y `0`; 9 → `5`; 10 → `1`; 12 → `11` y `0`; 13 → `2` y `1`; 14 → `0`;
+  15 → `2`; 16 → `9` y `13`; 17 → `4` fuentes `.py` (`8` con los `.pyc` de `tests/__pycache__`, el opcional de la
+  auditoría de C); 22 → `0`, `0` y `0`. El comando 23 es la compuerta de arriba. PG3 es de David, después de H.
