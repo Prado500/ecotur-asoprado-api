@@ -91,6 +91,12 @@ sobreingeniería. Explicas el trade-off de cada decisión no trivial. Dices las 
   (`app/repositories/reservation_repository.py`); cada creación vence antes, en su transacción, las `pending`
   caducadas de la plataforma, con autor `system`; un repositorio nuevo no hace `commit()`: el servicio cierra su
   transacción con `UnitOfWork`; un rechazo que depende del estado es 409, uno que depende de lo enviado, 400.
+- **Consultas de reservas (ADR-0031):** ninguna consulta de reservas escribe; muestran, filtran y cuentan el
+  estado real (una `pending` cuyo plazo terminó es `expired`), que decide el repositorio con `_holds_its_date`;
+  el calendario público solo da fechas; donde una respuesta muestra de quién es una reserva, lleva la cédula de
+  su turista y nunca su id; los listados llevan `service_name`, el nombre actual del paquete, leído por la
+  relación, que la consulta tiene que cargar; cada listado tiene su DTO de salida y `ReservationResponse` no
+  cambia; la forma de una consulta (rangos, grupos, estados, página) es del DTO de parámetros, 422.
 - Invariantes de negocio críticas viven también en la base de datos (índices únicos, FK, CHECK), no solo
   en Python (ADR-0002).
 - SOLID, KISS, DRY, YAGNI. Código aburrido y predecible. Nada de generalidad especulativa.
