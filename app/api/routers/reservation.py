@@ -9,8 +9,10 @@ from app.models.reservation import Reservation
 from app.repositories.reservation_repository import ListedReservation
 from app.schemas.reservation import (
     AdminReservationResponse,
+    CreationPeriod,
     OwnReservationResponse,
     OwnReservationsQuery,
+    ReservationCountsResponse,
     ReservationCreate,
     ReservationFilters,
     ReservationResponse,
@@ -118,3 +120,29 @@ async def list_reservations(
         offset=query.offset,
     )
     return [_shown(AdminReservationResponse, row) for row in rows]
+
+
+@router.get(
+    "/por-estado",
+    response_model=ReservationCountsResponse,
+    dependencies=[Depends(get_current_admin_user)],
+)
+async def count_reservations_by_status(
+    query: Annotated[CreationPeriod, Query()],
+    reservation_service: ReservationService = Depends(get_reservation_service),
+) -> ReservationCountsResponse:
+    """Protected endpoint: how many reservations have each real status (BE-18).
+
+    For an admin or a superadmin; the route's admin guard is its only role check. A pending
+    reservation whose payment window ended counts as expired. The optional period is a range of
+    days of creation in Colombia.
+
+    Args:
+        query (CreationPeriod): The period, if any.
+        reservation_service (ReservationService): Injected business-logic service.
+
+    Returns:
+        ReservationCountsResponse: The four counts.
+    """
+    counts = await reservation_service.counts_by_status(query.created_from, query.created_to)
+    return ReservationCountsResponse.model_validate(counts._asdict())

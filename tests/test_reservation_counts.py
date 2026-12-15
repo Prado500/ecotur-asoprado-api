@@ -10,7 +10,9 @@ from typing import Any
 
 import pytest
 
+from app.main import app
 from app.models.reservation import ReservationStatus
+from app.models.user import UserRole
 from app.repositories.reservation_repository import ReservationCounts
 from app.services import availability_rules
 
@@ -100,3 +102,78 @@ async def test_counting_writes_nothing(reservation_service, seven, db_session):
     for name in ("ended-now", "ended-earlier"):
         await db_session.refresh(seven[name])
         assert seven[name].status is PENDING
+
+
+# --- GET /reservas/por-estado ---
+
+
+@pytest.mark.parametrize("role", [UserRole.admin, UserRole.superadmin])
+async def test_an_admin_or_a_superadmin_reads_the_counts(
+    client, seven, persist_user, make_auth_headers, role: UserRole
+):
+    """Happy path: the four real statuses, every reservation once."""
+    reader = await persist_user(role=role)
+
+    response = await client.get("/reservas/por-estado", headers=make_auth_headers(reader))
+
+    assert response.status_code == 200
+    assert response.json() == {"pending": 1, "confirmed": 1, "cancelled": 2, "expired": 3}
+
+
+async def test_the_period_goes_in_the_query_string(client, seven, persist_user, make_auth_headers):
+    """Happy path: the period of creation, from the 13th in Colombia."""
+    reader = await persist_user(role=UserRole.admin)
+
+    response = await client.get(
+        "/reservas/por-estado",
+        params={"created_from": "2026-12-13"},
+        headers=make_auth_headers(reader),
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"pending": 1, "confirmed": 0, "cancelled": 2, "expired": 1}
+
+
+async def test_with_no_reservation_the_four_counts_answer_zero(
+    client, persist_user, make_auth_headers
+):
+    """Edge case: the four keys always, so the client draws them all."""
+    reader = await persist_user(role=UserRole.admin)
+
+    response = await client.get("/reservas/por-estado", headers=make_auth_headers(reader))
+
+    assert response.status_code == 200
+    assert response.json() == {"pending": 0, "confirmed": 0, "cancelled": 0, "expired": 0}
+
+
+@pytest.mark.parametrize(
+    ("params", "raw_field"),
+    [
+        pytest.param(
+            {"created_from": "2026-12-13", "created_to": "2026-12-12"}, "query", id="inverted"
+        ),
+        pytest.param({"created_to": "diciembre"}, "created_to", id="no-date"),
+    ],
+)
+async def test_a_malformed_period_answers_422(
+    client, persist_user, make_auth_headers, params: dict, raw_field: str
+):
+    """Unhappy path (B15): the period's form is the DTO's to judge."""
+    reader = await persist_user(role=UserRole.admin)
+
+    response = await client.get(
+        "/reservas/por-estado", params=params, headers=make_auth_headers(reader)
+    )
+
+    assert response.status_code == 422
+    assert [error["raw_field"] for error in response.json()["detalle"]] == [raw_field]
+
+
+def test_the_contract_publishes_an_optional_period_and_four_counts() -> None:
+    """The OpenAPI of the route: two optional dates in, four integers out."""
+    operation = app.openapi()["paths"]["/reservas/por-estado"]["get"]
+
+    query = {p["name"]: p["required"] for p in operation["parameters"] if p["in"] == "query"}
+    assert query == {"created_from": False, "created_to": False}
+    answer = app.openapi()["components"]["schemas"]["ReservationCountsResponse"]
+    assert answer["required"] == ["pending", "confirmed", "cancelled", "expired"]

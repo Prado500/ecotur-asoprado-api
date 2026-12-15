@@ -195,3 +195,44 @@ class AdminReservationResponse(OwnReservationResponse):
 
     cedula: str = Field(validation_alias=AliasPath("user", "cedula"))
     tourist_deleted_at: datetime | None = Field(validation_alias=AliasPath("user", "deleted_at"))
+
+
+class CreationPeriod(BaseModel):
+    """The period the counts by status are asked for: days of creation in Colombia (BE-18).
+
+    Both ends are optional and either may come alone; without them, every reservation counts.
+    A period that ends before it starts is malformed: 422, as in the listing (decision B15).
+
+    Attributes:
+        created_from: The first day of creation, a day in Colombia.
+        created_to: The last day of creation, a day in Colombia.
+    """
+
+    created_from: date | None = None
+    created_to: date | None = None
+
+    @model_validator(mode="after")
+    def check_order(self) -> Self:
+        """Rejects a period that ends before it starts."""
+        _check_order(self.created_from, self.created_to)
+        return self
+
+
+class ReservationCountsResponse(BaseModel):
+    """How many reservations have each real status (BE-18).
+
+    The four are always there, zero included. A pending reservation whose payment window ended
+    counts as expired (ADR-0028, point 7); before payments exist none is confirmed by the
+    application (decision B2).
+
+    Attributes:
+        pending: Pending, within their payment window.
+        confirmed: Paid.
+        cancelled: Cancelled.
+        expired: Their payment window ended unpaid.
+    """
+
+    pending: int
+    confirmed: int
+    cancelled: int
+    expired: int
