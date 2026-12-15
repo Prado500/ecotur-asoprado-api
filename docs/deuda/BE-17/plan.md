@@ -4805,3 +4805,73 @@ Las notas que siguen son de la sesión Mentor (escritas a las 11:56, hora de `da
    bitácora del día en que se corra. Las fases A, B y C no lo necesitan.
 8. **La aprobación se da también en la sesión de Claude Code,** remitiendo a la línea Estado de la cabecera y a esta
    enmienda.
+
+### E3 — Dos correcciones de texto que encontraron las auditorías de C y de I (David, 15 dic 2026, 09:08)
+
+Literal: "ok, nos vamos con enmienda E3". Responde a la pregunta de la sesión Mentor de las 09:05: una enmienda con
+las dos correcciones, o una línea en Residuales. Las notas que siguen son de la sesión Mentor (escritas a las
+09:10, hora de `date`). **E3 no mueve ningún Anexo ni ninguna cifra del plan, y no vuelve al planificador:** lo
+que dicta está medido por la sesión, abajo.
+
+1. **El comando 17 de la Verificación final filtra por extensión.** Donde el plan dice
+   `grep -rl "persist_reservation" tests | wc -l` (`plan.md:1185-1186`), se corre:
+
+   ```
+   grep -rl --include=*.py "persist_reservation" tests | wc -l
+   ```
+
+   Esperado: `5`, como dice el plan. Sin el filtro cuenta también los `.pyc` de `tests/__pycache__/`, que existen en
+   el repo después de cualquier `pytest` (opcional de la auditoría de C, `gaps.md:111-118`).
+2. **El docstring del fixture `seven` dice "four tourists" y son siete** (opcional de la auditoría de I,
+   `gaps.md:755`): el bucle llama a `persist_user()` una vez por reserva (`tests/test_reservation_counts.py:46-48`).
+   El texto viene del Anexo I (`plan.md:4240`); `plan.md:837` dice lo mismo en español y no se edita: E3 rige. Se
+   corrige con este parche, de una línea:
+
+~~~~diff
+diff --git a/tests/test_reservation_counts.py b/tests/test_reservation_counts.py
+--- a/tests/test_reservation_counts.py
++++ b/tests/test_reservation_counts.py
+@@ -30,7 +30,7 @@
+ 
+ @pytest.fixture
+ async def seven(persist_package, persist_reservation, persist_user) -> dict[str, Any]:
+-    """Seven reservations of four tourists, created on the edges of the days in Colombia.
++    """Seven reservations of seven tourists, created on the edges of the days in Colombia.
+ 
+     By real status: one pending, one confirmed, two cancelled and three expired, two of them
+     still pending in the column.
+~~~~
+
+   - **Cuándo:** después de la auditoría de J y antes de la fase K. Antes de J no, porque el commit de J dejaría de
+     ser idéntico al Anexo J en la línea `index` de ese archivo, que es lo que el auditor compara. Después de K
+     tampoco, porque la auditoría de la última fase corre la Verificación final y la compuerta, y así las corre ya
+     con el texto corregido. El Anexo K solo toca los README: su commit sigue siendo idéntico al Anexo.
+   - **Cómo:** el bloque se copia a un archivo fuera del repositorio y se aplica con
+     `git -c core.autocrlf=false apply`, como los Anexos. No es una fase: `progress.json` no cambia. Lo aplica el
+     ejecutor por mensaje directo de David, o David.
+   - **Commit propio,** con este mensaje:
+
+     ```
+     test(reservations): fix the docstring of the seven fixture
+
+     The fixture creates one tourist per reservation, seven in all; its
+     docstring said four. Found by the audit of phase I (amendment E3 of
+     the BE-17 plan). No test changes.
+     ```
+   - **Comprobación:** `grep -c "seven tourists" tests/test_reservation_counts.py` → `1`;
+     `grep -rn --include=*.py "four tourists" tests app | wc -l` → `0`; y la compuerta, que no cambia de cifras.
+3. **Medido por la sesión Mentor antes de escribir E3** (15 dic, de las 09:04 a las 09:10; Linux, CPython 3.14.10;
+   copias del estado final de los once Anexos):
+   - El parche aplica con `git apply` sobre el estado final y deja el archivo idéntico (`cmp`) al de la copia
+     medida; solo cambia ese archivo (`diff -rq`).
+   - `scripts/check.py` con el docstring corregido: exit 0 · `95 files already formatted` · `All checks passed!` ·
+     `Success: no issues found in 90 source files` · `Analyzed 65 files, 209 dependencies.` ·
+     `Contracts: 4 kept, 0 broken.` · `TOTAL 1592 10 248 6 99.13%` · `1234 passed, 60 warnings` ·
+     `Compuerta superada.` Son las cifras del estado final del plan.
+   - Sobre el estado de la fase I con el docstring ya corregido, el Anexo J sigue aplicando
+     (`git apply --check`): el orden de arriba no es por eso, es por la línea `index`.
+   - El comando 17 en esa copia, que tiene `__pycache__`: sin filtro, `10`; con `--include=*.py`, `5`.
+   - **No medido:** nada en Windows ni con Git Bash; el parche no se ha aplicado sobre el árbol de David.
+4. **Lo que los auditores de J y de K encontrarán:** `plan.md` deja de ser idéntico al de `15f9cf8`, por esta
+   enmienda; el tramo anterior a "Enmiendas aprobadas", E1 y E2 no cambian. Entre la auditoría de J y el commit de
+   K habrá un commit más, el del docstring, que no es de ninguna fase.
