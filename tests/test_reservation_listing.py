@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 
+from app.main import app
 from app.models.reservation import ReservationStatus, ReservationStatusFilter
 from app.models.user import UserRole
 from app.services import availability_rules
@@ -229,3 +230,159 @@ async def test_a_page_is_a_slice_of_the_same_order(reservation_service, platform
     rows = await reservation_service.matching_reservations(**NO_FILTER, limit=2, offset=1)
 
     assert [row.reservation.id for row in rows] == [platform["ids"]["b2"], platform["ids"]["b1"]]
+
+
+# --- GET /reservas/ ---
+
+ANSWER_KEYS = {
+    "id",
+    "service_id",
+    "service_name",
+    "reservation_date",
+    "status",
+    "total_amount",
+    "party_size_snapshot",
+    "expires_at",
+    "created_at",
+    "cedula",
+    "tourist_deleted_at",
+}
+
+
+@pytest.mark.parametrize("role", [UserRole.admin, UserRole.superadmin])
+async def test_an_admin_or_a_superadmin_lists_every_reservation(
+    client, platform, persist_user, make_auth_headers, role: UserRole
+):
+    """Happy path: the cedula and never the id, the real status, and the recycle bin (B13)."""
+    reader = await persist_user(role=role)
+
+    response = await client.get("/reservas/", headers=make_auth_headers(reader))
+
+    assert response.status_code == 200
+    answer = response.json()
+    assert all(set(item) == ANSWER_KEYS for item in answer)
+    ids = platform["ids"]
+    assert [item["id"] for item in answer] == [ids[n] for n in ("b3", "b2", "b1", "a2", "a1")]
+    b1, a1 = answer[2], answer[4]
+    assert (b1["status"], b1["cedula"]) == ("expired", platform["bea"].cedula)
+    assert b1["tourist_deleted_at"] is not None
+    assert (a1["status"], a1["cedula"], a1["tourist_deleted_at"]) == (
+        "confirmed",
+        platform["ana"].cedula,
+        None,
+    )
+
+
+async def test_each_row_shows_the_name_of_its_own_package(
+    client, platform, persist_user, make_auth_headers
+):
+    """Happy path (E1): two packages with two names; each row shows its own."""
+    reader = await persist_user(role=UserRole.admin)
+
+    response = await client.get("/reservas/", headers=make_auth_headers(reader))
+
+    assert response.status_code == 200
+    shown = {item["id"]: (item["service_id"], item["service_name"]) for item in response.json()}
+    ids, first, second = platform["ids"], platform["first"].id, platform["second"].id
+    assert shown == {
+        ids["a1"]: (first, FIRST_NAME),
+        ids["a2"]: (second, SECOND_NAME),
+        ids["b1"]: (first, FIRST_NAME),
+        ids["b2"]: (second, SECOND_NAME),
+        ids["b3"]: (first, FIRST_NAME),
+    }
+
+
+async def test_an_inactive_package_or_one_in_the_recycle_bin_still_gives_its_name(
+    client, persist_package, persist_reservation, persist_user, make_auth_headers
+):
+    """Edge case (E1): the name is the package's current one, whatever the package's state."""
+    tourist, reader = await persist_user(), await persist_user(role=UserRole.admin)
+    inactive = await persist_package(name=FIRST_NAME, is_available=False)
+    binned = await persist_package(name=SECOND_NAME, deleted_at=NOW - timedelta(days=1))
+    for package, day in ((inactive, date(2027, 1, 6)), (binned, date(2027, 1, 7))):
+        await persist_reservation(
+            package, tourist, day=day, status=CONFIRMED, expires_at=PAST_WINDOW
+        )
+
+    response = await client.get("/reservas/", headers=make_auth_headers(reader))
+
+    assert response.status_code == 200
+    assert [item["service_name"] for item in response.json()] == [SECOND_NAME, FIRST_NAME]
+
+
+async def test_the_query_string_carries_the_filters(
+    client, platform, persist_user, make_auth_headers
+):
+    """Happy path: cedula, status and creation day combine, as the service does."""
+    reader = await persist_user(role=UserRole.admin)
+
+    response = await client.get(
+        "/reservas/",
+        params={
+            "cedula": platform["bea"].cedula,
+            "status": "expired",
+            "created_from": "2026-12-13",
+        },
+        headers=make_auth_headers(reader),
+    )
+
+    assert response.status_code == 200
+    assert [item["id"] for item in response.json()] == [platform["ids"]["b3"]]
+
+
+@pytest.mark.parametrize(
+    ("params", "raw_field"),
+    [
+        pytest.param(
+            {"date_from": "2027-01-10", "date_to": "2027-01-05"}, "query", id="days-inverted"
+        ),
+        pytest.param(
+            {"created_from": "2026-12-13", "created_to": "2026-12-12"},
+            "query",
+            id="creation-inverted",
+        ),
+        pytest.param({"status": "vivas"}, "status", id="unknown-status"),
+        pytest.param({"service_id": 0}, "service_id", id="service-id-zero"),
+        pytest.param({"limit": 101}, "limit", id="limit-over-100"),
+    ],
+)
+async def test_a_malformed_filter_answers_422(
+    client, persist_user, make_auth_headers, params: dict, raw_field: str
+):
+    """Unhappy path (B15): the form of each filter is the DTO's to judge."""
+    reader = await persist_user(role=UserRole.admin)
+
+    response = await client.get("/reservas/", params=params, headers=make_auth_headers(reader))
+
+    assert response.status_code == 422
+    assert [error["raw_field"] for error in response.json()["detalle"]] == [raw_field]
+
+
+def test_the_contract_publishes_five_optional_filters_and_live() -> None:
+    """The OpenAPI of the route: nine optional query parameters; live among the statuses."""
+    operation = app.openapi()["paths"]["/reservas/"]["get"]
+
+    query = {p["name"]: p["required"] for p in operation["parameters"] if p["in"] == "query"}
+    assert query == dict.fromkeys(
+        [
+            "limit",
+            "offset",
+            "cedula",
+            "service_id",
+            "status",
+            "date_from",
+            "date_to",
+            "created_from",
+            "created_to",
+        ],
+        False,
+    )
+    schemas = app.openapi()["components"]["schemas"]
+    assert schemas["ReservationStatusFilter"]["enum"] == [
+        "pending",
+        "confirmed",
+        "cancelled",
+        "expired",
+        "live",
+    ]

@@ -4,13 +4,15 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, status
 
-from app.api.dependencies import TouristDep, get_reservation_service
+from app.api.dependencies import TouristDep, get_current_admin_user, get_reservation_service
 from app.models.reservation import Reservation
 from app.repositories.reservation_repository import ListedReservation
 from app.schemas.reservation import (
+    AdminReservationResponse,
     OwnReservationResponse,
     OwnReservationsQuery,
     ReservationCreate,
+    ReservationFilters,
     ReservationResponse,
 )
 from app.services.reservation_service import ReservationService
@@ -78,3 +80,41 @@ async def list_own_reservations(
         tourist, query.group, limit=query.limit, offset=query.offset
     )
     return [_shown(OwnReservationResponse, row) for row in rows]
+
+
+@router.get(
+    "/",
+    response_model=list[AdminReservationResponse],
+    dependencies=[Depends(get_current_admin_user)],
+)
+async def list_reservations(
+    query: Annotated[ReservationFilters, Query()],
+    reservation_service: ReservationService = Depends(get_reservation_service),
+) -> list[AdminReservationResponse]:
+    """Protected endpoint: a page of the platform's reservations, filtered (BE-17).
+
+    For an admin or a superadmin; the route's admin guard is its only role check (ADR-0012,
+    point 3). Five optional filters that combine: the tourist's cedula, the package, the real
+    status or live, the days of the service and the days of creation in Colombia. Each
+    reservation shows its real status, its tourist's cedula and whether that account is in the
+    recycle bin; a filter that matches nothing answers an empty list.
+
+    Args:
+        query (ReservationFilters): The filters and the page.
+        reservation_service (ReservationService): Injected business-logic service.
+
+    Returns:
+        list[AdminReservationResponse]: The page, newest first.
+    """
+    rows = await reservation_service.matching_reservations(
+        cedula=query.cedula,
+        service_id=query.service_id,
+        status=query.status,
+        date_from=query.date_from,
+        date_to=query.date_to,
+        created_from=query.created_from,
+        created_to=query.created_to,
+        limit=query.limit,
+        offset=query.offset,
+    )
+    return [_shown(AdminReservationResponse, row) for row in rows]

@@ -60,6 +60,9 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         "date_from": "fecha desde",
         "date_to": "fecha hasta",
         "group": "grupo",
+        "status": "estado",
+        "created_from": "creada desde",
+        "created_to": "creada hasta",
     }
 
     for error in exc.errors():

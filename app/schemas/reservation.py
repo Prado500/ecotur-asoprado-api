@@ -6,7 +6,7 @@ from typing import Self
 
 from pydantic import AliasPath, BaseModel, ConfigDict, Field, model_validator
 
-from app.models.reservation import ReservationGroup, ReservationStatus
+from app.models.reservation import ReservationGroup, ReservationStatus, ReservationStatusFilter
 
 
 def _check_order(first: date | None, last: date | None) -> None:
@@ -146,3 +146,52 @@ class OwnReservationResponse(BaseModel):
     party_size_snapshot: int
     expires_at: datetime
     created_at: datetime
+
+
+class ReservationFilters(PageQuery):
+    """What an admin sends to list the platform's reservations: five optional filters (BE-17).
+
+    They combine, and none is required (decision B9). Either end of a range may come alone; a
+    range that ends before it starts is malformed: 422, as in the calendar (B15).
+
+    Attributes:
+        cedula: The cedula of the tourist, also of an account in the recycle bin.
+        service_id: The package.
+        status: A real status, or live: confirmed, or pending within its window (B14).
+        date_from: The first day of the service.
+        date_to: The last day of the service.
+        created_from: The first day of creation, a day in Colombia.
+        created_to: The last day of creation, a day in Colombia.
+    """
+
+    cedula: str | None = None
+    service_id: int | None = Field(None, gt=0)
+    status: ReservationStatusFilter | None = None
+    date_from: date | None = None
+    date_to: date | None = None
+    created_from: date | None = None
+    created_to: date | None = None
+
+    @model_validator(mode="after")
+    def check_ranges(self) -> Self:
+        """Rejects a range of service days, or of creation days, that ends before it starts."""
+        _check_order(self.date_from, self.date_to)
+        _check_order(self.created_from, self.created_to)
+        return self
+
+
+class AdminReservationResponse(OwnReservationResponse):
+    """A reservation as an admin or a superadmin lists it: whose it is, too (BE-17).
+
+    Extends OwnReservationResponse, another output DTO (backlog A9). The tourist is shown by
+    the cedula and never by the id (ADR-0028, point 13), read from the reservation's tourist,
+    which the repository loads.
+
+    Attributes:
+        cedula: The cedula of the tourist who booked it.
+        tourist_deleted_at: When that account went to the recycle bin; null while it is not
+            there (decision B13).
+    """
+
+    cedula: str = Field(validation_alias=AliasPath("user", "cedula"))
+    tourist_deleted_at: datetime | None = Field(validation_alias=AliasPath("user", "deleted_at"))
