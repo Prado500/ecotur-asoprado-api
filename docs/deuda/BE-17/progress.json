@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-17/plan.md",
-  "current_target": "Fase_K",
+  "current_target": null,
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -53,12 +53,12 @@
       "description": "BE-18: GET /reservas/por-estado for admins and superadmins (CreationPeriod, ReservationCountsResponse); David's PG4 after."
     },
     "Fase_K": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "d9f3df5",
       "description": "Both READMEs show the four read routes, the package's name and examples with values."
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase_J completada en 98907cf: GET /reservas/por-estado para admin y superadmin (CreationPeriod, ReservationCountsResponse, la ruta en el inventario como admin); diff y mensaje idénticos al Anexo J y al plan; RED 11 failed, 1223 passed, 58 warnings; compuerta exit 0, 1234 passed, 60 warnings, 99.13 %, mypy 90, 209 dependencies, 4 kept; MJ1 y MJ2 muertos (3 y 1 failed). Pendiente de David: PG4 contra PostgreSQL; después, la auditoría de J y el parche de E3 (por mensaje directo de David), y luego Fase_K.",
+  "last_handoff": "Fase_K completada en d9f3df5: los dos README muestran la ruta pública del calendario y las tres de reservas (Anexo K con git apply, diff y mensaje idénticos al Anexo y al plan); grep /reservas/|disponibilidad 6 y 6 (eran 2 y 2); compuerta exit 0, 1234 passed, 60 warnings, 99.13 %, mypy 0 en 90, 209 dependencies, 4 kept; Verificación final 1-22 como el plan (17 con --include=*.py, E3: 5; 20: 19 archivos). Todas las fases hechas. Ver handoff-Fase_K.md.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
