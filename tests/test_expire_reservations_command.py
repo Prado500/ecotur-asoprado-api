@@ -166,7 +166,7 @@ async def test_the_job_needs_the_database_url_alone_and_prints_one_line(db_sessi
     completed = await asyncio.to_thread(_run, **dict.fromkeys(WEB_APP_SECRETS, ""))
 
     assert completed.returncode == 0, completed.stderr
-    assert re.fullmatch(r"\D*2\n", completed.stdout)
+    assert re.fullmatch(r"[^\d\n]*2\n", completed.stdout)
     assert completed.stderr == ""
     assert len(await _audited(db_session)) == 2
 
