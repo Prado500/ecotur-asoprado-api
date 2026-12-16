@@ -55,10 +55,10 @@ sobreingeniería. Explicas el trade-off de cada decisión no trivial. Dices las 
   ruta de usuario anota además su código esperado en `_TOURIST_PAST_USER_GUARD`, y una pública en
   `_ANONYMOUS_ON_PUBLIC_ROUTE`. Una ruta de turista (`TouristDep`) entra en `TOURIST_ROUTES` (admin y superadmin →
   403) y anota su código en `_TOURIST_PAST_TOURIST_GUARD`. Si falta, la suite falla.
-- **Comandos de operador (ADR-0015):** lo que un operador ejecuta a mano con `python -m` vive en `app/cli/`, un segundo
-  adaptador junto al HTTP: lee su configuración, valida con los schemas, llama a un servicio y traduce el resultado a
-  un código de salida. No importa `app.api` ni lo importa ningún servicio (contrato de capas `app.api | app.cli`), y
-  nunca imprime un secreto.
+- **Comandos fuera de la web (ADR-0015, ADR-0032):** lo que se ejecuta fuera de la web, a mano por un operador o por
+  un planificador, vive en `app/cli/`, un segundo adaptador junto al HTTP: lee su configuración, valida con los
+  schemas lo que reciba, llama a un servicio y termina con un código de salida. No importa `app.api` ni lo importa
+  ningún servicio (contrato de capas `app.api | app.cli`), y nunca imprime un secreto.
 - **Correo en minúsculas (ADR-0016):** todo campo de entrada que reciba un correo usa el tipo `LowercaseEmail`
   (`app/schemas/user.py`); la base rechaza cualquier otra grafía (`ck_users_email_lowercase`).
 - **`null` en un DTO de actualización (ADR-0020):** un campo opcional cuya columna es NOT NULL se anota
@@ -97,6 +97,11 @@ sobreingeniería. Explicas el trade-off de cada decisión no trivial. Dices las 
   su turista y nunca su id; los listados llevan `service_name`, el nombre actual del paquete, leído por la
   relación, que la consulta tiene que cargar; cada listado tiene su DTO de salida y `ReservationResponse` no
   cambia; la forma de una consulta (rangos, grupos, estados, página) es del DTO de parámetros, 422.
+- **Vencimiento programado (ADR-0032):** `expire-reservations` (`app/cli/expire_reservations.py`) lo dispara un
+  planificador (en Azure, un Container Apps Job cada 10 minutos, que un operador crea por entorno) con `DATABASE_URL`
+  y nada más: lee `DatabaseSettings`, nunca `Settings`, y abre un motor propio sin `echo`. `stage_expiries`
+  (`app/services/reservation_expiry.py`) vence y prepara la auditoría sin confirmar; confirma quien la llama. Ningún
+  lector se apoya en que la tarea haya corrido: decide por la hora (ADR-0028, punto 7).
 - Invariantes de negocio críticas viven también en la base de datos (índices únicos, FK, CHECK), no solo
   en Python (ADR-0002).
 - SOLID, KISS, DRY, YAGNI. Código aburrido y predecible. Nada de generalidad especulativa.
