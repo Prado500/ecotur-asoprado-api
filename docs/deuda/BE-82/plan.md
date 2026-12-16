@@ -1771,3 +1771,71 @@ Las notas que siguen son de la sesión Mentor (escritas a las 10:02, hora de `da
    archivos, con el commit de la nota 4; en `plan.md`, respecto de `507cec1`, solo esta enmienda. Ningún Anexo, cifra
    ni comando del plan cambia, así que no vuelve al planificador.
 7. **El opcional de la fase A queda atendido** con ese commit; no pasa a Residuales.
+
+### E3 — El docstring de `UnitOfWork`, por el opcional de la auditoría de B (David, 16 dic 2026, 10:47)
+
+Literal: "b, escribe e3 en el plan... y por que parche para mi? si es algo que yo deba leer prefiero que me lo
+traigas, lo leo, y despues te autorizo a que lo cloques donde deba ir". Responde a las dos opciones que la sesión
+Mentor le llevó sobre el opcional de la auditoría de la fase B (`gaps.md:65-70`): (a) dejarlo como residual; (b)
+corregirlo ya. La sesión había propuesto dejarle el parche en un archivo para que lo aplicara él con `git apply`.
+
+Las notas que siguen son de la sesión Mentor (escritas a las 10:48, hora de `date`).
+
+1. **Qué corrige.** El docstring de `app/repositories/unit_of_work.py` habla solo de la transacción de una petición
+   (`:1`, `:11` y `:14` en `e9afb0c`). Desde la fase B, `expire_overdue_reservations` confirma con una `UnitOfWork`
+   sin que haya petición, y desde la fase C la llama el comando, con una sesión que abre él y no `get_db`. Buscado
+   por la sesión en `audit_service.py`, `audit_repository.py`, `reservation_repository.py` y `availability_rules.py`:
+   no hay otra frase así.
+2. **El parche** (un archivo, +4 −3; ninguna línea de código):
+
+   ```diff
+   diff --git a/app/repositories/unit_of_work.py b/app/repositories/unit_of_work.py
+   index 8778917..16a60cd 100644
+   --- a/app/repositories/unit_of_work.py
+   +++ b/app/repositories/unit_of_work.py
+   @@ -1,4 +1,4 @@
+   -"""The transaction of one request, ended by the service that writes (ADR-0030)."""
+   +"""The transaction of one request or command run, ended by the service that writes (ADR-0030)."""
+    
+    from sqlalchemy.ext.asyncio import AsyncSession
+    
+   @@ -8,10 +8,11 @@ class UnitOfWork:
+    
+        The repositories born under ADR-0030 add and flush, and never commit: the service that
+        writes decides when its writes end, so several of them (expire, insert, audit) are stored
+   -    together or not at all. It wraps the session the request's repositories share (get_db).
+   +    together or not at all. It wraps the session those repositories share: the request's
+   +    (get_db), or the one a command opens for its run (ADR-0032).
+    
+        Attributes:
+   -        db: The request's session.
+   +        db: The session of the request, or of the command run.
+        """
+    
+        def __init__(self, db: AsyncSession) -> None:
+   ```
+3. **Quién lo coloca** (David, 10:47): David lo lee, autoriza a la sesión Mentor a escribirlo en el árbol y lo
+   commitea él. Ningún agente del flujo lo aplica.
+4. **Cuándo.** Después de la auditoría de B (`5e47be7`) y antes de la fase C. Commit, de David:
+
+   ```
+   docs(repositories): say that a command run also ends its transaction
+
+   The docstring of UnitOfWork spoke of the transaction of one request
+   only. Since BE-82 the scheduled task ends its own with it, over a
+   session the command opens instead of get_db (ADR-0032). The audit of
+   phase B found it. No line of code changes.
+   ```
+5. **Lo único que se mueve en el plan: el comando 14 de la Verificación final** (`plan.md:623-624`), que cuenta los
+   archivos tocados: da **14** y no 13 (`docs/adr` 3, `app` **6**, `tests` 2, `pyproject.toml`, README 2). Los "13
+   archivos" de la Regla de alcance (`plan.md:241`) son 14 con este. Los demás comandos, los criterios de aceptación
+   de C y de D y todas las cifras siguen como están.
+6. **Medido por la sesión** (Linux, copias `git archive` de `93c1f5f` con el parche). Sobre el estado de B:
+   compuerta, exit 0, `97 files already formatted`, mypy 92, `4 kept`, `1240 passed, 60 warnings`,
+   `TOTAL 1604 10 248 6 99.14%`. Con los Anexos C y D encima, que aplican sin error: exit 0, `99 files already
+   formatted`, mypy 94, `1247 passed, 60 warnings`, `TOTAL 1626 10 250 6 99.15%`. Entre la copia limpia y ese estado
+   final difieren 14 archivos. La línea más larga del archivo tiene 97 columnas; una primera redacción de la línea 1,
+   de 101, la rechazó ruff (E501) y se descartó antes de traerla.
+7. **Lo que verán los auditores de C y de D:** `app/repositories/unit_of_work.py` cambia en el commit de la nota 4,
+   fuera de los Anexos; en `plan.md`, respecto de `507cec1`, solo E2 y E3. No vuelve al planificador.
+8. **El opcional de la fase B queda atendido** con ese commit; no pasa a Residuales.
