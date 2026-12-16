@@ -132,3 +132,143 @@ MC8 (no cierra el motor) vive, como declara el plan; no se corrió aquí.
 - Context7 no conectó; no hizo falta para esta fase (el Anexo se aplicó literal).
 - Sin residuales nuevos: R1 a R6 siguen abiertos tal como están escritos.
 - Siguiente fase: `Fase_D` (Anexo D: los dos README).
+
+## Pasos de David contra PostgreSQL, después del commit de C: PG1 y PG2 (16 dic 2026; añadido por la sesión Mentor a las 16:16)
+
+Corridos por David en `cmd` contra su PostgreSQL local (contenedor `ecotur_postgres`, `postgres:16-alpine`), con el
+código de `a4647e3`. Transcrito por la sesión Mentor de sus capturas; ninguna muestra tokens ni claves. **Coincide
+todo lo que el plan marca** (`plan.md:423-530`). **Desviación declarada:** el primer intento de PG1 corrió con el
+`.env` sin cambiar (plazo de 30 minutos) y no es válido; PG1 se repitió con T2 y el 2027-04-12, y PG2 se hizo con T2
+en las dos reservas, porque T1 tenía viva la reserva de ese primer intento. El relato, en
+`docs/bitacora/2026-12-16.md`.
+
+~~~~
+Ventana 1, cmd, en C:\projects\ecotur-asoprado. Ventana 2: uvicorn en el puerto 8001. Ventana 3: el bloqueo.
+
+  docker ps --filter name=ecotur_postgres
+  605fd044b7e4   postgres:16-alpine   ...   2 weeks ago   Up 8 hours   0.0.0.0:5432->5432/tcp, [::]:5432->5432/tcp   ecotur_postgres
+
+  netstat -ano | findstr :8001                      (ninguna línea, antes de levantar el servidor)
+
+Entrada del admin, de T1 y de T2: HTTP/1.1 200 OK en cada mi-perfil. Ningún token ni clave en las capturas.
+
+La app y el contenedor ven la misma fila:
+
+  curl -s "%U%?limit=1" -H "Authorization: Bearer %ADMIN%"
+  [{"id":16,"service_id":80,"service_name":"Prueba Del Calendario En Postgresql","reservation_date":"2027-03-12","status":"expired","total_amount":"50000.00","party_size_snapshot":2,"expires_at":"2026-12-15T13:23:58.277198Z","created_at":"2026-12-15T13:22:58.275806Z","cedula":"0000000011","tourist_deleted_at":null}]
+
+  Q "SELECT id, reservation_date FROM reservations ORDER BY id DESC LIMIT 1;"
+   16 | 2027-03-12
+
+  Q "SELECT id, name FROM tourist_services WHERE is_available AND deleted_at IS NULL AND availability_mode = 'always';"
+   65 | Prueba 001 Este Es Un Paquete De Prueba
+   66 | 82826 Este Es Uno Paquete De Prueba
+   67 | Este Es Un Paquetico De Prueba
+   74 | Este Es Otro Paquete Nuevo
+   78 | Prueba De Reservas En Postgresql
+   80 | Prueba Del Calendario En Postgresql
+  (6 rows)
+
+  set ID=80
+
+PRIMER INTENTO DE PG1, NO VÁLIDO: el .env seguía en 30 y 3 (David no lo había cambiado).
+
+  T1 reserva el 2027-04-10:
+    HTTP/1.1 201 Created
+    date: Wed, 16 Dec 2026 20:50:14 GMT
+    {"id":17,"service_id":80,"cedula":"0000000011","reservation_date":"2027-04-10","status":"pending","total_amount":"50000.00","party_size_snapshot":2,"expires_at":"2026-12-16T21:20:14.930434Z"}
+
+  set R1=17 ; timeout /t 65 /nobreak
+
+  Q "SELECT count(*) FROM reservations WHERE status = 'pending' AND expires_at <= now();"      -> 0   (esperado 1)
+  Q "SELECT id, status FROM reservations WHERE id = %R1%;"                                      -> 17 | pending
+
+  venv\Scripts\python.exe -m app.cli.expire_reservations     -> Reservas vencidas: 0
+  echo %ERRORLEVEL%                                           -> 0
+
+  findstr /b "RESERVATION_PAYMENT_MINUTES= UNPAID_RESERVATIONS_LIMIT=" .env     (después de cambiarlo)
+  RESERVATION_PAYMENT_MINUTES=1
+  UNPAID_RESERVATIONS_LIMIT=20
+  (uvicorn reiniciado)
+
+PG1, CON T2 Y EL 2027-04-12 (el 10 de abril lo ocupa la reserva 17, viva hasta las 21:20:14Z):
+
+  set J={\"service_id\": %ID%, \"reservation_date\": \"2027-04-12\"}
+  curl -s -i %U% %A2% %H% -d "%J%"
+    HTTP/1.1 201 Created
+    date: Wed, 16 Dec 2026 20:59:10 GMT
+    {"id":18,"service_id":80,"cedula":"0000000021","reservation_date":"2027-04-12","status":"pending","total_amount":"50000.00","party_size_snapshot":2,"expires_at":"2026-12-16T21:00:11.294894Z"}
+
+  set R1=18 ; timeout /t 65 /nobreak
+
+  Q "SELECT count(*) FROM reservations WHERE status = 'pending' AND expires_at <= now();"      -> 1
+  Q "SELECT id, status FROM reservations WHERE id = %R1%;"                                      -> 18 | pending
+
+  venv\Scripts\python.exe -m app.cli.expire_reservations     -> Reservas vencidas: 1
+  echo %ERRORLEVEL%                                           -> 0
+  (ninguna sentencia SQL en la pantalla)
+
+  Q "SELECT id, status FROM reservations WHERE id = %R1%;"                                      -> 18 | expired
+  Q "SELECT performed_by, action, changes FROM audit_logs WHERE entity_id = '%R1%' AND performed_by = 'system';"
+   system       | UPDATE | {"status": {"new": "expired", "old": "pending"}}
+  (1 row)
+
+  venv\Scripts\python.exe -m app.cli.expire_reservations     -> Reservas vencidas: 0
+  echo %ERRORLEVEL%                                           -> 0
+
+  Q "SET enable_seqscan = off; EXPLAIN UPDATE reservations SET status = 'expired' WHERE status = 'pending' AND expires_at <= now();"
+  SET
+   Update on reservations  (cost=4.17..12.65 rows=0 width=0)
+     ->  Bitmap Heap Scan on reservations  (cost=4.17..12.65 rows=1 width=10)
+           Recheck Cond: (status = 'pending'::reservation_status)
+           Filter: (expires_at <= now())
+           ->  Bitmap Index Scan on uq_reservation_one_pending_per_user  (cost=0.00..4.16 rows=4 width=0)
+  (5 rows)
+
+PG2, CON T2 EN LAS DOS RESERVAS:
+
+  set J={\"service_id\": %ID%, \"reservation_date\": \"2027-04-11\"}
+  curl -s -i %U% %A2% %H% -d "%J%"
+    HTTP/1.1 201 Created
+    date: Wed, 16 Dec 2026 21:08:05 GMT
+    {"id":19,"service_id":80,"cedula":"0000000021","reservation_date":"2027-04-11","status":"pending","total_amount":"50000.00","party_size_snapshot":2,"expires_at":"2026-12-16T21:09:06.046810Z"}
+
+  set R2=19 ; timeout /t 65 /nobreak
+
+  Ventana 3:
+    set R2=19
+    docker exec ecotur_postgres psql -U postgres -d ecotur_db -c "BEGIN; SELECT id FROM reservations WHERE id = %R2% FOR UPDATE; SELECT pg_sleep(45); COMMIT;"
+    BEGIN
+     id
+    ----
+     19
+    (1 row)
+     pg_sleep
+    (1 row)
+    COMMIT
+
+  Ventana 1, con el bloqueo en marcha:
+    start "" /b cmd /c "venv\Scripts\python.exe -m app.cli.expire_reservations > %TEMP%\be82-tarea.txt 2>&1"
+    start "" /b curl -s -i %U% %A2% %H% -d "%J%" -o "%TEMP%\be82-reserva.txt"
+    timeout /t 10 /nobreak
+
+    Q "SELECT pid, wait_event_type, left(query, 34) AS consulta FROM pg_stat_activity WHERE wait_event_type = 'Lock';"
+     pid | wait_event_type |              consulta
+    -----+-----------------+------------------------------------
+     541 | Lock            | UPDATE reservations SET status=$1:
+     599 | Lock            | UPDATE reservations SET status=$1:
+    (2 rows)
+
+  Terminado el bloqueo (las dos primeras, corridas en la ventana 3; las tres consultas, en la ventana 1):
+    type "%TEMP%\be82-tarea.txt"                         -> Reservas vencidas: 1
+    findstr /b "HTTP" "%TEMP%\be82-reserva.txt"          -> HTTP/1.1 201 Created
+    Q "SELECT id, status FROM reservations WHERE id = %R2%;"                                              -> 19 | expired
+    Q "SELECT count(*) FROM audit_logs WHERE entity_id = '%R2%' AND performed_by = 'system';"            -> 1
+    Q "SELECT entity_id, count(*) FROM audit_logs WHERE performed_by = 'system' GROUP BY entity_id HAVING count(*) > 1;"
+    (0 rows)
+~~~~
+
+Lo que muestra: el comando vence en PostgreSQL una reserva con el plazo terminado, con una fila de `system`, y una
+segunda corrida no hace nada; el comando y una creación que esperan a la vez por la misma fila (dos filas en `Lock`
+en `pg_stat_activity`) dejan una sola fila de auditoría. Límites: una ronda, en la que llegó primero el comando; una
+base local; el `EXPLAIN`, solo con el recorrido secuencial prohibido.
