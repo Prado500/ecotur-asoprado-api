@@ -1,10 +1,10 @@
 {
   "plan_file": "docs/deuda/BE-82/plan.md",
-  "current_target": "Fase_A",
+  "current_target": "Fase_B",
   "phases": {
     "Fase_A": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "f2ae267",
       "description": "ADR-0032 (Anexo A): a scheduled task expires the unpaid reservations every 10 minutes; it supersedes ADR-0002 and ADR-0028 only where they say there is none, and their status lines name it."
     },
     "Fase_B": {
@@ -24,6 +24,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Estado inicial.",
+  "last_handoff": "Fase_A completada en f2ae267: ADR-0032 aceptado (Anexo A con git apply, <fecha> = 16 dic 2026) y las líneas de estado de ADR-0002 y ADR-0028 lo nombran; compuerta exit 0, 1234 passed, 60 warnings, 99.13 %, mypy 0 en 90, 209 dependencies, 4 kept, igual que la línea base. Siguiente: Fase_B. Ver handoff-Fase_A.md.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
