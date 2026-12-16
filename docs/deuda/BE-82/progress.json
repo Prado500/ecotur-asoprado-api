@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-82/plan.md",
-  "current_target": "Fase_B",
+  "current_target": "Fase_C",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -8,8 +8,8 @@
       "description": "ADR-0032 (Anexo A): a scheduled task expires the unpaid reservations every 10 minutes; it supersedes ADR-0002 and ADR-0028 only where they say there is none, and their status lines name it."
     },
     "Fase_B": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "e9afb0c",
       "description": "app/services/reservation_expiry.py: stage_expiries, shared with create_reservation and never committing, and expire_overdue_reservations, which commits for the task."
     },
     "Fase_C": {
@@ -24,6 +24,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase_A completada en f2ae267: ADR-0032 aceptado (Anexo A con git apply, <fecha> = 16 dic 2026) y las líneas de estado de ADR-0002 y ADR-0028 lo nombran; compuerta exit 0, 1234 passed, 60 warnings, 99.13 %, mypy 0 en 90, 209 dependencies, 4 kept, igual que la línea base. Siguiente: Fase_B. Ver handoff-Fase_A.md.",
+  "last_handoff": "Fase_B completada en e9afb0c: app/services/reservation_expiry.py (stage_expiries, que no confirma y usa create_reservation; expire_overdue_reservations, que confirma y nadie llama aún) y sus 6 tests; compuerta exit 0, 1240 passed, 60 warnings, 99.14 %, 97 archivos, mypy 0 en 92, 215 dependencies, 4 kept; MB1 a MB9 muertos. Siguiente: Fase_C. Ver handoff-Fase_B.md.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
