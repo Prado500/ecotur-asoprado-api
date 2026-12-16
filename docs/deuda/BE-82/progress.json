@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-82/plan.md",
-  "current_target": "Fase_C",
+  "current_target": "Fase_D",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -13,8 +13,8 @@
       "description": "app/services/reservation_expiry.py: stage_expiries, shared with create_reservation and never committing, and expire_overdue_reservations, which commits for the task."
     },
     "Fase_C": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "395c504",
       "description": "app/cli/expire_reservations.py with DATABASE_URL alone, and the console script expire-reservations in pyproject.toml; David's PG1 and PG2 after."
     },
     "Fase_D": {
@@ -24,6 +24,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase_B completada en e9afb0c: app/services/reservation_expiry.py (stage_expiries, que no confirma y usa create_reservation; expire_overdue_reservations, que confirma y nadie llama aún) y sus 6 tests; compuerta exit 0, 1240 passed, 60 warnings, 99.14 %, 97 archivos, mypy 0 en 92, 215 dependencies, 4 kept; MB1 a MB9 muertos. Siguiente: Fase_C. Ver handoff-Fase_B.md.",
+  "last_handoff": "Fase_C completada en 395c504: app/cli/expire_reservations.py (solo DATABASE_URL, motor propio sin echo), el nombre de consola expire-reservations en pyproject.toml y sus 7 tests; compuerta exit 0, 1247 passed, 60 warnings, 99.15 %, 99 archivos, mypy 0 en 94, 224 dependencies, 4 kept; MC1 a MC7 muertos. Pendientes de David: PG1 y PG2. Siguiente: Fase_D. Ver handoff-Fase_C.md.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
