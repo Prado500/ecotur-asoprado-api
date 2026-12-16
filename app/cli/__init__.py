@@ -1,1 +1,1 @@
-"""Commands an operator runs by hand with python -m, outside the web app (ADR-0015)."""
+"""Commands that run outside the web app: by hand (ADR-0015) or by a scheduler (ADR-0032)."""
