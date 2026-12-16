@@ -67,7 +67,7 @@ The architecture strictly enforces the **Separation of Concerns (SoC)** through 
  ┣ 📂 alembic/           # Database version control and scripts
  ┣ 📂 app/               # Main application source code
  ┃ ┣ 📂 api/             # Routers (Slim Controllers) and Dependency Injection
- ┃ ┣ 📂 cli/             # Operator commands run with `python -m` (a second adapter next to HTTP)
+ ┃ ┣ 📂 cli/             # Commands run by an operator or a scheduler (a second adapter next to HTTP)
  ┃ ┣ 📂 core/            # Global configs, security (JWT), storage clients, and emails
  ┃ ┣ 📂 db/              # Central metadata directory (SQLAlchemy 2.0 DeclarativeBase)
  ┃ ┣ 📂 models/          # Entities and relational mapping (ORM)
@@ -97,6 +97,51 @@ The architecture strictly enforces the **Separation of Concerns (SoC)** through 
 | **Development (DEV)** | `develop` | `[https://api-ecoturasoprado-dev-f2aaejf9cdc0e3er.canadacentral-01.azurewebsites.net](https://api-ecoturasoprado-dev-f2aaejf9cdc0e3er.canadacentral-01.azurewebsites.net)`<br> |
 | **Staging (STG)** | `staging` | `[https://api-ecoturasoprado-stg-gxb5bxcmcub3ftfx.canadacentral-01.azurewebsites.net](https://api-ecoturasoprado-stg-gxb5bxcmcub3ftfx.canadacentral-01.azurewebsites.net)`<br> |
 | **Production (MAIN)** | `main` | `[https://api-ecoturasoprado-main-bucve5dfdfbnffgh.canadacentral-01.azurewebsites.net](https://api-ecoturasoprado-main-bucve5dfdfbnffgh.canadacentral-01.azurewebsites.net)`<br> |
+
+### Scheduled task: expire unpaid reservations
+
+Every 10 minutes an Azure Container Apps job runs `expire-reservations`, apart from the Web App: it marks `expired` every `pending` reservation whose payment window ended, with an audit row by `system` (ADR-0032). An operator creates one job per environment, once the CD has migrated the reservations schema there and published an image that carries the command (today, only `develop`); it is not a step of the CD. From Azure Cloud Shell, in Bash, block by block:
+
+1. The Container Apps environment, one for all the jobs. Without `--environment-mode`, Azure creates an "express" one, which does not admit jobs.
+
+```bash
+RG="<resource-group>"
+az containerapp env create --name env-ecotur-jobs --resource-group "$RG" \
+  --location canadacentral --logs-destination none --environment-mode WorkloadProfiles \
+  --query properties.provisioningState -o tsv
+```
+
+2. The `DATABASE_URL` of that environment's Web App (with `ssl=`, never `sslmode=`): paste it and press Enter; nothing is shown.
+
+```bash
+read -rs DBURL
+```
+
+3. The job. For another environment, change its name, the tag of the image and the URL.
+
+```bash
+az containerapp job create --name job-expire-reservations-dev --resource-group "$RG" \
+  --environment env-ecotur-jobs --trigger-type Schedule --cron-expression "*/10 * * * *" \
+  --replica-timeout 300 --replica-retry-limit 0 \
+  --image "docker.io/daldeoscoder/ecotur-api:develop" --cpu 0.25 --memory 0.5Gi \
+  --secrets "db-url=$DBURL" --env-vars "DATABASE_URL=secretref:db-url" \
+  --command expire-reservations --query properties.provisioningState -o tsv
+unset DBURL
+```
+
+4. Its history. Nobody is alerted when a run fails: here it says `Failed`.
+
+```bash
+az containerapp job execution list --name job-expire-reservations-dev --resource-group "$RG" -o table
+```
+
+Shortly after each run, this count is 0:
+
+```sql
+SELECT count(*) FROM reservations WHERE status = 'pending' AND expires_at <= now();
+```
+
+The environment and a job with this image, size and secret were created and run with a manual trigger (15 Dec 2026); the `Schedule` trigger, its cron (in UTC), `expire-reservations` as the job's command and step 4 had not been run in Azure when this was written. The logs are off, so a failed run leaves no output: run the command by hand to see its error (`docker run --rm -e DATABASE_URL=... <image> expire-reservations`, or locally `python -m app.cli.expire_reservations`). If the job stops, no answer of the API is wrong: every reader decides by the clock (ADR-0028), and the next booking marks what is overdue.
 
 ---
 
@@ -242,7 +287,7 @@ The answer (201) is the `pending` reservation, with the tourist's `cedula`, the 
 * **`GET /reservas/?status=live&date_from=2027-01-01&date_to=2027-01-31`**: The platform's reservations, newest first, with five optional filters that combine: `cedula`, `service_id`, `status` (`pending`, `confirmed`, `cancelled`, `expired` or `live`), the day of the service (`date_from`, `date_to`) and the day of creation (`created_from`, `created_to`) (Admins/Superadmins Only). A filter not in use is not sent: an empty one answers 422, and an empty `cedula`, `[]`.
 * **`GET /reservas/por-estado?created_from=2026-12-01&created_to=2026-12-31`**: How many reservations have each status; without a period, all of them (Admins/Superadmins Only).
 
-Every listing and count shows the real status: a `pending` reservation whose payment window ended is `expired`, whether or not a booking has marked it yet (ADR-0028). Listings page with `limit` (20 by default, 1 to 100) and `offset`. Each reservation carries `service_id` and `service_name`, the package's current name, also when it is inactive or in the recycle bin; the admin's listing also shows each tourist's `cedula` and `tourist_deleted_at`, never the account's id; a filter that matches nothing answers `[]`. A day of creation is a day in Colombia, and a range that ends before it starts answers 422.
+Every listing and count shows the real status: a `pending` reservation whose payment window ended is `expired`, whether or not a booking or the scheduled task has marked it yet (ADR-0028). Listings page with `limit` (20 by default, 1 to 100) and `offset`. Each reservation carries `service_id` and `service_name`, the package's current name, also when it is inactive or in the recycle bin; the admin's listing also shows each tourist's `cedula` and `tourist_deleted_at`, never the account's id; a filter that matches nothing answers `[]`. A day of creation is a day in Colombia, and a range that ends before it starts answers 422.
 
 ---
 
