@@ -1839,3 +1839,56 @@ Las notas que siguen son de la sesión Mentor (escritas a las 10:48, hora de `da
 7. **Lo que verán los auditores de C y de D:** `app/repositories/unit_of_work.py` cambia en el commit de la nota 4,
    fuera de los Anexos; en `plan.md`, respecto de `507cec1`, solo E2 y E3. No vuelve al planificador.
 8. **El opcional de la fase B queda atendido** con ese commit; no pasa a Residuales.
+
+### E4 — El test de "una sola línea" comprueba que sea una, por el opcional de la auditoría de C (David, 16 dic 2026, 12:09)
+
+Literal: "si no hay ninguna buena razon en contra de solucionarlo con una enmienda corta como en las 2 ocaciones
+anteriores, entonces se soluciona con enmienda corta". Lo dice al traer el opcional de la auditoría de la fase C
+(`gaps.md:139-147`).
+
+Las notas que siguen son de la sesión Mentor (escritas a las 12:11, hora de `date`).
+
+1. **Qué corrige.** `test_the_job_needs_the_database_url_alone_and_prints_one_line`
+   (`tests/test_expire_reservations_command.py:159`) afirma en su nombre y en su docstring que la salida es una
+   línea, y su patrón, `\D*2\n` (`:169`), acepta varias: `\D` incluye el salto de línea. El comando imprime una
+   sola; lo flojo es el test, que viene del Anexo C, literal.
+2. **La sesión no halló ninguna razón en contra.** El patrón nuevo sigue sin afirmar sobre texto en español
+   (AGENTS §5), no mueve ninguna cifra y no toca el comando.
+3. **El parche** (un archivo, +1 −1):
+
+   ```diff
+   --- a/tests/test_expire_reservations_command.py
+   +++ b/tests/test_expire_reservations_command.py
+   @@ -166,7 +166,7 @@ async def test_the_job_needs_the_database_url_alone_and_prints_one_line(db_sessi
+        completed = await asyncio.to_thread(_run, **dict.fromkeys(WEB_APP_SECRETS, ""))
+    
+        assert completed.returncode == 0, completed.stderr
+   -    assert re.fullmatch(r"\D*2\n", completed.stdout)
+   +    assert re.fullmatch(r"[^\d\n]*2\n", completed.stdout)
+        assert completed.stderr == ""
+        assert len(await _audited(db_session)) == 2
+    
+   ```
+4. **Quién lo coloca:** como en E3, David lo lee, autoriza a la sesión Mentor a escribirlo en el árbol y lo commitea
+   él. Ningún agente del flujo lo aplica.
+5. **Cuándo.** Después de la auditoría de C (`afb9f0c`) y antes de la fase D. No depende de PG1 ni de PG2. Commit, de
+   David:
+
+   ```
+   test(cli): check that expire-reservations prints a single line
+
+   The test that promises one line of output matched it with \D*2\n, and
+   \D takes a line break as well: a command printing two more lines kept
+   the seven tests of the module green. The audit of phase C found it.
+   The pattern now excludes line breaks. The command does not change.
+   ```
+6. **Medido por la sesión** (Linux, copias `git archive` de `afb9f0c`). Con el parche: compuerta, exit 0, `99 files
+   already formatted`, mypy 94, `4 kept`, `1247 passed, 60 warnings`, `TOTAL 1626 10 250 6 99.15%`: las cifras de C.
+   Un mutante que imprime dos líneas más antes de la cuenta (el del auditor): con el test como estaba, `7 passed`
+   en el módulo; con el parche, `1 failed, 6 passed`, y cae ese test. MC1 (`echo=True`) sigue cayendo: `2 failed,
+   5 passed` en el módulo. El Anexo D aplica encima sin error.
+7. **Nada más se mueve:** ni cifras, ni comandos de la Verificación final (el 14 sigue en 14: el archivo ya estaba
+   en la cuenta), ni el criterio de D. No vuelve al planificador.
+8. **Lo que verá el auditor de D:** `tests/test_expire_reservations_command.py` cambia en el commit de la nota 5,
+   fuera del Anexo C; en `plan.md`, respecto de `507cec1`, solo E2, E3 y E4.
+9. **El opcional de la fase C queda atendido** con ese commit; no pasa a Residuales.
