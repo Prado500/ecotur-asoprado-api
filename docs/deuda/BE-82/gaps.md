@@ -214,3 +214,87 @@ Evidencia de lo comprobado (auditor con contexto fresco, rama `item/be-82`, HEAD
   `expire-reservations` como ejecutable instalado (el `venv` no se reinstaló: el test resuelve el nombre desde
   `pyproject.toml`) ni dentro de la imagen de Docker; y los fallos con una URL de PostgreSQL de la sonda C5 y de E1, nota 5,
   que se tomaron como dato del plan aprobado.
+
+## Auditoría Fase D — 2026-12-16
+**Veredicto Fase D: PASS (0 bloqueantes, 1 opcionales).**
+
+[OPCIONAL] — Fase D — En los dos README, `RG` solo se define en el bloque del paso 1, y la usan también el 3 y el 4. El
+paso 1 se hace una vez para todos los jobs, así que quien abra otra sesión de Cloud Shell para crear el job de `staging` o de
+`main`, o para mirar el historial otro día, corre esos bloques con `--resource-group ""` — evidencia: `README.md:108`
+(definición) frente a `:123` y `:135` (usos) y a `:105` ("one for all the jobs"); las mismas líneas en `README.es.md`. Que una
+sesión de Cloud Shell se cierre y pierda las variables ya ocurrió (`docs/bitacora/2026-12-15.md:717`). No es un fallo de la
+ejecución: el texto es el del Anexo D, literal, y el handoff ya lo anota. No se corrió ningún `az`: que el comando falle con
+el grupo vacío está deducido. Va a Residuales; David puede atenderlo con R2, que ya vuelve a esa sección.
+
+Evidencia de lo comprobado (auditor con contexto fresco, rama `item/be-82`, HEAD `7450258`):
+
+- Árbol: `git status --short` vacío al empezar, después de la compuerta y antes de escribir este bloque. Las copias y las
+  sondas de esta auditoría van fuera del repositorio.
+- Commit de la fase: `git show --stat 37c0148`, padre `fad0eee`, ancestro de HEAD. Toca dos archivos, los de "Archivos (2)" de
+  la Fase D: `README.md` y `README.es.md` (`47 +`, `2 -` cada uno). `git diff --name-status 37c0148 HEAD`:
+  `handoff-Fase_D.md` y `progress.json`.
+- Contenido: extraje el Anexo D (`plan.md:1477-1624`, 148 líneas, idéntico en `aab0d3d`, en `507cec1` y en HEAD) y lo apliqué
+  con `git -c core.autocrlf=false apply` sobre los README de `fad0eee`. Los blobs son `4d6f36a` y `511fc88`, los de las líneas
+  `index` del Anexo, los de `37c0148` y los de HEAD; `git diff fad0eee 37c0148` es idéntico al Anexo (`cmp`). Sin `\r`;
+  `git diff-tree --check`, sin avisos.
+- Cambios exactos, uno a uno: la sección tras la tabla de entornos (`:101-144` en los dos), con los cuatro pasos, la consulta
+  de las `pending` vencidas, qué se probó y qué no, y qué pasa si el job se detiene; y las dos líneas puestas al día (`:70` en
+  los dos; `README.md:290` y `README.es.md:287`). Los bloques de Bash son iguales en los dos idiomas (solo cambia el texto de
+  `<resource-group>`), y los de crear el entorno y el job, iguales a los del paso de Azure del plan.
+- Mensaje de commit: comparado con `diff` contra `plan.md:355-363` sin la sangría → idéntico, trailer incluido.
+- `progress.json`: JSON válido; `Fase_D` `completed` con commit `37c0148`; `current_target` `null`, como en BE-17 y BE-70 (no
+  hay más fases); `last_handoff` presente; `allowed_statuses`, `edit_rules` y las demás fases sin cambios. Los cuatro hashes
+  son reales y llevan el título que el plan da a cada fase.
+- Compuerta re-ejecutada (`./venv/Scripts/python.exe scripts/check.py`, Python 3.14.3, exit 0, primer intento):
+  `99 files already formatted` · `All checks passed!` · `Success: no issues found in 94 source files` ·
+  `Analyzed 67 files, 224 dependencies.` · `Contracts: 4 kept, 0 broken.` · `Documentación coherente` ·
+  `1247 passed, 60 warnings in 127.13s` · `TOTAL 1626 10 250 6 99.15%`. Estado final contra la línea base, lado a lado (B4):
+
+  | | Línea base (`verificacion.md:174-184`) | Estado final, esta auditoría |
+  |---|---|---|
+  | Formato | 95 archivos, 0 por formatear | 99, 0 por formatear |
+  | ruff / mypy | 0 / 0 en 90 archivos | 0 / 0 en 94 |
+  | Contratos | 4 kept, 0 broken (65 archivos, 209 dependencias) | 4 kept, 0 broken (67 y 224) |
+  | Tests | 1234 passed, 0 failed, 60 avisos | 1247 passed, 0 failed, 60 avisos |
+  | Cobertura | 99,13 % (1592, 10; 248, 6) | 99,15 % (1626, 10; 250, 6) |
+  | Sin cubrir | `database.py` 31-35 · `main.py` 88 · `user_repository.py` 95 · `schemas/user.py` 112, 126 · `tourist_services_service.py` 76, 352 | las mismas |
+
+  Ninguna cifra baja. Son las del criterio de aceptación (las de C, sin cambios) y las que pegó el handoff.
+- Tests: la fase no los exige (documentación) y no toca ningún `.py`: `ruff` y `mypy` sobre archivos tocados no aplican. La
+  comprobación del plan, `grep -c "expire-reservations"`, da `0` y `0` en `fad0eee`, y `5` y `5` en HEAD.
+- **Verificación final** (`plan.md:596-627`), entera, en Git Bash sobre HEAD. Los quince dan lo esperado:
+
+  | # | Esperado | Medido | | # | Esperado | Medido |
+  |---|---|---|---|---|---|---|
+  | 1 | 1, en `reservation_expiry.py` | 1, `:35` | | 9 | 5 y 13 | 5 y 13 |
+  | 2 | 1 | 1 | | 10 | 1 | 1 |
+  | 3 | 3 | 3 | | 11 | 1; 1 y 1 | 1; 1 y 1 |
+  | 4 | 1, 1 y 0 | 1, 1 y 0 | | 12 | 0, 0 y 0 | 0, 0 y 0 |
+  | 5 | 0 y 1 | 0 y 1 | | 13 | 5 y 5; 3 y 3 | 5 y 5; 3 y 3 |
+  | 6 | 3 y 1 | 3 y 1 | | 14 | 14 (E3, nota 5) | 14: `docs/adr` 3, `app` 6, `tests` 2, `pyproject.toml`, README 2 |
+  | 7 | 7, todas de docstrings | 7, todas de docstrings | | 15 | la compuerta | la de arriba |
+  | 8 | 0, 0 y 0 | 0, 0 y 0 | | | | |
+
+- E4: `a4647e3` cambia solo el patrón del test (+1 −1), con el parche y el mensaje de la enmienda; desde `395c504`, en `app/`,
+  `tests/`, `alembic/`, `pyproject.toml` y `docs/adr` no cambia nada más. El mutante de la auditoría de C (dos líneas más antes
+  de la cuenta), en una copia de HEAD: `1 failed, 6 passed`, y cae ese test. El opcional de la fase C queda atendido
+  (`a4647e3`). En `plan.md`, desde `507cec1`, solo se añaden líneas (E2, E3 y E4).
+- Lo que el README afirma del comando, medido fuera de la suite en una copia de HEAD sin `.env`, contra un SQLite temporal y con
+  `DATABASE_URL` como única variable de la aplicación: con dos `pending` vencidas, una pagable, una `confirmed` y una
+  `cancelled`, la consulta del README (con la hora como parámetro en lugar de `now()`) pasa de 2 a 0 tras
+  `python -m app.cli.expire_reservations`; exit 0, `Reservas vencidas: 2` y nada en la salida de errores; la segunda corrida,
+  0. Sin la tabla de auditoría: exit 1, salida estándar vacía, el error en la de errores y ninguna reserva vencida.
+- Lo que afirma de Azure, contrastado con `docs/bitacora/2026-12-15.md:733-790`: el entorno "express" no admite jobs, y un job
+  de disparo manual con la imagen `develop` y `DATABASE_URL` como secreto terminó bien. El `Schedule`, su cron y
+  `expire-reservations` como comando del job figuran como no corridos, como pide E1 (nota 6). Para R2: esa bitácora (`:783`)
+  dice que David leyó las horas de una corrida en "la lista de ejecuciones" sin dar el comando; el paso 4, sobre este job, sigue
+  sin correr.
+- AGENTS.md, sobre el ítem entero: ninguna excepción de dominio, ruta, variable, dependencia ni migración nueva; el número de
+  versión no cambia. Los textos que siguen diciendo que no hay tarea son el cuerpo de ADR-0002 y de ADR-0028, que sus líneas de
+  estado dan por superado, y `docs/CONTEXT.md:240` (R3, de la sesión de cierre). R1 (AGENTS §3) lo commitea David.
+- PG1 y PG2: no se repitieron. Su salida, transcrita en `handoff-Fase_C.md`, coincide con lo que pide el plan, también las dos
+  filas en `Lock` de PG2 y la única fila de `system`.
+- Vigencia de la base: `origin/develop` (referencia local, sin `fetch` en esta auditoría) = `merge-base` = `1c9aab2`.
+- Sin comprobar: ningún comando de `az`, así que el job `Schedule` sigue sin prueba hasta el paso de David después del merge;
+  `docker run … expire-reservations`, porque no se construyó la imagen; la consulta del README contra PostgreSQL en esta
+  auditoría; y "hoy, solo `develop`", que será cierto cuando el PR esté mezclado y el CD haya publicado la imagen.
