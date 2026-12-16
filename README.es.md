@@ -102,10 +102,15 @@ La arquitectura impone estrictamente la **Separación de Responsabilidades (SoC)
 
 Cada 10 minutos, un job de Azure Container Apps ejecuta `expire-reservations`, aparte de la Web App: marca `expired` toda reserva `pending` cuyo plazo para pagar terminó, con una fila de auditoría de autor `system` (ADR-0032). Un operador crea un job por entorno, cuando el CD ya migró allí el esquema de reservas y publicó una imagen que trae el comando (hoy, solo `develop`); no es un paso del CD. Desde Azure Cloud Shell, en Bash, bloque a bloque:
 
-1. El entorno de Container Apps, uno para todos los jobs. Sin `--environment-mode`, Azure crea uno "express", que no admite jobs.
+En cada sesión de Cloud Shell, antes de cualquier paso (las variables se pierden al cerrarla):
 
 ```bash
 RG="<grupo-de-recursos>"
+```
+
+1. El entorno de Container Apps, uno para todos los jobs: se crea una sola vez. Sin `--environment-mode`, Azure crea uno "express", que no admite jobs.
+
+```bash
 az containerapp env create --name env-ecotur-jobs --resource-group "$RG" \
   --location canadacentral --logs-destination none --environment-mode WorkloadProfiles \
   --query properties.provisioningState -o tsv
