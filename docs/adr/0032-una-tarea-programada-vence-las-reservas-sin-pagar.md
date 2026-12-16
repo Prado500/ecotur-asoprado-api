@@ -102,3 +102,32 @@ ya publica contra la base de `develop`.
 - Medido en copias del repositorio (plan de BE-82, "Qué medí y qué no"): la suite con los casos de este ADR, los
   mutantes de cada regla y las alternativas de P1, P2 y P5.
 - Pasos de David contra PostgreSQL 16, en la bitácora del día en que los corre.
+
+---
+
+## Addendum — 16 dic 2026 (David; bitácora `2026-12-16`)
+
+**Esto es un addendum (ADR-0009), no parte del texto original del ADR.** Lo decidió David el 16 dic 2026, al revisar
+el opcional de la auditoría de la fase A de BE-82 (`docs/deuda/BE-82/gaps.md`; enmienda E2 de su plan). Empieza en la
+línea horizontal de arriba y termina en la línea que dice "Fin del addendum". Nada de lo que hay por encima de esa
+línea horizontal cambia con él.
+
+Corrige una omisión de la línea "Supersede parcialmente" (ADR-0009, punto 2). No cambia la decisión: que la tarea
+marca y audita los vencimientos ya lo dicen los puntos 1 y 5. Si esa línea y este addendum difieren, rige el addendum.
+
+Con la tarea de este ADR dejan de ser exactas, además de la primera frase del punto 8 de ADR-0028 y de su alternativa
+4, tres frases de sus puntos 8 y 9. Desde este ADR se leen así:
+
+1. **Punto 8, "Entre el vencimiento y la siguiente creación la tabla dice `pending`":** entre el vencimiento y la
+   siguiente creación o la siguiente corrida de la tarea, la que ocurra antes.
+2. **Punto 8, "El vencimiento solo queda escrito cuando la creación que lo hizo se confirma":** vale para el
+   vencimiento que hace una creación. El que hace la tarea queda escrito cuando la tarea confirma su transacción
+   (punto 5).
+3. **Punto 9, "La fila se escribe cuando una creación la descubre, que puede ser horas después":** la escribe quien
+   descubre el vencimiento, una creación o la tarea; con la tarea corriendo, unos 10 minutos después, como dice la
+   primera de las Consecuencias. La hora real del vencimiento sigue siendo `expires_at`.
+
+Lo demás de esos dos puntos sigue vigente: cada creación barre en su transacción, un rechazo deshace los vencimientos
+de esa creación, y el autor de un vencimiento es `system`.
+
+*Fin del addendum del 16 dic 2026.*
