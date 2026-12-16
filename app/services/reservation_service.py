@@ -1,7 +1,6 @@
 """Reservations: booked by a tourist (BE-70; ADR-0028 to ADR-0030) and read (BE-17; ADR-0031)."""
 
 from datetime import UTC, date, datetime, time, timedelta
-from typing import Any
 
 from sqlalchemy.exc import IntegrityError
 
@@ -31,7 +30,8 @@ from app.repositories.service_repository import ServiceRepository
 from app.repositories.unit_of_work import UnitOfWork
 from app.schemas.reservation import ReservationCreate
 from app.services import availability_rules
-from app.services.audit_service import SYSTEM_ACTOR, AuditService, audit_value
+from app.services.audit_service import AuditService, audit_value
+from app.services.reservation_expiry import stage_expiries
 
 # The columns the CREATE row records: the reservation as stored (ADR-0021, point 6).
 _AUDITED_COLUMNS = (
@@ -42,11 +42,6 @@ _AUDITED_COLUMNS = (
     "party_size_snapshot",
     "expires_at",
 )
-
-
-def _expired_change() -> dict[str, Any]:
-    """Returns what the UPDATE row of a reservation that expired records (ADR-0021)."""
-    return {"status": {"old": "pending", "new": "expired"}}
 
 
 def _midnight_in_colombia(day: date) -> datetime:
@@ -159,14 +154,7 @@ class ReservationService:
                 )
             )
 
-        for expired_id in await self.reservation_repo.expire_overdue(now):
-            self.audit_service.stage_transaction(
-                entity_name="Reservation",
-                entity_id=str(expired_id),
-                action=AuditAction.UPDATE,
-                performed_by=SYSTEM_ACTOR,
-                changes=_expired_change(),
-            )
+        await stage_expiries(self.reservation_repo, self.audit_service, now)
         reservation = Reservation(
             service_id=package_id,
             user=tourist,

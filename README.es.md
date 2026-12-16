@@ -67,7 +67,7 @@ La arquitectura impone estrictamente la **Separación de Responsabilidades (SoC)
  ┣ 📂 alembic/           # Scripts y control de versiones de la base de datos
  ┣ 📂 app/               # Código fuente principal de la aplicación
  ┃ ┣ 📂 api/             # Enrutadores (Slim Controllers) e Inyección de Dependencias
- ┃ ┣ 📂 cli/             # Comandos de operador que se ejecutan con `python -m` (segundo adaptador junto al HTTP)
+ ┃ ┣ 📂 cli/             # Comandos que ejecuta un operador o un planificador (segundo adaptador junto al HTTP)
  ┃ ┣ 📂 core/            # Configuraciones globales, seguridad (JWT), clientes de almacenamiento y correos
  ┃ ┣ 📂 db/              # Directorio central de metadatos (SQLAlchemy 2.0 DeclarativeBase)
  ┃ ┣ 📂 models/          # Entidades y mapeo relacional (ORM)
@@ -97,6 +97,56 @@ La arquitectura impone estrictamente la **Separación de Responsabilidades (SoC)
 | **Desarrollo (DEV)** | `develop` | `[https://api-ecoturasoprado-dev-f2aaejf9cdc0e3er.canadacentral-01.azurewebsites.net](https://api-ecoturasoprado-dev-f2aaejf9cdc0e3er.canadacentral-01.azurewebsites.net)`<br> |
 | **Pruebas (STG)** | `staging` | `[https://api-ecoturasoprado-stg-gxb5bxcmcub3ftfx.canadacentral-01.azurewebsites.net](https://api-ecoturasoprado-stg-gxb5bxcmcub3ftfx.canadacentral-01.azurewebsites.net)`<br> |
 | **Producción (MAIN)** | `main` | `[https://api-ecoturasoprado-main-bucve5dfdfbnffgh.canadacentral-01.azurewebsites.net](https://api-ecoturasoprado-main-bucve5dfdfbnffgh.canadacentral-01.azurewebsites.net)`<br> |
+
+### Tarea programada: vencer las reservas sin pagar
+
+Cada 10 minutos, un job de Azure Container Apps ejecuta `expire-reservations`, aparte de la Web App: marca `expired` toda reserva `pending` cuyo plazo para pagar terminó, con una fila de auditoría de autor `system` (ADR-0032). Un operador crea un job por entorno, cuando el CD ya migró allí el esquema de reservas y publicó una imagen que trae el comando (hoy, solo `develop`); no es un paso del CD. Desde Azure Cloud Shell, en Bash, bloque a bloque:
+
+En cada sesión de Cloud Shell, antes de cualquier paso (las variables se pierden al cerrarla):
+
+```bash
+RG="<grupo-de-recursos>"
+```
+
+1. El entorno de Container Apps, uno para todos los jobs: se crea una sola vez. Sin `--environment-mode`, Azure crea uno "express", que no admite jobs.
+
+```bash
+az containerapp env create --name env-ecotur-jobs --resource-group "$RG" \
+  --location canadacentral --logs-destination none --environment-mode WorkloadProfiles \
+  --query properties.provisioningState -o tsv
+```
+
+2. La `DATABASE_URL` de la Web App de ese entorno (con `ssl=`, nunca `sslmode=`): se pega y se pulsa Enter; no se muestra nada.
+
+```bash
+read -rs DBURL
+```
+
+3. El job. Para otro entorno cambian su nombre, la etiqueta de la imagen y la URL.
+
+```bash
+az containerapp job create --name job-expire-reservations-dev --resource-group "$RG" \
+  --environment env-ecotur-jobs --trigger-type Schedule --cron-expression "*/10 * * * *" \
+  --replica-timeout 300 --replica-retry-limit 0 \
+  --image "docker.io/daldeoscoder/ecotur-api:develop" --cpu 0.25 --memory 0.5Gi \
+  --secrets "db-url=$DBURL" --env-vars "DATABASE_URL=secretref:db-url" \
+  --command expire-reservations --query properties.provisioningState -o tsv
+unset DBURL
+```
+
+4. Su historial. Nadie recibe un aviso cuando una corrida falla: aquí dice `Failed`.
+
+```bash
+az containerapp job execution list --name job-expire-reservations-dev --resource-group "$RG" -o table
+```
+
+Poco después de cada corrida, esta cuenta da 0:
+
+```sql
+SELECT count(*) FROM reservations WHERE status = 'pending' AND expires_at <= now();
+```
+
+El entorno y un job con esta imagen, este tamaño y este secreto se crearon y se corrieron con disparo manual (15 dic 2026); el disparo `Schedule`, su cron (en UTC), `expire-reservations` como comando del job y el paso 4 no se habían corrido en Azure al escribir esto. Los registros están apagados, así que una corrida fallida no deja salida: para ver el error se corre el comando a mano (`docker run --rm -e DATABASE_URL=... <imagen> expire-reservations` o, en local, `python -m app.cli.expire_reservations`). Si el job se detiene, ninguna respuesta de la API es falsa: todo lector decide por la hora (ADR-0028), y la siguiente creación marca lo que haya vencido.
 
 ---
 
@@ -239,7 +289,7 @@ La respuesta (201) es la reserva `pending`, con la `cedula` del turista, el prec
 * **`GET /reservas/?status=live&date_from=2027-01-01&date_to=2027-01-31`**: Las reservas de la plataforma, de la más nueva a la más antigua, con cinco filtros opcionales que se combinan: `cedula`, `service_id`, `status` (`pending`, `confirmed`, `cancelled`, `expired` o `live`), el día del servicio (`date_from`, `date_to`) y el día de creación (`created_from`, `created_to`) (Solo Admins/Superadmins). Un filtro que no se usa no se envía: vacío responde 422, y `cedula` vacía, `[]`.
 * **`GET /reservas/por-estado?created_from=2026-12-01&created_to=2026-12-31`**: Cuántas reservas hay en cada estado; sin período, todas (Solo Admins/Superadmins).
 
-Todo listado y todo conteo muestra el estado real: una reserva `pending` cuyo plazo para pagar terminó es `expired`, la haya marcado ya una creación o no (ADR-0028). Los listados se paginan con `limit` (20 por defecto, de 1 a 100) y `offset`. Cada reserva lleva `service_id` y `service_name`, el nombre actual del paquete, también si está inactivo o en la papelera; el listado del admin muestra además la `cedula` de cada turista y `tourist_deleted_at`, nunca el id de la cuenta; un filtro que no encuentra nada responde `[]`. Un día de creación es un día de Colombia, y un rango que termina antes de empezar responde 422.
+Todo listado y todo conteo muestra el estado real: una reserva `pending` cuyo plazo para pagar terminó es `expired`, la haya marcado ya una creación o la tarea programada, o no (ADR-0028). Los listados se paginan con `limit` (20 por defecto, de 1 a 100) y `offset`. Cada reserva lleva `service_id` y `service_name`, el nombre actual del paquete, también si está inactivo o en la papelera; el listado del admin muestra además la `cedula` de cada turista y `tourist_deleted_at`, nunca el id de la cuenta; un filtro que no encuentra nada responde `[]`. Un día de creación es un día de Colombia, y un rango que termina antes de empezar responde 422.
 
 ---
 

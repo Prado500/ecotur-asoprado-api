@@ -1,6 +1,9 @@
 # ADR-0028 — Solo una cuenta de turista reserva, con una reserva sin pagar a la vez, y la reserva que vence la da por vencida el sistema
 
-- **Estado:** aceptado (David, 11 dic 2026, al aprobar el plan de BE-70)
+- **Estado:** aceptado (David, 11 dic 2026, al aprobar el plan de BE-70). **Superado parcialmente por ADR-0032**
+  (16 dic 2026): la primera frase del punto 8 ("no hay tarea programada"), la alternativa 4 y, por su addendum del
+  mismo día, tres frases de los puntos 8 y 9 que cuentan solo con la creación para marcar y auditar un vencimiento.
+  El resto sigue vigente, también el barrido de cada creación.
 - **Propuesta:** Claude, `plan-redactor` (11 dic 2026), sobre las decisiones de David en la fila BE-70 del backlog
   (30 nov a 10 dic) y en la adenda de la verificación (11 dic, 10:02 y 10:53), y las propuestas P1 a P8 del plan
 - **Ubicación en el repo:** `docs/adr/0028-solo-un-turista-reserva-y-el-sistema-vence-las-reservas-sin-pagar.md`

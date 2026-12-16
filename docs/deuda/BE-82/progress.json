@@ -1,0 +1,29 @@
+{
+  "plan_file": "docs/deuda/BE-82/plan.md",
+  "current_target": null,
+  "phases": {
+    "Fase_A": {
+      "status": "completed",
+      "commit": "f2ae267",
+      "description": "ADR-0032 (Anexo A): a scheduled task expires the unpaid reservations every 10 minutes; it supersedes ADR-0002 and ADR-0028 only where they say there is none, and their status lines name it."
+    },
+    "Fase_B": {
+      "status": "completed",
+      "commit": "e9afb0c",
+      "description": "app/services/reservation_expiry.py: stage_expiries, shared with create_reservation and never committing, and expire_overdue_reservations, which commits for the task."
+    },
+    "Fase_C": {
+      "status": "completed",
+      "commit": "395c504",
+      "description": "app/cli/expire_reservations.py with DATABASE_URL alone, and the console script expire-reservations in pyproject.toml; David's PG1 and PG2 after."
+    },
+    "Fase_D": {
+      "status": "completed",
+      "commit": "37c0148",
+      "description": "Both READMEs: how the Azure job of an environment is created and watched; David's Azure step after the merge."
+    }
+  },
+  "allowed_statuses": ["pending", "partial", "completed"],
+  "last_handoff": "Fase_D completada en 37c0148: los dos README dicen cómo se crea y cómo se mira el job de Azure (Anexo D con git apply, diff y mensaje idénticos al plan); grep expire-reservations 5 y 5 (eran 0 y 0); compuerta exit 0, 1247 passed, 60 warnings, 99.15 %, 99 archivos, mypy 0 en 94, 224 dependencies, 4 kept; Verificación final 1-15 como el plan (14: 14 archivos, E3). Todas las fases hechas. Pendiente de David: el paso de Azure, después del merge. Ver handoff-Fase_D.md.",
+  "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
+}
