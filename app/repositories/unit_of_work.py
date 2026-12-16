@@ -1,4 +1,4 @@
-"""The transaction of one request, ended by the service that writes (ADR-0030)."""
+"""The transaction of one request or command run, ended by the service that writes (ADR-0030)."""
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -8,10 +8,11 @@ class UnitOfWork:
 
     The repositories born under ADR-0030 add and flush, and never commit: the service that
     writes decides when its writes end, so several of them (expire, insert, audit) are stored
-    together or not at all. It wraps the session the request's repositories share (get_db).
+    together or not at all. It wraps the session those repositories share: the request's
+    (get_db), or the one a command opens for its run (ADR-0032).
 
     Attributes:
-        db: The request's session.
+        db: The session of the request, or of the command run.
     """
 
     def __init__(self, db: AsyncSession) -> None:
