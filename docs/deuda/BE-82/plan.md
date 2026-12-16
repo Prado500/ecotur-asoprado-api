@@ -1723,3 +1723,51 @@ Las notas que siguen son de la sesión Mentor (escritas a las 09:28, hora de `da
    `--soft` y sin aceptar la fase en rojo (fila AF-17 del backlog).
 10. **La aprobación se da también en la sesión de Claude Code,** remitiendo a la línea **Estado** de la cabecera y a
     esta enmienda.
+
+### E2 — Un addendum a ADR-0032 por el opcional de la auditoría de A: tres frases de ADR-0028 (David, 16 dic 2026, 10:01)
+
+Literal: "b y si, incluyte la tercera frase". Responde a las tres opciones que la sesión Mentor le llevó sobre el
+opcional de la auditoría de la fase A (`gaps.md:6-12`): (a) dejarlo como residual; (b) corregirlo ya, con un addendum
+a ADR-0032 y la línea de estado de ADR-0028; (c) un ADR nuevo. Y a su pregunta de si el addendum incluye una tercera
+frase, que la sesión halló al leer el hallazgo y el auditor no listaba.
+
+Las notas que siguen son de la sesión Mentor (escritas a las 10:02, hora de `date`).
+
+1. **Qué corrige.** ADR-0032 supersede de ADR-0028 "la primera frase de su punto 8 […] y su alternativa 4" y declara
+   vigente el resto. Con la tarea, otras tres frases de ADR-0028 dejan de ser exactas: `:64` ("Entre el vencimiento y
+   la siguiente creación la tabla dice `pending`"), `:66` ("El vencimiento solo queda escrito cuando la creación que
+   lo hizo se confirma") y `:70` ("La fila se escribe cuando una creación la descubre, que puede ser horas después").
+   La lista corta venía de B7 de la adenda, que escribió la sesión Mentor del 15 dic; lo que David dijo ese día fue
+   "ya hay tarea programada y se debe reflejar esa realidad".
+2. **Por qué un addendum y no un ADR nuevo** (David): corrige una omisión de la línea "Supersede parcialmente" y no
+   cambia la decisión (ADR-0009, punto 2); que la tarea marca y audita ya lo dicen los puntos 1 y 5 de ADR-0032. Va
+   delimitado como pide el addendum de ADR-0009 del 1 dic.
+3. **Qué se escribe, y quién.** Lo escribe la sesión Mentor en el árbol y lo commitea David; ningún agente lo aplica.
+   - `docs/adr/0032-una-tarea-programada-vence-las-reservas-sin-pagar.md`: 29 líneas al final (de la `:105` a la
+     `:133`): la línea horizontal, `## Addendum — 16 dic 2026 (David; bitácora `2026-12-16`)`, cómo se leen las tres
+     frases desde ADR-0032 y `*Fin del addendum del 16 dic 2026.*`. Sus 104 líneas anteriores no cambian.
+   - `docs/adr/0028-…-sin-pagar.md`: solo su línea de estado (`:3-6`, antes `:3-5`), que nombra además "tres frases
+     de los puntos 8 y 9 que cuentan solo con la creación para marcar y auditar un vencimiento". Las líneas que el
+     auditor citó como `:64` y `:70` pasan a ser `:65` y `:71`.
+4. **Cuándo.** Después de la auditoría de A (`2351bed`) y antes de la fase B. Commit, de David:
+
+   ```
+   docs(adr): add an addendum to ADR-0032 on three sentences of ADR-0028
+
+   The audit of phase A found that ADR-0032 superseded one sentence of
+   point 8 of ADR-0028 and declared the rest in force, while three more
+   sentences of its points 8 and 9 count on a booking alone to mark and
+   audit an expiry. With the scheduled task they are no longer exact.
+
+   An accepted ADR is not edited (ADR-0009): the addendum says how those
+   sentences read since ADR-0032, without changing its decision, and the
+   status line of ADR-0028 names them.
+   ```
+5. **Medido por la sesión** (Linux, copia `git archive` de `ea262f2` con los dos archivos ya cambiados):
+   `scripts/check.py --no-tests`, exit 0 y `Documentación coherente`; el comando 11 de la Verificación final sigue
+   dando `1`, `1` y `1`, y el 12, `0`, `0` y `0`; los Anexos B, C y D aplican encima sin error. El comando 14 sigue
+   en 13 archivos: los dos que cambian ya estaban en la cuenta. Ningún `.py` cambia: la suite no se repitió.
+6. **Lo que verán los auditores de B, C y D:** en `docs/adr`, respecto del Anexo A con su fecha, solo esos dos
+   archivos, con el commit de la nota 4; en `plan.md`, respecto de `507cec1`, solo esta enmienda. Ningún Anexo, cifra
+   ni comando del plan cambia, así que no vuelve al planificador.
+7. **El opcional de la fase A queda atendido** con ese commit; no pasa a Residuales.
