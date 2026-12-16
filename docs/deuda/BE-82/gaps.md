@@ -132,3 +132,85 @@ Evidencia de lo comprobado (auditor con contexto fresco, rama `item/be-82`, HEAD
 - Sin comprobar: que la tarea y una creación coincidan a la vez sin duplicar la auditoría (SQLite no lo permite: es PG2 de
   David, tras C); nada de Azure ni de PostgreSQL; la ejecución de `expire_overdue_reservations` fuera de los tests, porque
   aún no la llama nadie.
+
+## Auditoría Fase C — 2026-12-16
+**Veredicto Fase C: PASS (0 bloqueantes, 1 opcionales).**
+
+[OPCIONAL] — Fase C — El test que dice comprobar que la salida del comando es **una sola línea** no lo comprueba: su patrón
+`\D*2\n` también acepta saltos de línea, porque `\D` los incluye — evidencia:
+`tests/test_expire_reservations_command.py:169` (`re.fullmatch(r"\D*2\n", completed.stdout)`), frente a su nombre
+(`…_prints_one_line`), a su docstring (`:163-164`, "Its output is one line with the count") y a ADR-0032, punto 8 ("una
+línea con cuántas reservas venció"). Medido: un mutante que imprime antes dos líneas más
+(`print("Barrido terminado.\nSin incidencias.")`) deja los 7 tests del módulo en verde. Con `[^\d\n]*2\n` cae ese test, y el
+código real sigue dando `7 passed`. No es un fallo de la ejecución ni del comando: hoy imprime una sola línea (sonda de
+abajo), el eco de las sentencias sí lo detecta (MC1) y el texto del test es el del Anexo C, literal. Va a Residuales; si se
+corrige, lo decide David.
+
+Evidencia de lo comprobado (auditor con contexto fresco, rama `item/be-82`, HEAD `c831143`):
+
+- Árbol: `git status --short` vacío al empezar, después de la compuerta y antes de escribir este bloque. Las copias, los
+  mutantes y las sondas de esta auditoría van fuera del repositorio.
+- Commit de la fase: `git show --stat 395c504`, padre `7907388`, ancestro de HEAD. Toca cuatro archivos, los de
+  "Archivos (4)" de la Fase C: `app/cli/expire_reservations.py` (nuevo, `67 +`), `app/cli/__init__.py` (su docstring),
+  `pyproject.toml` (`5 +`) y `tests/test_expire_reservations_command.py` (nuevo, `219 +`).
+  `git diff --name-status 395c504 HEAD`: `handoff-Fase_C.md` y `progress.json`.
+- Contenido: extraje el Anexo C (`plan.md:1151-1471`, 321 líneas, idéntico en `aab0d3d`, en `507cec1` y en HEAD) y lo apliqué
+  con `git -c core.autocrlf=false apply` sobre `git archive 7907388`, primero los tests y luego lo demás. `diff -r` de la
+  copia entera contra `git archive 395c504`: vacío. Los blobs son `dc0d703`, `57688ca`, `d0413bf` y `ea12d39`, los de las
+  líneas `index` del Anexo. Sin `\r`; `git diff-tree --check`, sin avisos.
+- Cambios exactos, uno a uno: `main()` lee `DatabaseSettings` (`expire_reservations.py:61`), abre un motor propio sin `echo`
+  (`:39`), llama a `expire_overdue_reservations` (`:43-47`), imprime la cuenta (`:62`) y devuelve 0 (`:63`);
+  `[project.scripts]` declara `expire-reservations` (`pyproject.toml:46-47`).
+- Mensaje de commit: comparado con `diff` contra `plan.md:329-343` sin la sangría → idéntico, trailer incluido.
+- `progress.json`: JSON válido; `Fase_C` `completed` con commit `395c504`; `current_target` `Fase_D`; `last_handoff`
+  presente; `allowed_statuses`, `edit_rules` y las demás fases sin cambios.
+- Compuerta re-ejecutada (`./venv/Scripts/python.exe scripts/check.py`, Python 3.14.3, exit 0, primer intento):
+  `99 files already formatted` · `All checks passed!` · `Success: no issues found in 94 source files` ·
+  `Analyzed 67 files, 224 dependencies.` · `Contracts: 4 kept, 0 broken.` · `Documentación coherente` ·
+  `1247 passed, 60 warnings in 169.95s` · `TOTAL 1626 10 250 6 99.15%`. Lado a lado (B4):
+
+  | | Línea base (`verificacion.md:174-184`) | Esta auditoría |
+  |---|---|---|
+  | Formato | 95 archivos, 0 por formatear | 99, 0 por formatear |
+  | ruff / mypy | 0 / 0 en 90 archivos | 0 / 0 en 94 |
+  | Contratos | 4 kept, 0 broken (65 archivos, 209 dependencias) | 4 kept, 0 broken (67 y 224) |
+  | Tests | 1234 passed, 0 failed, 60 avisos | 1247 passed, 0 failed, 60 avisos |
+  | Cobertura | 99,13 % (1592, 10; 248, 6) | 99,15 % (1626, 10; 250, 6) |
+  | Sin cubrir | `database.py` 31-35 · `main.py` 88 · `user_repository.py` 95 · `schemas/user.py` 112, 126 · `tourist_services_service.py` 76, 352 | las mismas |
+
+  Ninguna cifra baja. Son las del criterio de aceptación de la fase y las que pegó el handoff.
+- Archivos tocados: `ruff check`, `ruff format --check` y `mypy` sobre los tres `.py`, sin errores.
+- RED, reproducido en una copia de `7907388` con solo el test nuevo: `ModuleNotFoundError: No module named
+  'app.cli.expire_reservations'` e `Interrupted: 1 error during collection`; con `--continue-on-collection-errors`,
+  `1240 passed, 60 warnings, 1 error`.
+- Los 7 tests que pide el plan existen, uno por cada caso de "Tests (RED primero)", y pasan.
+- Mutantes, escritos de nuevo por esta auditoría a partir de la columna "Qué cambia" del plan (`pytest -q` completo, cada uno
+  en su copia de `395c504` sin `.env`, de uno en uno). Los siete mueren, con las cifras del plan:
+
+  | Mutante | Resultado | | Mutante | Resultado |
+  |---|---|---|---|---|
+  | MC1 | `2 failed, 1245 passed` | | MC5 | `3 failed, 1244 passed` |
+  | MC2 | `1 failed, 1246 passed` | | MC6 | `1 failed, 1246 passed` |
+  | MC3 | `2 failed, 1245 passed` | | MC7 | `1 failed, 1246 passed` |
+  | MC4 | `1 failed, 1246 passed` | | | |
+
+  MC8 (no cierra el motor) no se corrió: el plan lo declara vivo.
+- Sonda del comando fuera de la suite, en una copia sin `.env`, contra un SQLite temporal y con `DATABASE_URL` como única
+  variable de la aplicación (además de `SYSTEMROOT`, `PATH`, `TEMP` y `TMP`). Con dos `pending` vencidas, una pagable, una
+  `confirmed` y una `cancelled`: exit 0, salida `Reservas vencidas: 2\n` y nada en la de errores; una segunda corrida,
+  lanzada como lo hace el nombre de consola (`sys.exit(main())`), `Reservas vencidas: 0\n`. Solo las dos vencidas pasan a
+  `expired`, con una fila `UPDATE` de `system` cada una. Con una ruta que no existe: exit 1 y salida estándar vacía.
+- AGENTS.md: el comando no importa `app.api`, no confirma (lo hace el servicio, ADR-0030) y no imprime ningún secreto; no hay
+  excepción de dominio, ruta, variable ni esquema nuevos que registrar. Los tests usan las fábricas de `conftest.py`, ningún
+  mock y ninguna aserción sobre texto en español.
+- E3: `8900fbf` cambia solo el docstring de `app/repositories/unit_of_work.py` (+4 −3, blob `16a60cd`, el del parche); en
+  `plan.md`, desde `507cec1`, solo se añaden líneas (E2 y E3). El opcional de la fase B queda atendido (`8900fbf`).
+- Vigencia de la base: `origin/develop` (referencia local, sin `fetch` en esta auditoría) = `merge-base` = `1c9aab2`.
+- No es la última fase: la "Verificación final" no se ejecuta aún. De ella, los comandos 1 a 12 dan ya lo esperado: 1 → `1`, en
+  `reservation_expiry.py:35`; 2 → `1`; 3 → `3`; 4 → `1`, `1` y `0`; 5 → `0` y `1`; 6 → `3` y `1`; 7 → `7`; 8 → `0`, `0` y
+  `0`; 9 → `5` y `13`; 10 → `1`; 11 → `1`, `1` y `1`; 12 → `0`, `0` y `0`. El 14 da `12`: los 14 de E3 menos los dos README
+  de D.
+- Sin comprobar: PG1 y PG2 contra PostgreSQL (de David), y con ellos la carrera entre la tarea y una creación; nada de Azure;
+  `expire-reservations` como ejecutable instalado (el `venv` no se reinstaló: el test resuelve el nombre desde
+  `pyproject.toml`) ni dentro de la imagen de Docker; y los fallos con una URL de PostgreSQL de la sonda C5 y de E1, nota 5,
+  que se tomaron como dato del plan aprobado.
