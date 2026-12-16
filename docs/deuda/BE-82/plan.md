@@ -3,8 +3,8 @@
 > Fuente: `docs/deuda/BE-82/verificacion.md` (confirmada; **rigen su adenda y su Adenda 2 del 15 dic** donde difieran de
 > la conclusión), leída del árbol de trabajo: la Adenda 2 no estaba commiteada. Base medida: HEAD **`142737c`** de
 > `item/be-82`.
-> **Estado: propuesto, sin aprobar (15 dic 2026).** Pendiente de David: elegir P1 a P6. Los Anexos implementan la opción
-> que el plan recomienda en cada una; donde otra opción cambiaría una fase, la propuesta lo dice.
+> **Estado: aprobado por David el 16 dic 2026 (E1, al final):** P1 a P6 en la opción recomendada, la de los Anexos, y el
+> job de cada entorno lo crea un operador. Ningún Anexo, cifra ni comando cambia. `<fecha>` es `16 dic 2026` (E1, nota 3).
 > **Context7 no conectó** (`CONNECT_TIMEOUT`): ninguna API se contrastó con Context7; lo que el plan usa se midió en
 > sondas y en la suite, sobre las copias.
 > ADR: **ADR-0032** (Anexo A), que supersede parcialmente a ADR-0002 y a ADR-0028 (B7).
@@ -1623,3 +1623,103 @@ index c148815..4d6f36a 100644
  ---
  
 ~~~~
+
+## Enmiendas aprobadas
+
+> Esta sección la escribe la sesión Mentor, al final del plan tal como lo entregó el planificador (`aab0d3d`): de sus
+> 1625 líneas solo cambia la línea **Estado** de la cabecera. Los Anexos se extraen del tramo anterior a esta sección.
+> E1 rige sobre el cuerpo del plan donde difieran. Ninguna enmienda de esta sección mueve un Anexo, una cifra ni un
+> comando: el plan no vuelve al planificador (regla del retoque, README de sesiones).
+
+### E1 — Decisiones de David sobre P1 a P6 y aprobación del plan (David, 16 dic 2026, 09:20; recibida por la sesión Mentor a las 09:25)
+
+Literal:
+
+~~~~
+Sobre el plan de BE-82 (David, 16 dic, 09:20):
+
+- Confirmo las dos consecuencias: P1 (b) y P1 (d) quedan fuera.
+- Las seis propuestas, como las recomienda el plan: P1 (a), P2 (a), P3 (a), P4 (a), P5 (a) y
+  P6 (a).
+- Confirmo que el job de cada entorno lo crea un operador a mano en Cloud Shell, y no el CD.
+- En P6: anota como residual revisar el tope de 300 segundos al crear los jobs de `staging` y
+  de `main`.
+
+Antes de aprobar, una comprobación sobre P3 (a), que deja los fallos sin capturar. C5 pide que
+el comando no imprima ningún secreto. Corre el comando en una copia con una `DATABASE_URL` mal
+escrita y con otra bien formada pero con la clave errónea, y dime si la salida muestra la URL
+o la clave. Si no muestra nada de eso, apruebo el plan con este mismo mensaje. Si lo muestra,
+tráeme qué cambia.
+
+Una pregunta: ¿alguien corrió ya un job de tipo `Schedule`? Si no, dime si ADR-0032 lo deja
+escrito como probado o como leído.
+~~~~
+
+Las notas que siguen son de la sesión Mentor (escritas a las 09:28, hora de `date`).
+
+1. **La condición de la aprobación se cumple: la salida no muestra la URL ni la clave** (nota 5, medida). Con este
+   mensaje queda aprobado el plan y aceptado ADR-0032, que escribe la fase A.
+2. **Qué versión aprueba.** El plan tal como llegó (`aab0d3d`; sha256 del archivo, primeros doce: `27c694731b76`),
+   con las seis propuestas en la opción (a), que es la que implementan los Anexos. Las dos consecuencias que David
+   confirma: P1 (b) queda fuera por su condición 2 (el job recibe solo `DATABASE_URL`; medida, `1 failed, 1246
+   passed`) y P1 (d), porque el `commit()` es del servicio y no de un adaptador (ADR-0030, punto 2 y alternativa 3).
+   Que el job de cada entorno lo crea un operador y no el CD (ADR-0032, punto 4, en el Anexo A) deja de ser una
+   lectura de la sesión Mentor del 15 dic (B3 de la adenda): es decisión de David.
+3. **`<fecha>` es `16 dic 2026`.** Aparece tres veces, una en cada archivo del Anexo A (la línea **Estado** de
+   ADR-0032 y las líneas de estado de ADR-0002 y de ADR-0028). La fase A la sustituye después de aplicar su Anexo.
+   Medido por la sesión en una copia: tras la sustitución, `grep -c "<fecha>"` da 0, 0 y 0, y
+   `scripts/check.py --no-tests` sale con 0. El commit de A es el Anexo A con esas tres sustituciones y nada más.
+4. **Residual nuevo, R6 (David):** al crear los jobs de `staging` y de `main`, revisar el tope de 300 segundos por
+   ejecución (`--replica-timeout`; P6 d medía 120). No cambia el job de `develop` ni ningún texto de los Anexos. Lo
+   recoge la sesión de cierre junto a R3 (la fila BE-82 y el paso posterior a cada promoción, CONTEXT §8, punto 2).
+5. **La comprobación de P3 (a), medida por la sesión Mentor** (Linux, CPython 3.14.10; copia de la fase C sin `.env`;
+   el comando como proceso hijo, `python -m app.cli.expire_reservations`, con `env -i` y solo `PATH` y
+   `DATABASE_URL`; la clave de cada URL lleva un centinela, y se busca en la salida estándar y en la de errores el
+   centinela, el usuario, el host y el comienzo `postgresql+` de la URL):
+
+   | `DATABASE_URL` | Salida | Última línea del error | ¿URL o clave? |
+   |---|---|---|---|
+   | sin esquema (`usuario:clave@host:5432/base`) | exit 1 | `ArgumentError: Could not parse SQLAlchemy URL from given URL string` | no |
+   | falta una barra (`postgresql+asyncpg:/…`) | exit 1 | la misma | no |
+   | driver mal escrito (`postgresql+asyncpgg://…`) | exit 1 | `NoSuchModuleError: Can't load plugin: sqlalchemy.dialects:postgresql.asyncpgg` | no; muestra el esquema mal escrito |
+   | `postgres://…` | exit 1 | `NoSuchModuleError: Can't load plugin: sqlalchemy.dialects:postgres` | no |
+   | sin `+asyncpg` | exit 1 | `ModuleNotFoundError: No module named 'psycopg2'` | no |
+   | puerto no numérico | exit 1 | `ValueError: invalid literal for int() with base 10: 'puerto'` | no; muestra el puerto mal escrito |
+   | con `sslmode=` | exit 1 | `TypeError: connect() got an unexpected keyword argument 'sslmode'` | no |
+   | un parámetro desconocido (`?clave=…`) | exit 1 | `TypeError: connect() got an unexpected keyword argument 'clave'` | no; muestra el nombre del parámetro, no su valor |
+   | la clave con una `@` sin escapar | exit 1 | `socket.gaierror: [Errno -2] Name or service not known` | no |
+   | host que no existe | exit 1 | la misma | no |
+   | puerto cerrado | exit 1 | `ConnectionRefusedError: [Errno 111] Connect call failed ('127.0.0.1', 1)` | no; muestra la dirección y el puerto |
+   | **bien formada, clave errónea** (PostgreSQL 16.2 real, con `scram-sha-256`) | exit 1 | `asyncpg.exceptions.InvalidPasswordError: password authentication failed for user "usuariox"` | **no; muestra el usuario de la base** |
+   | bien formada, sin clave | exit 1 | la misma | no; muestra el usuario |
+   | usuario que no existe | exit 1 | `… password authentication failed for user "otrousuario"` | no; muestra el usuario |
+   | base que no existe | exit 1 | `asyncpg.exceptions.InvalidCatalogNameError: database "noexiste" does not exist` | no; muestra el nombre de la base |
+   | correcta, contra ese PostgreSQL con el esquema creado | exit 0 | `Reservas vencidas: 0` (una línea) | no |
+
+   **En ninguna de las dieciséis aparece la clave ni la URL.** Lo que sí aparece, y David tiene que saber antes de
+   commitear esta enmienda: **el nombre del usuario de la base,** cuando PostgreSQL rechaza la clave; el nombre de
+   la base, cuando no existe; y la dirección y el puerto, cuando nadie escucha. Los trae el mensaje del servidor o
+   del sistema, no el comando. En Azure los registros del entorno están en `none` (B5): esa salida solo la ve quien
+   corre el comando a mano. La traza de Python muestra líneas de código, no valores. **Límites:** el PostgreSQL de
+   la sonda es uno propio de la sesión (el 16.2 que trae el paquete `pgserver` de PyPI, en la VM, sin datos y
+   apagado al terminar), no el de David ni uno de Azure; no se probó TLS, ni una URL de Azure real.
+6. **La pregunta de David: nadie ha corrido un job de tipo `Schedule`.** Su prueba del 15 dic fue con disparo manual
+   y el grupo de recursos se borró (Adenda 2 de la verificación). **ADR-0032 lo deja escrito como leído y no
+   probado** (Anexo A, sección Evidencia, `plan.md:795-797`): "**No probado al escribir este ADR:** un job de tipo
+   `Schedule`. Sus banderas salen de la documentación de Azure, leída en extracto; lo prueba el paso de Azure del
+   plan, después del merge." Los README lo dicen igual (Anexo D). Su punto 2 ("corre en un Azure Container Apps Job
+   de tipo Schedule") es la decisión B1, no una afirmación de que se corrió.
+7. **Contraste de la sesión Mentor sobre esta versión** (bitácora `2026-12-16`, tramo de las 08:47; Linux, copias
+   `git archive` de `db566af`): los cuatro Anexos aplican; el RED y el GREEN de B y de C, la compuerta de cada fase
+   y los comandos 1 a 13 de la Verificación final dan las cifras de este plan; estado final, `1247 passed, 60
+   warnings` y `TOTAL 1626 10 250 6 99.15%`. Sin correcciones de dictado. Dos sondas añadidas: con un `.env` en la
+   raíz, como en el árbol de David, ningún test del plan llega a la base que ese `.env` nombra; y
+   `expire-reservations` corre en Linux tras una instalación como la del `Dockerfile:11`. **Para el ejecutor y el
+   auditor de C:** los tres tests que lanzan el comando como proceso hijo corren con el `.env` de David presente y
+   no lo leen, porque el entorno del proceso gana (`conftest.py` de la raíz).
+8. **Los bloques "Entrar" de PG1 y PG2** (`plan.md:385-386`) están en `docs/deuda/BE-17/plan.md:981`. La sesión
+   Mentor se los da a David enteros antes de PG1.
+9. **Si Windows bloquea una librería compilada de la compuerta** (`DLL load failed`), la corrida se repite, sin
+   `--soft` y sin aceptar la fase en rojo (fila AF-17 del backlog).
+10. **La aprobación se da también en la sesión de Claude Code,** remitiendo a la línea **Estado** de la cabecera y a
+    esta enmienda.
