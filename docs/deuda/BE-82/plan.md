@@ -1892,3 +1892,89 @@ Las notas que siguen son de la sesión Mentor (escritas a las 12:11, hora de `da
 8. **Lo que verá el auditor de D:** `tests/test_expire_reservations_command.py` cambia en el commit de la nota 5,
    fuera del Anexo C; en `plan.md`, respecto de `507cec1`, solo E2, E3 y E4.
 9. **El opcional de la fase C queda atendido** con ese commit; no pasa a Residuales.
+
+### E5 — Los README definen `RG` en cada sesión de Cloud Shell, por el opcional de la auditoría de D (David, 16 dic 2026, 16:37)
+
+Literal: "si no hay razon de peso para hacer algo distinto, que se corrija como los opcionales anteriores (por favor
+detenme si eso no tiene sentido)". Lo dice al traer el opcional de la auditoría de la fase D (`gaps.md:221-227`), que el
+auditor proponía atender con R2, después del paso de Azure.
+
+Las notas que siguen son de la sesión Mentor (escritas a las 16:39, hora de `date`).
+
+1. **Qué corrige.** En los dos README, `RG` se define dentro del bloque del paso 1 (`README.md:108`,
+   `README.es.md:108`), que se hace una sola vez para todos los jobs, y la usan los pasos 3 y 4 (`:123` y `:135`).
+   Quien abra otra sesión de Cloud Shell para crear el job de otro entorno o para mirar el historial correría esos
+   bloques con el grupo vacío. A David se le cerró una sesión así el 15 dic (`docs/bitacora/2026-12-15.md:717`).
+2. **La sesión no halló una razón de peso en contra, y sí una diferencia con E2, E3 y E4 que David tiene que saber:**
+   este arreglo llega **después de la última auditoría,** la que corrió la Verificación final (`gaps.md`, auditoría
+   de D: los quince comandos, como se esperaba). No toca código ni tests, y los README no los leen ni la suite ni
+   `check_docs.py`; lo mide la sesión sobre el estado final (nota 6). No se repite la auditoría de D, salvo que
+   David lo pida.
+3. **El parche** (dos archivos, +6 −1 cada uno; los bloques de `az` no cambian):
+
+   ```diff
+   diff --git a/README.md b/README.md
+   index 4d6f36a..96144d2 100644
+   --- a/README.md
+   +++ b/README.md
+   @@ -102,10 +102,15 @@ The architecture strictly enforces the **Separation of Concerns (SoC)** through
+    
+    Every 10 minutes an Azure Container Apps job runs `expire-reservations`, apart from the Web App: it marks `expired` every `pending` reservation whose payment window ended, with an audit row by `system` (ADR-0032). An operator creates one job per environment, once the CD has migrated the reservations schema there and published an image that carries the command (today, only `develop`); it is not a step of the CD. From Azure Cloud Shell, in Bash, block by block:
+    
+   -1. The Container Apps environment, one for all the jobs. Without `--environment-mode`, Azure creates an "express" one, which does not admit jobs.
+   +In every Cloud Shell session, before any step (its variables are lost when it closes):
+    
+    ```bash
+    RG="<resource-group>"
+   +```
+   +
+   +1. The Container Apps environment, one for all the jobs: it is created once. Without `--environment-mode`, Azure creates an "express" one, which does not admit jobs.
+   +
+   +```bash
+    az containerapp env create --name env-ecotur-jobs --resource-group "$RG" \
+      --location canadacentral --logs-destination none --environment-mode WorkloadProfiles \
+      --query properties.provisioningState -o tsv
+   diff --git a/README.es.md b/README.es.md
+   index 511fc88..98096e5 100644
+   --- a/README.es.md
+   +++ b/README.es.md
+   @@ -102,10 +102,15 @@ La arquitectura impone estrictamente la **Separación de Responsabilidades (SoC)
+    
+    Cada 10 minutos, un job de Azure Container Apps ejecuta `expire-reservations`, aparte de la Web App: marca `expired` toda reserva `pending` cuyo plazo para pagar terminó, con una fila de auditoría de autor `system` (ADR-0032). Un operador crea un job por entorno, cuando el CD ya migró allí el esquema de reservas y publicó una imagen que trae el comando (hoy, solo `develop`); no es un paso del CD. Desde Azure Cloud Shell, en Bash, bloque a bloque:
+    
+   -1. El entorno de Container Apps, uno para todos los jobs. Sin `--environment-mode`, Azure crea uno "express", que no admite jobs.
+   +En cada sesión de Cloud Shell, antes de cualquier paso (las variables se pierden al cerrarla):
+    
+    ```bash
+    RG="<grupo-de-recursos>"
+   +```
+   +
+   +1. El entorno de Container Apps, uno para todos los jobs: se crea una sola vez. Sin `--environment-mode`, Azure crea uno "express", que no admite jobs.
+   +
+   +```bash
+    az containerapp env create --name env-ecotur-jobs --resource-group "$RG" \
+      --location canadacentral --logs-destination none --environment-mode WorkloadProfiles \
+      --query properties.provisioningState -o tsv
+   ```
+4. **Quién lo coloca:** como en E3 y E4, David lo lee, autoriza a la sesión Mentor a escribirlo en el árbol y lo
+   commitea él.
+5. **Cuándo.** Después de la auditoría de D (`ee1ad9b`) y antes del cierre del ítem. Commit, de David:
+
+   ```
+   docs(readme): define the resource group in every Cloud Shell session
+
+   RG was set inside the block of step 1, which runs once for all the
+   jobs, while steps 3 and 4 use it too: in a new Cloud Shell session
+   they would run with an empty group. The audit of phase D found it.
+   Both READMEs now set it before any step and say that step 1 runs once.
+   ```
+6. **Medido por la sesión** (Linux, copia `git archive` de `ee1ad9b` con el parche): compuerta, exit 0, `99 files
+   already formatted`, mypy 94, `4 kept`, `Documentación coherente`, `1247 passed, 60 warnings`,
+   `TOTAL 1626 10 250 6 99.15%`; el comando 13 de la Verificación final sigue dando `5` y `5`, y `3` y `3`; entre la
+   copia limpia y ese estado difieren los mismos 14 archivos (comando 14). Ningún `az` se corrió: sigue sin probar
+   todo lo que los README marcan como no corrido.
+7. **R2 no cambia:** tras el paso de Azure, la frase de lo que no se había probado se quita o se corrige en los dos
+   README.
+8. **Para el paso de Azure de David** (`plan.md:545-588`): `RG` se define en su primer bloque; si la sesión de Cloud
+   Shell se cierra, se vuelve a definir antes de seguir.
+9. **El opcional de la fase D queda atendido** con ese commit; no pasa a Residuales.
