@@ -21,8 +21,8 @@ _PENDING = ReservationStatus.pending
 class ListedReservation(NamedTuple):
     """A reservation as a listing shows it: the stored row and its real status (BE-17).
 
-    The column says pending of a reservation whose payment window ended until a booking marks
-    it expired; the real status says expired already (ADR-0028, point 7).
+    The column says pending of a reservation whose payment window ended until a booking or the
+    scheduled task marks it expired; the real status says expired already (ADR-0028, point 7).
 
     Attributes:
         reservation: The stored reservation.
@@ -55,7 +55,7 @@ def _holds_its_date(now: datetime) -> ColumnElement[bool]:
     """Selects the live reservations: confirmed, or pending within their payment window.
 
     It is the one definition of a live reservation (ADR-0028): a pending one whose expires_at
-    has passed holds nothing, whether or not a request has marked it expired yet.
+    has passed holds nothing, whether or not anything has marked it expired yet.
 
     Args:
         now: The current instant, in UTC.
@@ -197,8 +197,9 @@ class ReservationRepository:
     async def expire_overdue(self, now: datetime) -> list[int]:
         """Marks expired every pending reservation whose payment window ended, of anyone.
 
-        One UPDATE with RETURNING: on PostgreSQL a concurrent request that already expired a
-        row is not counted twice, since the WHERE is checked again on the locked row.
+        One UPDATE with RETURNING: on PostgreSQL a row that a concurrent booking or scheduled
+        task already expired is not counted twice, since the WHERE is checked again on the
+        locked row.
 
         Args:
             now: The current instant, in UTC.
@@ -252,7 +253,7 @@ class ReservationRepository:
     async def count_expired_unpaid(self, user_id: int, since: datetime, now: datetime) -> int:
         """Counts a tourist's reservations whose payment window ended in (since, now], unpaid.
 
-        Counted by expires_at and not by status, so a pending one that no request has marked
+        Counted by expires_at and not by status, so a pending one that nothing has marked
         expired yet counts as well (ADR-0028). Confirmed and cancelled ones do not count.
 
         Args:
