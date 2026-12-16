@@ -1,0 +1,29 @@
+{
+  "plan_file": "docs/deuda/BE-82/plan.md",
+  "current_target": "Fase_A",
+  "phases": {
+    "Fase_A": {
+      "status": "pending",
+      "commit": null,
+      "description": "ADR-0032 (Anexo A): a scheduled task expires the unpaid reservations every 10 minutes; it supersedes ADR-0002 and ADR-0028 only where they say there is none, and their status lines name it."
+    },
+    "Fase_B": {
+      "status": "pending",
+      "commit": null,
+      "description": "app/services/reservation_expiry.py: stage_expiries, shared with create_reservation and never committing, and expire_overdue_reservations, which commits for the task."
+    },
+    "Fase_C": {
+      "status": "pending",
+      "commit": null,
+      "description": "app/cli/expire_reservations.py with DATABASE_URL alone, and the console script expire-reservations in pyproject.toml; David's PG1 and PG2 after."
+    },
+    "Fase_D": {
+      "status": "pending",
+      "commit": null,
+      "description": "Both READMEs: how the Azure job of an environment is created and watched; David's Azure step after the merge."
+    }
+  },
+  "allowed_statuses": ["pending", "partial", "completed"],
+  "last_handoff": "Estado inicial.",
+  "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
+}
