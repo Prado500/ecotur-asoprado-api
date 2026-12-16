@@ -366,3 +366,28 @@ Las alertas y los registros guardados del job; pausar un job sin borrarlo; los j
 crean en su promoción; los índices de lectura de reservas (BE-86); que la imagen de Docker Hub sea pública (visto en
 la prueba; la fila del `.dockerignore` es BE-43); y dónde vive B4 para los ítems siguientes, que David no ha decidido
 (propuesto por la sesión: AGENTS §6 y los prompts de `plan-redactor` y de `handoff-auditor`).
+
+## Adenda 2 — dos condiciones de David para C2 y C3 (15 dic 2026, 17:28; escrita el 15 dic; sesión Mentor)
+
+No cambia A ni B. David aprueba la idea de un bucle compartido y **no la da por decidida: C2 y C3 siguen siendo
+"propón"**, con dos condiciones suyas, que él contrastó con su otra sesión Mentor contra `dd5a87d`. Donde la adenda y
+esta difieran, rige esta. Su texto, literal:
+
+"C2 y C3 van juntas, en una sola propuesta: dónde vive el bucle compartido decide qué necesita el comando para
+construirse. Dos condiciones para cualquier alternativa: (1) lo compartido vence y prepara la auditoría, pero no
+confirma: confirma quien lo llama, porque en la creación el barrido va en la misma transacción que la reserva
+(ADR-0030, alternativa 4, medida en BE-70); (2) el job recibe solo `DATABASE_URL` (C3). Mide al menos estas dos: un
+método de `ReservationService`, con lo que eso le exige al comando; y una pieza aparte, como
+`app/services/superadmin_bootstrap.py` para el comando del superadmin."
+
+Contrastado por la sesión Mentor, de solo lectura: el constructor de `ReservationService` pide `Settings`
+(`app/services/reservation_service.py:87-99`); la alternativa 4 de ADR-0030 es "Dos transacciones: los vencimientos
+primero, la reserva y su fila después", medida y no elegida porque un vencimiento queda aunque la reserva falle
+(`docs/adr/0030-el-servicio-que-escribe-cierra-su-transaccion.md:58`). La frase de C2 de la adenda ("un método que
+comparten la creación y la tarea") era la lectura de la sesión y no decía ninguna de las dos cosas.
+
+A Propuestas van solo los puntos abiertos de C: C2 a C5 y C7 a C9. C1 y C6 están decididos (B5, B7 y B8).
+
+**El disparo programado sigue sin probar** (David, 17:30): el grupo de recursos de la prueba ya está borrado, y un job
+de tipo `Schedule` lo prueba su paso de Azure posterior al merge. Añadido por la sesión Mentor: el ADR lo escribe
+así, como leído en la documentación y no probado, y no afirma que se corrió.
