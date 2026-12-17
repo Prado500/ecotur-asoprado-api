@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-80/plan.md",
-  "current_target": "Fase_D",
+  "current_target": "Fase_E",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -18,8 +18,8 @@
       "description": "BE-80: la migración b80a1d4c7e29 borra los seis ix_<tabla>_id y los devuelve al bajar (Anexo C). Punto de corte (B2): el PR puede salir aquí solo con BE-80."
     },
     "Fase_D": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "ac0c27e",
       "description": "BE-81: ADR-0033 y las líneas de estado de ADR-0026 y ADR-0027, con <fecha> por la de aprobación (Anexo D)."
     },
     "Fase_E": {
@@ -39,6 +39,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase C completada en c3489c1 (Anexo C tal cual; punto de corte): RED 2 failed/1248 passed/4 errors (FileNotFoundError) como el plan; compuerta exit 0, 1254 passed, 99.15 %, 100 archivos, mypy 0 en 95, 4 kept; alembic heads b80a1d4c7e29 (head); MC1 a MC5 y MC7 muertos, MC6 vivo y declarado (dos cabezas), con las cifras del plan. Si David corta aquí, sigue G (E1, nota 3). Ver handoff-Fase_C.md.",
+  "last_handoff": "Fase D completada en ac0c27e (Anexo D, después el parche de E1 nota 2, después <fecha> = 17 dic 2026; blobs del Anexo 23fd07c/5db6e59/26109b7 y de E1 dafdf5a comprobados antes de la fecha): grep <fecha> 0/0/0; ADR-0033 en 0026 y 0027, 1 y 1; ninguna línea > 120 caracteres; compuerta completa exit 0, 1254 passed, 99.15 %, 100 archivos, mypy 0 en 95, 4 kept, Documentación coherente; --no-tests exit 0. Sin tests (documentación). Ver handoff-Fase_D.md.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
