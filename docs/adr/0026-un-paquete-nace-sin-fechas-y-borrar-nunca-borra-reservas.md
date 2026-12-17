@@ -2,6 +2,8 @@
 
 - **Estado:** aceptado (David, 1 dic 2026, al aprobar el plan de BE-19 con E0). **Superado parcialmente por ADR-0027**
   (7 dic 2026): el punto 1 (un paquete nuevo nace en `date_ranges` y sin franjas); los puntos 2, 3 y 4 siguen vigentes.
+  **Y por ADR-0033** (17 dic 2026): la columna ya no tiene valor por defecto, la última frase del punto 1, que
+  ADR-0027 había dejado vigente.
 - **Propuesta:** sesión Mentor (1 dic 2026), con los dos puntos que `plan-redactor` había escrito para el addendum de
   ADR-0002 y las decisiones 5 y 9 de David en la adenda de la verificación (30 nov 2026)
 - **Ubicación en el repo:** `docs/adr/0026-un-paquete-nace-sin-fechas-y-borrar-nunca-borra-reservas.md`
