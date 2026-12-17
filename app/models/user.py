@@ -37,7 +37,7 @@ class User(Base):
     # the database refuses any other spelling, whatever path writes it.
     __table_args__ = (CheckConstraint("email = lower(email)", name="ck_users_email_lowercase"),)
 
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(primary_key=True)
     cedula: Mapped[str] = mapped_column(String(13), unique=True, index=True)
     email: Mapped[str] = mapped_column(String(150), unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(255))

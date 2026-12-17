@@ -70,7 +70,7 @@ def _describe(column: Column[Any]) -> FrozenColumn:
 
 EXPECTED: dict[str, dict[str, FrozenColumn]] = {
     "users": {
-        "id": FrozenColumn("INTEGER", primary_key=True, indexed=True),
+        "id": FrozenColumn("INTEGER", primary_key=True),
         "cedula": FrozenColumn("VARCHAR(13)", indexed=True, unique=True),
         "email": FrozenColumn("VARCHAR(150)", indexed=True, unique=True),
         "password_hash": FrozenColumn("VARCHAR(255)"),
@@ -124,7 +124,7 @@ EXPECTED: dict[str, dict[str, FrozenColumn]] = {
         "updated_at": FrozenColumn(TZ, server_default="now()", onupdate="now()"),
     },
     "audit_logs": {
-        "id": FrozenColumn("INTEGER", primary_key=True, indexed=True),
+        "id": FrozenColumn("INTEGER", primary_key=True),
         "entity_name": FrozenColumn("VARCHAR(50)", indexed=True),
         "entity_id": FrozenColumn("VARCHAR(50)", indexed=True),
         "action": FrozenColumn("audit_action_enum"),
