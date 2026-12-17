@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-80/plan.md",
-  "current_target": "Fase_C",
+  "current_target": "Fase_D",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -13,8 +13,8 @@
       "description": "BE-80: las otras cuatro claves sin index=True, la guarda test_no_index_repeats_a_primary_key y las fixtures que crean el ix_<tabla>_id del esquema viejo (Anexo B)."
     },
     "Fase_C": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "c3489c1",
       "description": "BE-80: la migración b80a1d4c7e29 borra los seis ix_<tabla>_id y los devuelve al bajar (Anexo C). Punto de corte (B2): el PR puede salir aquí solo con BE-80."
     },
     "Fase_D": {
@@ -39,6 +39,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase B completada en 5747658 (Anexo B tal cual): RED 6 failed/1232 passed/10 errors como el plan; compuerta exit 0, 1248 passed, 99.15 %, 99 archivos, mypy 0 en 94, 4 kept; MB1 a MB5 muertos con las cifras del plan. Ver handoff-Fase_B.md.",
+  "last_handoff": "Fase C completada en c3489c1 (Anexo C tal cual; punto de corte): RED 2 failed/1248 passed/4 errors (FileNotFoundError) como el plan; compuerta exit 0, 1254 passed, 99.15 %, 100 archivos, mypy 0 en 95, 4 kept; alembic heads b80a1d4c7e29 (head); MC1 a MC5 y MC7 muertos, MC6 vivo y declarado (dos cabezas), con las cifras del plan. Si David corta aquí, sigue G (E1, nota 3). Ver handoff-Fase_C.md.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
