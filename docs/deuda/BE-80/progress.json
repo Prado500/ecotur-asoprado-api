@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-80/plan.md",
-  "current_target": "Fase_E",
+  "current_target": "Fase_F",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -23,8 +23,8 @@
       "description": "BE-81: ADR-0033 y las líneas de estado de ADR-0026 y ADR-0027, con <fecha> por la de aprobación (Anexo D)."
     },
     "Fase_E": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "52f94e3",
       "description": "BE-81: los cinco paquetes de prueba dicen date_ranges, y el test de la antelación afirma SQLITE_CONSTRAINT_CHECK (Anexo E)."
     },
     "Fase_F": {
@@ -39,6 +39,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase D completada en ac0c27e (Anexo D, después el parche de E1 nota 2, después <fecha> = 17 dic 2026; blobs del Anexo 23fd07c/5db6e59/26109b7 y de E1 dafdf5a comprobados antes de la fecha): grep <fecha> 0/0/0; ADR-0033 en 0026 y 0027, 1 y 1; ninguna línea > 120 caracteres; compuerta completa exit 0, 1254 passed, 99.15 %, 100 archivos, mypy 0 en 95, 4 kept, Documentación coherente; --no-tests exit 0. Sin tests (documentación). Ver handoff-Fase_D.md.",
+  "last_handoff": "Fase E completada en 52f94e3 (Anexo E entero, blobs de partida y de destino comprobados): RED en copia de D con solo el modelo de F, 33 failed, 1208 passed, 60 warnings, 13 errors; la misma copia con E, 1 failed, 1253 passed, solo [tourist_services]; compuerta exit 0, 1254 passed, 99.15 %, 100 archivos, mypy 0 en 95, 4 kept; ruff y mypy limpios en los 5 archivos. Ver handoff-Fase_E.md.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
