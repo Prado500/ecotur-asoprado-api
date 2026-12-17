@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 
 from app.db.database import Base
 from app.models.reservation import Reservation, ReservationStatus
-from app.models.service import TouristService
+from app.models.service import AvailabilityMode, TouristService
 from app.models.user import User
 
 VERSIONS = Path(__file__).resolve().parents[1] / "alembic" / "versions"
@@ -39,7 +39,10 @@ FREED = [ReservationStatus.cancelled, ReservationStatus.expired]
 def _package() -> TouristService:
     """Builds a transient package with valid values, not attached to any session."""
     return TouristService(
-        name="Paquete De Prueba Automatizada", base_price=Decimal("50000.00"), party_size=2
+        name="Paquete De Prueba Automatizada",
+        base_price=Decimal("50000.00"),
+        party_size=2,
+        availability_mode=AvailabilityMode.date_ranges,
     )
 
 

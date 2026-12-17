@@ -11,6 +11,7 @@ type, the CHECKs and the fill are checked as PostgreSQL would receive them.
 
 import io
 import runpy
+import sqlite3
 from collections.abc import Iterator
 from datetime import date
 from decimal import Decimal
@@ -39,12 +40,18 @@ JUNE_7, JUNE_12, JUNE_15, JUNE_16 = (date(2027, 6, day) for day in (7, 12, 15, 1
 
 
 def _package(name: str = "Paquete De Prueba Automatizada", **overrides: Any) -> TouristService:
-    """Builds a transient package with valid values, not attached to any session."""
-    return TouristService(name=name, base_price=Decimal("50000.00"), party_size=2, **overrides)
+    """Builds a transient package in date_ranges, not attached to any session."""
+    return TouristService(
+        name=name,
+        base_price=Decimal("50000.00"),
+        party_size=2,
+        availability_mode=AvailabilityMode.date_ranges,
+        **overrides,
+    )
 
 
 async def _stored_package(db_session: AsyncSession) -> TouristService:
-    """Commits a package with no availability value given and returns it."""
+    """Commits a package with no lead time given and returns it."""
     package = _package()
     db_session.add(package)
     await db_session.commit()
@@ -55,6 +62,13 @@ async def _count(db_session: AsyncSession, model: type[Base]) -> int:
     """Counts the rows of a model's table as the test's session sees them."""
     result = await db_session.execute(select(func.count()).select_from(model))
     return result.scalar_one()
+
+
+def _broken_constraint(refused: pytest.ExceptionInfo[IntegrityError]) -> str:
+    """Names the kind of constraint a refused row broke, by SQLite's code and not its message."""
+    error = refused.value.orig
+    assert isinstance(error, sqlite3.IntegrityError)
+    return error.sqlite_errorname
 
 
 # === What the models declare, on the suite's database ===
@@ -75,10 +89,11 @@ async def test_a_lead_time_below_one_day_is_refused(db_session, lead):
     """Unhappy path: the CHECK refuses 0 and a negative lead time, and nothing is stored."""
     db_session.add(_package(min_lead_days=lead))
 
-    with pytest.raises(IntegrityError):
+    with pytest.raises(IntegrityError) as refused:
         await db_session.commit()
 
     await db_session.rollback()
+    assert _broken_constraint(refused) == "SQLITE_CONSTRAINT_CHECK"
     assert await _count(db_session, TouristService) == 0
 
 
