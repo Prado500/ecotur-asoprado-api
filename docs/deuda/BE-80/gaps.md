@@ -191,3 +191,61 @@ Evidencia de lo comprobado (auditor con contexto fresco, rama `item/be-80`, HEAD
   capas nuevas. Cada clave primaria conserva el índice de su restricción, que la migración no toca. Con C, el modelo y
   una base migrada vuelven a coincidir en los seis `ix_<tabla>_id`; la prueba contra PostgreSQL es la ronda de David
   (PG0, PG-80 y PG-fin si corta aquí), fuera de la fase.
+
+## Auditoría Fase D — 2026-12-17
+**Veredicto Fase D: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. La fase es el Anexo D, después el parche de E1 (nota 2) y después `<fecha>` = `17 dic 2026` (E1, nota
+1), sin nada más. La compuerta da lo de C, que es lo que el plan espera de una fase de documentación.
+
+Evidencia de lo comprobado (auditor con contexto fresco, rama `item/be-80`, HEAD `1f6e97d`):
+
+- Árbol: `git status --short` vacío al empezar, después de las dos compuertas y antes de escribir este bloque. La copia
+  de esta auditoría está fuera del repositorio, en
+  `C:\Users\dalde\AppData\Local\Temp\claude\s\039410618021\scratchpad\audit_be80D`.
+- Commit de la fase: `git show --stat ac0c27e` → `...ace-sin-fechas-y-borrar-nunca-borra-reservas.md | 2 +`,
+  `...-modo-y-ninguna-peticion-abre-fechas-pasadas.md | 4 +-`, `...-base-rechaza-un-paquete-que-no-dice-su-modo.md | 72
+  +++…`, `3 files changed, 77 insertions(+), 1 deletion(-)`. `git diff --name-status cbe48c6 ac0c27e` → `M` ADR-0026,
+  `M` ADR-0027 y `A` ADR-0033: los tres de "Archivos (3)"; fuera de `docs/adr`, `0`. Padre `cbe48c6`
+  (`git cat-file -p ac0c27e`), la auditoría de C; `ac0c27e` es ancestro de HEAD. `git diff --name-status ac0c27e
+  1f6e97d` → solo `handoff-Fase_D.md` (A) y `progress.json` (M).
+- Contenido, reconstruido por mí sobre una copia `git archive cbe48c6 docs/adr`: el bloque del Anexo D
+  (`plan.md:1164-1268`, 105 líneas) con `git -c core.autocrlf=false apply`, sin error → blobs `23fd07c` (ADR-0033),
+  `5db6e59` (ADR-0026) y `26109b7` (ADR-0027), los de destino del Anexo; después el parche de E1, nota 2
+  (`plan.md:1768-1791`) → ADR-0033 `dafdf5a`, el de destino; después `<fecha>` → `17 dic 2026`, una línea en cada
+  archivo → `cae7d9a`, `abe70ca` y `d7b6a5b`. Son exactamente los blobs de `ac0c27e`, de HEAD y del árbol
+  (`git rev-parse ac0c27e:<archivo>`, `git hash-object`). En ADR-0026 y ADR-0027 el diff del commit solo toca la línea
+  de estado (`@@ -2,6 +2,8 @@` y `@@ -1,6 +1,8 @@`), como pide el plan (Análisis, punto 5). Las tres frases que
+  ADR-0033 dice superseder están, literales, en ADR-0027 (punto 1 y su línea "Supersede parcialmente") y en ADR-0026
+  (punto 1), comparadas con los saltos de línea normalizados.
+- Mensaje de commit: el cuerpo crudo (`git cat-file -p ac0c27e`, tras la cabecera) comparado con `diff` contra
+  `plan.md:403-417` sin la sangría de dos espacios → idéntico, con el trailer. Sin `!` (B7).
+- `progress.json` (`1f6e97d`): JSON válido (`json.load`, UTF-8); `Fase_D` `completed` con commit `ac0c27e`, que es
+  real; `current_target` `Fase_E`, el orden del plan; `last_handoff` presente y remite a `handoff-Fase_D.md`;
+  `plan_file`, `edit_rules`, `allowed_statuses`, la descripción de `Fase_D` y las otras seis fases, iguales que en
+  `cbe48c6` (comparado clave a clave). El diff `cbe48c6..1f6e97d` del archivo solo toca `current_target`, `status` y
+  `commit` de `Fase_D`, y `last_handoff`.
+- Comprobación del plan para D: `grep -c "<fecha>"` en los tres → `0`, `0` y `0`;
+  `./venv/Scripts/python.exe scripts/check.py --no-tests` → exit 0: `100 files already formatted` ·
+  `All checks passed!` · `Success: no issues found in 95 source files` · `Contracts: 4 kept, 0 broken.` ·
+  `Documentación coherente (…)` · `Compuerta superada.` Es la fila D de "Qué medí". Además, en los tres archivos:
+  ninguna línea pasa de 120 caracteres (contados en caracteres, no en bytes), ningún `\r`, salto de línea final.
+- Compuerta completa, corrida por mí sobre HEAD (`./venv/Scripts/python.exe scripts/check.py`, Python 3.14.3) → exit 0:
+  `100 files already formatted` · `All checks passed!` · `Success: no issues found in 95 source files` ·
+  `Analyzed 67 files, 224 dependencies.` · `Contracts: 4 kept, 0 broken.` (los cuatro `KEPT`) ·
+  `Documentación coherente (…)` · `1254 passed, 60 warnings in 55.65s` · `TOTAL 1626 10 250 6 99.15%` ·
+  `Compuerta superada.` Las diez líneas sin cubrir son las de la línea base: `database.py` 31-35, `main.py` 88,
+  `user_repository.py` 95, `schemas/user.py` 112 y 126, `tourist_services_service.py` 76 y 352. Contra la línea base
+  (`verificacion.md:320-346`): tests 1247 → 1254 (+7 de B y C; D no añade); cobertura 99,15 %, igual; formato 99 → 100
+  y mypy 94 → 95 archivos (el test de C), sin errores; contratos 4 kept, igual. Lo mismo que dice el handoff. Ninguna
+  cifra baja.
+- Archivos tocados: ninguno es Python; `ruff` y `mypy` por archivo no aplican. Tests: la fase no tiene (plan: "no
+  aplica (documentación)"); no hay RED ni mutantes que repetir.
+- Verificación final, lo que mueve D (sobre HEAD): 14 → `1`; `1` y `1`; `0`, `0` y `0` (ya los valores finales del
+  plan); 15 → `0`; 16 → `12` (los 9 del corte más los 3 de `docs/adr`). No es la última fase: la Verificación final
+  completa queda para G.
+- AGENTS: sin código. ADR-0033 lleva las secciones Nygard de §7 (Contexto, Decisión, Consecuencias, Alternativas
+  consideradas, Evidencia). Los dos ADR aceptados no cambian en su cuerpo: solo su línea de estado nombra a quien los
+  supersede, como ADR-0026 ya hacía con ADR-0027. `AGENTS.md`, `docs/CONTEXT.md` y el backlog, sin tocar (fuera de
+  alcance; R1 y R5). ADR-0033 describe la migración `b81a3e6f0c52` y lo medido para F, que aún no existen en el árbol:
+  es lo que el plan dicta (D no depende de nada; F la escribe; Análisis, punto 2, si se corta), no hallazgo.
