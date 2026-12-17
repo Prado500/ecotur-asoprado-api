@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-80/plan.md",
-  "current_target": "Fase_B",
+  "current_target": "Fase_C",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -8,8 +8,8 @@
       "description": "BE-80: users y audit_logs, la clave primaria sin index=True; el esquema congelado lo dice (Anexo A)."
     },
     "Fase_B": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "5747658",
       "description": "BE-80: las otras cuatro claves sin index=True, la guarda test_no_index_repeats_a_primary_key y las fixtures que crean el ix_<tabla>_id del esquema viejo (Anexo B)."
     },
     "Fase_C": {
@@ -39,6 +39,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase A completada en 0cc6e71 (Anexo A tal cual): RED 2 failed/1245 passed como el plan; compuerta exit 0, 1247 passed, 99.15 %, 99 archivos, mypy 0 en 94, 4 kept; MA1 y MA2 muertos. Ver handoff-Fase_A.md.",
+  "last_handoff": "Fase B completada en 5747658 (Anexo B tal cual): RED 6 failed/1232 passed/10 errors como el plan; compuerta exit 0, 1248 passed, 99.15 %, 99 archivos, mypy 0 en 94, 4 kept; MB1 a MB5 muertos con las cifras del plan. Ver handoff-Fase_B.md.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
