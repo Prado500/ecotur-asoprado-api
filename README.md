@@ -108,9 +108,10 @@ In every Cloud Shell session, before any step (its variables are lost when it cl
 RG="<resource-group>"
 ```
 
-1. The Container Apps environment, one for all the jobs: it is created once. Without `--environment-mode`, Azure creates an "express" one, which does not admit jobs.
+1. The Container Apps environment, one for all the jobs: it is created once. Without `--environment-mode`, Azure creates an "express" one, which does not admit jobs. That argument comes with the `containerapp` extension of the CLI (in preview), which a new Cloud Shell session does not bring.
 
 ```bash
+az extension add --name containerapp --upgrade
 az containerapp env create --name env-ecotur-jobs --resource-group "$RG" \
   --location canadacentral --logs-destination none --environment-mode WorkloadProfiles \
   --query properties.provisioningState -o tsv
@@ -134,7 +135,7 @@ az containerapp job create --name job-expire-reservations-dev --resource-group "
 unset DBURL
 ```
 
-4. Its history. Nobody is alerted when a run fails: here it says `Failed`.
+4. Its history. Nobody is alerted when a run fails: here it says `Failed`. The list brings the most recent runs (20), not all of them.
 
 ```bash
 az containerapp job execution list --name job-expire-reservations-dev --resource-group "$RG" -o table
@@ -146,7 +147,7 @@ Shortly after each run, this count is 0:
 SELECT count(*) FROM reservations WHERE status = 'pending' AND expires_at <= now();
 ```
 
-The environment and a job with this image, size and secret were created and run with a manual trigger (15 Dec 2026); the `Schedule` trigger, its cron (in UTC), `expire-reservations` as the job's command and step 4 had not been run in Azure when this was written. The logs are off, so a failed run leaves no output: run the command by hand to see its error (`docker run --rm -e DATABASE_URL=... <image> expire-reservations`, or locally `python -m app.cli.expire_reservations`). If the job stops, no answer of the API is wrong: every reader decides by the clock (ADR-0028), and the next booking marks what is overdue.
+The `develop` job was created with these blocks on 16 Dec 2026; on 17 Dec its runs ended in `Succeeded` every 10 minutes, and it expired a reservation left unpaid in `develop`, with its audit row by `system`. The jobs of `staging` and `main` have not been created. A cron with fixed hours is read in UTC. The logs are off, so a failed run leaves no output: run the command by hand to see its error (`docker run --rm -e DATABASE_URL=... <image> expire-reservations`, or locally `python -m app.cli.expire_reservations`). If the job stops, no answer of the API is wrong: every reader decides by the clock (ADR-0028), and the next booking marks what is overdue.
 
 ---
 
