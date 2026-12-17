@@ -108,9 +108,10 @@ En cada sesión de Cloud Shell, antes de cualquier paso (las variables se pierde
 RG="<grupo-de-recursos>"
 ```
 
-1. El entorno de Container Apps, uno para todos los jobs: se crea una sola vez. Sin `--environment-mode`, Azure crea uno "express", que no admite jobs.
+1. El entorno de Container Apps, uno para todos los jobs: se crea una sola vez. Sin `--environment-mode`, Azure crea uno "express", que no admite jobs. Ese argumento viene con la extensión `containerapp` de la CLI (en preview), que una sesión nueva de Cloud Shell no trae.
 
 ```bash
+az extension add --name containerapp --upgrade
 az containerapp env create --name env-ecotur-jobs --resource-group "$RG" \
   --location canadacentral --logs-destination none --environment-mode WorkloadProfiles \
   --query properties.provisioningState -o tsv
@@ -134,7 +135,7 @@ az containerapp job create --name job-expire-reservations-dev --resource-group "
 unset DBURL
 ```
 
-4. Su historial. Nadie recibe un aviso cuando una corrida falla: aquí dice `Failed`.
+4. Su historial. Nadie recibe un aviso cuando una corrida falla: aquí dice `Failed`. La lista trae las corridas más recientes (20), no todas.
 
 ```bash
 az containerapp job execution list --name job-expire-reservations-dev --resource-group "$RG" -o table
@@ -146,7 +147,7 @@ Poco después de cada corrida, esta cuenta da 0:
 SELECT count(*) FROM reservations WHERE status = 'pending' AND expires_at <= now();
 ```
 
-El entorno y un job con esta imagen, este tamaño y este secreto se crearon y se corrieron con disparo manual (15 dic 2026); el disparo `Schedule`, su cron (en UTC), `expire-reservations` como comando del job y el paso 4 no se habían corrido en Azure al escribir esto. Los registros están apagados, así que una corrida fallida no deja salida: para ver el error se corre el comando a mano (`docker run --rm -e DATABASE_URL=... <imagen> expire-reservations` o, en local, `python -m app.cli.expire_reservations`). Si el job se detiene, ninguna respuesta de la API es falsa: todo lector decide por la hora (ADR-0028), y la siguiente creación marca lo que haya vencido.
+El job de `develop` se creó con estos bloques el 16 dic 2026; el 17 dic sus corridas terminaban en `Succeeded` cada 10 minutos, y venció una reserva dejada sin pagar en `develop`, con su fila de auditoría de autor `system`. Los jobs de `staging` y `main` no se han creado. Un cron con horas fijas se lee en UTC. Los registros están apagados, así que una corrida fallida no deja salida: para ver el error se corre el comando a mano (`docker run --rm -e DATABASE_URL=... <imagen> expire-reservations` o, en local, `python -m app.cli.expire_reservations`). Si el job se detiene, ninguna respuesta de la API es falsa: todo lector decide por la hora (ADR-0028), y la siguiente creación marca lo que haya vencido.
 
 ---
 
