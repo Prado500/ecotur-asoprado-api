@@ -56,7 +56,7 @@ class TouristService(Base):
         ),
     )
 
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(150))
     description: Mapped[str | None] = mapped_column(Text)
     category: Mapped[ServiceCategory] = mapped_column(
@@ -91,7 +91,7 @@ class ServiceImage(Base):
 
     __tablename__ = "service_images"
 
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(primary_key=True)
     service_id: Mapped[int] = mapped_column(ForeignKey("tourist_services.id", ondelete="CASCADE"))
     image_url: Mapped[str] = mapped_column(Text)
     is_primary: Mapped[bool | None] = mapped_column(default=False)
@@ -119,7 +119,7 @@ class ServiceAvailabilityWindow(Base):
         ),
     )
 
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(primary_key=True)
     service_id: Mapped[int] = mapped_column(ForeignKey("tourist_services.id", ondelete="CASCADE"))
     start_date: Mapped[date] = mapped_column()
     end_date: Mapped[date] = mapped_column()

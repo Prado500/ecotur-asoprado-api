@@ -86,7 +86,7 @@ EXPECTED: dict[str, dict[str, FrozenColumn]] = {
         "verification_sent_at": FrozenColumn(TZ, nullable=True),
     },
     "tourist_services": {
-        "id": FrozenColumn("INTEGER", primary_key=True, indexed=True),
+        "id": FrozenColumn("INTEGER", primary_key=True),
         "name": FrozenColumn("VARCHAR(150)"),
         "description": FrozenColumn("TEXT", nullable=True),
         "category": FrozenColumn("servicecategory", default=ServiceCategory.otro),
@@ -99,20 +99,20 @@ EXPECTED: dict[str, dict[str, FrozenColumn]] = {
         "deleted_at": FrozenColumn(TZ, nullable=True),
     },
     "service_images": {
-        "id": FrozenColumn("INTEGER", primary_key=True, indexed=True),
+        "id": FrozenColumn("INTEGER", primary_key=True),
         "service_id": FrozenColumn("INTEGER", foreign_key=("tourist_services.id", "CASCADE")),
         "image_url": FrozenColumn("TEXT"),
         "is_primary": FrozenColumn("BOOLEAN", nullable=True, default=False),
         "created_at": FrozenColumn(TZ, nullable=True, server_default="now()"),
     },
     "service_availability_windows": {
-        "id": FrozenColumn("INTEGER", primary_key=True, indexed=True),
+        "id": FrozenColumn("INTEGER", primary_key=True),
         "service_id": FrozenColumn("INTEGER", foreign_key=("tourist_services.id", "CASCADE")),
         "start_date": FrozenColumn("DATE"),
         "end_date": FrozenColumn("DATE"),
     },
     "reservations": {
-        "id": FrozenColumn("INTEGER", primary_key=True, indexed=True),
+        "id": FrozenColumn("INTEGER", primary_key=True),
         "service_id": FrozenColumn("INTEGER", foreign_key=("tourist_services.id", "RESTRICT")),
         "user_id": FrozenColumn("INTEGER", foreign_key=("users.id", "RESTRICT")),
         "reservation_date": FrozenColumn("DATE"),
@@ -207,14 +207,27 @@ def test_unpaid_reservation_index_compiles_with_its_where(dialect: Any) -> None:
     assert str(ddl) == EXPECTED_UNPAID_RESERVATION_INDEX
 
 
-def test_reservations_have_exactly_their_three_indexes() -> None:
+def test_reservations_have_exactly_their_two_indexes() -> None:
+    """Both partial unique indexes, and none on id: the primary key has its own (BE-80)."""
     indexes = Base.metadata.tables["reservations"].indexes
 
     assert sorted(str(index.name) for index in indexes) == [
-        "ix_reservations_id",
         "uq_reservation_active_service_date",
         "uq_reservation_one_pending_per_user",
     ]
+
+
+def test_no_index_repeats_a_primary_key() -> None:
+    """A primary key is indexed by its own constraint; one more index on it is a copy (BE-80)."""
+    repeated = [
+        str(index.name)
+        for table in Base.metadata.tables.values()
+        for index in table.indexes
+        if [column.name for column in index.columns]
+        == [column.name for column in table.primary_key.columns]
+    ]
+
+    assert repeated == []
 
 
 def test_check_constraints_keep_their_names_and_conditions() -> None:

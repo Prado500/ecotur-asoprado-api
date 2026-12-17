@@ -165,12 +165,24 @@ def _columns(connection: Connection) -> set[str]:
     return {column["name"] for column in inspect(connection).get_columns("tourist_services")}
 
 
+def _add_the_index_on_id(connection: Connection) -> None:
+    """Creates ix_service_availability_windows_id, which the table had until BE-80.
+
+    The models no longer declare it (BE-80), so create_all leaves it out; the downgrade of the
+    migration under test drops it.
+    """
+    connection.execute(
+        text("CREATE INDEX ix_service_availability_windows_id ON service_availability_windows (id)")
+    )
+
+
 @pytest.fixture
 def pre_migration_db() -> Iterator[Connection]:
     """A SQLite database of its own with two packages, on the schema before the migration."""
     engine = create_engine("sqlite://")
     with engine.connect() as connection:
         Base.metadata.create_all(connection)
+        _add_the_index_on_id(connection)
         connection.commit()
         with Session(connection) as session:
             session.add_all(_package(name) for name in FOUND)
