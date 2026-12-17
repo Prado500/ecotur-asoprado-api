@@ -112,3 +112,82 @@ Evidencia de lo comprobado (auditor con contexto fresco, rama `item/be-80`, HEAD
   docstring en inglés; sin mocks, rutas, excepciones de dominio ni aserciones sobre texto; las fixtures siguen con
   `make_user`. Entre B y C el modelo ya no declara ningún `ix_<tabla>_id` y las bases migradas siguen teniendo los
   seis. Es lo previsto (plan, Análisis 1), y lo cierra la migración de C.
+
+## Auditoría Fase C — 2026-12-17
+**Veredicto Fase C: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. La fase es el Anexo C sin cambios. La compuerta, el RED, los siete mutantes del criterio y la
+Verificación final en el corte dan lo que el plan dice. C es el punto de corte (B2).
+
+Evidencia de lo comprobado (auditor con contexto fresco, rama `item/be-80`, HEAD `1375423`):
+
+- Árbol: `git status --short` vacío al empezar, después de la compuerta y al terminar. Las copias de esta auditoría
+  están fuera del repositorio, en
+  `C:\Users\dalde\AppData\Local\Temp\claude\s\039410618021\scratchpad\audit_be80C`, sin `.env`
+  (`ls -a | grep -c '^\.env$'` → `0` en la copia base y en la RED); en la copia RED, `import app` imprime
+  `…\audit_be80C\red\app\__init__.py`.
+- Commit de la fase: `git show --stat c3489c1` → `…rop_the_indexes_that_repeat_the_primary_keys.py | 44 +++++++`,
+  `tests/test_migration_primary_key_indexes.py | 127 +++…`, `2 files changed, 171 insertions(+)`. Son los dos de
+  "Archivos (2)", los dos nuevos (`git diff --name-status e8dfc8a c3489c1` → dos `A`). Padre `e8dfc8a`
+  (`git cat-file -p c3489c1`), la auditoría de B; `c3489c1` es ancestro de HEAD. `git diff --name-status c3489c1
+  1375423` → solo `handoff-Fase_C.md` (A) y `progress.json` (M).
+- Contenido: el bloque del Anexo C (`plan.md:976-1158`, 183 líneas) frente a `git show c3489c1 --format=` (183 líneas)
+  con `diff` → idéntico, líneas `index` incluidas (blobs `57dfd44` y `8c3ab63`). Están los "Cambios exactos":
+  `upgrade()` con seis `op.drop_index`, `downgrade()` con seis `op.create_index(…, ['id'], unique=False)`,
+  `down_revision` `b70a4c1e2d93`, y nada más. El orden es el de las migraciones de origen (`a0f621304d75`, `users` y
+  `tourist_services`; `c48e057bd4cd`; `2cc4b57c136c`; `b19b2d4e6a10`; `b19c3f5a7b32`), y las cinco crearon cada índice
+  sobre `id` y no único (`grep create_index` en `alembic/versions`): el `downgrade()` los devuelve como eran.
+- Mensaje de commit: el cuerpo crudo (`git cat-file -p c3489c1`, tras la cabecera) comparado con `diff` contra
+  `plan.md:372-388` sin la sangría de dos espacios → idéntico, con el trailer. Sin `!` (B7).
+- `progress.json` (`1375423`): JSON válido (`json.load`); `Fase_C` `completed` con commit `c3489c1`, que es real;
+  `current_target` `Fase_D`, el orden del plan si BE-81 sigue (si David corta aquí, E1 nota 3 pone G después de C);
+  `last_handoff` presente y remite a `handoff-Fase_C.md`; `edit_rules`, `allowed_statuses` y la descripción de `Fase_C`
+  iguales; A y B siguen con `0cc6e71` y `5747658`; D a G, `pending` con `commit: null`. El diff `e8dfc8a..1375423` del
+  archivo solo toca `current_target`, `status` y `commit` de `Fase_C`, y `last_handoff`.
+- Compuerta, corrida por mí sobre HEAD (`./venv/Scripts/python.exe scripts/check.py`) → exit 0:
+  `100 files already formatted` · `All checks passed!` · `Success: no issues found in 95 source files` ·
+  `Analyzed 67 files, 224 dependencies.` · `Contracts: 4 kept, 0 broken.` (los cuatro `KEPT`) ·
+  `Documentación coherente (…)` · `1254 passed, 60 warnings in 50.55s` · `TOTAL 1626 10 250 6 99.15%` ·
+  `Compuerta superada.` Las diez líneas sin cubrir son las de la línea base: `database.py` 31-35, `main.py` 88,
+  `user_repository.py` 95, `schemas/user.py` 112 y 126, `tourist_services_service.py` 76 y 352. Contra la línea base
+  (`verificacion.md:320-346`): tests 1247 → 1254 (+1 de B, +6 de C); cobertura 99,15 %, igual; formato 99 → 100 y mypy
+  94 → 95 archivos (el test nuevo), los dos sin errores; contratos iguales. Es el criterio de aceptación y lo que dice
+  el handoff. Ninguna cifra baja.
+- Archivos tocados (los dos): `mypy` → `Success: no issues found in 2 source files`; `ruff check --force-exclude` →
+  `All checks passed!`; `ruff format --check --force-exclude` → `1 file already formatted` (la migración queda fuera por
+  `extend-exclude`, `pyproject.toml:66`). Con la ruta explícita y sin `--force-exclude`, la migración da 5 hallazgos
+  (UP035, I001, UP007 ×3), los mismos 5 que `b70a4c1e2d93` (medido): el estilo de la plantilla de Alembic, que el plan
+  deja fuera de alcance y que ya es `(backlog BE-84)`, cuya fila pide no repetirlo como opcional. No es hallazgo.
+- RED, repetido: copia `git archive e8dfc8a` con solo `--include="tests/*"` del Anexo C y la suite completa →
+  `FAILED …test_postgresql_upgrade_drops_the_six_by_name_and_nothing_else`,
+  `FAILED …test_postgresql_downgrade_creates_them_on_id` y cuatro `ERROR` (los otros cuatro tests, en la fixture), los
+  seis por `FileNotFoundError` de la migración; `2 failed, 1248 passed, 60 warnings, 4 errors`. Es el esperado del plan.
+  En la copia de `c3489c1`, los seis tests pasan (`24 passed` junto con `tests/test_models_schema.py`).
+- Mutantes del criterio, repetidos sobre copias de `c3489c1` (script
+  `C:\Users\dalde\AppData\Local\Temp\claude\s\039410618021\scratchpad\audit_be80C_tools\mutate.py`; cada reemplazo exige
+  una sola aparición y se confirmó con `diff -r` contra la copia sin mutar), con
+  `tests/test_migration_primary_key_indexes.py` y `tests/test_models_schema.py`:
+  MC1 (el `upgrade()` olvida `ix_reservations_id`) → `…_keeps_the_rest`, `…_and_not_unique`,
+  `…_upgrade_drops_the_six_by_name_and_nothing_else`, `3 failed, 21 passed`;
+  MC2 (borra también `ix_users_email`) → `…_keeps_the_rest`, `…_upgrade_drops_the_six_by_name_and_nothing_else`,
+  `2 failed, 22 passed`;
+  MC3 (`ix_users_id` único al bajar) → `…_keeps_the_rest`, `…_and_not_unique`, `…_downgrade_creates_them_on_id`,
+  `3 failed, 21 passed`;
+  MC4 (el `downgrade()` olvida `ix_reservations_id`) → `…_keeps_the_rest`, `…_and_not_unique`,
+  `…_upgrade_fails_on_a_database_that_lacks_them`, `…_downgrade_creates_them_on_id`, `4 failed, 20 passed`;
+  MC5 (`if_exists=True` en un índice) → `…_upgrade_drops_the_six_by_name_and_nothing_else`, `1 failed, 23 passed`;
+  MC7 (`Index("ix_users_primary_key", "id")` en `User`) → `test_no_index_repeats_a_primary_key`, `1 failed, 23 passed`.
+  Los seis, muertos, con los mismos tests que la tabla de mutantes del plan y el handoff. MC6 (`down_revision` →
+  `b19c3f5a7b32`), suite completa → `1254 passed, 60 warnings`, y `alembic heads` en esa copia → `b70a4c1e2d93 (head)`
+  y `b80a1d4c7e29 (head)`: vivo, como declara el plan; lo cierra la fase G (E1, nota 3).
+- `alembic heads`, en el repositorio y en la copia de `c3489c1` → `b80a1d4c7e29 (head)`: una sola cabeza.
+- Verificación final, lo que vale en el corte (sobre HEAD): 1 → `0`; 2 → `0`; 3 → `30` (app 0, tests 6, alembic 24);
+  4 → `5` y `3`; 5 → `6` (A2); 6 → `1`; 7 → `14` y `b80a1d4c7e29 (head)`; 8 → `0`; 9 → `0` y `0`; 10 → `1` y `1`
+  (BE-81 sin tocar); 15 → `0`; 16 → `9` (app 4, alembic 1, tests 4). Son los valores "en el corte" del plan. No es la
+  última fase: la Verificación final completa queda para la última.
+- AGENTS: el código nuevo es una migración y su test. El test no usa mocks ni construye usuarios o tokens; sus funciones
+  llevan anotaciones y docstring en inglés; afirma sobre nombres de índice, columnas, unicidad, tipo de excepción y SQL,
+  nunca sobre texto en español; un camino feliz, dos de fallo y tres de borde. Sin rutas, excepciones de dominio ni
+  capas nuevas. Cada clave primaria conserva el índice de su restricción, que la migración no toca. Con C, el modelo y
+  una base migrada vuelven a coincidir en los seis `ix_<tabla>_id`; la prueba contra PostgreSQL es la ronda de David
+  (PG0, PG-80 y PG-fin si corta aquí), fuera de la fase.
