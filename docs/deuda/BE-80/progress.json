@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-80/plan.md",
-  "current_target": "Fase_G",
+  "current_target": null,
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -33,12 +33,12 @@
       "description": "BE-81: el modelo sin server_default y la migración b81a3e6f0c52; después, la ronda de David PG0 a PG-fin (Anexo F)."
     },
     "Fase_G": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "8506b85",
       "description": "BE-80: un test falla si alembic/versions tiene más de una cabeza (E1, Anexo G). No depende de BE-81: si el PR sale en el punto de corte, va después de C."
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase F completada en 20c995f (Anexo F, blobs de partida y de destino comprobados): RED 4 failed, 1253 passed, 60 warnings, 5 errors; compuerta exit 0, 1262 passed, 99.15 %, 101 archivos, mypy 0 en 96, 4 kept; alembic heads b81a3e6f0c52 (head); MF1 a MF5 muertos con las cifras del plan. Pendiente de David: la ronda PG0 a PG-fin contra PostgreSQL. Ver handoff-Fase_F.md.",
+  "last_handoff": "Fase G completada en 8506b85, última del plan (E1, Anexo G, blob 3f3c155): RED = MC6, assert 2 == 1, 1 failed (sobre HEAD y sobre C); compuerta exit 0, 1263 passed, 99.15 %, 102 archivos, mypy 0 en 97, 4 kept; con G sobre C, 1255 passed, 101 y 96 (medido); MC6 muerto en la suite (1 failed, 1262 passed); Verificación final 1 a 18 con los valores del plan y E1. Pendiente de David: la ronda PG0 a PG-fin contra PostgreSQL. Ver handoff-Fase_G.md.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
