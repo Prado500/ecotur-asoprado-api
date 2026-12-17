@@ -362,3 +362,127 @@ Compuerta superada.
   `alembic/env.py`); el CI nunca corre una migración contra PostgreSQL y el CD corre `alembic upgrade head` en los tres
   entornos (`cd-pipeline.yml:62`, `:91`, `:120`), así que, antes del merge, la ronda de David es la única que corre las
   migraciones nuevas contra PostgreSQL.
+
+## Adenda — decisiones de David antes de planear (17 dic 2026, de las 11:13 a las 13:28; escrita el 17 dic; sesión Mentor)
+
+Resuelve lo que la conclusión deja abierto. Donde la "Conclusión para el planificador" y esta adenda difieran, rige la
+adenda. El planificador toma como dadas las líneas que dicen "Decidido"; donde dice "propón", espera alternativas
+medidas y la elección la aprueba David en el plan; lo demás (fases, tests, commits) es suyo. Regla del verificador: no
+reescribir, añadir. **Veredicto aceptado: confirmada, las dos partes. Línea base aceptada:** `9d6f60a`, con la
+compuerta completa en verde (1247 passed · 99,15 % · ruff 0 en 99 · mypy 0 en 94 · 4 kept).
+
+**Tu prompt no lee `docs/backlog.md` ni las bitácoras.** Por eso la sección A transcribe lo que David ya había decidido
+en las filas BE-80 y BE-81 (`docs/backlog.md:138` y `:139`). La sección B son sus decisiones del 17 dic. El texto
+literal de cada mensaje suyo está en `docs/bitacora/2026-12-17.md`.
+
+Contraste de la sesión Mentor contra el código de `264b684` (solo lectura; no repitió las dos medidas, la compuerta ni
+la sonda del rincón 1, y no abrió el `venv`): coinciden las seis claves primarias, los seis `create_index` y sus
+`drop_index`, la cadena de revisiones, las nueve líneas de aserción, las dos fixtures, los constructores de paquete,
+`alembic/env.py`, las líneas del CD y del CI y las citas de los planes de BE-19 y de BE-73; y las cifras de las dos
+medidas suman lo que dicen sus tablas. **Una fe de erratas:** la línea 353 dice "cinco constructores sin modo y uno en
+línea"; son cuatro `_package()` y uno en línea, cinco en total, los de las líneas 62 a 66.
+
+### A. Decidido antes de esta adenda (David, 4 y 5 dic; transcrito de las filas BE-80 y BE-81)
+
+- **A1. BE-80, qué contiene** (4 dic): quitar `index=True` de la clave primaria de los seis modelos y una migración
+  que borre los seis índices `ix_<tabla>_id`.
+- **A2. BE-80, qué no contiene:** los demás `index=True` de esos modelos (`app/models/audit.py:36`, `:39`, `:49` y
+  `:52`; `app/models/user.py:41` y `:42`).
+- **A3. BE-81, qué contiene** (5 dic): una migración que quite el valor por defecto de
+  `tourist_services.availability_mode`, el modelo sin `server_default`, y que cada test que inserta un paquete diga
+  su modo. **No contiene** cambios en la API ni en los DTO. Su razón: si un paquete no se puede crear sin modo, la
+  columna no debe tener uno por defecto.
+- **A4. Para qué sirve BE-81 además** (nota de la fila, del 10 dic): desde BE-73, un `INSERT` por SQL sin modo es la
+  única vía a un paquete en `date_ranges` sin franjas. Sin el valor por defecto, la base rechaza ese `INSERT`: es el
+  sitio donde una inserción manual sin modo falla de forma ruidosa.
+- **A5.** Severidad Baja las dos (la de BE-81, "por la priorización de tiempos", no por ser algo menor); bloque
+  `B-PAGOS`. Al cliente no le piden nada: ningún contrato cambia.
+
+### B. Decidido por David el 17 dic
+
+- **B1. Un solo ítem** (11:13): BE-80, con BE-81 como fila hija en fases propias (AGENTS §8): una carpeta, un plan,
+  un PR y una ronda suya contra PostgreSQL. **Las fases de BE-80 van primero.**
+- **B2. Punto de corte** (11:13; es su condición para el plan): el plan lo declara. Si BE-81 se complica, el PR sale
+  con las fases de BE-80 y BE-81 vuelve a ser ítem propio; las fases van ordenadas para que eso sea posible sin
+  deshacer nada. Consecuencia, que coincide con la conclusión del verificador: ninguna fase de BE-80 depende de algo
+  que solo exista con BE-81, y lo que BE-80 arregle en las dos fixtures no depende del modo.
+- **B3. `alembic check` y los valores por defecto** (13:17; rincón 6): `alembic/env.py` no se toca en este ítem. Que
+  el valor por defecto de `availability_mode` se quitó de la base lo comprueba David en su paso contra PostgreSQL con
+  una consulta directa al catálogo, antes y después de migrar, y no con `alembic check`, que para ese cambio responde
+  lo mismo las dos veces. Activar la comparación de valores por defecto es la fila BE-87 del backlog, en `B-FUTURO`.
+- **B4. BE-81 lleva un ADR nuevo, no un addendum** (13:28). Quitar el valor por defecto invierte una frase de
+  ADR-0027, punto 1 ("El valor por defecto de la columna, `date_ranges`, se queda", en la línea 31 de su archivo), que
+  repite su línea "Supersede parcialmente" (línea 9) y que venía de ADR-0026, punto 1 (línea 24 del suyo); ADR-0027 ya
+  nombra BE-81 en su línea 85. Invertir un punto no cabe en un addendum (ADR-0009, punto 3). El ADR nuevo supersede
+  parcialmente a ADR-0027 y toma el siguiente número libre (hoy, el 0033). **Lo escribe una fase de BE-81, no de
+  BE-80** (B2). Antes de dictarlo, busca en ADR-0026 y en ADR-0027 cada frase que la decisión deja inexacta, no solo
+  esas cuatro líneas, y di qué líneas de estado cambian.
+- **B5. Las migraciones de origen no se editan** (13:24): ni el `upgrade()` ni el `downgrade()` de las cinco que
+  crean los seis índices, ni los de `b19b2d4e6a10` por su valor por defecto. Ya están aplicadas en `develop`.
+- **B6. Cómo se compara el estado final** (13:24; es su instrucción del 13 dic, que rigió BE-82, confirmada para este
+  ítem): en "Qué medí y qué no", el estado final lado a lado con la línea base de las líneas 320 a 346 (formato, ruff,
+  mypy, contratos, tests, cobertura y líneas sin cubrir), con archivo y línea para cada cifra que baje. Los tests no
+  bajan y la cobertura no baja de 99,15 % en ninguna fase. **Y la compuerta se mide también en el punto de corte**
+  (B2), no solo en el estado final.
+- **B7. Ningún commit de este ítem lleva `!`** (13:24): no cambia ninguna ruta, código, cuerpo ni comando de
+  `app/cli/` (ADR-0025, punto 1).
+
+### C. Propón (alternativas medidas; la elección la aprueba David en el plan)
+
+David decidió C6 a las 13:28 (es B4). Los demás siguen abiertos: donde la sesión Mentor recomienda o lee algo, es
+suyo y no una decisión de David, salvo donde dice que él está de acuerdo.
+
+- **C1. Una migración o dos encadenadas** (pedido por David, 11:13). Dato: con B2, lo de BE-81 tiene que poder no
+  salir.
+- **C2. Las dos fixtures que arman el estado anterior** (`tests/test_reservations_schema.py:248-261` y
+  `tests/test_service_availability_schema.py:168-181`): cómo lo arman cuando el modelo ya no crea el índice que el
+  `downgrade()` viejo borra. Las migraciones de origen no se editan (B5). Mide al menos dos formas: correr antes el
+  `downgrade()` de la migración nueva, que devuelve los índices; y crear en la fixture el índice que falta. Di
+  además por qué las otras fixtures con el mismo patrón no se mueven con BE-80 (`tests/test_email_case.py:89-90`,
+  `tests/test_migration_email_verified_at.py:52` y `:63`, `tests/test_migration_party_size.py:58` y `:69`,
+  `tests/test_migration_verification_sent_at.py:53` y `:64`, y `tests/test_reservations_schema.py:303` y `:308`).
+- **C3. Que el índice de más no reaparezca:** un test sobre los modelos que falle si una clave primaria lleva
+  `index=True`, y el texto de una regla para AGENTS §3. De BE-80 no habla ningún ADR (`grep` de `index=True`, `ix_` y
+  "clave primaria" en `docs/adr/` y en `AGENTS.md`, vacío): di si hace falta uno.
+- **C4. BE-81, qué modo declaran** los cuatro `_package()` y el constructor en línea (líneas 62 a 66). Dato de la
+  sesión, con el que David está de acuerdo (13:24): `date_ranges` es lo que hoy reciben por defecto, y con él cada
+  test sigue probando lo mismo. Si al medir encuentras una razón en contra, tráela.
+- **C5. BE-81, los tests de los rincones 1 a 3:**
+  `test_a_new_package_is_born_in_date_ranges_with_a_one_day_lead` prueba lo que BE-81 quita, y qué pasa a probar es
+  tuyo (lectura de la sesión, con A3 y A4, con la que David está de acuerdo, 13:24: sin modo, la base rechaza el
+  paquete; la antelación sigue naciendo en 1);
+  los dos casos de `test_a_lead_time_below_one_day_is_refused` tienen que volver a fallar por el CHECK y no por el
+  modo, y si puede distinguirse sin afirmar sobre texto, mejor; y `tests/test_models_schema.py:95`.
+- **C6.** Decidido por David: B4.
+- **C7. Los pasos de David contra PostgreSQL,** una ronda, después de la última fase de código, separables por B2:
+  para BE-80, los índices sobre `id` de las seis tablas antes y después (dos y uno), la ida y la vuelta de la
+  migración y `alembic check`; para BE-81, el valor por defecto leído del catálogo antes y después (B3) y un `INSERT`
+  sin modo que la base rechaza, entre `BEGIN` y `ROLLBACK`.
+
+### D. Avisos para planear y ejecutar
+
+- **Mide antes de entregar,** como en BE-17, BE-70 y BE-82: en copias `git archive` del `HEAD`, nunca sobre el árbol,
+  con `./venv/Scripts/python.exe` por ruta; RED y GREEN de cada fase; la compuerta completa del estado final **y la
+  del estado en el punto de corte** (B2); los mutantes de cada fase en su copia; y los comandos de la Verificación
+  final. Declara qué mediste y qué no.
+- **La tabla lado a lado y la compuerta en el punto de corte** son B6: decididas, no avisos.
+- **Lo que no puedes medir:** nada contra la base de David. **No leas `.env`.** El ítem toca `app/models/` y
+  `alembic/`: las migraciones se miden en SQLite, y su SQL para PostgreSQL, generado sin base, como hacen los tests
+  de las migraciones que ya existen. Lo que escribas de PostgreSQL sin haberlo medido, márcalo "de memoria": en los
+  pasos de David, solo lo que vaya en negrita detiene.
+- **`alembic check`:** compara índices y no valores por defecto (rincón 6). Que reporta los seis índices cuando el
+  modelo ya no los declara y la base los tiene lo dice la verificación y no lo midió nadie.
+- **Ruff no mira las migraciones** (`pyproject.toml:66` excluye `alembic/versions`; fila BE-84 del backlog): no es un
+  fallo de ninguna fase.
+- **Los pasos de David** van para `cmd`: cada `set` en un bloque aparte, líneas cortas, lo esperado aparte, ninguna
+  clave ni token en lo que se pega, y la ventana de cada bloque dicha en él. El primero comprueba a qué base está
+  conectado antes de cambiar nada (`alembic current` tiene que dar `b70a4c1e2d93`). Una consulta sobre el catálogo
+  filtra por tabla, y una cifra esperada se cuenta con un comando. En su Windows un PostgreSQL instalado escucha en
+  el puerto 5433 y `docker-compose.yml` reserva el 8000; su contenedor es `ecotur_postgres`, en el 5432.
+- **La viñeta de AGENTS §3** de este ítem la commitea David después de la última auditoría.
+
+### Fuera de este ítem
+
+Activar la comparación de valores por defecto en `alembic/env.py` (fila BE-87); los demás `index=True`; ruff sobre
+las migraciones (fila BE-84); los índices de lectura de reservas (fila BE-86); los `.pyc` del rincón 8; y dónde vive
+para los ítems siguientes la instrucción de David del 13 dic, que él no ha decidido.
