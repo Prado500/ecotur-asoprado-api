@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-80/plan.md",
-  "current_target": "Fase_F",
+  "current_target": "Fase_G",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -28,8 +28,8 @@
       "description": "BE-81: los cinco paquetes de prueba dicen date_ranges, y el test de la antelación afirma SQLITE_CONSTRAINT_CHECK (Anexo E)."
     },
     "Fase_F": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "20c995f",
       "description": "BE-81: el modelo sin server_default y la migración b81a3e6f0c52; después, la ronda de David PG0 a PG-fin (Anexo F)."
     },
     "Fase_G": {
@@ -39,6 +39,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase E completada en 52f94e3 (Anexo E entero, blobs de partida y de destino comprobados): RED en copia de D con solo el modelo de F, 33 failed, 1208 passed, 60 warnings, 13 errors; la misma copia con E, 1 failed, 1253 passed, solo [tourist_services]; compuerta exit 0, 1254 passed, 99.15 %, 100 archivos, mypy 0 en 95, 4 kept; ruff y mypy limpios en los 5 archivos. Ver handoff-Fase_E.md.",
+  "last_handoff": "Fase F completada en 20c995f (Anexo F, blobs de partida y de destino comprobados): RED 4 failed, 1253 passed, 60 warnings, 5 errors; compuerta exit 0, 1262 passed, 99.15 %, 101 archivos, mypy 0 en 96, 4 kept; alembic heads b81a3e6f0c52 (head); MF1 a MF5 muertos con las cifras del plan. Pendiente de David: la ronda PG0 a PG-fin contra PostgreSQL. Ver handoff-Fase_F.md.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
