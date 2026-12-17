@@ -249,3 +249,75 @@ Evidencia de lo comprobado (auditor con contexto fresco, rama `item/be-80`, HEAD
   supersede, como ADR-0026 ya hacía con ADR-0027. `AGENTS.md`, `docs/CONTEXT.md` y el backlog, sin tocar (fuera de
   alcance; R1 y R5). ADR-0033 describe la migración `b81a3e6f0c52` y lo medido para F, que aún no existen en el árbol:
   es lo que el plan dicta (D no depende de nada; F la escribe; Análisis, punto 2, si se corta), no hallazgo.
+
+## Auditoría Fase E — 2026-12-17
+**Veredicto Fase E: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. La fase es el Anexo E sin cambios. La compuerta, las dos medidas del RED con el modelo de F aplicado solo
+y las dos sondas de P5 dan lo que el plan dice.
+
+Evidencia de lo comprobado (auditor con contexto fresco, rama `item/be-80`, HEAD `ed6565e`):
+
+- Árbol: `git status --short` vacío al empezar, después de la compuerta, después de las copias y antes de escribir este
+  bloque. Las copias de esta auditoría están fuera del repositorio, en
+  `C:\Users\dalde\AppData\Local\Temp\claude\s\039410618021\scratchpad\audit_be80E`, sin `.env`
+  (`ls -a | grep -c '^\.env$'` → `0` en `redD` y en `redE`); en `redD`, la traza de `import app.models.service` sale de
+  `…\audit_be80E\redD\app\models\__init__.py`.
+- Commit de la fase: `git show --stat 52f94e3` → `tests/test_fixtures_contract.py | 7 +++++--`,
+  `tests/test_migration_party_size.py | 9 +++++++--`, `tests/test_reservations_schema.py | 7 +++++--`,
+  `tests/test_service_availability_schema.py | 23 +++++++++++++++++++----`, `tests/test_service_repository.py | 2 ++`,
+  `5 files changed, 38 insertions(+), 10 deletions(-)`. `git diff --name-status 3ebf8e8 52f94e3` → cinco `M`, los cinco
+  de "Archivos (5)"; en `docs`, `AGENTS.md`, `CLAUDE.md`, `app` y `alembic`, `0`. Padre `3ebf8e8`
+  (`git cat-file -p 52f94e3`), la auditoría de D; `52f94e3` es ancestro de HEAD. `git diff --name-status 52f94e3
+  ed6565e` → solo `handoff-Fase_E.md` (A) y `progress.json` (M).
+- Contenido: el bloque del Anexo E (`plan.md:1274-1431`, 158 líneas) frente a `git show 52f94e3 --format=` (158 líneas)
+  con `diff` → idéntico, líneas `index` incluidas (`baafe1b..4921113`, `a98fe3c..6b21e4b`, `9616e67..558ff9e`,
+  `2240e33..888696e`, `f7907c5..2343a84`). Están los "Cambios exactos": los cuatro `_package()` y el constructor de la
+  fixture de `tests/test_migration_party_size.py` dan `availability_mode=AvailabilityMode.date_ranges` (P4 (a)); el
+  docstring de `_stored_package` ("with no lead time given"); `_broken_constraint`, que lee `sqlite_errorname`; y
+  `assert _broken_constraint(refused) == "SQLITE_CONSTRAINT_CHECK"` en `test_a_lead_time_below_one_day_is_refused`
+  (P5 (c)). Los siete constructores que ya daban el modo (`verificacion.md:67`) no están en el diff.
+- Mensaje de commit: el cuerpo crudo (`git cat-file -p 52f94e3`, tras la cabecera) comparado con `diff` contra
+  `plan.md:436-448` sin la sangría de dos espacios → idéntico, con el trailer. Sin `!` (B7).
+- `progress.json` (`ed6565e`): JSON válido (`json.load`, UTF-8); `Fase_E` `completed` con commit `52f94e3`, que es
+  real; `current_target` `Fase_F`, el orden del plan; `last_handoff` presente y remite a `handoff-Fase_E.md`;
+  `plan_file`, `edit_rules`, `allowed_statuses`, la descripción de `Fase_E` y las otras seis fases, iguales que en
+  `3ebf8e8` (comparado clave a clave). El diff `3ebf8e8..ed6565e` del archivo solo toca `current_target`, `status` y
+  `commit` de `Fase_E`, y `last_handoff`.
+- Compuerta, corrida por mí sobre HEAD (`./venv/Scripts/python.exe scripts/check.py`, Python 3.14.3) → exit 0:
+  `100 files already formatted` · `All checks passed!` · `Success: no issues found in 95 source files` ·
+  `Analyzed 67 files, 224 dependencies.` · `Contracts: 4 kept, 0 broken.` (los cuatro `KEPT`) ·
+  `Documentación coherente (…)` · `1254 passed, 60 warnings in 49.04s` · `TOTAL 1626 10 250 6 99.15%` ·
+  `Compuerta superada.` Las diez líneas sin cubrir son las de la línea base: `database.py` 31-35, `main.py` 88,
+  `user_repository.py` 95, `schemas/user.py` 112 y 126, `tourist_services_service.py` 76 y 352. Contra la línea base
+  (`verificacion.md:320-346`): tests 1247 → 1254 (+7 de B y C; E no añade); cobertura 99,15 %, igual; formato 99 → 100
+  y mypy 94 → 95 archivos (el test de C), sin errores; contratos 4 kept, igual. Es el criterio de aceptación y lo que
+  dice el handoff. Ninguna cifra baja.
+- Archivos tocados (los cinco): `ruff check` → `All checks passed!`; `ruff format --check` → `5 files already
+  formatted`; `mypy` → `Success: no issues found in 5 source files`.
+- RED, repetido con el modelo de F aplicado solo: copias `git archive 3ebf8e8` (`redD`) y `git archive 52f94e3`
+  (`redE`); en cada una, borrada solo la línea `server_default=AvailabilityMode.date_ranges.value,`
+  (`app/models/service.py:69`; `diff` contra `git show 3ebf8e8:app/models/service.py` → `69d68` y nada más;
+  `diff -rq redD redE` → solo los cinco archivos de E). Suite completa (`-B -p no:cacheprovider --no-cov`, cwd = la
+  copia): sobre D → `33 failed, 1208 passed, 60 warnings, 13 errors` (`test_service_repository.py` 13 failed,
+  `test_reservations_schema.py` 13 failed y 5 errores, `test_service_availability_schema.py` 4 failed y 5 errores,
+  `test_migration_party_size.py` 3 errores, `test_fixtures_contract.py` 2 failed, `test_models_schema.py` 1 failed);
+  sobre E → `1 failed, 1253 passed, 60 warnings`, el único
+  `FAILED tests/test_models_schema.py::test_table_columns_match_the_frozen_schema[tourist_services]`, la línea que
+  cambia en F. Son las dos medidas del plan y del handoff.
+- P5 (c), las dos sondas de la tabla de alternativas, repetidas sobre `redE` (E más el modelo de F) con solo
+  `test_a_lead_time_below_one_day_is_refused`: el paquete rechazado construido sin modo (`probe1`) → `2 failed`,
+  `assert 'SQLITE_CONSTRAINT_NOTNULL' == 'SQLITE_CONSTRAINT_CHECK'`; `_package()` sin su modo (`probe2`) → `2 failed`,
+  la misma aserción; el control, sin sonda → `2 passed`. La aserción nueva distingue el `CHECK` del `NOT NULL`, que es
+  lo que la fase promete.
+- Verificación final, lo que mueve E (sobre HEAD): 10 → `1` y `1` (el valor por defecto lo quita F); 12 → `1` en cada
+  uno de los cinco archivos (su valor final); 13 → `1` (F añade el `NOTNULL` y lo lleva a 2); 7 →
+  `b80a1d4c7e29 (head)`; 8 → `0`; 15 → `0`; 16 → `15` (alembic 1, app 4, docs/adr 3, tests 7). Lo que dice el handoff.
+  No es la última fase: la Verificación final completa queda para G.
+- AGENTS: el código nuevo es un ayudante de test, `_broken_constraint`, con anotaciones y docstring en inglés; sin
+  mocks, rutas, excepciones de dominio ni capas. La aserción compara `sqlite_errorname`, un código de resultado de
+  SQLite, no texto en español (§5); ata el test a SQLite, como declara P5 (en PostgreSQL, `23514`; BE-31). Entre E y F,
+  el docstring de `test_a_new_package_is_born_in_date_ranges_with_a_one_day_lead` ("with no value given, the database
+  fills date_ranges") ya no describe lo que recibe el paquete, que ahora nombra su modo; el test sigue en verde porque
+  el valor por defecto aún existe y coincide. El Anexo F reescribe ese test y su docstring (P5, rincón 2), y si el PR
+  sale en el corte, E queda en `item/be-80` con BE-81 (plan, Análisis 2). Es lo que el plan dicta, no hallazgo.
