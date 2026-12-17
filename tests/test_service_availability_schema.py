@@ -74,14 +74,29 @@ def _broken_constraint(refused: pytest.ExceptionInfo[IntegrityError]) -> str:
 # === What the models declare, on the suite's database ===
 
 
-async def test_a_new_package_is_born_in_date_ranges_with_a_one_day_lead(db_session):
-    """Happy path: with no value given, the database fills date_ranges and 1, and no window."""
+async def test_a_new_package_is_born_with_a_one_day_lead_and_no_window(db_session):
+    """Happy path: the package keeps the mode it names, and the database fills a lead of 1."""
     package = await _stored_package(db_session)
 
     await db_session.refresh(package)
 
     assert (package.availability_mode, package.min_lead_days) == (AvailabilityMode.date_ranges, 1)
     assert await _count(db_session, ServiceAvailabilityWindow) == 0
+
+
+async def test_a_package_that_names_no_mode_is_refused(db_session):
+    """Unhappy path: the column has no default (ADR-0033), so a row without a mode is refused."""
+    with pytest.raises(IntegrityError) as refused:
+        await db_session.execute(
+            text(
+                "INSERT INTO tourist_services (name, category, base_price, party_size, "
+                "is_available) VALUES ('Paquete Sin Modo', 'otro', 50000, 2, 0)"
+            )
+        )
+
+    await db_session.rollback()
+    assert _broken_constraint(refused) == "SQLITE_CONSTRAINT_NOTNULL"
+    assert await _count(db_session, TouristService) == 0
 
 
 @pytest.mark.parametrize("lead", [0, -1])

@@ -92,7 +92,7 @@ EXPECTED: dict[str, dict[str, FrozenColumn]] = {
         "category": FrozenColumn("servicecategory", default=ServiceCategory.otro),
         "base_price": FrozenColumn("NUMERIC(10, 2)"),
         "party_size": FrozenColumn("INTEGER"),
-        "availability_mode": FrozenColumn("availability_mode", server_default="date_ranges"),
+        "availability_mode": FrozenColumn("availability_mode"),
         "min_lead_days": FrozenColumn("INTEGER", server_default="1"),
         "is_available": FrozenColumn("BOOLEAN", default=False),
         "created_at": FrozenColumn(TZ, nullable=True, server_default="now()"),
