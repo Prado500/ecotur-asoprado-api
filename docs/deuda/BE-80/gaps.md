@@ -321,3 +321,95 @@ Evidencia de lo comprobado (auditor con contexto fresco, rama `item/be-80`, HEAD
   fills date_ranges") ya no describe lo que recibe el paquete, que ahora nombra su modo; el test sigue en verde porque
   el valor por defecto aún existe y coincide. El Anexo F reescribe ese test y su docstring (P5, rincón 2), y si el PR
   sale en el corte, E queda en `item/be-80` con BE-81 (plan, Análisis 2). Es lo que el plan dicta, no hallazgo.
+
+## Auditoría Fase F — 2026-12-17
+**Veredicto Fase F: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. La fase es el Anexo F sin cambios. La compuerta, el RED, los cinco mutantes del criterio y
+`alembic heads` dan lo que el plan dice. Queda pendiente la ronda de David contra PostgreSQL (PG0 a PG-fin), que el plan
+pone después de este commit y que esta auditoría no corre.
+
+Evidencia de lo comprobado (auditor con contexto fresco, rama `item/be-80`, HEAD `df5b7af`):
+
+- Árbol: `git status --short` vacío al empezar, después de la compuerta, después de las copias y antes de escribir este
+  bloque. Las copias de esta auditoría están fuera del repositorio, en
+  `C:\Users\dalde\AppData\Local\Temp\claude\s\039410618021\scratchpad\audit_be80F`, sin `.env`
+  (`ls -a | grep -c '^\.env$'` → `0` en `red1` y en `base1`); en `red1`, `import app` imprime
+  `…\audit_be80F\red1\app\__init__.py`. Ninguna corrida tocó una base que no fuera SQLite en memoria; no se leyó `.env`.
+- Commit de la fase: `git show --stat 20c995f` → la migración `b81a3e6f0c52_…without_a_default.py | 36 +++++`,
+  `app/models/service.py | 7 +-`, `tests/test_migration_availability_mode_default.py | 152 +++…`,
+  `tests/test_models_schema.py | 2 +-`, `tests/test_service_availability_schema.py | 19 ++-`,
+  `5 files changed, 209 insertions(+), 7 deletions(-)`. `git diff --name-status 13f404a 20c995f` → dos `A` (la
+  migración y su test) y tres `M`: los cinco de "Archivos (5)"; en `docs`, `AGENTS.md` y `CLAUDE.md`, `0`. Padre
+  `13f404a`, la auditoría de E; `20c995f` es ancestro de HEAD. `git diff --name-status 20c995f df5b7af` → solo
+  `handoff-Fase_F.md` (A) y `progress.json` (M).
+- Contenido: el bloque del Anexo F (`plan.md:1437-1711`, 275 líneas) frente a `git show 20c995f --format=` (275 líneas)
+  con `diff` → idéntico, líneas `index` incluidas (`97404b7..46666f0`, `0f80361..ab354b9`, `888696e..ab22ba1`, y los
+  nuevos `51e4102` y `c1c573a`). Además, el Anexo entero aplicado con `git -c core.autocrlf=false apply` sobre una copia
+  `git archive 13f404a` deja la copia igual a `git archive 20c995f` (`diff -rq` vacío). Están los "Cambios exactos":
+  `availability_mode` sin `server_default` y el docstring de `TouristService` al día; la migración con
+  `batch_alter_table` y `alter_column('availability_mode', server_default=None)`, y al bajar
+  `server_default='date_ranges'`, `down_revision` `b80a1d4c7e29`; la línea del esquema congelado
+  `FrozenColumn("availability_mode")`; el test del
+  rincón 2 partido en `test_a_new_package_is_born_with_a_one_day_lead_and_no_window` y
+  `test_a_package_that_names_no_mode_is_refused` (P5), este con `SQLITE_CONSTRAINT_NOTNULL` y `0` filas.
+- Mensaje de commit: el cuerpo crudo (`git cat-file -p 20c995f`, tras la cabecera) comparado con `diff` contra
+  `plan.md:471-490` sin la sangría de dos espacios → idéntico, con el trailer. Sin `!` (B7;
+  `git log --format=%s 30ad787..HEAD | grep -c '!:'` → `0`).
+- `progress.json` (`df5b7af`): JSON válido (`json.load`, UTF-8); `Fase_F` `completed` con commit `20c995f`, que es
+  real; `current_target` `Fase_G` (E1, nota 3: G va después de F); `last_handoff` presente y remite a
+  `handoff-Fase_F.md`; todos los `status` dentro de `allowed_statuses`. Comparado clave a clave con `13f404a`: solo
+  cambian `current_target`, `last_handoff` y `status` y `commit` de `Fase_F`; `plan_file`, `edit_rules`,
+  `allowed_statuses`, la descripción de `Fase_F` y las otras seis fases, iguales.
+- Compuerta, corrida por mí sobre HEAD (`./venv/Scripts/python.exe scripts/check.py`, Python 3.14.3) → exit 0:
+  `101 files already formatted` · `All checks passed!` · `Success: no issues found in 96 source files` ·
+  `Analyzed 67 files, 224 dependencies.` · `Contracts: 4 kept, 0 broken.` (los cuatro `KEPT`) ·
+  `Documentación coherente (…)` · `1262 passed, 60 warnings in 51.78s` · `TOTAL 1626 10 250 6 99.15%` ·
+  `Compuerta superada.` Las diez líneas sin cubrir son las de la línea base: `database.py` 31-35, `main.py` 88,
+  `user_repository.py` 95, `schemas/user.py` 112 y 126, `tourist_services_service.py` 76 y 352. Contra la línea base
+  (`verificacion.md:320-346`): tests 1247 → 1262 (+1 de B, +6 de C, +8 de F); cobertura 99,15 %, igual; formato 99 →
+  101 y mypy 94 → 96 archivos (los dos tests de migración), sin errores; contratos 4 kept, igual. Es el criterio de
+  aceptación y lo que dice el handoff. Ninguna cifra baja.
+- Archivos tocados (los cinco): `ruff check --force-exclude` → `All checks passed!`; `ruff format --check
+  --force-exclude` → `4 files already formatted` (la migración queda fuera por `extend-exclude`, `pyproject.toml:66`);
+  `mypy` → `Success: no issues found in 5 source files`. Con la ruta explícita y sin `--force-exclude`, la migración da
+  `Found 5 errors.`, los mismos 5 que `b80a1d4c7e29` (medido): el estilo de la plantilla de Alembic, fuera de alcance
+  por el plan y ya `(backlog BE-84)`, cuya fila pide no repetirlo como opcional. No es hallazgo.
+- `./venv/Scripts/python.exe -m alembic heads` → `b81a3e6f0c52 (head)`: una sola cabeza;
+  `ls alembic/versions/*.py | wc -l` → `15`.
+- RED, repetido: copia `git archive 13f404a` con solo `--include="tests/*"` del Anexo F y la suite completa
+  (`-B -p no:cacheprovider --no-cov`) → `FAILED …test_postgresql_upgrade_only_drops_the_default`,
+  `FAILED …test_postgresql_downgrade_sets_date_ranges_again`,
+  `FAILED …test_table_columns_match_the_frozen_schema[tourist_services]`,
+  `FAILED …test_a_package_that_names_no_mode_is_refused` y cinco `ERROR` (los otros cinco de la migración, en la
+  fixture); `4 failed, 1253 passed, 60 warnings, 5 errors`. Motivos: siete `FileNotFoundError` de la migración,
+  `server_default='date_ranges' != None` en el esquema congelado y `DID NOT RAISE <class
+  'sqlalchemy.exc.IntegrityError'>`. Es el esperado del plan.
+- Mutantes del criterio, repetidos sobre copias de `20c995f` (script
+  `C:\Users\dalde\AppData\Local\Temp\claude\s\039410618021\scratchpad\audit_be80F_tools\mutate.py`; cada reemplazo exige
+  una sola aparición y se confirmó con `diff -r` contra la copia sin mutar), suite completa en cada una:
+  MF1 (`server_default=AvailabilityMode.date_ranges.value,` vuelve al modelo) → `[tourist_services]` y
+  `…test_a_package_that_names_no_mode_is_refused`, `2 failed, 1260 passed, 60 warnings`;
+  MF2 (el `upgrade()` hace `pass`) → `…_drops_the_default_and_keeps_the_column_not_null`,
+  `…_refuses_a_package_that_names_no_mode`, `…test_postgresql_upgrade_only_drops_the_default`,
+  `3 failed, 1259 passed, 60 warnings`;
+  MF3 (el `downgrade()` hace `pass`) → `…_drops_the_default_and_keeps_the_column_not_null`,
+  `…test_downgrade_gives_a_package_without_a_mode_date_ranges`, `…test_postgresql_downgrade_sets_date_ranges_again`,
+  `3 failed, 1259 passed, 60 warnings`;
+  MF4 (el `upgrade()` además `nullable=True`) y MF5 (el `upgrade()` pone `server_default='always'`) → los mismos tres
+  que MF2, `3 failed, 1259 passed, 60 warnings` cada uno. Los cinco, muertos, con las cifras de la tabla de mutantes del
+  plan y los tests que da el handoff.
+- Verificación final, lo que vale tras F (sobre HEAD): 1 → `0`; 2 → `0`; 3 → `30`; 4 → `5` y `3`; 5 → `6`; 6 → `1`;
+  7 → `15` y `b81a3e6f0c52 (head)`; 8 → `0`; 9 → `0` y `0`; 10 → `0` y `0`; 11 → `0`; 12 → `1` en cada uno de los cinco
+  archivos; 13 → `2`; 14 → `1`; `1` y `1`; `0`, `0` y `0`; 15 → `0`; 16 → `17` (alembic 2, app 4, docs/adr 3, tests 8);
+  17 → la compuerta de arriba. Son los valores finales del plan antes de G; E1 (nota 4) mueve el 16 a 18 y el 17 a
+  `1263 passed`, 102 archivos y mypy 97, y añade el 18. No es la última fase: la Verificación final completa queda para
+  G.
+- AGENTS: el código nuevo es una migración, su test y un test del esquema. Sin mocks, rutas, excepciones de dominio ni
+  capas nuevas; los ayudantes del test nuevo llevan anotaciones y docstring en inglés. Las aserciones comparan
+  `sqlite_errorname`, valores de columna, el SQL que escribe Alembic y datos guardados (nombres de paquete), nunca
+  texto que lee el usuario (§5). El test de la migración tiene un camino feliz, dos de fallo y cuatro de borde. El
+  modelo sigue en estilo 2.0 (S1): la nulabilidad sale de `Mapped[AvailabilityMode]` y el tipo SQL es explícito. La
+  invariante que promete ADR-0033 (punto 1) queda en la base: `NOT NULL` sin valor por defecto, comprobado en la suite
+  (`SQLITE_CONSTRAINT_NOTNULL`) y en el SQL de PostgreSQL (`ALTER COLUMN availability_mode DROP DEFAULT`). En
+  PostgreSQL real lo prueba la ronda de David, fuera de la fase.
