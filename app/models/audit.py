@@ -30,7 +30,7 @@ class AuditLog(Base):
 
     __tablename__ = "audit_logs"
 
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(primary_key=True)
 
     # "User" or "TouristService"
     entity_name: Mapped[str] = mapped_column(String(50), index=True)

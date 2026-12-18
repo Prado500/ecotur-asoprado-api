@@ -1,6 +1,8 @@
 # ADR-0027 — Un paquete nace con el modo y las franjas que elige quien lo crea, y ninguna petición abre una fecha pasada
 
-- **Estado:** aceptado (David, 7 dic 2026, al aprobar el plan de BE-73)
+- **Estado:** aceptado (David, 7 dic 2026, al aprobar el plan de BE-73). **Superado parcialmente por ADR-0033**
+  (17 dic 2026): la frase del punto 1 que deja el valor por defecto de la columna, y lo que dice de ese valor su
+  línea "Supersede parcialmente". El resto sigue vigente.
 - **Propuesta:** Claude, `plan-redactor` (5 dic 2026, enmendada dos veces el 7 dic), sobre la adenda de David a la
   verificación de BE-73 (4 dic, 17:03, 17:31 y 18:01), su Adenda 2 (5 dic, 17:20 a 19:04; 7 dic, 11:07 a 11:37) y su
   Adenda 3 (7 dic, 12:34 a 13:42)

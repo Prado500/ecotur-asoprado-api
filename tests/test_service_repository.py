@@ -15,6 +15,7 @@ from sqlalchemy.exc import NoResultFound
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.service import (
+    AvailabilityMode,
     ServiceAvailabilityWindow,
     ServiceCategory,
     ServiceImage,
@@ -37,6 +38,7 @@ def _package(**overrides: Any) -> TouristService:
         "party_size": 15,
         "category": ServiceCategory.agroturismo,
         "is_available": True,
+        "availability_mode": AvailabilityMode.date_ranges,
     }
     values.update(overrides)
     return TouristService(**values)

@@ -11,6 +11,7 @@ type, the CHECKs and the fill are checked as PostgreSQL would receive them.
 
 import io
 import runpy
+import sqlite3
 from collections.abc import Iterator
 from datetime import date
 from decimal import Decimal
@@ -39,12 +40,18 @@ JUNE_7, JUNE_12, JUNE_15, JUNE_16 = (date(2027, 6, day) for day in (7, 12, 15, 1
 
 
 def _package(name: str = "Paquete De Prueba Automatizada", **overrides: Any) -> TouristService:
-    """Builds a transient package with valid values, not attached to any session."""
-    return TouristService(name=name, base_price=Decimal("50000.00"), party_size=2, **overrides)
+    """Builds a transient package in date_ranges, not attached to any session."""
+    return TouristService(
+        name=name,
+        base_price=Decimal("50000.00"),
+        party_size=2,
+        availability_mode=AvailabilityMode.date_ranges,
+        **overrides,
+    )
 
 
 async def _stored_package(db_session: AsyncSession) -> TouristService:
-    """Commits a package with no availability value given and returns it."""
+    """Commits a package with no lead time given and returns it."""
     package = _package()
     db_session.add(package)
     await db_session.commit()
@@ -57,11 +64,18 @@ async def _count(db_session: AsyncSession, model: type[Base]) -> int:
     return result.scalar_one()
 
 
+def _broken_constraint(refused: pytest.ExceptionInfo[IntegrityError]) -> str:
+    """Names the kind of constraint a refused row broke, by SQLite's code and not its message."""
+    error = refused.value.orig
+    assert isinstance(error, sqlite3.IntegrityError)
+    return error.sqlite_errorname
+
+
 # === What the models declare, on the suite's database ===
 
 
-async def test_a_new_package_is_born_in_date_ranges_with_a_one_day_lead(db_session):
-    """Happy path: with no value given, the database fills date_ranges and 1, and no window."""
+async def test_a_new_package_is_born_with_a_one_day_lead_and_no_window(db_session):
+    """Happy path: the package keeps the mode it names, and the database fills a lead of 1."""
     package = await _stored_package(db_session)
 
     await db_session.refresh(package)
@@ -70,15 +84,31 @@ async def test_a_new_package_is_born_in_date_ranges_with_a_one_day_lead(db_sessi
     assert await _count(db_session, ServiceAvailabilityWindow) == 0
 
 
+async def test_a_package_that_names_no_mode_is_refused(db_session):
+    """Unhappy path: the column has no default (ADR-0033), so a row without a mode is refused."""
+    with pytest.raises(IntegrityError) as refused:
+        await db_session.execute(
+            text(
+                "INSERT INTO tourist_services (name, category, base_price, party_size, "
+                "is_available) VALUES ('Paquete Sin Modo', 'otro', 50000, 2, 0)"
+            )
+        )
+
+    await db_session.rollback()
+    assert _broken_constraint(refused) == "SQLITE_CONSTRAINT_NOTNULL"
+    assert await _count(db_session, TouristService) == 0
+
+
 @pytest.mark.parametrize("lead", [0, -1])
 async def test_a_lead_time_below_one_day_is_refused(db_session, lead):
     """Unhappy path: the CHECK refuses 0 and a negative lead time, and nothing is stored."""
     db_session.add(_package(min_lead_days=lead))
 
-    with pytest.raises(IntegrityError):
+    with pytest.raises(IntegrityError) as refused:
         await db_session.commit()
 
     await db_session.rollback()
+    assert _broken_constraint(refused) == "SQLITE_CONSTRAINT_CHECK"
     assert await _count(db_session, TouristService) == 0
 
 
@@ -165,12 +195,24 @@ def _columns(connection: Connection) -> set[str]:
     return {column["name"] for column in inspect(connection).get_columns("tourist_services")}
 
 
+def _add_the_index_on_id(connection: Connection) -> None:
+    """Creates ix_service_availability_windows_id, which the table had until BE-80.
+
+    The models no longer declare it (BE-80), so create_all leaves it out; the downgrade of the
+    migration under test drops it.
+    """
+    connection.execute(
+        text("CREATE INDEX ix_service_availability_windows_id ON service_availability_windows (id)")
+    )
+
+
 @pytest.fixture
 def pre_migration_db() -> Iterator[Connection]:
     """A SQLite database of its own with two packages, on the schema before the migration."""
     engine = create_engine("sqlite://")
     with engine.connect() as connection:
         Base.metadata.create_all(connection)
+        _add_the_index_on_id(connection)
         connection.commit()
         with Session(connection) as session:
             session.add_all(_package(name) for name in FOUND)

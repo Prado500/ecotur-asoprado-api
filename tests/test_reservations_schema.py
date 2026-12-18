@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 
 from app.db.database import Base
 from app.models.reservation import Reservation, ReservationStatus
-from app.models.service import TouristService
+from app.models.service import AvailabilityMode, TouristService
 from app.models.user import User
 
 VERSIONS = Path(__file__).resolve().parents[1] / "alembic" / "versions"
@@ -39,7 +39,10 @@ FREED = [ReservationStatus.cancelled, ReservationStatus.expired]
 def _package() -> TouristService:
     """Builds a transient package with valid values, not attached to any session."""
     return TouristService(
-        name="Paquete De Prueba Automatizada", base_price=Decimal("50000.00"), party_size=2
+        name="Paquete De Prueba Automatizada",
+        base_price=Decimal("50000.00"),
+        party_size=2,
+        availability_mode=AvailabilityMode.date_ranges,
     )
 
 
@@ -245,12 +248,22 @@ def _insert(connection: Connection, status: str, day: str = "2027-06-20") -> Non
     )
 
 
+def _add_the_index_on_id(connection: Connection) -> None:
+    """Creates ix_reservations_id, which the table had from b19c3f5a7b32 until BE-80.
+
+    The models no longer declare it (BE-80), so create_all leaves it out. The schema before
+    each migration under test had it, and the downgrade of b19c3f5a7b32 drops it.
+    """
+    connection.execute(text("CREATE INDEX ix_reservations_id ON reservations (id)"))
+
+
 @pytest.fixture
 def pre_migration_db(make_user) -> Iterator[Connection]:
     """A SQLite database of its own with a user and a package, before the reservations table."""
     engine = create_engine("sqlite://")
     with engine.connect() as connection:
         Base.metadata.create_all(connection)
+        _add_the_index_on_id(connection)
         connection.commit()
         with Session(connection) as session:
             session.add_all([make_user(), _package()])
@@ -301,6 +314,7 @@ def before_one_pending_db(make_user) -> Iterator[Connection]:
     engine = create_engine("sqlite://")
     with engine.connect() as connection:
         Base.metadata.create_all(connection)
+        _add_the_index_on_id(connection)
         connection.commit()
         with Session(connection) as session:
             session.add_all([make_user(), _package()])

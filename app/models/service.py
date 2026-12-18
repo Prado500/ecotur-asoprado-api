@@ -44,9 +44,9 @@ class TouristService(Base):
     image and the same list reads the same on every database (ADR-0021); the windows load by
     their first day.
 
-    ``date_ranges`` is the column's default, the mode of a row inserted without one; the
-    packages stored before BE-19 were migrated to ``always`` (ADR-0026). The minimum lead
-    time is at least one day, and the database enforces it.
+    ``availability_mode`` has no default, so the database refuses a row that does not name
+    its mode (ADR-0033); the packages stored before BE-19 were migrated to ``always``
+    (ADR-0026). The minimum lead time is at least one day, and the database enforces it.
     """
 
     __tablename__ = "tourist_services"
@@ -56,7 +56,7 @@ class TouristService(Base):
         ),
     )
 
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(150))
     description: Mapped[str | None] = mapped_column(Text)
     category: Mapped[ServiceCategory] = mapped_column(
@@ -66,7 +66,6 @@ class TouristService(Base):
     party_size: Mapped[int] = mapped_column()
     availability_mode: Mapped[AvailabilityMode] = mapped_column(
         Enum(AvailabilityMode, name="availability_mode"),
-        server_default=AvailabilityMode.date_ranges.value,
     )
     min_lead_days: Mapped[int] = mapped_column(server_default="1")
     is_available: Mapped[bool] = mapped_column(default=False)
@@ -91,7 +90,7 @@ class ServiceImage(Base):
 
     __tablename__ = "service_images"
 
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(primary_key=True)
     service_id: Mapped[int] = mapped_column(ForeignKey("tourist_services.id", ondelete="CASCADE"))
     image_url: Mapped[str] = mapped_column(Text)
     is_primary: Mapped[bool | None] = mapped_column(default=False)
@@ -119,7 +118,7 @@ class ServiceAvailabilityWindow(Base):
         ),
     )
 
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(primary_key=True)
     service_id: Mapped[int] = mapped_column(ForeignKey("tourist_services.id", ondelete="CASCADE"))
     start_date: Mapped[date] = mapped_column()
     end_date: Mapped[date] = mapped_column()

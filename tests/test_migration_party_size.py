@@ -20,7 +20,7 @@ from sqlalchemy import Connection, create_engine, inspect, text
 from sqlalchemy.orm import Session
 
 from app.db.database import Base
-from app.models.service import ServiceImage, TouristService
+from app.models.service import AvailabilityMode, ServiceImage, TouristService
 
 MIGRATION = (
     Path(__file__).resolve().parents[1]
@@ -59,7 +59,12 @@ def pre_migration_db() -> Iterator[Connection]:
         connection.commit()
         with Session(connection) as session:
             packages = [
-                TouristService(name=name, base_price=Decimal("50000.00"), party_size=size)
+                TouristService(
+                    name=name,
+                    base_price=Decimal("50000.00"),
+                    party_size=size,
+                    availability_mode=AvailabilityMode.date_ranges,
+                )
                 for name, size in STORED
             ]
             session.add_all(packages)

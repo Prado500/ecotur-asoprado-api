@@ -1978,3 +1978,30 @@ Las notas que siguen son de la sesión Mentor (escritas a las 16:39, hora de `da
 8. **Para el paso de Azure de David** (`plan.md:545-588`): `RG` se define en su primer bloque; si la sesión de Cloud
    Shell se cierra, se vuelve a definir antes de seguir.
 9. **El opcional de la fase D queda atendido** con ese commit; no pasa a Residuales.
+
+## Cierre del ítem: el paso de Azure, hecho (16 y 17 dic 2026; escrito por la sesión Mentor el 17 dic)
+
+No es una enmienda: ningún Anexo, cifra ni comando del plan cambia. Deja en la carpeta del ítem cómo terminó lo que el
+plan dejaba fuera de sus fases. Las salidas, bloque a bloque, están en las bitácoras `2026-12-16` y `2026-12-17`.
+
+1. **PR #117** (16 dic): las cuatro fases, E1 a E5 y el cierre del ítem, en `develop`.
+2. **"Paso de David en Azure" (`:535-588`), corrido por David el 16 dic,** tras el CD del merge. Los bloques
+   funcionaron como están escritos, **con una condición que el plan no traía:** `--environment-mode` viene con la
+   extensión `containerapp` de la CLI, que una sesión nueva de Cloud Shell no trae; antes del bloque del entorno hace
+   falta `az extension add --name containerapp --upgrade`. Lo marcado (sp) quedó probado: el job se creó con
+   `--trigger-type Schedule`, `--cron-expression "*/10 * * * *"` y `--command expire-reservations` sin `--args`
+   (`Succeeded`), y `az containerapp job show` devolvió lo pedido (disparo, cron, 300 segundos, 0 reintentos, comando e
+   imagen).
+3. **Las ejecuciones (17 dic):** `az containerapp job execution list` trae las veinte más recientes, no todas; las
+   veinte, `Succeeded`, una cada 10 minutos.
+4. **La prueba de que hace su trabajo (17 dic):** una reserva creada en `develop` a las 13:45:20 UTC, con `expires_at`
+   a las 14:15:20, tenía a las 14:20:16 su fila `UPDATE` de `system` con
+   `{"status": {"old": "pending", "new": "expired"}}`; las filas de auditoría de la creación y del vencimiento
+   llevan `id` consecutivos. No hizo falta esperar 45 minutos: bastó con que nadie reservara entre la creación y la
+   corrida siguiente al vencimiento.
+5. **Residuales:** R1, hecho (`AGENTS.md` §3, `9560bd1`); R2, hecho (los dos README, `35adae9`, que dicen además lo de
+   la extensión y que la lista trae veinte); R3, hecho (CONTEXT §4 y la fila BE-82 del backlog); R4 y R6, abiertos,
+   anotados en la fila BE-82 (R6 se aplica al crear los jobs de `staging` y de `main`); R5, en la fila BE-86.
+6. **PR #118** (17 dic): las bitácoras del paso, los README y los documentos dueños, en `develop`.
+7. **No visto por nadie:** la salida del comando en Azure (registros en `none`); las ejecuciones anteriores a las
+   veinte listadas; nada en `staging` ni en `main`, que no tienen job.

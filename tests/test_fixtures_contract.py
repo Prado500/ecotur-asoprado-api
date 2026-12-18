@@ -14,7 +14,7 @@ from app.core.email import send_verification_email as real_send_verification_ema
 from app.core.storage import AzureStorageClient
 from app.db.database import get_db
 from app.main import app
-from app.models.service import ServiceImage, TouristService
+from app.models.service import AvailabilityMode, ServiceImage, TouristService
 from app.models.user import User
 
 CDN_PREFIX = "https://ecoturasopradocdn2026.blob.core.windows.net/"
@@ -119,7 +119,10 @@ async def test_app_commit_is_visible_to_the_test(client, db_session, make_user):
 def _package() -> TouristService:
     """Builds a transient package with valid values, not attached to any session."""
     return TouristService(
-        name="Paquete De Prueba Automatizada", base_price=Decimal("50000.00"), party_size=15
+        name="Paquete De Prueba Automatizada",
+        base_price=Decimal("50000.00"),
+        party_size=15,
+        availability_mode=AvailabilityMode.date_ranges,
     )
 
 

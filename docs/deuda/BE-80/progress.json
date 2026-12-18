@@ -1,0 +1,44 @@
+{
+  "plan_file": "docs/deuda/BE-80/plan.md",
+  "current_target": null,
+  "phases": {
+    "Fase_A": {
+      "status": "completed",
+      "commit": "0cc6e71",
+      "description": "BE-80: users y audit_logs, la clave primaria sin index=True; el esquema congelado lo dice (Anexo A)."
+    },
+    "Fase_B": {
+      "status": "completed",
+      "commit": "5747658",
+      "description": "BE-80: las otras cuatro claves sin index=True, la guarda test_no_index_repeats_a_primary_key y las fixtures que crean el ix_<tabla>_id del esquema viejo (Anexo B)."
+    },
+    "Fase_C": {
+      "status": "completed",
+      "commit": "c3489c1",
+      "description": "BE-80: la migración b80a1d4c7e29 borra los seis ix_<tabla>_id y los devuelve al bajar (Anexo C). Punto de corte (B2): el PR puede salir aquí solo con BE-80."
+    },
+    "Fase_D": {
+      "status": "completed",
+      "commit": "ac0c27e",
+      "description": "BE-81: ADR-0033 y las líneas de estado de ADR-0026 y ADR-0027, con <fecha> por la de aprobación (Anexo D)."
+    },
+    "Fase_E": {
+      "status": "completed",
+      "commit": "52f94e3",
+      "description": "BE-81: los cinco paquetes de prueba dicen date_ranges, y el test de la antelación afirma SQLITE_CONSTRAINT_CHECK (Anexo E)."
+    },
+    "Fase_F": {
+      "status": "completed",
+      "commit": "20c995f",
+      "description": "BE-81: el modelo sin server_default y la migración b81a3e6f0c52; después, la ronda de David PG0 a PG-fin (Anexo F)."
+    },
+    "Fase_G": {
+      "status": "completed",
+      "commit": "8506b85",
+      "description": "BE-80: un test falla si alembic/versions tiene más de una cabeza (E1, Anexo G). No depende de BE-81: si el PR sale en el punto de corte, va después de C."
+    }
+  },
+  "allowed_statuses": ["pending", "partial", "completed"],
+  "last_handoff": "Fase G completada en 8506b85, última del plan (E1, Anexo G, blob 3f3c155): RED = MC6, assert 2 == 1, 1 failed (sobre HEAD y sobre C); compuerta exit 0, 1263 passed, 99.15 %, 102 archivos, mypy 0 en 97, 4 kept; con G sobre C, 1255 passed, 101 y 96 (medido); MC6 muerto en la suite (1 failed, 1262 passed); Verificación final 1 a 18 con los valores del plan y E1. Pendiente de David: la ronda PG0 a PG-fin contra PostgreSQL. Ver handoff-Fase_G.md.",
+  "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
+}

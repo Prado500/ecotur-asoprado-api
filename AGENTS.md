@@ -42,7 +42,9 @@ sobreingeniería. Explicas el trade-off de cada decisión no trivial. Dices las 
   `mapped_column`; S1, 3 nov): la nulabilidad sale **solo** de la anotación (`Mapped[T | None]`), nunca de `nullable=`; tipo
   SQL explícito en cada `mapped_column` (`String(n)`, `Numeric(p, s)`, `DateTime(timezone=True)`, `Enum`
   con `name=`); `relationship()` anotado (`Mapped[list[X]]` / `Mapped[X]`). Un modelo nuevo se exporta en
-  `app/models/__init__.py` (`__all__`) o `tests/test_models_registry.py` falla.
+  `app/models/__init__.py` (`__all__`) o `tests/test_models_registry.py` falla. La clave primaria no lleva
+  `index=True` ni otro índice sobre sus columnas: su restricción ya la indexa (BE-80; lo comprueba
+  `test_no_index_repeats_a_primary_key`).
 - **Configuración centralizada (ADR-0013):** toda variable de entorno se lee en `app/core/config.py`
   (`Settings` de pydantic-settings; `get_settings()` con caché). Ningún otro módulo usa `os.getenv` ni
   `load_dotenv`. En la capa HTTP se recibe con `Depends(get_settings)`; donde no hay petición se llama a
@@ -82,10 +84,11 @@ sobreingeniería. Explicas el trade-off de cada decisión no trivial. Dices las 
 - **Reservas (ADR-0002, su addendum y ADR-0026):** el índice único parcial lleva `postgresql_where` y
   `sqlite_where` con la misma condición; las claves de `reservations` son `ON DELETE RESTRICT`; la suite corre
   con `PRAGMA foreign_keys=ON`.
-- **Franjas (ADR-0027):** el modo es obligatorio al crear; `date_ranges` con al menos una franja y `always` sin
-  ninguna; las franjas no comparten día; toda edición deja el paquete válido; una petición no abre un día anterior
-  a hoy (Colombia) ni a más de 365 días, y solo se juzgan los días que añade; `activar` no publica un paquete que
-  no cumple estas reglas.
+- **Franjas (ADR-0027, ADR-0033):** el modo es obligatorio al crear; `date_ranges` con al menos una franja y
+  `always` sin ninguna; las franjas no comparten día; toda edición deja el paquete válido; una petición no abre un
+  día anterior a hoy (Colombia) ni a más de 365 días, y solo se juzgan los días que añade; `activar` no publica un
+  paquete que no cumple estas reglas. La base rechaza una fila sin modo: `availability_mode` no tiene valor por
+  defecto (ADR-0033).
 - **Reservas que crea un turista (ADR-0028, ADR-0029, ADR-0030):** solo una cuenta de turista reserva; una reserva
   viva es `confirmed`, o `pending` con `expires_at` posterior a ahora, y todo lector decide con esa definición
   (`app/repositories/reservation_repository.py`); cada creación vence antes, en su transacción, las `pending`
