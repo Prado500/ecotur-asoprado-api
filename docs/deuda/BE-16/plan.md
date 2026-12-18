@@ -5335,3 +5335,75 @@ index c34d8fc..2ae95e3 100644
  
  from datetime import UTC, date, datetime, timedelta
 ```
+
+## Enmiendas aprobadas
+
+> Esta sección la escribe la sesión Mentor, al final del plan tal como lo entregó el planificador: las 5337 líneas
+> de arriba no se han tocado (commit `858ea8f`). **E1 no aprueba el plan:** recoge lo que David decidió sobre las doce
+> propuestas y una decisión suya nueva. El planificador enmienda en sitio lo que E1 mueve y vuelve a medir (regla del
+> retoque, README de sesiones); la aprobación va después, en su propia enmienda. E1 rige sobre el cuerpo del plan y
+> sobre la adenda de la verificación donde difieran.
+
+### E1 — Decisiones de David sobre P1 a P12, y un solo intento de pago abierto por reserva (18 dic 2026, de las 14:30 a las 15:17)
+
+Sus frases literales, con su hora, están en `docs/bitacora/2026-12-18.md`. Lo que va entre corchetes es de la sesión
+Mentor, no de David.
+
+1. **P6, caso 1 — por devolver (14:30).** El aviso de aprobado de una reserva vencida, con la fecha libre, cuyo paquete
+   se retiró o cuya fecha salió de la franja antes de que el aviso llegara, no la revive. Su razón: "por algo el admin
+   habrá desactivado el paquete". **Y una corrección suya a cómo se dice:** no son dos reglas que se cruzan, sino dos
+   escenarios distintos; en uno el paquete estuvo siempre activo y en el otro no. [Para ADR-0034: dilo como una sola
+   regla (una reserva vencida se confirma solo si su paquete sigue ofreciendo su fecha y ninguna otra reserva viva la
+   tiene) y no como "B3 manda y B1 es su única excepción"; y su alternativa 5 deja de decir "lectura de la sesión
+   Mentor que el plan propone y David aprueba": lo decidió David, con esa razón.]
+2. **P6, caso 2 — por devolver, como red (15:05).** "Si por alguna razón llegara un segundo aprobado, eso significa
+   devolución porque para esa reserva ya hay un confirmed." Con el punto 5 de esta enmienda, el caso deja de tener
+   un camino normal; la regla y su índice se quedan.
+3. **P6, caso 3 — por devolver (15:05).** Un aviso de aprobado con un monto distinto del del intento no confirma.
+4. **P6, caso 4 — por devolver, como excepción declarada (15:09).** Una reserva vencida cuyo día ya es hoy o ya pasó
+   no revive. En sus palabras: "como excepción declarada a un caso donde, de no ser por la poca antelación, la reserva
+   reviviría". [Para ADR-0034: que lo declare así, con ese nombre y esa razón, y no solo como una condición más de su
+   punto 8.]
+5. **Decisión nueva, contra la opción medida: una reserva tiene un solo intento de pago abierto (14:59).** Mientras
+   un intento de una reserva no tenga resultado, iniciar otro pago de esa reserva **no crea otro intento: devuelve ese
+   mismo,** con su referencia y su página de pago. El plan medía lo contrario (cada llamada, un intento nuevo:
+   `test_a_tourist_may_start_another_attempt_while_the_reservation_is_payable`, y el test de la ruta de las líneas
+   3850 a 3857).
+   - **Lo que no cambia:** si la pasarela rechaza, anula o da por error el intento, la siguiente llamada crea un
+     intento nuevo, con otra referencia (B5), y los dos quedan guardados (A6); si lo aprueba y la reserva queda
+     pagada, la llamada responde 409, como en P7; y una reserva que ya no se puede pagar responde su 409 tenga o no
+     un intento abierto (B4, A4, A5, B2).
+   - **Sus razones:** en una demostración en vivo, quien pulse "Pagar" dos veces no debe llevarse la impresión de una
+     pasarela de juguete; cada pago redundante abriría una devolución; y nadie debe poder abrir intentos sin límite.
+   - **Su idea inicial era otra** (que no se pudiera pagar hasta que la pasarela respondiera), y la dejó al ver el
+     caso de quien abre la página y la cierra sin pagar: la pasarela no avisa nunca de un pago que no existió, y la
+     reserva vencería sin salida.
+   - **Fuentes que David pidió antes de decidir,** leídas por la sesión Mentor el 18 dic: Stripe, "The Payment Intents
+     API" (https://docs.stripe.com/payments/payment-intents), el texto entero de la página en una copia guardada del
+     14 dic 2026: recomienda reutilizar el mismo pago cuando el proceso se interrumpe y se retoma, en vez de crear
+     otro, y cuenta "No double charges" entre las ventajas de su modelo. Wompi, "Transacciones"
+     (https://docs.wompi.co/en/docs/colombia/transacciones/), **en extracto:** una referencia repetida devuelve un
+     422 "Duplicate reference", y toda transacción recién creada nace en `PENDING`. Wompi, "Widget & Checkout Web",
+     en extracto: la referencia única sirve para evitar transacciones duplicadas por accidente; no dice si una
+     transacción rechazada cuenta como referencia usada. **Si las citas en el ADR, léelas enteras.**
+   - [Lo que la sesión Mentor cree que esto pide al plan, para que lo propongas y David lo apruebe con él:
+     (a) que la base garantice un solo intento sin resultado por reserva (ADR-0002: las invariantes críticas viven
+     también en la base), con la misma condición en los dos dialectos; (b) qué pasa con dos llamadas a la vez (la
+     ruta ya bloquea la fila de la reserva); (c) qué código y qué cuerpo responde la ruta cuando devuelve un intento
+     que ya existía, en P3 y en P12; (d) que devolver un intento que ya existía no deja fila de auditoría, porque no
+     cambia nada (ADR-0021); (e) qué hace la llamada cuando el único intento con resultado es un aprobado que quedó
+     por devolver y la reserva todavía se puede pagar (el caso 3: lectura de la sesión, un intento nuevo); (f) el
+     residual R8, que cambia: un intento abandonado se reutiliza, y solo queda `pending` el de una reserva que
+     venció; y (g) un límite para el ADR: con el adaptador falso nadie cobra, así que el segundo cobro sobre una
+     misma referencia lo impide la pasarela real, y comprobarlo en su entorno de pruebas es de la fila BE-27.]
+6. **P1 a P5 y P7 a P12 — aceptadas como las recomienda el plan (15:17),** con lo que el punto 5 mueva en ellas. En P3,
+   David acepta los nombres de las dos rutas (`POST /reservas/{reservation_id}/pagos` y `POST /pagos/eventos`) y las
+   cinco claves de la respuesta; en P7, el 404 con el mismo cuerpo para la reserva de otro turista; en P10, el corte
+   después de la fase H.
+
+**Lo que se pide al planificador.** Enmendar en sitio y volver a medir, con la medición completa de B9 para lo que
+cambie: el punto 5 (el servicio y la ruta de iniciar un pago, sus tests, sus mutantes y, si propones el índice de
+(a), el modelo, la migración y sus tests); ADR-0034 en el Anexo A (puntos 1 a 5 de esta enmienda); P1, P3, P6, P7,
+P8 y P12; los tests de las fases posteriores y los pasos de David que hoy inician dos intentos de una misma reserva;
+la Verificación final; los Residuales R1 y R8; "Qué medí y qué no", con cada cifra recalculada y las de esta versión
+buscadas con `grep`; y `progress.json`. Di qué Anexos quedan byte a byte como estaban. No cambies esta sección.
