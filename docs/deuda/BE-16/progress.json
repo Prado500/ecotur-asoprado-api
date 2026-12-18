@@ -15,7 +15,7 @@
     "Fase_C": {
       "status": "pending",
       "commit": null,
-      "description": "La tabla payment_attempts, una fila por intento, y la migración b16d2a7c4e91 (Anexo C)."
+      "description": "La tabla payment_attempts, una fila por intento y un solo intento abierto por reserva, y la migración b16d2a7c4e91 (Anexo C)."
     },
     "Fase_D": {
       "status": "pending",
@@ -30,17 +30,17 @@
     "Fase_F": {
       "status": "pending",
       "commit": null,
-      "description": "PaymentRepository.add y ReservationRepository.lock (FOR UPDATE, populate_existing) (Anexo F)."
+      "description": "PaymentRepository.add y pending_attempt, y ReservationRepository.lock (FOR UPDATE, populate_existing) (Anexo F)."
     },
     "Fase_G": {
       "status": "pending",
       "commit": null,
-      "description": "PaymentService.start_payment: dueño, estado por la hora, paquete; intento auditado (Anexo G)."
+      "description": "PaymentService.start_payment: dueño, estado por la hora, paquete; devuelve el intento abierto o crea uno auditado (Anexo G)."
     },
     "Fase_H": {
       "status": "pending",
       "commit": null,
-      "description": "POST /reservas/{reservation_id}/pagos, sus dependencias y el inventario (Anexo H). Punto de corte (B8): el PR puede salir aquí."
+      "description": "POST /reservas/{reservation_id}/pagos (201, o 200 con el intento abierto), sus dependencias y el inventario (Anexo H). Punto de corte (B8): el PR puede salir aquí."
     },
     "Fase_I": {
       "status": "pending",

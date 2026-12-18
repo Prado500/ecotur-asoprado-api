@@ -1,8 +1,10 @@
 # PLAN — BE-16: Cobrar una reserva por un puerto de pagos, guardar cada intento y confirmar con el aviso firmado de la pasarela
 
 > Fuente: `docs/deuda/BE-16/verificacion.md` (confirmada; **rige su adenda del 18 dic**, de las 10:36 a las 11:31, donde
-> difiera de la conclusión). Base medida: HEAD **`277075a`** de `item/be-16`, árbol limpio; entre la base de la
-> verificación (`ad3f764`) y ese HEAD solo cambian cinco archivos de `docs/`.
+> difiera de la conclusión). Base medida: HEAD **`c06e52f`** de `item/be-16`, árbol limpio; entre la base de la
+> verificación (`ad3f764`) y ese HEAD solo cambian siete archivos de `docs/`.
+> **Enmendado en sitio según E1** (la última sección): P6 decidida, P13 nueva (un solo intento de pago abierto por
+> reserva), los Anexos A, C, F, G, H, I y J, y todo lo medido, otra vez.
 > **Estado: pendiente de la aprobación de David.** Ninguna fase ejecutada.
 > **Context7 no conectó** (`CONNECT_TIMEOUT`): ninguna API se contrastó con Context7. Lo que el plan usa de SQLAlchemy
 > (`with_for_update`, `populate_existing`, `begin_nested`, `ORMExecuteState`), Alembic, Pydantic (`StrictInt`,
@@ -17,34 +19,41 @@ Doce fases; el PR puede salir después de H sin deshacer nada. (A) ADR-0034. (B)
 `PAYMENT_GATEWAY`, que solo admite `fake`, y `PAYMENT_EVENTS_SECRET`, obligatorio. (C) La tabla `payment_attempts`, una
 fila por intento, el rechazado también, con la migración `b16d2a7c4e91`. (D) Dos excepciones: 409 y 400. (E) El puerto
 `PaymentGateway` y el adaptador falso, en `app/adapters/`, una capa nueva del contrato de import-linter. (F a H) Iniciar
-un pago: `POST /reservas/{reservation_id}/pagos`, solo el turista dueño, que bloquea la reserva y decide por la hora.
+un pago: `POST /reservas/{reservation_id}/pagos`, solo el turista dueño, que bloquea la reserva y decide por la hora;
+mientras un intento no tenga resultado, la llamada lo devuelve (200) y no crea otro (E1, punto 5).
 **Corte.** (I a K) El aviso: `POST /pagos/eventos`, público y firmado, que confirma la reserva, la revive si venció con
 la fecha libre (B1) o deja el pago por devolver (B2, B3), una sola vez aunque llegue dos. (L) Las tres docstrings.
-Medido: 1263 → 1355 (corte) → 1397 tests; 99,15 % → 99,22 % → 99,25 %; ninguna cifra baja;
-37 mutantes, 36 muertos y 1 vivo declarado (MJ6: solo PostgreSQL lo ve).
+Medido: 1263 → 1370 (corte) → 1413 tests; 99,15 % → 99,23 % → 99,25 %; ninguna cifra baja;
+46 mutantes, 45 muertos y 1 vivo declarado (MJ6: solo PostgreSQL lo ve).
 **Riesgo principal:** lo concurrente (dos avisos a la vez, el aviso contra la tarea, la fecha que toma otro) solo lo ve
 PostgreSQL: tu ronda es la única prueba. Y la variable nueva es obligatoria: cada entorno necesita
 `PAYMENT_EVENTS_SECRET` antes de recibir el código, o la aplicación no arranca.
 **No se toca:** el adaptador de Wompi (BE-27), devolver dinero (BE-71), las cancelaciones, ninguna ruta ni respuesta que
-ya exista, ni `AGENTS.md`. **Te toca decidir P1 a P12;** las de más peso: P4 (sin `SAVEPOINT`: deshacer y repetir) y P6
-(los casos cruzados, con uno nuevo: no revivir una reserva cuyo día ya llegó).
+ya exista, ni `AGENTS.md`. **P1 a P12 las decidiste en E1;** te toca aprobar P13, los puntos (a) a (g) de su punto 5:
+un índice en la base, 200 con el mismo cuerpo, ninguna fila de auditoría y un intento nuevo después de cualquier
+resultado.
 
 ## Qué medí y qué no
 
 Cada dato lleva su origen: **medido** (lo corrí yo), **leído** (verificación, adenda, código o documentación) o
 **deducido**.
 
-**Dónde.** Copias `git archive HEAD` de `277075a` en
-`C:\Users\dalde\AppData\Local\Temp\claude\s\689474993654\scratchpad\be16`: `s0` limpia; un repositorio de trabajo
-`w` (un `git init` propio del scratchpad, nunca el del proyecto) con un commit por fase, del que salen los Anexos con
-`git diff`; un estado por fase (`c/sB` a `c/sL`, cada uno un `git archive` del commit de su fase); una copia por RED
-(`c/rB` a `c/rK`: el estado anterior más los tests de la fase), una por mutante (`c/m-…`) y una por alternativa
+**Dónde.** Copias `git archive HEAD` de `c06e52f` en
+`C:\Users\dalde\AppData\Local\Temp\claude\s\689474993654\scratchpad\be16-e1` (ninguna de `be16`, que eran de
+`277075a`): `s0` limpia; un repositorio de trabajo `old` (un `git init` propio del scratchpad, nunca el del proyecto)
+que aplica los doce Anexos de `c06e52f` y los vuelve a dar byte a byte con `git diff`, y otro, `w2`, clonado de `old`
+en su base, con un commit por fase de esta versión, del que salen los Anexos con `git diff`; un estado por fase (`c/sA`
+a `c/sL`, cada uno un `git archive` del commit de su fase); una copia por RED (`c/rBs0`, `s0` más los tests de B, y
+`c/rC` a `c/rK`: el estado anterior más los tests de la fase), una por mutante (`c/m-…`) y una por alternativa
 (`c/m-ALT-…`). Nada sobre el árbol. Intérprete: `C:\projects\ecotur-asoprado\venv\Scripts\python.exe` por ruta, cwd =
 la copia (CPython 3.14.3, SQLAlchemy 2.0.48, Alembic 1.18.4, aiosqlite 0.22.1, SQLite 3.50.4, FastAPI 0.135.1, Pydantic
-2.12.5, Starlette 1.3.1). Una corrida a la vez. **Comprobado antes de medir:** `import app` desde `s0` imprime
-`…\scratchpad\be16\s0\app\__init__.py`, y sin `DATABASE_URL` la copia no arranca (`Field required`): ninguna copia
+2.12.5, Starlette 1.3.1). Una corrida a la vez. **Comprobado:** `import app` desde `s0` imprime
+`…\scratchpad\be16-e1\s0\app\__init__.py`, y sin `DATABASE_URL` la copia no arranca (`Field required`): ninguna copia
 tiene `.env`. **Ninguna corrida llegó a una base que no fuera SQLite en el scratchpad;** el SQL de PostgreSQL se escribió
-sin base.
+sin base. Los estados por fase llevan ADR-0034 de antes de fijar la cifra de su alternativa 1 (una línea de `docs/`); las
+dos compuertas de los Anexos, el texto final. Una corrida a la vez, con una excepción: un archivo de tests
+(`tests/test_payment_service.py` en `c/m-MG6`, un segundo) corrió a la vez que MG8; MG8 se repitió solo, en otra copia,
+con el mismo resultado.
 
 **Estado final y punto de corte contra la línea base** (la de `verificacion.md`, repetida sobre `s0` con las mismas
 cifras):
@@ -56,12 +65,15 @@ cifras):
 | mypy | 0 en 97 archivos | 0 en 109 | 0 en 112 | +12 y +3, los mismos |
 | Contratos (import-linter) | 4 kept, 0 broken (67 archivos, 224 dependencias) | 4 kept (77, 274) | 4 kept (78, 281) | dos contratos cambian de alcance (fase E), ninguno se quita |
 | `check_docs` | coherente | coherente | coherente | igual |
-| Tests | 1263 passed, 60 avisos | 1355 passed, 61 avisos | 1397 passed, 61 avisos | +92 en el corte, +42 después; el aviso de más es S5 (un 422 nuevo, fase H) |
-| Cobertura | 99,15 % (1626 sentencias, 10 sin cubrir; 250 ramas, 6 parciales) | 99,22 % (1800, 10; 262, 6) | 99,25 % (1854, 10; 274, 6) | sube; las 10 sentencias sin cubrir son las mismas de la línea base |
+| Tests | 1263 passed, 60 avisos | 1370 passed, 61 avisos | 1413 passed, 61 avisos | +107 en el corte, +43 después; el aviso de más es S5 (un 422 nuevo, fase H) |
+| Cobertura | 99,15 % (1626 sentencias, 10 sin cubrir; 250 ramas, 6 parciales) | 99,23 % (1813, 10; 266, 6) | 99,25 % (1866, 10; 278, 6) | sube; las 10 sentencias sin cubrir son las mismas de la línea base |
 
 **Ninguna cifra baja. Ningún test se borra ni se reescribe:** el plan cambia los textos de un docstring de test
 (`tests/test_reservation_counts.py:3`, fase L) y mueve una fixture de un archivo de tests a `tests/conftest.py` (fase I),
-sin tocar ninguna aserción.
+sin tocar ninguna aserción. **Respecto de la versión de `c06e52f`,** E1 reescribe cinco tests que el plan dictaba y que
+el repo aún no tiene: los dos que pedían un intento nuevo en cada llamada (fases G y H) pasan a pedir el mismo; el del
+segundo pago aprobado (fase J) guarda su segundo intento a mano; y dos del repositorio (fases F e I) guardan su primer
+intento como rechazado, para que solo el índice que prueban pueda rechazar el segundo.
 
 | Corrida | Comando | Resultado literal |
 |---|---|---|
@@ -69,28 +81,28 @@ sin tocar ninguna aserción.
 | A | `git grep "<fecha>"` en los dos ADR del Anexo A | 1 y 1 (la fecha la pone la fase) |
 | B RED (sus tests sobre `s0`) | `pytest -q` | `8 failed, 1261 passed, 60 warnings` |
 | B GREEN | `scripts/check.py` | exit 0 · `102 files` · mypy `97` · `67 files, 225 dependencies` · `4 kept` · `1269 passed, 60 warnings` · `TOTAL 1629 10 250 6 99.15%` |
-| C RED | `pytest -q` | `9 failed, 1266 passed, 60 warnings, 10 errors` (las diez, en la fixture de la migración: el archivo no existe) |
-| C GREEN | `scripts/check.py` | exit 0 · `104 files` · mypy `99` · `68, 231` · `4 kept` · `1285 passed, 60 warnings` · `TOTAL 1657 10 250 6 99.16%` |
+| C RED | `pytest -q` | `11 failed, 1266 passed, 60 warnings, 12 errors` (las doce, en la fixture de la migración: el archivo no existe) |
+| C GREEN | `scripts/check.py` | exit 0 · `104 files` · mypy `99` · `68, 231` · `4 kept` · `1289 passed, 60 warnings` · `TOTAL 1658 10 250 6 99.16%` |
 | D RED | `pytest -q` | `1 error`: `ImportError: cannot import name 'InvalidPaymentEventError'` al recoger `tests/test_domain_error_handler.py` |
-| D GREEN | `scripts/check.py` | exit 0 · `104` · `99` · `68, 231` · `4 kept` · `1287 passed, 60 warnings` · `TOTAL 1663 10 250 6 99.16%` |
+| D GREEN | `scripts/check.py` | exit 0 · `104` · `99` · `68, 231` · `4 kept` · `1291 passed, 60 warnings` · `TOTAL 1664 10 250 6 99.16%` |
 | E RED | `pytest -q` | `1 error`: `ModuleNotFoundError: No module named 'app.adapters'` |
-| E GREEN | `scripts/check.py` | exit 0 · `108` · `103` · `74, 246` · `4 kept` · `1314 passed, 60 warnings` · `TOTAL 1719 10 252 6 99.19%` |
+| E GREEN | `scripts/check.py` | exit 0 · `108` · `103` · `74, 246` · `4 kept` · `1318 passed, 60 warnings` · `TOTAL 1720 10 252 6 99.19%` |
 | F RED | `pytest -q` | `1 error` (`No module named 'app.repositories.payment_repository'`); solo `tests/test_reservation_repository.py`: `9 failed, 16 passed` |
-| F GREEN | `scripts/check.py` | exit 0 · `110` · `105` · `75, 249` · `4 kept` · `1326 passed, 60 warnings` · `TOTAL 1737 10 254 6 99.20%` |
+| F GREEN | `scripts/check.py` | exit 0 · `110` · `105` · `75, 249` · `4 kept` · `1333 passed, 60 warnings` · `TOTAL 1742 10 254 6 99.20%` |
 | G RED | `pytest -q` | `1 error` (`No module named 'app.services.payment_service'`) |
-| G GREEN | `scripts/check.py` | exit 0 · `112` · `107` · `76, 264` · `4 kept` · `1341 passed, 60 warnings` · `TOTAL 1781 10 262 6 99.22%` |
-| H RED | `pytest -q` | `13 failed, 1342 passed, 60 warnings`: 8 de los 9 de la ruta (el de la reserva de otro turista pasa sin la ruta: Starlette también responde 404) y 5 del inventario |
-| **H GREEN = punto de corte** | `scripts/check.py` | exit 0 · `114 files already formatted` · `All checks passed!` · mypy `109 source files` · `Analyzed 77 files, 274 dependencies.` · `4 kept, 0 broken` · `Documentación coherente` · `1355 passed, 61 warnings` · `TOTAL 1800 10 262 6 99.22%` · `Compuerta superada.` |
-| I RED | `pytest -q` | `7 failed, 1355 passed, 61 warnings` |
-| I GREEN | `scripts/check.py` | exit 0 · `114` · `109` · `77, 274` · `4 kept` · `1362 passed, 61 warnings` · `TOTAL 1806 10 262 6 99.23%` |
-| J RED | `pytest -q` | `24 failed, 1362 passed, 61 warnings`: los 24, `AttributeError: 'PaymentService' object has no attribute 'handle_event'` |
-| J GREEN | `scripts/check.py` | exit 0 · `115` · `110` · `77, 276` · `4 kept` · `1386 passed, 61 warnings` · `TOTAL 1842 10 274 6 99.24%` |
-| K RED | `pytest -q` | `12 failed, 1385 passed, 61 warnings`: los 10 del webhook y 2 del inventario |
-| K GREEN | `scripts/check.py` | exit 0 · `117` · `112` · `78, 281` · `4 kept` · `1397 passed, 61 warnings` · `TOTAL 1854 10 274 6 99.25%` |
+| G GREEN | `scripts/check.py` | exit 0 · `112` · `107` · `76, 264` · `4 kept` · `1354 passed, 60 warnings` · `TOTAL 1792 10 264 6 99.22%` |
+| H RED | `pytest -q` | `15 failed, 1355 passed, 60 warnings`: 10 de los 11 de la ruta (el de la reserva de otro turista pasa sin la ruta: Starlette también responde 404) y 5 del inventario |
+| **H GREEN = punto de corte** | `scripts/check.py` | exit 0 · `114 files already formatted` · `All checks passed!` · mypy `109 source files` · `Analyzed 77 files, 274 dependencies.` · `4 kept, 0 broken` · `Documentación coherente` · `1370 passed, 61 warnings` · `TOTAL 1813 10 266 6 99.23%` · `Compuerta superada.` |
+| I RED | `pytest -q` | `7 failed, 1371 passed, 61 warnings` (el octavo, `pending_attempt` sin `FOR UPDATE`, pasa ya: congela un método de F; lo mata MI3) |
+| I GREEN | `scripts/check.py` | exit 0 · `114` · `109` · `77, 274` · `4 kept` · `1378 passed, 61 warnings` · `TOTAL 1818 10 266 6 99.23%` |
+| J RED | `pytest -q` | `24 failed, 1378 passed, 61 warnings`: los 24, `AttributeError: 'PaymentService' object has no attribute 'handle_event'` |
+| J GREEN | `scripts/check.py` | exit 0 · `115` · `110` · `77, 276` · `4 kept` · `1402 passed, 61 warnings` · `TOTAL 1854 10 278 6 99.25%` |
+| K RED | `pytest -q` | `12 failed, 1401 passed, 61 warnings`: los 10 del webhook y 2 del inventario |
+| K GREEN | `scripts/check.py` | exit 0 · `117` · `112` · `78, 281` · `4 kept` · `1413 passed, 61 warnings` · `TOTAL 1866 10 278 6 99.25%` |
 | L RED | `grep -rniE "before payments\|needs no payment" app tests --include=*.py` (patrón 4 de la verificación) | 3 líneas |
-| **L GREEN = estado final** | `scripts/check.py` y el mismo `grep` | exit 0 · `117 files already formatted` · `All checks passed!` · mypy `112 source files` · `Analyzed 78 files, 281 dependencies.` · `4 kept, 0 broken` · `Documentación coherente` · `1397 passed, 61 warnings` · `TOTAL 1854 10 274 6 99.25%` · `Compuerta superada.`; `grep` → 0 |
-| Anexos aplicados | `git apply` de A a L, extraídos de este `plan.md`, sobre una copia limpia de `277075a`, con este `plan.md` y el `progress.json` dentro, y `scripts/check.py`; lo mismo de A a H, sobre otra copia limpia | los doce, extraídos de este `plan.md`, son idénticos byte a byte a los generados y se aplican sin error con `git -c core.autocrlf=false apply` (en una carpeta que no es un repositorio, este Windows los escribe con CRLF, medido; en el repo manda `.gitattributes`, `eol=lf`); dejan la copia igual al estado final (`diff -rq` vacío, salvo `docs/deuda/BE-16`), y A a H solos, igual al corte. Compuerta del final: exit 0 · `117 files already formatted` · `All checks passed!` · mypy `112 source files` · `Analyzed 78 files, 281 dependencies.` · `4 kept, 0 broken` · `Documentación coherente` · `1397 passed, 61 warnings` · `TOTAL 1854 10 274 6 99.25%` · `Compuerta superada.`; del corte: exit 0 · `114 files already formatted` · mypy `109 source files` · `Analyzed 77 files, 274 dependencies.` · `4 kept, 0 broken` · `Documentación coherente` · `1355 passed, 61 warnings` · `TOTAL 1800 10 262 6 99.22%` · `Compuerta superada.` |
-| Verificación final | comandos 1 a 17 y 21, sobre el estado final, el corte y `s0` (21 con `DATABASE_URL` de SQLite); 18 es la compuerta de arriba | los valores que se dan allí; 19 y 20 usan `git` y no se corrieron (19 sale de `diff -rq` entre `s0` y cada estado) |
+| **L GREEN = estado final** | `scripts/check.py` y el mismo `grep` | exit 0 · `117 files already formatted` · `All checks passed!` · mypy `112 source files` · `Analyzed 78 files, 281 dependencies.` · `4 kept, 0 broken` · `Documentación coherente` · `1413 passed, 61 warnings` · `TOTAL 1866 10 278 6 99.25%` · `Compuerta superada.`; `grep` → 0 |
+| Anexos aplicados | `git apply` de A a L, extraídos de este `plan.md`, sobre una copia limpia de `c06e52f`, con este `plan.md` y el `progress.json` dentro, y `scripts/check.py`; lo mismo de A a H, sobre otra copia limpia | los doce, extraídos de este `plan.md`, son idénticos byte a byte a los generados (B, D, E, K y L, también a los de `c06e52f`) y se aplican sin error con `git -c core.autocrlf=false apply` (en una carpeta que no es un repositorio, este Windows los escribe con CRLF, medido; en el repo manda `.gitattributes`, `eol=lf`); dejan la copia igual al estado final (`diff -rq` vacío, salvo `docs/deuda/BE-16`), y A a H solos, igual al corte. Compuerta del final: exit 0 · `117 files already formatted` · `All checks passed!` · mypy `112 source files` · `Analyzed 78 files, 281 dependencies.` · `4 kept, 0 broken` · `Documentación coherente` · `1413 passed, 61 warnings` · `TOTAL 1866 10 278 6 99.25%` · `Compuerta superada.`; del corte: exit 0 · `114 files already formatted` · mypy `109 source files` · `Analyzed 77 files, 274 dependencies.` · `4 kept, 0 broken` · `Documentación coherente` · `1370 passed, 61 warnings` · `TOTAL 1813 10 266 6 99.23%` · `Compuerta superada.` |
+| Verificación final | comandos 1 a 17, 21 y 22, sobre el estado final, el corte y `s0` (21 con `DATABASE_URL` de SQLite); 18 es la compuerta de arriba | los valores que se dan allí; 19 y 20 usan `git` y no se corrieron (19 sale de `diff -rq` entre `s0` y cada estado) |
 
 **Mutantes** (`pytest -q` completo, cada uno en su copia, sobre el estado de su fase; ME4 y ME5, `scripts/check.py --no-tests`):
 
@@ -99,40 +111,49 @@ sin tocar ninguna aserción.
 | MB1 | B | `payment_gateway: str` (sin `Literal`) | `3 failed, 1266 passed, 60 warnings` |
 | MB2 | B | el secreto con valor por defecto `"change-me"` | `3 failed, 1266 passed, 60 warnings` |
 | MB3 | B | falta `PAYMENT_EVENTS_SECRET` en `.env.example` | `2 failed, 1267 passed, 60 warnings` |
-| MC1 | C | la migración crea el índice de la aprobación conservada sin `WHERE` | `3 failed, 1282 passed, 60 warnings` |
-| MC2 | C | la migración olvida el CHECK de `refund_due` | `2 failed, 1283 passed, 60 warnings` |
-| MC3 | C | la migración pone la clave foránea en `CASCADE` | `2 failed, 1283 passed, 60 warnings` |
-| MC4 | C | `down_revision` apunta a `b80a1d4c7e29` | `1 failed, 1284 passed, 60 warnings` |
-| MC5 | C | el modelo declara el índice de la aprobación conservada sin `WHERE` | `2 failed, 1283 passed, 60 warnings` |
-| MD1 | D | `ReservationNotPayableError` fuera de `_DOMAIN_ERROR_STATUS` | `1 failed, 1286 passed, 60 warnings` |
-| MD2 | D | `InvalidPaymentEventError` → 401 | `1 failed, 1286 passed, 60 warnings` |
-| ME1 | E | el adaptador no comprueba la firma | `5 failed, 1309 passed, 60 warnings` |
-| ME2 | E | los centavos se leen como pesos | `7 failed, 1307 passed, 60 warnings` |
-| ME3 | E | `amount_in_cents: int` (sin `StrictInt`) | `2 failed, 1312 passed, 60 warnings` |
+| MC1 | C | la migración crea el índice de la aprobación conservada sin `WHERE` | `4 failed, 1285 passed, 60 warnings` |
+| MC2 | C | la migración olvida el CHECK de `refund_due` | `2 failed, 1287 passed, 60 warnings` |
+| MC3 | C | la migración pone la clave foránea en `CASCADE` | `2 failed, 1287 passed, 60 warnings` |
+| MC4 | C | `down_revision` apunta a `b80a1d4c7e29` | `1 failed, 1288 passed, 60 warnings` |
+| MC5 | C | el modelo declara el índice de la aprobación conservada sin `WHERE` | `2 failed, 1287 passed, 60 warnings` |
+| MC6 | C | la migración crea el índice del intento abierto sin `WHERE` | `4 failed, 1285 passed, 60 warnings` |
+| MC7 | C | el modelo declara el índice del intento abierto sin `WHERE` | `2 failed, 1287 passed, 60 warnings` |
+| MD1 | D | `ReservationNotPayableError` fuera de `_DOMAIN_ERROR_STATUS` | `1 failed, 1290 passed, 60 warnings` |
+| MD2 | D | `InvalidPaymentEventError` → 401 | `1 failed, 1290 passed, 60 warnings` |
+| ME1 | E | el adaptador no comprueba la firma | `5 failed, 1313 passed, 60 warnings` |
+| ME2 | E | los centavos se leen como pesos | `7 failed, 1311 passed, 60 warnings` |
+| ME3 | E | `amount_in_cents: int` (sin `StrictInt`) | `2 failed, 1316 passed, 60 warnings` |
 | ME4 | E | un servicio importa el adaptador (`--no-tests`) | `Capas: api \| cli -> adapters -> services -> repositories -> models BROKEN \| Contracts: 3 kept, 1 broken. \| Compuerta NO superada: import-linter` |
 | ME5 | E | el adaptador importa Starlette (`--no-tests`) | `Los servicios y los adaptadores no conocen el transporte HTTP BROKEN \| Contracts: 3 kept, 1 broken. \| Compuerta NO superada: import-linter` |
-| MF1 | F | `lock` sin `with_for_update()` | `1 failed, 1325 passed, 60 warnings` |
-| MF2 | F | `lock` sin `populate_existing` | `1 failed, 1325 passed, 60 warnings` |
-| MF3 | F | `lock` decide si está viva por la columna | `1 failed, 1325 passed, 60 warnings` |
-| MG1 | G | no se comprueba el dueño | `2 failed, 1339 passed, 60 warnings` |
-| MG2 | G | se decide por la columna (`pending`) y no por la hora | `2 failed, 1339 passed, 60 warnings` |
-| MG3 | G | no se comprueba el paquete | `4 failed, 1337 passed, 60 warnings` |
-| MG4 | G | no se mira la papelera | `1 failed, 1340 passed, 60 warnings` |
-| MG5 | G | el puerto recibe ahora y no `expires_at` | `1 failed, 1340 passed, 60 warnings` |
-| MH1 | H | la ruta con `UserDep` en vez de `TouristDep` | `2 failed, 1353 passed, 61 warnings` |
-| MH2 | H | la ruta responde 200 en vez de 201 | `3 failed, 1352 passed, 61 warnings` |
-| MI1 | I | `lock_by_reference` sin `with_for_update()` | `1 failed, 1361 passed, 61 warnings` |
-| MI2 | I | `lock_by_reference` sin `populate_existing` | `1 failed, 1361 passed, 61 warnings` |
-| MJ1 | J | un intento con resultado se vuelve a aplicar | `1 failed, 1385 passed, 61 warnings` |
-| MJ2 | J | no se compara el monto | `1 failed, 1385 passed, 61 warnings` |
-| MJ3 | J | no se mira el paquete al confirmar | `5 failed, 1381 passed, 61 warnings` |
-| MJ4 | J | revive una reserva cuyo día es hoy (`>=`) | `1 failed, 1385 passed, 61 warnings` |
-| MJ5 | J | el `IntegrityError` del índice sube en vez de repetir | `1 failed, 1385 passed, 61 warnings` |
-| MJ6 | J | repite sin `rollback()` | `1386 passed, 61 warnings` |
-| MJ7 | J | confirma también una reserva ya `confirmed` | `1 failed, 1385 passed, 61 warnings` |
-| MJ8 | J | un aviso `pending` se aplica | `1 failed, 1385 passed, 61 warnings` |
-| MK1 | K | el webhook responde 202 | `6 failed, 1391 passed, 61 warnings` |
-| MK2 | K | el webhook reescribe el cuerpo (`request.json()`) | `2 failed, 1395 passed, 61 warnings` |
+| MF1 | F | `lock` sin `with_for_update()` | `1 failed, 1332 passed, 60 warnings` |
+| MF2 | F | `lock` sin `populate_existing` | `1 failed, 1332 passed, 60 warnings` |
+| MF3 | F | `lock` decide si está viva por la columna | `1 failed, 1332 passed, 60 warnings` |
+| MF4 | F | `pending_attempt` no filtra por estado | `2 failed, 1331 passed, 60 warnings` |
+| MF5 | F | `pending_attempt` no filtra por reserva | `1 failed, 1332 passed, 60 warnings` |
+| MG1 | G | no se comprueba el dueño | `2 failed, 1352 passed, 60 warnings` |
+| MG2 | G | se decide por la columna (`pending`) y no por la hora | `3 failed, 1351 passed, 60 warnings` |
+| MG3 | G | no se comprueba el paquete | `5 failed, 1349 passed, 60 warnings` |
+| MG4 | G | no se mira la papelera | `1 failed, 1353 passed, 60 warnings` |
+| MG5 | G | el puerto recibe ahora y no `expires_at` | `2 failed, 1352 passed, 60 warnings` |
+| MG6 | G | se olvida el intento abierto: cada llamada crea uno | `1 failed, 1353 passed, 60 warnings` |
+| MG7 | G | el intento abierto se devuelve antes de mirar si la reserva se puede pagar | `2 failed, 1352 passed, 60 warnings` |
+| MG8 | G | devolver el intento abierto deja una fila de auditoría | `1 failed, 1353 passed, 60 warnings` |
+| MH1 | H | la ruta con `UserDep` en vez de `TouristDep` | `2 failed, 1368 passed, 61 warnings` |
+| MH2 | H | la ruta responde 200 en vez de 201 | `5 failed, 1365 passed, 61 warnings` |
+| MH3 | H | la ruta responde 201 también al devolver el intento abierto | `1 failed, 1369 passed, 61 warnings` |
+| MI1 | I | `lock_by_reference` sin `with_for_update()` | `1 failed, 1377 passed, 61 warnings` |
+| MI2 | I | `lock_by_reference` sin `populate_existing` | `1 failed, 1377 passed, 61 warnings` |
+| MI3 | I | `pending_attempt` bloquea el intento (`FOR UPDATE`) | `1 failed, 1377 passed, 61 warnings` |
+| MJ1 | J | un intento con resultado se vuelve a aplicar | `1 failed, 1401 passed, 61 warnings` |
+| MJ2 | J | no se compara el monto | `1 failed, 1401 passed, 61 warnings` |
+| MJ3 | J | no se mira el paquete al confirmar | `5 failed, 1397 passed, 61 warnings` |
+| MJ4 | J | revive una reserva cuyo día es hoy (`>=`) | `1 failed, 1401 passed, 61 warnings` |
+| MJ5 | J | el `IntegrityError` del índice sube en vez de repetir | `1 failed, 1401 passed, 61 warnings` |
+| MJ6 | J | repite sin `rollback()` | `1402 passed, 61 warnings` |
+| MJ7 | J | confirma también una reserva ya `confirmed` | `1 failed, 1401 passed, 61 warnings` |
+| MJ8 | J | un aviso `pending` se aplica | `1 failed, 1401 passed, 61 warnings` |
+| MK1 | K | el webhook responde 202 | `6 failed, 1407 passed, 61 warnings` |
+| MK2 | K | el webhook reescribe el cuerpo (`request.json()`) | `2 failed, 1411 passed, 61 warnings` |
 
 **Vivo, declarado: MJ6** (repetir el aviso sin `rollback()`). En SQLite, un `UPDATE` rechazado por un índice no aborta
 la transacción, y la segunda pasada funciona igual; en PostgreSQL la transacción queda abortada y cualquier sentencia
@@ -143,14 +164,17 @@ prueba PG6: con MJ6, su `curl` del aviso no daría `Evento recibido.`
 
 | Alternativa | Qué cambia | Resultado |
 |---|---|---|
-| ALT-P1b | P1 (b): una fila por reserva (índice único sin condición, en el modelo y la migración), sobre L | `10 failed, 1387 passed, 61 warnings` — test_migration_payment_attempts.py::test_upgrade_keeps_a_refused_attempt_next_to_the_approved_one; test_migration_payment_attempts.py::test_upgrade_admits_a_second_approval_that_waits_for_a_refund; test_migration_payment_attempts.py::test_postgresql_upgrade_creates_the_type_the_checks_and_the_partial_index; test_models_schema.py::test_kept_approval_index_compiles_with_its_where[postgresql] |
+| ALT-P1b | P1 (b): una fila por reserva (índice único sin condición, en el modelo y la migración), sobre L | `15 failed, 1398 passed, 61 warnings` — test_migration_payment_attempts.py::test_upgrade_keeps_a_refused_attempt_next_to_the_approved_one; test_migration_payment_attempts.py::test_upgrade_admits_a_second_approval_that_waits_for_a_refund; test_migration_payment_attempts.py::test_upgrade_admits_a_pending_attempt_next_to_ones_with_a_result; test_migration_payment_attempts.py::test_postgresql_upgrade_creates_the_type_the_checks_and_the_partial_indexes |
 | ALT-P2b | P2 (b): el adaptador en `app/core/` y un servicio que lo importa, sobre L (`--no-tests`) | `Contracts: 4 kept, 0 broken. \| Compuerta superada.` |
-| ALT-P3b | P3 (b): 404 al aviso de un intento que no existe, sobre L | `2 failed, 1395 passed, 61 warnings` — test_payment_settlement.py::test_a_notice_of_an_attempt_nobody_started_changes_nothing; test_payment_webhook_route.py::test_a_notice_of_an_attempt_nobody_started_answers_200_and_changes_nothing |
-| ALT-P4b | P4 (b): `SAVEPOINT` alrededor de la confirmación y por devolver si el índice la rechaza, sobre L | `1 failed, 1396 passed, 61 warnings` — test_payment_settlement.py::test_nothing_is_stored_when_the_audit_row_cannot_be |
-| ALT-P4b2 | P4 (b2): lo mismo y `connect_args={"autocommit": False}` en el motor de la suite, sobre L | `9 failed, 1388 passed, 61 warnings` — test_fixtures_contract.py::test_be19_the_test_session_refuses_an_image_of_a_missing_package; test_fixtures_contract.py::test_be19_an_app_session_refuses_an_image_of_a_missing_package; test_fixtures_contract.py::test_be19_deleting_a_package_row_deletes_its_images_in_the_database; test_payment_repository.py::test_add_lets_the_key_refuse_an_attempt_of_no_reservation |
-| ALT-P4c | P4 (c): preguntar con `holds_date` antes de confirmar, sin repetir, sobre L | `1397 passed, 61 warnings` |
-| ALT-P7c | P7 (c): 403 (`AuthorizationError`) a la reserva de otro turista, sobre L | `3 failed, 1394 passed, 61 warnings` — test_payment_service.py::test_another_tourists_reservation_is_not_found[payable]; test_payment_service.py::test_another_tourists_reservation_is_not_found[expired]; test_payment_start_route.py::test_another_tourists_reservation_answers_as_one_that_does_not_exist |
-| ALT-P8b | P8 (b): sin filas de auditoría para los intentos, sobre L | `15 failed, 1382 passed, 61 warnings` — test_payment_service.py::test_a_tourist_starts_an_attempt_to_pay_a_pending_reservation; test_payment_service.py::test_a_tourist_may_start_another_attempt_while_the_reservation_is_payable; test_payment_settlement.py::test_an_approved_notice_confirms_a_payable_reservation; test_payment_settlement.py::test_any_other_end_is_kept_and_leaves_the_reservation_pending[voided] |
+| ALT-P3b | P3 (b): 404 al aviso de un intento que no existe, sobre L | `2 failed, 1411 passed, 61 warnings` — test_payment_settlement.py::test_a_notice_of_an_attempt_nobody_started_changes_nothing; test_payment_webhook_route.py::test_a_notice_of_an_attempt_nobody_started_answers_200_and_changes_nothing |
+| ALT-P4b | P4 (b): `SAVEPOINT` alrededor de la confirmación y por devolver si el índice la rechaza, sobre L | `1 failed, 1412 passed, 61 warnings` — test_payment_settlement.py::test_nothing_is_stored_when_the_audit_row_cannot_be |
+| ALT-P4b2 | P4 (b2): lo mismo y `connect_args={"autocommit": False}` en el motor de la suite, sobre L | `9 failed, 1404 passed, 61 warnings` — test_fixtures_contract.py::test_be19_the_test_session_refuses_an_image_of_a_missing_package; test_fixtures_contract.py::test_be19_an_app_session_refuses_an_image_of_a_missing_package; test_fixtures_contract.py::test_be19_deleting_a_package_row_deletes_its_images_in_the_database; test_payment_repository.py::test_add_lets_the_key_refuse_an_attempt_of_no_reservation |
+| ALT-P4c | P4 (c): preguntar con `holds_date` antes de confirmar, sin repetir, sobre L | `1413 passed, 61 warnings` |
+| ALT-P7c | P7 (c): 403 (`AuthorizationError`) a la reserva de otro turista, sobre L | `3 failed, 1410 passed, 61 warnings` — test_payment_service.py::test_another_tourists_reservation_is_not_found[payable]; test_payment_service.py::test_another_tourists_reservation_is_not_found[expired]; test_payment_start_route.py::test_another_tourists_reservation_answers_as_one_that_does_not_exist |
+| ALT-P8b | P8 (b): sin filas de auditoría para los intentos, sobre L | `22 failed, 1391 passed, 61 warnings` — test_payment_service.py::test_a_tourist_starts_an_attempt_to_pay_a_pending_reservation; test_payment_service.py::test_a_second_call_gives_back_the_attempt_that_waits_for_its_result; test_payment_service.py::test_an_attempt_with_its_result_lets_the_next_call_start_a_new_one[declined]; test_payment_service.py::test_an_attempt_with_its_result_lets_the_next_call_start_a_new_one[voided] |
+| ALT-E1a | E1 (la opción anterior): un intento nuevo en cada llamada, sin el índice del intento abierto, sobre L | `10 failed, 1403 passed, 61 warnings` — test_migration_payment_attempts.py::test_upgrade_creates_the_table_with_its_indexes; test_migration_payment_attempts.py::test_upgrade_refuses_a_second_attempt_without_a_result; test_migration_payment_attempts.py::test_postgresql_upgrade_creates_the_type_the_checks_and_the_partial_indexes; test_migration_payment_attempts.py::test_postgresql_downgrade_drops_the_indexes_the_table_and_the_type |
+| ALT-Ea2 | P13 (a2): sin el índice del intento abierto (modelo y migración): la regla, solo en el código, sobre L | `8 failed, 1405 passed, 61 warnings` — test_migration_payment_attempts.py::test_upgrade_creates_the_table_with_its_indexes; test_migration_payment_attempts.py::test_upgrade_refuses_a_second_attempt_without_a_result; test_migration_payment_attempts.py::test_postgresql_upgrade_creates_the_type_the_checks_and_the_partial_indexes; test_migration_payment_attempts.py::test_postgresql_downgrade_drops_the_indexes_the_table_and_the_type |
+| ALT-Ee2 | P13 (e2): 409 mientras haya un aprobado por devolver, sobre L | `1 failed, 1412 passed, 61 warnings` — test_payment_service.py::test_an_attempt_with_its_result_lets_the_next_call_start_a_new_one[approved-waiting-for-a-refund] |
 
 **Sondas:**
 
@@ -159,20 +183,22 @@ prueba PG6: con MJ6, su `curl` del aviso no daría `Evento recibido.`
 | `SAVEPOINT` en aiosqlite con una escritura antes (`probes/savepoint.py`) | la confirmación rechazada por el índice se deshace sola y lo demás se guarda; sin la escritura previa, no (ALT-P4b y la primera versión del Anexo I) |
 | `FOR UPDATE` compilado (`select(Reservation.id).with_for_update()`) | SQLite: `SELECT reservations.id FROM reservations WHERE reservations.id = ?` (sin la cláusula); PostgreSQL: `… FOR UPDATE` |
 | `alembic` en un SQLite propio con las tablas de `s0`, sellado en `b81a3e6f0c52`, con el código final | `current` → `b81a3e6f0c52` · `upgrade head` → `Running upgrade b81a3e6f0c52 -> b16d2a7c4e91, payment_attempts: every attempt to pay a reservation (BE-16)` · `check` → `No new upgrade operations detected.` · `current` → `b16d2a7c4e91 (head)` · `downgrade -1` → `Running downgrade b16d2a7c4e91 -> b81a3e6f0c52, …` · `upgrade head` otra vez · `heads` → `b16d2a7c4e91 (head)` (en el corte, lo mismo) |
-| SQL de PostgreSQL, sin base (los dos tests de la migración) | subida: `CREATE TYPE payment_status AS ENUM ('pending', 'approved', 'declined', 'voided', 'error');`, la tabla con sus dos `CONSTRAINT … CHECK` y su `FOREIGN KEY … ON DELETE RESTRICT`, y los tres `CREATE UNIQUE INDEX`, el último con `WHERE status = 'approved' AND NOT refund_due`; bajada: tres `DROP INDEX`, `DROP TABLE payment_attempts;` y `DROP TYPE payment_status;` |
+| SQL de PostgreSQL, sin base (los dos tests de la migración) | subida: `CREATE TYPE payment_status AS ENUM ('pending', 'approved', 'declined', 'voided', 'error');`, la tabla con sus dos `CONSTRAINT … CHECK` y su `FOREIGN KEY … ON DELETE RESTRICT`, y los cuatro `CREATE UNIQUE INDEX`, los dos últimos con `WHERE status = 'approved' AND NOT refund_due` y con `WHERE status = 'pending'`; bajada: cuatro `DROP INDEX`, `DROP TABLE payment_attempts;` y `DROP TYPE payment_status;` |
 | La línea de Python de PG3 que firma el aviso, en la copia final con las variables de la suite, sobre un archivo escrito como lo deja `echo` (JSON compacto y CRLF) | `firma.txt`: 64 caracteres hexadecimales y el salto de línea; el adaptador acepta el aviso con esa firma; sin el CRLF la firma ya no coincide (por eso `--data-binary`) |
 | `check_docs.py --estado` con este `plan.md` y el `progress.json` | `BE-16: verificado → planeado → en ejecución (objetivo: Fase_A)` |
 
-**No medido, y por qué:** (1) **Nada contra PostgreSQL:** los bloqueos `FOR UPDATE`, dos avisos a la vez, el aviso a la
+**No medido, y por qué:** (1) **Nada contra PostgreSQL:** los bloqueos `FOR UPDATE`, dos "Pagar" a la vez, dos avisos a
+la vez, el aviso a la
 vez que la tarea, el índice que rechaza la confirmación en PostgreSQL y las comparaciones de hora en SQL los prueba tu
 ronda; sus salidas de `psql`, `docker`, `findstr`, `netstat`, `timeout` y `start /b` son de memoria y están marcadas.
 Que `FOR UPDATE` llegue a PostgreSQL sí está medido: dos tests compilan la sentencia que la sesión envía con el dialecto
 de PostgreSQL. (2) Los bloques de `cmd` (`set`, `set /p`, `echo … >`, `curl --data-binary`): repiten las formas de BE-70
 y BE-82 y no se corrieron; la línea de Python que firma el aviso sí, en una copia con las variables de la suite.
-(3) Los comandos con `git` de la Verificación final (19 y 20) y la sustitución de `<fecha>` de la fase A. Una corrida
-de esos comandos sobre el corte se quedó colgada en una tubería (`| head`) y la detuve; se repitió sin ella. (4) La skill
+(3) Los comandos con `git` de la Verificación final (19 y 20) y la sustitución de `<fecha>` de la fase A. (4) La skill
 `test-sanitizer` y el hook de formato: los Anexos salen ya formateados con el `ruff` del `venv`. (5) El cliente (FE-13)
 y el adaptador de Wompi (BE-27). (6) Context7 (arriba). (7) Las alternativas marcadas "no medida" en Propuestas.
+(8) Las páginas que David pidió para E1 (Stripe, "The Payment Intents API"; Wompi, "Transacciones" y "Widget & Checkout
+Web"): esta sesión no tiene con qué leer una página web; las leyó la sesión Mentor, y ADR-0034 no las cita (P13).
 
 ## Objetivo y decisiones bloqueadas
 
@@ -207,11 +233,15 @@ Decidido por David; no se reabre:
    conmutador Fake/Wompi es un campo de `Settings`.
 9. **B7, B8, B9:** el ADR de pagos lo dicta el plan, con el número 0034, y lo escribe una fase; un ítem, un PR, una
    ronda contra PostgreSQL y un punto de corte declarado; medición completa.
+10. **E1 (18 dic, de las 14:30 a las 15:17):** P1 a P5 y P7 a P12 como las recomendó el plan; P6, sus cuatro casos por
+    devolver; y una regla nueva: una reserva tiene un solo intento de pago abierto, y mientras uno no tenga resultado,
+    iniciar otro pago devuelve ese mismo y no crea otro (P13).
 
 ## Propuestas (la adenda las marca "propón"; las elige David al aprobar)
 
 Cada una con sus alternativas, lo medido y la recomendada, que es la de los Anexos. Si David elige otra, la enmienda
-de aprobación dice qué cambia en los Anexos y en ADR-0034.
+de aprobación dice qué cambia en los Anexos y en ADR-0034. En E1, David eligió la recomendada de P1 a P5 y de P7 a P12 y
+decidió P6; P13 es nueva y propone cómo cumplir su punto 5.
 
 ### P1 — La tabla de los intentos de pago (C1)
 
@@ -223,11 +253,12 @@ de aprobación dice qué cambia en los Anexos y en ADR-0034.
   `created_at` (la hora del intento, la pone la base); `settled_at` (la hora de su resultado). **La base garantiza:**
   una referencia y una transacción de la pasarela se guardan una vez (dos índices únicos); una reserva conserva un solo
   pago aprobado (`uq_payment_attempt_one_kept_approval`, único y parcial, `status = 'approved' AND NOT refund_due`, la
-  misma condición en los dos dialectos); solo un aprobado puede quedar por devolver
-  (`ck_payment_attempts_refund_only_if_approved`); el monto es positivo (`ck_payment_attempts_amount_positive`); y
-  borrar una reserva con intentos falla (`RESTRICT`, como ADR-0026). **El código decide** qué resultado toma un
-  intento, cuándo queda por devolver, y las horas. Medido: los 16 tests de la migración y del esquema congelado, y los
-  mutantes MC1 a MC5. **Por qué, con las fuentes que pide A9:** Wompi, "Widget & Checkout Web" (leída entera el 18 dic):
+  misma condición en los dos dialectos); una reserva tiene a lo sumo un intento sin resultado
+  (`uq_payment_attempt_one_pending`, único y parcial, `status = 'pending'`: P13 a); solo un aprobado puede quedar por
+  devolver (`ck_payment_attempts_refund_only_if_approved`); el monto es positivo (`ck_payment_attempts_amount_positive`);
+  y borrar una reserva con intentos falla (`RESTRICT`, como ADR-0026). **El código decide** qué resultado toma un
+  intento, cuándo queda por devolver, y las horas. Medido: los 20 tests de la migración y del esquema congelado, y los
+  mutantes MC1 a MC7. **Por qué, con las fuentes que pide A9:** Wompi, "Widget & Checkout Web" (leída entera el 18 dic):
   "For each purchase [...] you should generate a unique payment reference [...] once a reference is used for a payment
   on your account, it will not be possible to use it again": un intento nuevo es una referencia nueva, y una
   referencia es una fila. Stripe, "How PaymentIntents and SetupIntents work" (leída entera): "Create the PaymentIntent
@@ -235,9 +266,9 @@ de aprobación dice qué cambia en los Anexos y en ADR-0034.
   pago listo para intentarse otra vez: los intentos son filas aparte del pago. Y el caso de A6 (10:05 rechazado, 10:20
   aprobado) necesita dos filas de la misma reserva.
 - **(b) Una fila de pago por reserva, o columnas de pago en `reservations`.** Medida como un índice único sobre
-  `reservation_id` sin condición (lo que garantizan las dos formas): `10 failed, 1387 passed, 61 warnings`, entre ellos el del intento rechazado
-  seguido del aprobado (A6), el de un segundo intento mientras se puede pagar (A10) y los dos de la migración que
-  guardan dos intentos de una reserva. No guarda el intento rechazado junto al aprobado.
+  `reservation_id` sin condición (lo que garantizan las dos formas): `15 failed, 1398 passed, 61 warnings`, entre ellos el del intento rechazado seguido del aprobado (A6), los cinco de
+  un intento nuevo después de un resultado (B5) y los tres de la migración que guardan dos intentos de una reserva. No guarda el
+  intento rechazado junto al aprobado.
 - **Nombres:** `payment_attempts` y no `payments`, porque una fila es un intento, también el que no pagó; `refund_due`,
   "se debe devolver", el estado y no la acción (la acción es BE-71).
 
@@ -273,8 +304,9 @@ de aprobación dice qué cambia en los Anexos y en ADR-0034.
 ### P3 — Las rutas, y qué responde el webhook (C3)
 
 - **(a) Recomendada** (Anexos H y K). **`POST /reservas/{reservation_id}/pagos`**, guard de turista, sin cuerpo:
-  201 con `{reference, status, amount, expires_at, checkout_url}`; el cliente lleva al turista a `checkout_url` y
-  muestra `expires_at` (P12). Vive en el router de reservas: es un pago de una reserva. **`POST /pagos/eventos`**,
+  201 con `{reference, status, amount, expires_at, checkout_url}`, o 200 con el mismo cuerpo cuando devuelve el intento
+  abierto (P13 c); el cliente lleva al turista a `checkout_url` y muestra `expires_at` (P12). Vive en el router de
+  reservas: es un pago de una reserva. **`POST /pagos/eventos`**,
   pública: lee el cuerpo **tal como llegó** (`await request.body()`), porque la firma lo cubre (Stripe, en extracto:
   "Stripe requires the raw body of the request to perform signature verification"). Responde **200** con
   `{"success": true, "message": "Evento recibido."}` a todo aviso firmado: el nuevo, el repetido, el de un intento que
@@ -282,15 +314,15 @@ de aprobación dice qué cambia en los Anexos y en ADR-0034.
   30 minutos, a las 3 horas y a las 24 horas (leído). **400** a uno sin firma válida o ilegible, sin escribir nada
   (Stripe, en extracto: su ejemplo responde 400 a una firma inválida; ADR-0029: depende de lo enviado). **Cómo se sabe
   que viene de la pasarela:** solo por la firma, con un secreto que nadie más tiene; sin lista de IP (límite declarado).
-  Medido: los 10 tests del webhook y los 9 de la ruta de iniciar, el inventario, y MH1, MH2, MK1, MK2.
-- **(b) 404 al aviso de un intento que no existe.** Medido: `2 failed, 1395 passed, 61 warnings` (los dos tests de ese aviso). La pasarela
+  Medido: los 10 tests del webhook y los 11 de la ruta de iniciar, el inventario, y MH1 a MH3, MK1, MK2.
+- **(b) 404 al aviso de un intento que no existe.** Medido: `2 failed, 1411 passed, 61 warnings` (los dos tests de ese aviso). La pasarela
   reintentaría tres veces un aviso que nunca podrá aplicarse.
-- **(c) 401 a un aviso sin firma.** Medido como MD2: `1 failed, 1286 passed, 60 warnings`; además, el handler pone `WWW-Authenticate: Bearer` en
+- **(c) 401 a un aviso sin firma.** Medido como MD2: `1 failed, 1290 passed, 60 warnings`; además, el handler pone `WWW-Authenticate: Bearer` en
   todo 401, y aquí no hay token.
-- **(d) 202 o 204 en vez de 200.** Medido como MK1 (202): `6 failed, 1391 passed, 61 warnings`. Wompi: "Whenever the HTTP status of your response is
+- **(d) 202 o 204 en vez de 200.** Medido como MK1 (202): `6 failed, 1407 passed, 61 warnings`. Wompi: "Whenever the HTTP status of your response is
   not 200, Wompi will consider that the event could not be notified correctly".
 - **(e) Un schema de Pydantic para el cuerpo** (FastAPI lo lee y el servicio recibe el objeto). Medido como MK2 (leer
-  `request.json()` y volver a serializar): `2 failed, 1395 passed, 61 warnings`; la firma no coincide con un cuerpo reescrito. En la primera
+  `request.json()` y volver a serializar): `2 failed, 1411 passed, 61 warnings`; la firma no coincide con un cuerpo reescrito. En la primera
   medida MK2 solo lo mataba el inventario: el falso firma la salida de `json.dumps`, que vuelve igual al reescribirla.
   Por eso la fase K tiene un test con el cuerpo compacto y un CRLF al final, como lo escribe `echo` en `cmd` (PG4).
 - **(f) `POST /pagos/` con `{"reservation_id"}` en el cuerpo.** No medida: el mismo servicio, y la ruta no diría de qué
@@ -300,7 +332,8 @@ de aprobación dice qué cambia en los Anexos y en ADR-0034.
 
 - **(a) Recomendada** (Anexos F, I y J). **Qué bloquea y en qué orden:** el aviso bloquea la fila del intento
   (`lock_by_reference`, `SELECT … FOR UPDATE`) y, si es aprobado, después la de la reserva (`lock`), las dos con
-  `populate_existing`; iniciar un pago bloquea solo la reserva. El orden es siempre intento → reserva, y la tarea y la
+  `populate_existing`; iniciar un pago bloquea solo la reserva, y lee el intento abierto sin bloquearlo (P13 b). El
+  orden es siempre intento → reserva, y la tarea y la
   creación solo escriben reservas: ningún ciclo. **Idempotencia:** un intento que ya tiene resultado no cambia; un
   segundo aviso igual, en PostgreSQL, espera el bloqueo del primero y después lo encuentra con resultado (PostgreSQL 16,
   13.2.1, en extracto: "the would-be updater will wait for the first updating transaction to commit or roll back [...]
@@ -311,19 +344,19 @@ de aprobación dice qué cambia en los Anexos y en ADR-0034.
   índice por turista). Si lo rechaza, el servicio deshace todo y aplica el aviso otra vez sin confirmar: el pago queda
   por devolver (el patrón de ADR-0028, punto 11). Medido: los dos tests de `FOR UPDATE` en el SQL de PostgreSQL, los
   dos de la copia vieja que `populate_existing` reemplaza, el de la fecha tomada (el índice rechaza de verdad en
-  SQLite) y los dos órdenes con la tarea; mutantes MF1, MF2, MI1, MI2, MJ1 y MJ5 muertos, y MJ6 vivo (solo PostgreSQL
+  SQLite) y los dos órdenes con la tarea; mutantes MF1, MF2, MI1 a MI3, MJ1 y MJ5 muertos, y MJ6 vivo (solo PostgreSQL
   aborta la transacción: PG6).
-- **(b) `SAVEPOINT`: deshacer solo la confirmación.** Medido: `1 failed, 1396 passed, 61 warnings`, el de "sin la tabla de auditoría no queda
+- **(b) `SAVEPOINT`: deshacer solo la confirmación.** Medido: `1 failed, 1412 passed, 61 warnings`, el de "sin la tabla de auditoría no queda
   nada": la confirmación quedó guardada aunque la transacción fallara. Con el controlador `sqlite3` en su modo heredado,
   un `SAVEPOINT` emitido antes de cualquier escritura no participa de la transacción, y su `RELEASE` confirma
   (SQLAlchemy 2.0.48, "Transactions with SQLite and the sqlite3 driver", en extracto: "fails to participate in the
   enclosing transaction"). Lo mismo, medido, con el `SAVEPOINT` dentro del repositorio (la primera versión del Anexo I:
   `test_confirm_marks_a_payable_pending_confirmed_without_committing` falló porque el `rollback()` no deshizo la
   confirmación). **(b2)** Lo mismo con `connect_args={"autocommit": False}` en el motor de la suite, la receta de esa
-  página: `9 failed, 1388 passed, 61 warnings`: los nueve son de claves foráneas (BE-19); **deducido:** con una transacción abierta desde la
+  página: `9 failed, 1404 passed, 61 warnings`: los nueve son de claves foráneas (BE-19); **deducido:** con una transacción abierta desde la
   conexión, el `PRAGMA foreign_keys=ON` del `conftest` no se aplica. Cambiar el motor de la suite es otro ítem
   (Residual R6).
-- **(c) Preguntar antes si la fecha está tomada, y confirmar después.** Medido: `1397 passed, 61 warnings`. La suite pasa entera,
+- **(c) Preguntar antes si la fecha está tomada, y confirmar después.** Medido: `1413 passed, 61 warnings`. La suite pasa entera,
   y ese es el problema: el camino del índice no lo recorre nadie, una creación que entra entre la pregunta y el `UPDATE` da un `IntegrityError`
   que llega a la pasarela como 409 y se reintenta sin fin (ADR-0028, alternativa 5, el mismo hallazgo).
 - **Lo que la suite no ve** (SQLite no tiene bloqueos de fila y corre un test a la vez): los avisos simultáneos, el
@@ -357,20 +390,24 @@ reserva vence"` en ADR-0002, ADR-0021, ADR-0026 y ADR-0028 a ADR-0032; medido), 
 
 ### P6 — Los casos que cruzan dos reglas (C6)
 
-Mi lectura de B1 a B3, para que la confirmes; cada una, un test y un mutante (Anexo J):
+Decidida por David en E1 (puntos 1 a 4): los cuatro casos, por devolver; cada uno, un test y un mutante (Anexo J).
+ADR-0034 los dice como él corrigió: el caso 1, como una sola regla, y el caso 4, como excepción declarada.
 
 1. **Aviso aprobado de una reserva vencida, con la fecha libre, cuyo paquete se retiró o cuya fecha salió de la
-   franja → por devolver** (la lectura de la sesión Mentor: B3 manda y B1 es su única excepción). Alternativa, revivir
-   igual: MJ3, `5 failed, 1381 passed, 61 warnings`.
-2. **Segundo pago aprobado de una reserva ya `confirmed` → por devolver** (lectura de la sesión). Lo sostiene además
-   la base (`uq_payment_attempt_one_kept_approval`). Alternativa, conservarlo: MJ7, `1 failed, 1385 passed, 61 warnings`.
-3. **Aviso aprobado con un monto distinto del del intento → por devolver**, y el intento guarda `approved`: el dinero
-   se movió. Se compara con `attempt.amount`, que es el `total_amount` congelado. Alternativa, confirmar igual: MJ2,
-   `1 failed, 1385 passed, 61 warnings`. Otra, responder 400: no medida; nada quedaría guardado y la pasarela reintentaría.
-4. **Nuevo: aviso aprobado de una reserva vencida cuyo día ya es hoy o pasó, en Colombia → por devolver.** Wompi
+   franja → por devolver** (David, 14:30: "por algo el admin habrá desactivado el paquete"; no son dos reglas que se
+   cruzan, sino dos escenarios). En ADR-0034, punto 8: una reserva vencida se confirma solo si su paquete sigue
+   ofreciendo su fecha y ninguna otra reserva viva la tiene. Alternativa, revivir igual: MJ3, `5 failed, 1397 passed, 61 warnings`.
+2. **Segundo pago aprobado de una reserva ya `confirmed` → por devolver** (David, 15:05), como red: con P13 ya no tiene
+   un camino normal, y su test guarda el segundo intento a mano. Lo sostiene además
+   la base (`uq_payment_attempt_one_kept_approval`). Alternativa, conservarlo: MJ7, `1 failed, 1401 passed, 61 warnings`.
+3. **Aviso aprobado con un monto distinto del del intento → por devolver** (David, 15:05), y el intento guarda
+   `approved`: el dinero se movió. Se compara con `attempt.amount`, que es el `total_amount` congelado. Alternativa,
+   confirmar igual: MJ2, `1 failed, 1401 passed, 61 warnings`. Otra, responder 400: no medida; nada quedaría guardado y la pasarela reintentaría.
+4. **Aviso aprobado de una reserva vencida cuyo día ya es hoy o pasó, en Colombia → por devolver,** como excepción
+   declarada (David, 15:09: "a un caso donde, de no ser por la poca antelación, la reserva reviviría"). Wompi
    reintenta hasta 24 horas; una reserva hecha a las 23:50 para mañana puede recibir su aviso cuando su día ya llegó, y
    nadie reserva para el mismo día (ADR-0028, punto 2). Solo toca a la revivida: una `pending` viva se confirma aunque
-   pase la medianoche. Alternativa, revivirla si el día es hoy: MJ4 (`>=`), `1 failed, 1385 passed, 61 warnings`.
+   pase la medianoche. Alternativa, revivirla si el día es hoy: MJ4 (`>=`), `1 failed, 1401 passed, 61 warnings`.
 
 ### P7 — Los códigos de iniciar un pago (C7)
 
@@ -387,12 +424,14 @@ Mi lectura de B1 a B3, para que la confirmes; cada una, un test y un mutante (An
   | paquete desactivado, en la papelera, o que ya no ofrece la fecha (A4, B2, A5) | 409 | la misma |
 
   El dueño se comprueba primero: la reserva de otro turista responde 404 también si no se pudiera pagar, así que
-  ninguna respuesta dice algo de la reserva de otro (ADR-0029, puntos 3 y 4). Medido: 15 tests del servicio, 9 de la
-  ruta y el inventario; MG1 a MG5, MH1 y MH2.
+  ninguna respuesta dice algo de la reserva de otro (ADR-0029, puntos 3 y 4). Si pasa todo, 201 con un intento nuevo,
+  o 200 con el que espera su resultado (P13); una reserva que ya no se puede pagar responde su 409 tenga o no un
+  intento abierto (E1, punto 5). Medido: 21 tests del servicio, 11 de la
+  ruta y el inventario; MG1 a MG8, MH1 a MH3.
 - **(b) Reutilizar `PackageNotBookableError` para el paquete.** No medida en código: su docstring
   (`app/core/exceptions.py:219`) dice "A package in the recycle bin is not found instead (NotFoundError)", lo que aquí
   sería falso, y el cliente no distingue dos 409 sin leer el texto (ADR-0029, Consecuencias).
-- **(c) 403 para la reserva de otro turista.** Medido: `3 failed, 1394 passed, 61 warnings` (los tres de la reserva de otro turista); deja ver
+- **(c) 403 para la reserva de otro turista.** Medido: `3 failed, 1410 passed, 61 warnings` (los tres de la reserva de otro turista); deja ver
   qué ids son reservas.
 
 ### P8 — La auditoría (C8)
@@ -403,8 +442,9 @@ Mi lectura de B1 a B3, para que la confirmes; cada una, un test y un mutante (An
   devolver, `refund_due`), calculado con `changed_fields`. La confirmación, y la revivida, dejan además un `UPDATE` de
   la reserva, autor `system`, `{"status": {"old": "pending" o "expired", "new": "confirmed"}}`. **Un intento rechazado
   no cambia la reserva:** deja el `UPDATE` de su intento y ninguna fila de reserva. La pasarela no es una persona: autor
-  `system`, como un vencimiento (ADR-0028, punto 9). Un aviso repetido no deja nada (medido).
-- **(b) Ninguna fila para los intentos: la tabla es su propio registro.** Medido: `15 failed, 1382 passed, 61 warnings`, todos los que esperan la
+  `system`, como un vencimiento (ADR-0028, punto 9). Un aviso repetido no deja nada (medido), y devolver el intento
+  abierto tampoco (P13 d).
+- **(b) Ninguna fila para los intentos: la tabla es su propio registro.** Medido: `22 failed, 1391 passed, 61 warnings`, todos los que esperan la
   fila de un intento. El alta y el cambio de un intento son un alta y un cambio de estado, y BE-77 quiere "sus filas de
   auditoría en orden".
 - **(c) Un autor nuevo para la pasarela (por ejemplo `gateway`).** No medida: un segundo autor que no es persona, que
@@ -415,7 +455,7 @@ Mi lectura de B1 a B3, para que la confirmes; cada una, un test y un mutante (An
 - **(a) Recomendada:** el puerto lleva `expires_at` (`PaymentRequest`), el fin del plazo de la reserva. Wompi lo admite
   como `expiration-time`, en ISO 8601 y UTC, dentro de la firma de integridad (leído): con él, la página de Wompi deja
   de cobrar cuando el plazo termina, y el caso de B1 se vuelve raro. El falso no lo usa. Medido como MG5 (darle otra
-  hora): `1 failed, 1340 passed, 60 warnings`.
+  hora): `2 failed, 1352 passed, 60 warnings`.
 - **(b) No llevarlo.** No elegida: BE-27 tendría que cambiar el puerto.
 
 ### P10 — El punto de corte (B8) y las migraciones (C10)
@@ -424,10 +464,10 @@ Mi lectura de B1 a B3, para que la confirmes; cada una, un test y un mutante (An
   la configuración, la tabla, el puerto y el falso, y la ruta de iniciar un pago, completa y probada. Ninguna de esas
   fases depende de algo de I a L, y ninguna fase posterior cambia lo anterior: I y J añaden métodos y K una ruta; L
   cambia tres docstrings que hasta el corte siguen siendo verdad (ninguna reserva se confirma todavía). Compuerta en el
-  corte, medida: exit 0, 1355 passed, 99,22 %. **Si el PR sale en el corte:** los intentos quedan `pending` (no hay
+  corte, medida: exit 0, 1370 passed, 99,23 %. **Si el PR sale en el corte:** los intentos quedan `pending` (no hay
   quien los cierre) y la ruta del aviso, la confirmación y las docstrings pasan a un ítem nuevo con lo que queda de este
   plan; ADR-0034 no se toca, porque es decisión aceptada y no estado del código (B7), como ADR-0002 fue anterior a su
-  tabla. Tus pasos se reducen a PG0 a PG3 y PG-fin.
+  tabla. Tus pasos se reducen a PG0 a PG3, los dos "Pagar" a la vez de PG4 y PG-fin.
 - **(b) Corte después de K** (todo menos las docstrings). No elegida: no ahorra lo difícil.
 - **(c) Dos migraciones** (la tabla en C; el índice parcial con el aviso). No medida: el índice es del modelo de C y su
   test de esquema congelado lo pediría ahí.
@@ -435,20 +475,89 @@ Mi lectura de B1 a B3, para que la confirmes; cada una, un test y un mutante (An
 ### P11 — Tus pasos contra PostgreSQL (C11)
 
 En la sección "Pasos de David", una ronda después del commit de L: PG0 (la app y el contenedor ven la misma base),
-PG1 (el `.env`), PG2 (migrar, `check`, bajar y subir, el catálogo), PG3 (uvicorn y los tokens), PG4 (**dos avisos
-iguales a la vez**), PG5 (**un aviso de aprobado a la vez que el barrido**), PG6 (**B1 con la fecha tomada: el índice
+PG1 (el `.env`), PG2 (migrar, `check`, bajar y subir, el catálogo), PG3 (uvicorn y los tokens), PG4 (**dos "Pagar" a la
+vez** y **dos avisos iguales a la vez**), PG5 (**un aviso de aprobado a la vez que el barrido**), PG6 (**B1 con la
+fecha tomada: el índice
 rechaza**, y antes el 409 por la hora, que compara horas en SQL) y PG-fin.
 
 ### P12 — Lo que este ítem le pide al cliente (C12, para FE-13)
 
 1. Un botón "Pagar" en cada reserva `pending` viva propia, que llama a `POST /reservas/{reservation_id}/pagos` y lleva
-   al turista a `checkout_url`; mostrar `amount` y la hora local de `expires_at`.
-2. Volver a ofrecer "Pagar" después de un rechazo, mientras la reserva no venza (A10); cada llamada es un intento nuevo.
+   al turista a `checkout_url`; mostrar `amount` y la hora local de `expires_at`. El 201 y el 200 se tratan igual: los
+   dos traen el intento que hay que pagar.
+2. Volver a ofrecer "Pagar" después de un rechazo, mientras la reserva no venza (A10). Mientras el intento no tenga
+   resultado, la llamada devuelve el mismo (200), con la misma página; después de un rechazo, una anulación o un error,
+   uno nuevo (201).
 3. No dar por pagada una reserva por volver de la página de pago: el estado lo da `GET /reservas/mias` (Wompi: "Do not
    use the redirection as a validation method of your transactions"). Con el falso, `checkout_url` es una página que no
    existe: quien prueba simula el pago como PG4.
 4. 409 en "Pagar": la reserva ya no se puede pagar (pagada, vencida, cancelada o paquete retirado); 404: no es suya.
 5. Nada del webhook: es de la pasarela al servidor.
+
+### P13 — Un solo intento abierto por reserva (E1, punto 5: los puntos (a) a (g))
+
+Decidido por David (E1, punto 5), contra la opción que este plan midió primero: mientras un intento de una reserva no
+tenga resultado, iniciar otro pago devuelve ese mismo y no crea otro. Lo que sigue es cómo, en los siete puntos que la
+sesión Mentor lista al final de ese punto; cada uno con sus alternativas, lo medido y la recomendada, que es la de los
+Anexos (C, F, G, H, I y J; ADR-0034, puntos 4, 5, 6, 8, 9, 10 y 11). La opción anterior (un intento nuevo en cada
+llamada, sin índice), medida como ALT-E1a sobre el estado final: `10 failed, 1403 passed, 61 warnings`, los ocho tests
+del índice y las dos segundas llamadas, del servicio y de la ruta. Las fuentes que David pidió antes de decidir (Stripe,
+"The Payment Intents API"; Wompi, "Transacciones" y "Widget & Checkout Web") las leyó la sesión Mentor; esta sesión no
+tiene con qué leer una página web, así que ADR-0034 no las cita (E1: "Si las citas en el ADR, léelas enteras") y su
+punto 6 da la regla como decisión de David, con sus razones.
+
+- **(a) Que lo garantice también la base. Recomendada:** `uq_payment_attempt_one_pending`, índice único parcial sobre
+  `reservation_id` donde `status = 'pending'`, con la misma condición en los dos dialectos (Anexo C), como
+  `uq_reservation_one_pending_per_user` de ADR-0028. Medido: los dos tests nuevos de la migración (rechaza un segundo
+  intento sin resultado; admite uno junto a los que ya tienen resultado), los dos nuevos del esquema congelado (el
+  índice compilado en los dos dialectos), la lista de sus cuatro índices, y el del repositorio que deja al índice
+  rechazar un segundo intento abierto; MC6 y MC7 muertos. Con MG6 (el servicio olvida la regla) es el índice el que
+  rechaza el segundo intento: `IntegrityError: UNIQUE constraint failed: payment_attempts.reservation_id`, en
+  `test_a_second_call_gives_back_the_attempt_that_waits_for_its_result` (`1 failed, 1353 passed, 60 warnings`). **(a2)
+  Solo el código:** medida como ALT-Ea2 (sin el índice, en el modelo y en la migración):
+  `8 failed, 1405 passed, 61 warnings`, solo los ocho que congelan el índice (cuatro de la migración, tres del esquema y
+  el del repositorio); el comportamiento pasa igual, y la regla viviría solo en Python, contra ADR-0002.
+- **(b) Dos llamadas a la vez. Recomendada:** la ruta ya bloquea la fila de la reserva (`lock`, `FOR UPDATE`) antes de
+  buscar el intento abierto, y lo busca sin bloquearlo (`pending_attempt`, fase F). En PostgreSQL la segunda llamada
+  espera a la primera y, con el bloqueo ya suyo, su lectura ve el intento que la primera guardó (Read Committed: cada
+  sentencia ve lo confirmado antes de empezar; de memoria, no está en el extracto de P4), y lo devuelve. Leerlo sin
+  bloqueo mantiene el orden de P4 (intento, después reserva). El índice de (a) es la red: un camino que se saltara el
+  bloqueo daría un 500, nunca dos intentos abiertos. Lo que puede pasar, y es benigno: un aviso de rechazo (que solo
+  bloquea el intento) da su resultado al intento justo después de que la llamada lo devuelva; la llamada siguiente
+  decide con ese resultado. Medido: el test de `lock` en el SQL de PostgreSQL (fase F), el nuevo de que
+  `pending_attempt` no lleva `FOR UPDATE` (fase I) y, contra PostgreSQL, tu paso PG4 (dos "Pagar" a la vez). **(b2)
+  Bloquear también el intento abierto:** medida como MI3: `1 failed, 1377 passed, 61 warnings`; invertiría el orden, y
+  un aviso aprobado (intento → reserva) y un "Pagar" (reserva → intento) podrían esperarse el uno al otro (de memoria:
+  PostgreSQL detecta el interbloqueo y aborta uno de los dos). **(b3) Capturar el `IntegrityError` del índice y
+  releer:** no medida: bajo el bloqueo no hay carrera que capturar.
+- **(c) Qué responde la ruta cuando devuelve el intento que ya existía. Recomendada:** 200, con el mismo cuerpo de cinco
+  claves (la misma `reference`, `amount`, `expires_at` y `checkout_url`); 201 solo cuando la llamada crea el intento. El
+  servicio dice cuál fue (`StartedPayment.created`) y el router pone el código (ADR-0024) con el `Response` que inyecta
+  FastAPI (en 0.135.1, el código que se le fija gana al del decorador: `_build_response_args`, leído en
+  `fastapi/routing.py`); el OpenAPI documenta los dos (`responses`). El cliente trata los dos igual (P12). Medido: los
+  tests de la ruta de dos llamadas (201 y 200, mismo cuerpo), del intento nuevo después de un rechazo (201) y del
+  contrato; MH3 muerto. **(c2) 201 siempre:** medida como MH3: `1 failed, 1369 passed, 61 warnings`; el código diría que
+  se creó algo que ya existía. **(c3) 409 con el intento abierto en el cuerpo:** no medida: E1 dice que la llamada lo
+  devuelve, y un 409 haría del segundo "Pagar" un error.
+- **(d) Devolver el intento que ya existía no deja fila de auditoría. Recomendada:** ninguna fila, porque no cambia nada
+  (ADR-0021). Medido: una sola fila `CREATE` después de dos llamadas, en el servicio y en la ruta. **(d2) Una fila cada
+  vez que se devuelve:** medida como MG8: `1 failed, 1353 passed, 60 warnings`.
+- **(e) El único intento con resultado es un aprobado que quedó por devolver, y la reserva todavía se puede pagar** (P6,
+  caso 3: el monto no coincidió). **Recomendada:** la lectura de la sesión Mentor, un intento nuevo: el abierto es el
+  que no tiene resultado, y un aprobado por devolver ya lo tiene; el turista paga bien y el otro espera su devolución.
+  Medido: `test_an_attempt_with_its_result_lets_the_next_call_start_a_new_one[approved-waiting-for-a-refund]`, con sus
+  vecinos de rechazado, anulado y error (B5); MF4 muerto. **(e2) 409 mientras haya un aprobado por devolver:** medida
+  como ALT-Ee2: `1 failed, 1412 passed, 61 warnings`, ese mismo test; la reserva vencería sin salida, como en la idea
+  inicial que David descartó.
+- **(f) El residual R8 cambia. Recomendada:** el texto nuevo de R8: un intento abandonado se devuelve en la llamada
+  siguiente mientras la reserva se pueda pagar, y solo queda `pending` para siempre el de una reserva que ya no se puede
+  pagar (vencida, cancelada o de un paquete retirado), porque su 409 llega antes. Medido:
+  `test_an_open_attempt_is_not_given_back_once_the_reservation_cannot_be_paid` y MG7
+  (`2 failed, 1352 passed, 60 warnings`). Sin alternativa: es consecuencia de la regla.
+- **(g) Un límite para el ADR. Recomendada:** ADR-0034, punto 11: con el adaptador falso nadie cobra; que no se cobre
+  dos veces sobre una misma referencia lo impide la pasarela real, y comprobarlo en su entorno de pruebas es de BE-27
+  (Residual R11). No medida: no hay pasarela real en este ítem. **(g2) Que el falso simule el rechazo de una referencia
+  repetida:** no elegida: sería una regla de Wompi escrita sin haber leído entera su página (BE-27).
 
 ## Análisis del redactor
 
@@ -458,14 +567,16 @@ sus tests: decisión (A), configuración (B), esquema (C), errores (D), puerto y
 (G), ruta (H); y para el aviso, repositorio (I), servicio (J), ruta (K) y textos (L). **Dos decisiones salen de lo
 medido y no de la adenda:** el `SAVEPOINT` se cambió por deshacer y repetir (P4), porque la suite no lo soporta sin tocar
 su motor; y la fecha que ya llegó (P6, caso 4), que apareció al escribir B1 contra los reintentos de 24 horas de Wompi.
+**Y una de David contra lo medido (E1, punto 5):** un solo intento abierto por reserva, que mueve C, F, G, H, I y J (P13).
 
 **Dependencias.** B antes de E y H (el secreto que firma; `get_payment_gateway` lo lee). C antes de F (la tabla). D
 antes de E (el adaptador lanza `InvalidPaymentEventError`) y de G (`ReservationNotPayableError`). E antes de G (el
-puerto) y de los tests de G, que usan el falso. F antes de G; G antes de H; I antes de J; J antes de K. A no depende de
+puerto) y de los tests de G, que usan el falso. F antes de G (`lock` y `pending_attempt`); G antes de H; I antes de J;
+J antes de K. A no depende de
 nada y nada depende de A (es documental). L depende de J (sus textos dicen que una reserva confirmada se pagó).
 
-**Qué tests congelan qué.** `tests/test_models_schema.py` (fase C) congela la tabla, su tipo, sus dos CHECK y el índice
-parcial compilado en los dos dialectos; `tests/test_migration_payment_attempts.py`, lo que la base rechaza;
+**Qué tests congelan qué.** `tests/test_models_schema.py` (fase C) congela la tabla, su tipo, sus dos CHECK y los dos
+índices parciales compilados en los dos dialectos; `tests/test_migration_payment_attempts.py`, lo que la base rechaza;
 `tests/test_migration_chain.py` (de BE-80), que la cadena tenga una sola cabeza (mutante MC4). `tests/test_config.py`
 exige que cada campo nuevo esté en `.env.example` y en `TEST_ENVIRONMENT` (MB3). `tests/test_route_guards.py` exige el
 inventario de las dos rutas (fases H y K). `tests/test_domain_error_handler.py`, el código de cada excepción (MD1,
@@ -477,7 +588,9 @@ entorno recibe el código sin `PAYMENT_EVENTS_SECRET`, la aplicación no arranca
 del merge (Residual R2). (3) Con el adaptador falso desplegado, quien conozca el secreto confirma reservas sin pagar:
 el secreto de cada entorno no puede ser el del ejemplo. (4) Un pago por devolver no lo ve nadie más que la tabla
 hasta BE-71/BE-77 (Residual R3). (5) `assert locked is not None` en el servicio (fase J): el primer `assert` de `app/`;
-lo sostiene la clave foránea (`RESTRICT`), y su alternativa era una rama que ningún test puede alcanzar.
+lo sostiene la clave foránea (`RESTRICT`), y su alternativa era una rama que ningún test puede alcanzar. (6) El intento
+abierto se lee sin bloqueo (P13 b): un aviso de rechazo puede darle su resultado justo después de que la llamada lo
+devuelva; la llamada siguiente decide con ese resultado.
 
 **Qué NO se toca.** Ninguna ruta, respuesta, schema o test existente cambia de comportamiento; `POST /reservas/` y las
 cuatro consultas, igual. Ni `alembic/env.py`, ni las migraciones aplicadas, ni `app/core/storage.py`, ni el motor de la
@@ -516,14 +629,16 @@ los doce, extraídos de este `plan.md`, se aplican en orden sobre una copia limp
   docs(adr): add ADR-0034, the payment of a reservation through a port
 
   ADR-0002 left the payment gateway to "the payments ADR, pending", and
-  BE-16 builds it. David decided its rules in the addendum of 18 Dec;
-  the plan of BE-16 proposed the rest (P1 to P12), accepted when he
-  approved it.
+  BE-16 builds it. David decided its rules in the addendum of 18 Dec
+  and in E1, the amendment of the plan of BE-16, where he chose among
+  P1 to P12 and kept one open attempt per reservation; the plan
+  proposed the rest (P13), accepted when he approved it.
 
   - docs/adr/0034-...: the two-way port and the fake adapter, one row
-    per payment attempt, the start and webhook routes, idempotency and
-    row locks, what an approved payment does (the late one of B1
-    included), the audit rows and the declared limits.
+    per payment attempt and one open attempt per reservation, the
+    start and webhook routes, idempotency and row locks, what an
+    approved payment does (the late one of B1 included), the audit
+    rows and the declared limits.
   - docs/adr/0002-modelo-de-reservas.md: its status line says that
     ADR-0034 supersedes the first transition of its state machine.
 
@@ -565,17 +680,19 @@ los doce, extraídos de este `plan.md`, se aplican en orden sobre una copia limp
 - **Archivos (5):** `app/models/payment.py` (nuevo), `app/models/__init__.py`,
   `alembic/versions/b16d2a7c4e91_payment_attempts.py` (nuevo), `tests/test_models_schema.py`,
   `tests/test_migration_payment_attempts.py` (nuevo).
-- **Cambios exactos:** Anexo C (P1). El modelo `PaymentAttempt` con `PaymentStatus`, sus dos `CheckConstraint`, el
-  índice parcial y los dos índices únicos (`unique=True, index=True`, como `users.email`); exportado en `__all__`. La
-  migración, sobre `b81a3e6f0c52`, crea el tipo, la tabla y los tres índices; su `downgrade()` los quita, y el tipo.
-- **Tests (RED primero):** el esquema congelado gana la tabla, el tipo, los dos CHECK, el índice parcial compilado en
-  los dos dialectos y la lista exacta de sus tres índices; la migración, en un SQLite propio con una reserva: crea la
-  tabla y sus índices; guarda un rechazado junto a un aprobado; rechaza una segunda aprobación conservada y admite una
-  por devolver; rechaza un `refund_due` de un rechazado, un monto 0 y uno negativo; rechaza una referencia repetida y
+- **Cambios exactos:** Anexo C (P1, P13 a). El modelo `PaymentAttempt` con `PaymentStatus`, sus dos `CheckConstraint`,
+  los dos índices parciales (la aprobación conservada y el intento sin resultado) y los dos índices únicos
+  (`unique=True, index=True`, como `users.email`); exportado en `__all__`. La
+  migración, sobre `b81a3e6f0c52`, crea el tipo, la tabla y los cuatro índices; su `downgrade()` los quita, y el tipo.
+- **Tests (RED primero):** el esquema congelado gana la tabla, el tipo, los dos CHECK, los dos índices parciales
+  compilados en los dos dialectos y la lista exacta de sus cuatro índices; la migración, en un SQLite propio con una
+  reserva: crea la tabla y sus índices; guarda un rechazado junto a un aprobado; rechaza una segunda aprobación
+  conservada y admite una por devolver; rechaza un segundo intento sin resultado y admite uno junto a los que ya tienen
+  resultado; rechaza un `refund_due` de un rechazado, un monto 0 y uno negativo; rechaza una referencia repetida y
   el borrado de una reserva con intentos; su `downgrade()` quita la tabla; y su SQL de PostgreSQL, en los dos sentidos.
-  Esperado: `9 failed, 1266 passed, 60 warnings, 10 errors`.
-- **Criterio de aceptación:** compuerta en 0 con `1285 passed`, 99,16 %, 104 archivos, mypy 99;
-  `./venv/Scripts/python.exe -m alembic heads` → `b16d2a7c4e91 (head)`; MC1 a MC5 muertos.
+  Esperado: `11 failed, 1266 passed, 60 warnings, 12 errors`.
+- **Criterio de aceptación:** compuerta en 0 con `1289 passed`, 99,16 %, 104 archivos, mypy 99;
+  `./venv/Scripts/python.exe -m alembic heads` → `b16d2a7c4e91 (head)`; MC1 a MC7 muertos.
 - **Fuera de alcance:** quién escribe la tabla (fases F, G, I, J); una relación ORM entre reserva e intentos (BE-77, si
   la pide).
 - **Commit:**
@@ -591,9 +708,10 @@ los doce, extraídos de este `plan.md`, se aplican en orden sobre una copia limp
   - app/models/payment.py: PaymentAttempt and PaymentStatus. The
     database keeps what the money depends on: a reference and a
     gateway transaction are stored once, a reservation keeps one
-    approved payment (a partial unique index, the same WHERE on both
-    dialects), only an approved one waits to be refunded, the amount
-    is positive, and deleting a reservation never deletes its attempts.
+    approved payment and has one attempt without a result at most
+    (two partial unique indexes, the same WHERE on both dialects),
+    only an approved one waits to be refunded, the amount is
+    positive, and deleting a reservation never deletes its attempts.
   - alembic: b16d2a7c4e91 creates the type, the table and its indexes
     on top of b81a3e6f0c52; its downgrade drops them.
   - app/models/__init__.py exports the model, as the registry test asks.
@@ -609,7 +727,7 @@ los doce, extraídos de este `plan.md`, se aplican en orden sobre una copia limp
   `_DOMAIN_ERROR_STATUS` en el mismo commit (AGENTS §3).
 - **Tests (RED primero):** dos casos más en `test_known_domain_errors_map_to_documented_status`. Esperado: `1 error`
   (`ImportError` al recoger el archivo).
-- **Criterio de aceptación:** compuerta en 0 con `1287 passed`; MD1 y MD2 muertos.
+- **Criterio de aceptación:** compuerta en 0 con `1291 passed`; MD1 y MD2 muertos.
 - **Fuera de alcance:** quién las lanza (E, G).
 - **Commit:**
   ```
@@ -639,7 +757,7 @@ los doce, extraídos de este `plan.md`, se aplican en orden sobre una copia limp
   dos decimales; se rechaza un aviso con otro secreto, uno cambiado después de firmar, uno sin firma, vacía o no ASCII,
   y once cuerpos firmados que la aplicación no puede leer, y uno que no es JSON. Esperado: `1 error`
   (`No module named 'app.adapters'`).
-- **Criterio de aceptación:** compuerta en 0 con `1314 passed`, 99,19 %, 108 archivos, mypy 103, `4 kept`; ME1 a ME5
+- **Criterio de aceptación:** compuerta en 0 con `1318 passed`, 99,19 %, 108 archivos, mypy 103, `4 kept`; ME1 a ME5
   muertos.
 - **Fuera de alcance:** quién lo inyecta (H) y el adaptador de Wompi (BE-27).
 - **Commit:**
@@ -670,15 +788,18 @@ los doce, extraídos de este `plan.md`, se aplican en orden sobre una copia limp
 ### Fase F — El repositorio de intentos y la reserva leída bajo bloqueo
 - **Archivos (4):** `app/repositories/payment_repository.py` (nuevo), `app/repositories/reservation_repository.py`,
   `tests/test_payment_repository.py` (nuevo), `tests/test_reservation_repository.py`.
-- **Cambios exactos:** Anexo F (P4). `PaymentRepository.add` (`add` y `flush`, sin `commit`);
+- **Cambios exactos:** Anexo F (P4, P13). `PaymentRepository.add` (`add` y `flush`, sin `commit`);
+  `PaymentRepository.pending_attempt(reservation_id)`, el intento de la reserva que espera su resultado, sin bloqueo;
   `ReservationRepository.lock(reservation_id, now) -> LockedReservation | None`: `SELECT reserva, _holds_its_date(now)
   … FOR UPDATE` con `populate_existing` y el paquete con sus franjas cargados.
-- **Tests (RED primero):** `add` da id y valores por defecto, y un `rollback` lo quita; la referencia repetida y la
-  reserva que no existe los rechaza la base; `lock` dice si la reserva está viva por la hora en cinco casos (`pending`
+- **Tests (RED primero):** `add` da id y valores por defecto, y un `rollback` lo quita; la referencia repetida, la
+  reserva que no existe y un segundo intento sin resultado los rechaza la base; `pending_attempt` lee el intento que
+  espera su resultado y no el que ya lo tiene, y da `None` si la reserva no tiene ninguno (también si otra reserva lo
+  tiene); `lock` dice si la reserva está viva por la hora en cinco casos (`pending`
   pagable, `pending` con el plazo terminado, `confirmed`, `expired`, `cancelled`); trae el paquete y sus franjas;
   `None` para un id desconocido; envía `FOR UPDATE` a PostgreSQL (la sentencia compilada); y reemplaza una copia vieja
   de la sesión. Esperado: `1 error` (el módulo nuevo); solo el archivo de reservas, `9 failed, 16 passed`.
-- **Criterio de aceptación:** compuerta en 0 con `1326 passed`, 99,20 %; MF1 a MF3 muertos.
+- **Criterio de aceptación:** compuerta en 0 con `1333 passed`, 99,20 %; MF1 a MF5 muertos.
 - **Fuera de alcance:** los métodos del aviso (fase I).
 - **Commit:**
   ```
@@ -686,10 +807,13 @@ los doce, extraídos de este `plan.md`, se aplican en orden sobre una copia limp
 
   Starting a payment must decide on the reservation as it is stored
   and by the clock, and keep anyone else from changing it meanwhile
-  (BE-16, B4; ADR-0028, point 7).
+  (BE-16, B4; ADR-0028, point 7). It must also find the attempt that
+  still waits for its result, since a reservation has one at most.
 
   - app/repositories/payment_repository.py: add() adds and flushes and
-    never commits (ADR-0030).
+    never commits (ADR-0030); pending_attempt() reads the attempt of a
+    reservation that waits for its result, without a lock, so the
+    locks keep their order: attempt, then reservation (ADR-0034).
   - app/repositories/reservation_repository.py: lock() reads the
     reservation FOR UPDATE, with its package and windows, and whether
     it is live by _holds_its_date, computed in SQL; populate_existing
@@ -702,33 +826,40 @@ los doce, extraídos de este `plan.md`, se aplican en orden sobre una copia limp
 
 ### Fase G — El servicio inicia un pago
 - **Archivos (2):** `app/services/payment_service.py` (nuevo), `tests/test_payment_service.py` (nuevo).
-- **Cambios exactos:** Anexo G (P7, P8, P9). `PaymentService.start_payment(reservation_id, tourist) ->
-  StartedPayment`, con el orden de P7, una referencia `uuid4().hex`, el precio congelado, la petición al puerto con
-  `expires_at` y el `CREATE` auditado, todo en una transacción.
-- **Tests (RED primero):** 15. El camino feliz (el intento, la petición exacta al puerto, la fila `CREATE`, la reserva
-  sin cambio); un segundo intento de la misma reserva (A10); 404 para un id desconocido y para la reserva de otro
+- **Cambios exactos:** Anexo G (P7, P8, P9, P13). `PaymentService.start_payment(reservation_id, tourist) ->
+  StartedPayment`, con el orden de P7; si la reserva tiene un intento sin resultado, lo devuelve con su página
+  (`created=False`), sin escribir ni auditar; si no, una referencia `uuid4().hex`, el precio congelado, la petición al
+  puerto con `expires_at` y el `CREATE` auditado, todo en una transacción (`created=True`).
+- **Tests (RED primero):** 21. El camino feliz (el intento, la petición exacta al puerto, la fila `CREATE`, la reserva
+  sin cambio); una segunda llamada devuelve el mismo intento, con la misma página y sin fila nueva (E1); después de un
+  rechazo, una anulación, un error o un aprobado por devolver, la llamada siguiente crea otro (B5, P13 e); con un
+  intento abierto, el plazo terminado o el paquete desactivado siguen dando 409 (E1); 404 para un id desconocido y
+  para la reserva de otro
   turista, también vencida (B6); 409 por el plazo que termina justo ahora, que terminó, vencida, cancelada y pagada
   (B4); 409 por el paquete desactivado, en la papelera, fuera de sus franjas o sin franjas (A4, B2, A5); y la franja
   de un solo día, que sí deja pagar. Cada rechazo: nada escrito y el puerto sin llamar. Esperado: `1 error`.
-- **Criterio de aceptación:** compuerta en 0 con `1341 passed`, 99,22 %; MG1 a MG5 muertos.
+- **Criterio de aceptación:** compuerta en 0 con `1354 passed`, 99,22 %; MG1 a MG8 muertos.
 - **Fuera de alcance:** el aviso (fase J); la ruta (fase H).
 - **Commit:**
   ```
   feat(payments): start a payment of a tourist's reservation
 
   A tourist may pay their own reservation while it can still be paid,
-  and every attempt is kept (BE-16, A6, A10, B4, B6).
+  and every attempt is kept; a reservation has one attempt without a
+  result at most (BE-16, A6, A10, B4, B6; ADR-0034).
 
   - app/services/payment_service.py: start_payment() locks the
     reservation and checks, in order, that it exists and is the
     tourist's (404 otherwise, the same for someone else's), that it is
     not paid, that it is live by the clock, and that its package still
-    offers its date. Then it stores a pending attempt with a new
-    reference and the frozen price, asks the gateway for its page with
-    the reservation's deadline, and audits the attempt by the tourist,
-    in one transaction (ADR-0030).
-  - tests/test_payment_service.py: the attempt, what the gateway is
-    asked, and each refusal, with nothing written.
+    offers its date. If an attempt still waits for its result, it
+    gives that one back with its page and writes nothing. Otherwise it
+    stores a pending attempt with a new reference and the frozen
+    price, asks the gateway for its page with the reservation's
+    deadline, and audits the attempt by the tourist, in one
+    transaction (ADR-0030).
+  - tests/test_payment_service.py: the attempt, the one given back,
+    what the gateway is asked, and each refusal, with nothing written.
 
   Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
   ```
@@ -736,18 +867,21 @@ los doce, extraídos de este `plan.md`, se aplican en orden sobre una copia limp
 ### Fase H — `POST /reservas/{reservation_id}/pagos` (punto de corte)
 - **Archivos (5):** `app/schemas/payment.py` (nuevo), `app/api/dependencies.py`, `app/api/routers/reservation.py`,
   `tests/test_route_guards.py`, `tests/test_payment_start_route.py` (nuevo).
-- **Cambios exactos:** Anexo H (P3). `PaymentStartResponse`; `get_payment_gateway` y `get_payment_service`; la ruta,
-  con `TouristDep` y 201; en el inventario, la ruta de turista, su 404 tras el guard y `reservation_id` en
+- **Cambios exactos:** Anexo H (P3, P13 c). `PaymentStartResponse`; `get_payment_gateway` y `get_payment_service`; la
+  ruta, con `TouristDep`, 201, y 200 cuando devuelve el intento abierto (con el `Response` inyectado; los dos códigos,
+  en el OpenAPI); en el inventario, la ruta de turista, su 404 tras el guard y `reservation_id` en
   `_PATH_PARAMS`.
-- **Tests (RED primero):** 9 de la ruta (201 con las cinco claves y los valores; dos intentos; la reserva de otro
+- **Tests (RED primero):** 11 de la ruta (201 con las cinco claves y los valores; una segunda llamada, 200 con el mismo
+  cuerpo y un solo intento; después de un rechazo, 201 con otro intento; la reserva de otro
   turista con el mismo código y cuerpo que un id desconocido; 409 en cuatro casos, sin escribir nada; 422 para un id que
-  no es un número; el monto es el precio congelado, aunque el paquete cambie de precio) y 5 del inventario. Esperado:
-  `13 failed, 1342 passed, 60 warnings` (el de la reserva de otro turista pasa sin la ruta: Starlette también da 404).
-- **Criterio de aceptación:** compuerta en 0 con `1355 passed, 61 warnings`, 99,22 %, 114 archivos, mypy 109; MH1 y MH2
-  muertos.
+  no es un número; el monto es el precio congelado, aunque el paquete cambie de precio; el OpenAPI da los dos códigos)
+  y 5 del inventario. Esperado:
+  `15 failed, 1355 passed, 60 warnings` (el de la reserva de otro turista pasa sin la ruta: Starlette también da 404).
+- **Criterio de aceptación:** compuerta en 0 con `1370 passed, 61 warnings`, 99,23 %, 114 archivos, mypy 109; MH1 a
+  MH3 muertos.
 - **Fuera de alcance:** el webhook (K).
 - **Después del commit: punto de corte (B8).** Si el PR sale aquí: tus pasos PG0 a PG3 (en PG3, solo iniciar un pago y
-  su 409 por la hora, el primer bloque de PG6) y PG-fin; y un ítem nuevo con I a L.
+  su 409 por la hora, el primer bloque de PG6), los dos "Pagar" a la vez de PG4 y PG-fin; y un ítem nuevo con I a L.
 - **Commit:**
   ```
   feat(payments): add POST /reservas/{reservation_id}/pagos for tourists
@@ -757,7 +891,9 @@ los doce, extraídos de este `plan.md`, se aplican en orden sobre una copia limp
 
   - app/api/routers/reservation.py: the route, for tourists only; 201
     with the reference, the status, the amount, the deadline and the
-    gateway's page. The router builds the answer (ADR-0024).
+    gateway's page, or 200 with the same body when it gives back the
+    attempt that waits for its result. The router builds the answer
+    and sets its code (ADR-0024).
   - app/api/dependencies.py: get_payment_gateway builds the gateway the
     settings name, today only the fake one; get_payment_service shares
     the request's session with every repository and the unit of work.
@@ -775,11 +911,12 @@ los doce, extraídos de este `plan.md`, se aplican en orden sobre una copia limp
   `populate_existing`); `ReservationRepository.confirm(reservation_id)`, un `UPDATE` que el índice de fechas puede
   rechazar con `IntegrityError` (sin `SAVEPOINT`). La fixture `sent_to_postgresql` pasa de
   `tests/test_reservation_repository.py` a `tests/conftest.py`, porque ahora la usan dos archivos.
-- **Tests (RED primero):** 7: `lock_by_reference` lee el intento de esa referencia, `None` para una desconocida,
-  `FOR UPDATE` en PostgreSQL y la copia vieja reemplazada; `confirm` confirma una `pending` sin confirmar la transacción,
+- **Tests (RED primero):** 8: `lock_by_reference` lee el intento de esa referencia, `None` para una desconocida,
+  `FOR UPDATE` en PostgreSQL y la copia vieja reemplazada; `pending_attempt` no lleva `FOR UPDATE` en PostgreSQL (P13 b,
+  aquí porque la fixture llega en esta fase); `confirm` confirma una `pending` sin confirmar la transacción,
   revive una vencida con la fecha libre, y deja que el índice rechace la de fecha tomada. Esperado:
-  `7 failed, 1355 passed, 61 warnings`.
-- **Criterio de aceptación:** compuerta en 0 con `1362 passed`, 99,23 %; MI1 y MI2 muertos.
+  `7 failed, 1371 passed, 61 warnings` (el de `pending_attempt` pasa ya en RED: congela un método de F; lo mata MI3).
+- **Criterio de aceptación:** compuerta en 0 con `1378 passed`, 99,23 %; MI1 a MI3 muertos.
 - **Fuera de alcance:** quién decide confirmar (J).
 - **Commit:**
   ```
@@ -798,7 +935,8 @@ los doce, extraídos de este `plan.md`, se aplican en orden sobre una copia limp
     sqlite3 driver does not nest one in its transaction.
   - tests/conftest.py: sent_to_postgresql moves here from the
     reservation repository tests, now that two files use it.
-  - tests: both methods, with the lock in the SQL PostgreSQL gets.
+  - tests: both methods, with the lock in the SQL PostgreSQL gets, and
+    no lock when a payment reads the attempt that is still open.
 
   Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
   ```
@@ -811,10 +949,11 @@ los doce, extraídos de este `plan.md`, se aplican en orden sobre una copia limp
   cuenta una; rechazado y después aprobado (A6, B5); anulado y error; un aviso no terminado y uno de un intento que nadie
   empezó no cambian nada; uno sin firma no escribe nada; B1 con la reserva marcada vencida y sin marcar; B1 con la fecha
   tomada (el índice rechaza, se deshace y queda por devolver); paquete desactivado, en la papelera, fuera de franja,
-  también tarde (B2, B3); el segundo pago; otro monto; el día que es hoy y el de mañana; la tarea antes y después del
+  también tarde (B2, B3); el segundo pago, con su intento guardado a mano porque con P13 no tiene camino normal (red);
+  otro monto; el día que es hoy y el de mañana; la tarea antes y después del
   aviso; sin la tabla de auditoría no queda nada; y lo que ven de una revivida los cinco lectores (P5). Esperado:
-  `24 failed, 1362 passed, 61 warnings`.
-- **Criterio de aceptación:** compuerta en 0 con `1386 passed`, 99,24 %; MJ1 a MJ5, MJ7 y MJ8 muertos; MJ6 vivo y
+  `24 failed, 1378 passed, 61 warnings`.
+- **Criterio de aceptación:** compuerta en 0 con `1402 passed`, 99,25 %; MJ1 a MJ5, MJ7 y MJ8 muertos; MJ6 vivo y
   declarado: solo PostgreSQL lo ve (PG6).
 - **Fuera de alcance:** la ruta (K); devolver el dinero (BE-71).
 - **Commit:**
@@ -853,8 +992,8 @@ los doce, extraídos de este `plan.md`, se aplican en orden sobre una copia limp
   muestra `confirmed`; el aviso dos veces; el rechazado; el de un intento que nadie empezó; 400 con otro secreto, sin
   firma y con el cuerpo cambiado; el cuerpo compacto que termina en CRLF, como lo escribe `echo` en `cmd`, firmado tal
   cual; 400 con un cuerpo firmado que no es un evento; B1 con la fecha tomada por la API) y
-  2 del inventario. Esperado: `12 failed, 1385 passed, 61 warnings`.
-- **Criterio de aceptación:** compuerta en 0 con `1397 passed`, 99,25 %, 117 archivos, mypy 112; MK1 y MK2 muertos.
+  2 del inventario. Esperado: `12 failed, 1401 passed, 61 warnings`.
+- **Criterio de aceptación:** compuerta en 0 con `1413 passed`, 99,25 %, 117 archivos, mypy 112; MK1 y MK2 muertos.
 - **Fuera de alcance:** una lista de IP de la pasarela (límite declarado).
 - **Commit:**
   ```
@@ -991,10 +1130,11 @@ Esperado: la misma línea de subida.
 Q "SELECT indexname, indexdef FROM pg_indexes WHERE tablename = 'payment_attempts' ORDER BY indexname;"
 ```
 
-Esperado (de memoria; PostgreSQL reescribe la condición): cuatro filas: `ix_payment_attempts_gateway_transaction_id`
-y `ix_payment_attempts_reference` (`CREATE UNIQUE INDEX`), `payment_attempts_pkey`, y
+Esperado (de memoria; PostgreSQL reescribe la condición): cinco filas: `ix_payment_attempts_gateway_transaction_id`
+y `ix_payment_attempts_reference` (`CREATE UNIQUE INDEX`), `payment_attempts_pkey`,
 `uq_payment_attempt_one_kept_approval`, `… UNIQUE INDEX … (reservation_id) WHERE ((status = 'approved'::payment_status)
-AND (NOT refund_due))`. **Si el último no tiene `WHERE`, se detiene.**
+AND (NOT refund_due))`, y `uq_payment_attempt_one_pending`, `… UNIQUE INDEX … (reservation_id) WHERE (status =
+'pending'::payment_status)`. **Si alguno de los dos últimos no tiene `WHERE`, se detiene.**
 
 ```cmd
 Q "SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = 'payment_attempts'::regclass ORDER BY conname;"
@@ -1100,12 +1240,26 @@ Esperado: el JSON de la reserva, `"status":"pending"`. Se anota su `id`:
 set R1=pegue-el-id
 ```
 
+Dos "Pagar" a la vez (E1, punto 5; P13 b), cada respuesta en su archivo:
+
 ```cmd
-curl -s -X POST http://127.0.0.1:8001/reservas/%R1%/pagos -H "Authorization: Bearer %T1%"
+start /b curl -s -o p1.txt -X POST http://127.0.0.1:8001/reservas/%R1%/pagos -H "Authorization: Bearer %T1%" & curl -s -o p2.txt -X POST http://127.0.0.1:8001/reservas/%R1%/pagos -H "Authorization: Bearer %T1%"
 ```
 
-Esperado (medido en la suite): `{"reference":"<32 hex>","status":"pending","amount":"<precio>","expires_at":"…",
-"checkout_url":"https://pasarela-falsa.invalid/pagar/<la misma referencia>"}`. Se anota la referencia:
+```cmd
+timeout /t 3 /nobreak >nul & type p1.txt p2.txt
+```
+
+Esperado (medido en la suite, una tras otra): dos veces el mismo JSON, `{"reference":"<32 hex>","status":"pending",
+"amount":"<precio>","expires_at":"…","checkout_url":"https://pasarela-falsa.invalid/pagar/<la misma referencia>"}`.
+**Si las dos referencias difieren, o una de las dos no es ese JSON, se detiene.**
+
+```cmd
+Q "SELECT count(*) FROM payment_attempts WHERE reservation_id = %R1%;"
+```
+
+Esperado (de memoria): `1`. **Si da 2, se detiene:** el bloqueo de la reserva no ordenó las dos llamadas. Se anota la
+referencia:
 
 ```cmd
 set REF=pegue-la-referencia
@@ -1153,7 +1307,8 @@ Esperado: `PaymentAttempt | 1` y `Reservation | 1`. **Si alguna cuenta es 2, se 
 esperaron uno al otro.
 
 **PG5 — un aviso de aprobado a la vez que el barrido (ventana 1).** T1 reserva el 11 feb 2027 e inicia el pago, igual
-que en PG4 (`set J=` con `2027-02-11`, el `curl` de reservar, `set R2=…`, el `curl` de pagar con `%R2%`, `set REF=…`,
+que en PG4 (`set J=` con `2027-02-11`, el `curl` de reservar, `set R2=…`, un solo `curl -s -X POST` de pagar con
+`%R2%`, sin `start /b` ni `-o`, `set REF=…`,
 el `echo` con `"id":"pg-2"`, la firma y `set /p FIRMA=`). Después se espera a que termine el plazo de 1 minuto:
 
 ```cmd
@@ -1181,7 +1336,7 @@ Esperado: o `{"status": {"new": "confirmed", "old": "pending"}}` solo (el aviso 
 "expired", "old": "pending"}}` y después `{"status": {"new": "confirmed", "old": "expired"}}` (la tarea primero).
 **Cualquier otra cosa detiene.**
 
-**PG6 — la hora en SQL y B1 con la fecha tomada (ventana 1).** T1 reserva el 12 feb 2027 e inicia el pago, como en PG4
+**PG6 — la hora en SQL y B1 con la fecha tomada (ventana 1).** T1 reserva el 12 feb 2027 e inicia el pago, como en PG5
 (`R3`, su `REF`, el `echo` con `"id":"pg-3"`, la firma). Se espera el minuto:
 
 ```cmd
@@ -1193,7 +1348,8 @@ curl -s -i -X POST http://127.0.0.1:8001/reservas/%R3%/pagos -H "Authorization: 
 ```
 
 Esperado: `HTTP/1.1 409 Conflict` y `{"detail":…}`: la columna dice todavía `pending`, pero la hora de PostgreSQL dice que
-el plazo terminó (B4). **Si da 201, se detiene.** T2 toma la misma fecha:
+el plazo terminó (B4), y el intento abierto no se devuelve (E1). **Si da 201 o 200, se detiene.** T2 toma la misma
+fecha:
 
 ```cmd
 set J={\"service_id\": %PKG%, \"reservation_date\": \"2027-02-12\"}
@@ -1228,10 +1384,10 @@ findstr /b /c:"RESERVATION_PAYMENT_MINUTES=30" /c:"UNPAID_RESERVATIONS_LIMIT=3" 
 Esperado: las dos líneas.
 
 ```cmd
-del evento.json firma.txt r1.txt r2.txt
+del evento.json firma.txt r1.txt r2.txt p1.txt p2.txt
 ```
 
-No imprime nada: borra los cuatro archivos de la prueba, que no son del repositorio.
+No imprime nada: borra los seis archivos de la prueba, que no son del repositorio.
 
 ## Verificación final
 
@@ -1240,7 +1396,7 @@ dicta (docstrings, comentarios, nombres de tests). Medidos en la copia final, en
 ("eran"), salvo 19 y 20, que usan `git`.
 
 ```bash
-# 1. Lo que nombra pagos en app, alembic y tests (patrón 1 de la verificación) → 704 líneas (eran 55; en el corte, 467)
+# 1. Lo que nombra pagos en app, alembic y tests (patrón 1 de la verificación) → 774 líneas (eran 55; en el corte, 530)
 grep -rniE "payment|pago|wompi|gateway|webhook|pasarela|checkout|transaction_id|refund|reembolso" app alembic tests --include=*.py | wc -l
 # 2. Los ocho archivos nuevos de código y migración → 8 (eran 0; en el corte, 7: falta app/api/routers/payment.py)
 ls app/models/payment.py app/repositories/payment_repository.py app/services/payment_gateway.py app/services/payment_service.py app/adapters/fake_payment_gateway.py app/schemas/payment.py app/api/routers/payment.py alembic/versions/b16d2a7c4e91_payment_attempts.py 2>/dev/null | wc -l
@@ -1275,8 +1431,8 @@ grep -rniE "begin_nested|savepoint" app --include=*.py | wc -l
 grep -c "include_router" app/main.py
 # 17. ADR-0034 → 1
 ls docs/adr/0034-*.md | wc -l
-# 18. Compuerta → exit 0; 1397 passed, 61 warnings; cobertura ≥ 99,15 % (medido 99,25 %); 117 files; mypy 0 en 112; 4 kept
-#     (en el corte: 1355 passed, 99,22 %, 114, 109)
+# 18. Compuerta → exit 0; 1413 passed, 61 warnings; cobertura ≥ 99,15 % (medido 99,25 %); 117 files; mypy 0 en 112; 4 kept
+#     (en el corte: 1370 passed, 99,23 %, 114, 109)
 ./venv/Scripts/python.exe scripts/check.py
 # 19. Alcance → 37 archivos: app 17 (8 nuevos), tests 14 (7 nuevos), alembic 1, docs/adr 2 (1 nuevo), y .env.example,
 #     conftest.py y pyproject.toml (medido con diff -rq entre s0 y la copia final; en el corte, 30: app 14 (7 nuevos), tests 10 (5 nuevos), alembic 1, docs/adr 2 y los tres de la raíz)
@@ -1285,6 +1441,10 @@ git diff --name-only 277075a HEAD -- app alembic tests docs/adr .env.example con
 git log --format=%s 277075a..HEAD | grep -c '!:'
 # 21. Una sola cabeza → b16d2a7c4e91 (head) (medido en la copia con DATABASE_URL de SQLite; en el repo la da el .env)
 ./venv/Scripts/python.exe -m alembic heads
+# 22. El índice de un solo intento abierto (E1, punto 5; P13 a): el modelo, el docstring de pending_attempt y la
+#     migración, que lo crea y lo quita → 4
+#     (eran 0; en el corte, 4)
+grep -rn "uq_payment_attempt_one_pending" app alembic --include=*.py | wc -l
 ```
 
 ## Residuales
@@ -1293,7 +1453,9 @@ git log --format=%s 277075a..HEAD | grep -c '!:'
   auditoría). Texto propuesto: "**Pagos (ADR-0034):** el servicio de pagos solo conoce el puerto `PaymentGateway`
   (`app/services/payment_gateway.py`); los adaptadores viven en `app/adapters/`, una capa del contrato entre `app.api |
   app.cli` y `app.services`, sin FastAPI ni Starlette, y `Settings.payment_gateway` elige uno (hoy solo `fake`). Cada
-  intento de pago es una fila de `payment_attempts`, también el rechazado. El webhook (`POST /pagos/eventos`) lee el
+  intento de pago es una fila de `payment_attempts`, también el rechazado, y una reserva tiene uno solo sin resultado
+  (`uq_payment_attempt_one_pending`): iniciar otro pago lo devuelve (200) y no crea otro. El webhook
+  (`POST /pagos/eventos`) lee el
   cuerpo sin tocar, responde 200 a todo aviso firmado y 400 al que no, y cuenta el primer resultado de cada intento. Un
   pago aprobado confirma la reserva solo si todavía se puede pagar, o si venció con la fecha libre y su día por delante;
   si no, queda `refund_due`, y nadie lo devuelve hasta `(backlog BE-71)`. Quien bloquee las dos filas lo hace en orden:
@@ -1313,22 +1475,29 @@ git log --format=%s 277075a..HEAD | grep -c '!:'
   procesa el aviso; Wompi manda además `sent_at` (leído). Destino: nota en la fila BE-27 (guardar la hora de la
   pasarela si BE-77 la necesita).
 - **R6 — La suite corre `sqlite3` en su modo de transacciones heredado,** donde un `SAVEPOINT` emitido antes de una
-  escritura no participa de la transacción (medido: `1 failed, 1396 passed, 61 warnings`). Con `autocommit=False` en el motor de la suite
-  (`9 failed, 1388 passed, 61 warnings`). Destino: nota en la fila BE-31.
+  escritura no participa de la transacción (medido: `1 failed, 1412 passed, 61 warnings`). Con `autocommit=False` en el motor de la suite
+  (`9 failed, 1404 passed, 61 warnings`). Destino: nota en la fila BE-31.
 - **R7 — Un cambio posterior del resultado de una transacción no se aplica** (Wompi puede anular una aprobada:
   `VOIDED`). Destino: nota en las filas BE-27 y BE-71.
-- **R8 — Un intento abandonado queda `pending` para siempre** (nadie pagó ni llegó aviso). Destino: nota en la fila
-  BE-77 (mostrarlo como "sin resultado").
+- **R8 — Un intento abandonado se reutiliza** (nadie pagó ni llegó aviso; E1, punto 5): la llamada siguiente lo
+  devuelve mientras la reserva se pueda pagar, y solo queda `pending` para siempre el de una reserva que ya no se puede
+  pagar (vencida, cancelada o de un paquete retirado). Destino: nota en la fila BE-77 (mostrar ese intento como "sin
+  resultado").
 - **R9 — Un aviso más de S5** (`HTTP_422_UNPROCESSABLE_ENTITY`): el test del id que no es un número (fase H) pasa por el
   handler del 422; los avisos de la suite pasan de 60 a 61. Destino: nota en la fila S5.
 - **R10 — El primer `assert` de `app/`** (fase J), sostenido por la clave foránea. Si David prefiere ninguno, la
   alternativa es un método del repositorio que no devuelva `None`. Destino: ninguno salvo que David lo pida.
+- **R11 — El intento que se devuelve, frente a la pasarela real** (E1, punto 5; P13 g). Con el adaptador falso nadie
+  cobra. Con Wompi hay que comprobar en su entorno de pruebas que una referencia devuelta no se cobra dos veces y qué
+  hace su página con una referencia que ya tiene una transacción `PENDING` (la sesión Mentor leyó, en extracto, que una
+  referencia repetida da 422 "Duplicate reference"). Destino: nota en la fila BE-27.
 
 ## Referencias
 
 Context7 no conectó: ninguna línea de abajo sale de Context7. Las versiones son las instaladas en el `venv/`.
 
-- SQLAlchemy · 2.0.48 · `Select.with_for_update`, `execution_options(populate_existing=True)` (leído en el docstring de
+- SQLAlchemy · 2.0.48 · `Result.scalar_one_or_none`, `Select.with_for_update`,
+  `execution_options(populate_existing=True)` (leído en el docstring de
   `Query.populate_existing`, `sqlalchemy/orm/query.py`), evento `do_orm_execute` y `ORMExecuteState.statement`, y la
   sección "Transactions with SQLite and the sqlite3 driver" (leída en `sqlalchemy/dialects/sqlite/base.py`) ·
   https://docs.sqlalchemy.org/en/20/orm/queryguide/api.html#populate-existing ·
@@ -1340,6 +1509,11 @@ Context7 no conectó: ninguna línea de abajo sale de Context7. Las versiones so
   · https://docs.pydantic.dev/2.12/api/base_model/
 - FastAPI · 0.135.1, Starlette · 1.3.1 · `Request.body()` y `Request.headers` · https://fastapi.tiangolo.com/advanced/using-request-directly/
   · https://www.starlette.io/requests/
+- FastAPI · 0.135.1 · el `Response` que inyecta la ruta para cambiar su código (leído en `fastapi/routing.py`,
+  `_build_response_args`: el código que se le fija gana al del decorador) y `responses` en el decorador; las dos
+  páginas, sin leer en esta sesión (no tiene herramienta web), y lo medido en la suite ·
+  https://fastapi.tiangolo.com/advanced/response-change-status-code/ ·
+  https://fastapi.tiangolo.com/advanced/additional-responses/
 - Python · 3.14.3 · `hmac.new` y `hmac.compare_digest` · https://docs.python.org/3/library/hmac.html
 - Wompi · documentación pública, sin versión · "Events" y "Widget & Checkout Web", leídas enteras el 18 dic 2026 ·
   https://docs.wompi.co/en/docs/colombia/eventos/ · https://docs.wompi.co/en/docs/colombia/widget-checkout-web/
@@ -1349,6 +1523,9 @@ Context7 no conectó: ninguna línea de abajo sale de Context7. Las versiones so
 - PostgreSQL · 16 · 13.2.1 y 13.3.2, en extracto, 18 dic 2026 · https://www.postgresql.org/docs/16/transaction-iso.html ·
   https://www.postgresql.org/docs/16/explicit-locking.html
 - RFC 2606, §2, en extracto · https://www.rfc-editor.org/rfc/rfc2606
+- Stripe, "The Payment Intents API", y Wompi, "Transacciones" · las leyó la sesión Mentor para E1 (punto 5); esta sesión
+  no las leyó y ADR-0034 no las cita · https://docs.stripe.com/payments/payment-intents ·
+  https://docs.wompi.co/en/docs/colombia/transacciones/
 
 ## Anexos — parches exactos de cada fase
 
@@ -1378,20 +1555,21 @@ index 18a7b75..7eb5996 100644
  ## Decisión (resumen)
 diff --git a/docs/adr/0034-el-pago-pasa-por-un-puerto-y-cada-intento-queda-guardado.md b/docs/adr/0034-el-pago-pasa-por-un-puerto-y-cada-intento-queda-guardado.md
 new file mode 100644
-index 0000000..3b2c76f
+index 0000000..e784496
 --- /dev/null
 +++ b/docs/adr/0034-el-pago-pasa-por-un-puerto-y-cada-intento-queda-guardado.md
-@@ -0,0 +1,175 @@
+@@ -0,0 +1,202 @@
 +# ADR-0034 — El pago de una reserva pasa por un puerto de dos sentidos, cada intento queda guardado y un pago que ya no puede confirmar queda por devolver
 +
 +- **Estado:** aceptado (David, <fecha>, al aprobar el plan de BE-16)
 +- **Propuesta:** Claude, `plan-redactor` (18 dic 2026), sobre las decisiones de David en la fila BE-16 del backlog y en
 +  las que la citan (30 nov a 3 dic), en la adenda de la verificación (18 dic, de las 10:36 a las 11:31: A1 a A13 y B1
-+  a B9) y las propuestas P1 a P12 del plan
++  a B9), las propuestas P1 a P12 del plan y la enmienda E1 del plan (18 dic, de las 14:30 a las 15:17), donde David
++  decidió sobre ellas y fijó un solo intento de pago abierto por reserva
 +- **Ubicación en el repo:** `docs/adr/0034-el-pago-pasa-por-un-puerto-y-cada-intento-queda-guardado.md`
 +- **Supersede parcialmente:** ADR-0002, en la primera transición de su "Máquina de estados" (`pending` —pago
 +  aprobado→ `confirmed`): un pago aprobado confirma una `pending` solo si todavía se puede pagar (punto 8), y también
-+  puede confirmar una reserva vencida (punto 8, excepción). El resto de ADR-0002 y su addendum siguen vigentes.
++  puede confirmar una reserva vencida (punto 8). El resto de ADR-0002 y su addendum siguen vigentes.
 +- **Complementa, sin superseder:** ADR-0028 (punto 7: la definición de reserva viva no cambia; ver Consecuencias),
 +  ADR-0029 (los códigos), ADR-0030 (la transacción), ADR-0021 (la auditoría) y ADR-0026 (borrar no borra lo que cuelga
 +  de una reserva).
@@ -1410,10 +1588,11 @@ index 0000000..3b2c76f
 +(ADR-0032) o que la creación de otra reserva en la misma fecha. David decidió, del 30 nov al 18 dic, qué no se paga
 +(un paquete desactivado o en la papelera, una fecha que salió de la franja, una reserva cuyo plazo terminó), qué se
 +guarda (cada intento, también el rechazado, con su hora y su resultado: el caso de la turista rechazada a las 10:05,
-+aprobada a las 10:20, que reclama dos débitos), quién paga (solo el turista dueño) y qué pasa con el aviso que llega
-+cuando la reserva ya no se podía pagar (queda por devolver, salvo una reserva vencida cuya fecha sigue libre, que se
-+confirma). El código no tenía ningún puerto ni adaptador: el único precedente de integración externa es una clase
-+concreta en `app/core/storage.py`. El adaptador real de Wompi es `(backlog BE-27)`.
++aprobada a las 10:20, que reclama dos débitos), quién paga (solo el turista dueño), cuántos intentos puede tener
++abiertos una reserva (uno) y qué pasa con el aviso que llega cuando la reserva ya no se podía pagar (queda por
++devolver; una reserva vencida se confirma solo si su paquete sigue ofreciendo su fecha y ninguna otra reserva viva la
++tiene). El código no tenía ningún puerto ni adaptador: el único precedente de integración externa es una clase concreta
++en `app/core/storage.py`. El adaptador real de Wompi es `(backlog BE-27)`.
 +
 +## Decisión
 +
@@ -1443,52 +1622,71 @@ index 0000000..3b2c76f
 +   garantiza:** que una referencia y una transacción de la pasarela se guardan una sola vez (índices únicos); que una
 +   reserva conserva un solo pago aprobado (`uq_payment_attempt_one_kept_approval`, índice único parcial sobre
 +   `reservation_id` donde `status = 'approved' AND NOT refund_due`, con la misma condición en PostgreSQL y en SQLite);
-+   que solo un pago aprobado puede quedar por devolver (`ck_payment_attempts_refund_only_if_approved`); que el monto
++   que una reserva tiene a lo sumo un intento sin resultado (`uq_payment_attempt_one_pending`, índice único parcial
++   sobre `reservation_id` donde `status = 'pending'`, con la misma condición en los dos dialectos: punto 6); que solo
++   un pago aprobado puede quedar por devolver (`ck_payment_attempts_refund_only_if_approved`); que el monto
 +   es positivo (`ck_payment_attempts_amount_positive`); y que borrar una reserva no borra sus intentos (clave foránea
 +   `ON DELETE RESTRICT`, como ADR-0026). **El código decide** qué resultado toma un intento, cuándo queda por devolver y
 +   la hora. Lo que pide A7 (si se pagó, cuándo, con qué medio, en qué momento de su plazo) sale de estas filas y de la
 +   reserva; mostrarlo es `(backlog BE-77)`.
 +5. **Dos rutas** (P3): `POST /reservas/{reservation_id}/pagos`, con el guard de turista, responde 201 con
-+   `reference`, `status`, `amount`, `expires_at` y `checkout_url`; y `POST /pagos/eventos`, pública, es el webhook.
++   `reference`, `status`, `amount`, `expires_at` y `checkout_url` cuando crea un intento, y 200 con el mismo cuerpo
++   cuando devuelve el que espera su resultado (punto 6); y `POST /pagos/eventos`, pública, es el webhook.
 +6. **Iniciar un pago** (B4, B6, A10; P7) bloquea la fila de la reserva y comprueba, en este orden: que la reserva
 +   existe y es del turista que llama (404, con el mismo cuerpo para una reserva de otro turista que para un id que no
 +   existe: ADR-0029, puntos 3 y 4); que no está pagada, que no está cancelada y que su plazo no terminó, por la hora y
 +   no por la columna (409); y que su paquete no está en la papelera, está activo y ofrece su fecha (409). Los dos 409
-+   son `ReservationNotPayableError`. Cada llamada que pasa crea un intento nuevo, con su referencia, y lo audita: el
-+   turista puede volver a pagar mientras la reserva no venza.
++   son `ReservationNotPayableError`. **Un solo intento abierto por reserva** (David, E1): si la reserva que pasa esas
++   comprobaciones tiene un intento sin resultado, la llamada no crea otro; devuelve ese mismo, con su referencia y su
++   página de pago, y no deja fila de auditoría, porque nada cambia (ADR-0021). Si no tiene ninguno, crea uno nuevo, con
++   su referencia, y lo audita. Así, después de un rechazo, una anulación o un error, la siguiente llamada crea otro
++   intento (B5) y los dos quedan guardados (A6); lo mismo después de un pago aprobado que quedó por devolver, mientras
++   la reserva se pueda pagar (punto 8). Una reserva que ya no se puede pagar responde su 409 tenga o no un intento
++   abierto. Las razones de David: en una demostración, quien pulse "Pagar" dos veces no debe llevarse la impresión de
++   una pasarela de juguete; cada pago redundante abriría una devolución; y nadie debe poder abrir intentos sin límite.
 +7. **El aviso** (P3, P4): el webhook lee el cuerpo tal como llegó, porque la firma lo cubre, y el adaptador la
 +   comprueba antes de leer nada. Un aviso sin firma válida, o que no se puede leer, responde 400
 +   (`InvalidPaymentEventError`) y no escribe nada. Todo aviso firmado responde 200, también el repetido, el de un
 +   intento que nadie empezó y el de una transacción que no terminó, porque la pasarela reintenta lo que no recibe un 200.
 +   **Idempotencia:** cuenta el primer resultado final de cada intento; un intento que ya tiene resultado no cambia, y
 +   su transacción no puede guardarse en otro (índice único).
-+8. **Qué hace un pago aprobado** (A3, B1 a B3; P6). Confirma la reserva si el monto cobrado es el del intento, la
-+   reserva está `pending` o `expired`, su paquete no está en la papelera, está activo y ofrece su fecha, y, cuando su
-+   plazo ya terminó, su día es posterior a hoy en Colombia. **La excepción de B1:** una reserva vencida se confirma si
-+   ninguna otra reserva viva tiene su fecha; lo decide el índice `uq_reservation_active_service_date`. En cualquier otro
-+   caso el intento queda `approved` y marcado `refund_due`, y la reserva no cambia: una reserva ya pagada (el segundo
-+   pago), una cancelada, una cuyo paquete se retiró o cuya fecha salió de la franja (también vencida y con la fecha
-+   libre: B3 manda y B1 es su única excepción), un monto distinto, o una vencida cuyo día ya llegó o cuya fecha tomó
-+   otra. Un intento rechazado, anulado o con error guarda su resultado y deja la reserva como estaba (B5).
++8. **Qué hace un pago aprobado** (A3, B1 a B3; P6, decidida por David en E1). Confirma la reserva si el monto cobrado
++   es el del intento, la reserva está `pending` o `expired`, y su paquete no está en la papelera, está activo y ofrece
++   su fecha. **Una reserva vencida** (B1) se confirma solo si su paquete sigue ofreciendo su fecha y ninguna otra
++   reserva viva la tiene; lo segundo lo decide el índice `uq_reservation_active_service_date`. Para David no son dos
++   reglas que se cruzan sino dos escenarios distintos: en uno el paquete estuvo siempre activo y en el otro no, y "por
++   algo el admin habrá desactivado el paquete". **Excepción declarada** (David, E1): una reserva vencida cuyo día ya es
++   hoy o ya pasó, en Colombia, no revive, aunque su fecha esté libre y su paquete la ofrezca; de no ser por la poca
++   antelación, reviviría. Nadie reserva para el mismo día (ADR-0028, punto 2), y la pasarela reintenta un aviso hasta 24
++   horas después. En cualquier otro caso el intento queda `approved` y marcado `refund_due`, y la reserva no cambia:
++   una reserva ya pagada, una cancelada, una cuyo paquete se retiró o cuya fecha salió de la franja, un monto distinto,
++   o una vencida cuyo día ya llegó o cuya fecha tomó otra. Un segundo pago aprobado de una reserva ya pagada queda por
++   devolver: con el punto 6 no tiene un camino normal, y la regla y su índice quedan como red. Un intento rechazado,
++   anulado o con error guarda su resultado y deja la reserva como estaba (B5).
 +9. **Concurrencia** (P4): el aviso bloquea la fila del intento y después la de la reserva (`SELECT … FOR UPDATE`, con
 +   la copia de la sesión reemplazada por la guardada). En PostgreSQL, un segundo aviso del mismo intento espera y
 +   después lo encuentra con resultado; la tarea que vence y la creación de otra reserva esperan a la fila de la reserva,
 +   o la encuentran ya vencida. Cuando el índice de fechas rechaza la confirmación, se deshace todo y el aviso se aplica
 +   otra vez sin confirmar, como pago por devolver, sin leer el texto del error (el patrón de ADR-0028, punto 11: es el
-+   único índice que esa escritura puede romper). Sin `SAVEPOINT`.
++   único índice que esa escritura puede romper). Sin `SAVEPOINT`. Iniciar un pago bloquea solo la reserva y lee el
++   intento abierto sin bloquearlo, para no invertir ese orden: dos llamadas a la vez las ordena el bloqueo de la
++   reserva, y la segunda encuentra el intento de la primera.
 +10. **Auditoría** (ADR-0021; P8): iniciar un pago deja un `CREATE` del intento con la cédula del turista y el intento
 +    como se guardó (`reservation_id`, `reference`, `status`, `amount`). El resultado deja un `UPDATE` del intento, de
 +    autor `system`, con lo que cambió (`status`, `gateway_transaction_id`, `payment_method`, `settled_at` y, si
 +    queda por devolver, `refund_due`). Una confirmación deja además un `UPDATE` de la reserva, de autor `system`, con
 +    `{"status": {"old": "pending" o "expired", "new": "confirmed"}}`. Un intento rechazado no cambia la reserva y no
-+    deja fila de reserva. La pasarela no es una persona: su autor es `system`, como el de un vencimiento (ADR-0028,
-+    punto 9).
++    deja fila de reserva. Devolver el intento abierto no deja ninguna fila. La pasarela no es una persona: su autor es
++    `system`, como el de un vencimiento (ADR-0028, punto 9).
 +11. **Límites declarados.** Hasta `(backlog BE-71)` nadie devuelve de forma automática un pago marcado `refund_due`
 +    (B1). Un cambio posterior del resultado de una transacción (Wompi puede anular una aprobada) no se aplica: cuenta el
 +    primero. Si la pasarela avisara de otra transacción con una referencia que ya tiene resultado, tampoco: Wompi no
 +    deja usar dos veces una referencia. No hay lista de direcciones permitidas: la firma es la única prueba de origen.
-+    Un intento abandonado (nadie pagó ni llegó aviso) queda `pending`. SQLite no bloquea filas: lo concurrente lo
-+    prueba David contra PostgreSQL.
++    Un intento abandonado (nadie pagó ni llegó aviso) se devuelve en la llamada siguiente mientras la reserva se pueda
++    pagar; queda `pending` para siempre el de una reserva que ya no se puede pagar (vencida, cancelada o de un paquete
++    retirado). Con el adaptador falso nadie cobra: que no se cobre dos veces sobre una misma referencia lo impide la
++    pasarela real, y comprobarlo en su entorno de pruebas es de `(backlog BE-27)`. SQLite no bloquea filas: lo
++    concurrente lo prueba David contra PostgreSQL.
 +12. **Fuera de este ADR:** el adaptador de Wompi (BE-27), devolver dinero y las cancelaciones (BE-71, BE-72, BE-85),
 +    los ingresos (BE-75), la consulta completa de una reserva (BE-77) y el cliente (FE-13).
 +
@@ -1506,14 +1704,16 @@ index 0000000..3b2c76f
 +  devolverlo a mano; hoy solo lo dice la tabla (`refund_due`) y su fila de auditoría.
 +- El orden fijo de los bloqueos (intento, después reserva) es el que evita que dos avisos se esperen el uno al otro; un
 +  código nuevo que bloquee las dos filas lo respeta.
++- **Pulsar "Pagar" otra vez antes del resultado lleva a la misma página:** el cliente trata el 200 y el 201 igual. Un
++  intento abandonado no deja la reserva sin salida: se vuelve a ofrecer mientras la reserva se pueda pagar.
 +- Lo que la suite sobre SQLite no ve (los bloqueos, dos avisos a la vez, un aviso a la vez que la tarea, el índice que
 +  rechaza en PostgreSQL) lo prueba David antes del PR (BE-31).
 +
 +## Alternativas consideradas
 +
 +1. **Columnas de pago en la reserva, o una fila de pago por reserva que se actualiza** (P1). No elegida: no guarda el
-+   intento rechazado de las 10:05 junto al aprobado de las 10:20 (A6). Medida: con una fila por reserva fallan diez
-+   pruebas, entre ellas la del intento rechazado seguido del aprobado y la del segundo intento de una misma reserva.
++   intento rechazado de las 10:05 junto al aprobado de las 10:20 (A6). Medida: con una fila por reserva fallan quince
++   pruebas, entre ellas la del intento rechazado seguido del aprobado y las de un intento nuevo después de un resultado.
 +2. **El puerto y el adaptador en `app/core/`, como el almacenamiento** (P2). No elegida: fuera de los contratos, un
 +   servicio podría importar el adaptador sin que import-linter lo note. Medido.
 +3. **`SAVEPOINT` para que el índice rechace solo la confirmación** (P4). No elegida: con el controlador `sqlite3` en su
@@ -1524,16 +1724,20 @@ index 0000000..3b2c76f
 +4. **Responder 404 a un aviso de un intento que no existe, 401 a uno sin firma o 202 a todos** (P3). No elegidas: la
 +   pasarela reintentaría un aviso que nunca podrá aplicarse; el 401 de la aplicación pide un token `Bearer`; Wompi solo
 +   da por entregado un 200. Medidas.
-+5. **Confirmar aunque el paquete se haya retirado, si la fecha sigue libre** (P6). No elegida: B3 manda, y B1 es su
-+   única excepción (lectura de la sesión Mentor que el plan propone y David aprueba). Medida.
++5. **Confirmar una reserva vencida con la fecha libre aunque su paquete se haya retirado o su fecha haya salido de la
++   franja** (P6). No elegida: lo decidió David, con su razón: "por algo el admin habrá desactivado el paquete". Medida.
 +6. **Sin filas de auditoría para los intentos: la tabla es su propio registro** (P8). No elegida: el alta y el cambio de
 +   un intento son un alta y un cambio de estado (ADR-0021). Medida.
 +7. **403 para la reserva de otro turista** (P7). No elegida: deja ver qué reservas existen (ADR-0029, punto 4). Medida.
++8. **Un intento nuevo en cada llamada** (la opción que el plan midió primero). No elegida por David (E1): cada pago
++   redundante abriría una devolución y nadie tendría límite para abrir intentos. Medida.
++9. **No dejar iniciar otro pago hasta que la pasarela responda** (la idea inicial de David). No elegida, por él: quien
++   abre la página y la cierra sin pagar no recibe nunca un aviso, y la reserva vencería sin salida. No medida.
 +
 +## Evidencia
 +
 +- Medido en copias del repositorio (plan de BE-16, "Qué medí y qué no"): la suite con los casos de este ADR, los
-+  mutantes de cada regla y las alternativas 1 a 7.
++  mutantes de cada regla y las alternativas 1 a 8.
 +- Wompi, "Events" (https://docs.wompi.co/en/docs/colombia/eventos/) y "Widget & Checkout Web"
 +  (https://docs.wompi.co/en/docs/colombia/widget-checkout-web/), leídas enteras el 18 dic 2026: el aviso
 +  `transaction.updated` con un estado final, el 200 que pide y sus tres reintentos, la firma SHA256 en el cuerpo y en
@@ -1701,10 +1905,10 @@ index d4cb49d..8004861 100644
 ```diff
 diff --git a/alembic/versions/b16d2a7c4e91_payment_attempts.py b/alembic/versions/b16d2a7c4e91_payment_attempts.py
 new file mode 100644
-index 0000000..a7e7898
+index 0000000..7d90b1f
 --- /dev/null
 +++ b/alembic/versions/b16d2a7c4e91_payment_attempts.py
-@@ -0,0 +1,83 @@
+@@ -0,0 +1,94 @@
 +"""payment_attempts: every attempt to pay a reservation (BE-16)
 +
 +Revision ID: b16d2a7c4e91
@@ -1728,6 +1932,7 @@ index 0000000..a7e7898
 +    'pending', 'approved', 'declined', 'voided', 'error', name='payment_status'
 +)
 +KEPT_APPROVAL = "status = 'approved' AND NOT refund_due"
++ONE_PENDING = "status = 'pending'"
 +
 +
 +def upgrade() -> None:
@@ -1735,10 +1940,11 @@ index 0000000..a7e7898
 +
 +    One row per attempt, the refused ones too (ADR-0034). The database keeps what the money
 +    depends on: a reference and a gateway transaction are stored once; a reservation keeps one
-+    approved payment, and only an approved one can wait to be refunded; the amount is positive.
-+    The partial index has the same WHERE on PostgreSQL and on SQLite, where the suite runs this
-+    function (BE-31). The foreign key is ON DELETE RESTRICT: deleting a reservation never
-+    deletes its attempts. The table is born empty.
++    approved payment and has one attempt without a result at most, and only an approved one
++    can wait to be refunded; the amount is positive. Each partial index has the same WHERE on
++    PostgreSQL and on SQLite, where the suite runs this function (BE-31). The foreign key is
++    ON DELETE RESTRICT: deleting a reservation never deletes its attempts. The table is born
++    empty.
 +    """
 +    op.create_table(
 +        'payment_attempts',
@@ -1779,10 +1985,19 @@ index 0000000..a7e7898
 +        postgresql_where=sa.text(KEPT_APPROVAL),
 +        sqlite_where=sa.text(KEPT_APPROVAL),
 +    )
++    op.create_index(
++        'uq_payment_attempt_one_pending',
++        'payment_attempts',
++        ['reservation_id'],
++        unique=True,
++        postgresql_where=sa.text(ONE_PENDING),
++        sqlite_where=sa.text(ONE_PENDING),
++    )
 +
 +
 +def downgrade() -> None:
 +    """Drops the indexes, the table and the payment_status type."""
++    op.drop_index('uq_payment_attempt_one_pending', table_name='payment_attempts')
 +    op.drop_index('uq_payment_attempt_one_kept_approval', table_name='payment_attempts')
 +    op.drop_index('ix_payment_attempts_gateway_transaction_id', table_name='payment_attempts')
 +    op.drop_index('ix_payment_attempts_reference', table_name='payment_attempts')
@@ -1809,10 +2024,10 @@ index 972419b..2c2b77d 100644
      "ServiceImage",
 diff --git a/app/models/payment.py b/app/models/payment.py
 new file mode 100644
-index 0000000..0548e4b
+index 0000000..b152f00
 --- /dev/null
 +++ b/app/models/payment.py
-@@ -0,0 +1,85 @@
+@@ -0,0 +1,96 @@
 +import enum
 +from datetime import datetime
 +from decimal import Decimal
@@ -1836,6 +2051,9 @@ index 0000000..0548e4b
 +# A reservation keeps one approved payment: any other approval of it waits to be refunded
 +# (ADR-0034). The same text goes to both dialects, so the suite on SQLite enforces it (BE-31).
 +_KEPT_APPROVAL = "status = 'approved' AND NOT refund_due"
++# A reservation has one attempt without a result at most: while it waits, starting a payment
++# gives that one back instead of adding another (ADR-0034). The same text on both dialects.
++_ONE_PENDING = "status = 'pending'"
 +
 +
 +class PaymentStatus(str, enum.Enum):  # noqa: UP042 (backlog D2)
@@ -1866,6 +2084,7 @@ index 0000000..0548e4b
 +    says she was charged twice is answered from these rows. ``reference`` is the one the app
 +    gives the gateway, unique, and ``gateway_transaction_id`` the one the gateway gives back
 +    with the result. ``amount`` is the reservation's frozen price when the attempt started.
++    A reservation has one pending attempt at most: the open one is given back, not doubled.
 +    ``refund_due`` marks an approved payment that did not confirm its reservation, because the
 +    reservation could no longer be paid or another payment had already confirmed it; nobody
 +    refunds it automatically until backlog BE-71. Deleting a reservation never deletes its
@@ -1886,6 +2105,13 @@ index 0000000..0548e4b
 +            postgresql_where=text(_KEPT_APPROVAL),
 +            sqlite_where=text(_KEPT_APPROVAL),
 +        ),
++        Index(
++            "uq_payment_attempt_one_pending",
++            "reservation_id",
++            unique=True,
++            postgresql_where=text(_ONE_PENDING),
++            sqlite_where=text(_ONE_PENDING),
++        ),
 +    )
 +
 +    id: Mapped[int] = mapped_column(primary_key=True)
@@ -1900,10 +2126,10 @@ index 0000000..0548e4b
 +    settled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 diff --git a/tests/test_migration_payment_attempts.py b/tests/test_migration_payment_attempts.py
 new file mode 100644
-index 0000000..8bae047
+index 0000000..f7eb002
 --- /dev/null
 +++ b/tests/test_migration_payment_attempts.py
-@@ -0,0 +1,251 @@
+@@ -0,0 +1,278 @@
 +"""Tests for the BE-16 migration: payment_attempts, one row per attempt to pay a reservation.
 +
 +The migration runs on a SQLite database of its own, as in test_migration_party_size.py: the full
@@ -2012,7 +2238,7 @@ index 0000000..8bae047
 +
 +
 +def test_upgrade_creates_the_table_with_its_indexes(pre_migration_db: Connection) -> None:
-+    """Happy path: no table before; after, the table and its three unique indexes."""
++    """Happy path: no table before; after, the table and its four unique indexes."""
 +    assert "payment_attempts" not in inspect(pre_migration_db).get_table_names()
 +
 +    _migrate(pre_migration_db, "upgrade")
@@ -2022,6 +2248,7 @@ index 0000000..8bae047
 +        ("ix_payment_attempts_gateway_transaction_id", 1),
 +        ("ix_payment_attempts_reference", 1),
 +        ("uq_payment_attempt_one_kept_approval", 1),
++        ("uq_payment_attempt_one_pending", 1),
 +    ]
 +
 +
@@ -2063,6 +2290,29 @@ index 0000000..8bae047
 +
 +    count = pre_migration_db.execute(text("SELECT count(*) FROM payment_attempts")).scalar_one()
 +    assert count == 2
++
++
++def test_upgrade_refuses_a_second_attempt_without_a_result(pre_migration_db: Connection) -> None:
++    """Unhappy path: a reservation has one pending attempt at most; the open one is given back."""
++    _migrate(pre_migration_db, "upgrade")
++    _attempt(pre_migration_db, "ref-open", status="pending")
++
++    with pytest.raises(IntegrityError):
++        _attempt(pre_migration_db, "ref-another", status="pending")
++
++
++def test_upgrade_admits_a_pending_attempt_next_to_ones_with_a_result(
++    pre_migration_db: Connection,
++) -> None:
++    """Edge case: once its attempts have a result, a reservation may open a new one."""
++    _migrate(pre_migration_db, "upgrade")
++    _attempt(pre_migration_db, "ref-declined", status="declined")
++    _attempt(pre_migration_db, "ref-refund", refund_due=True)
++
++    _attempt(pre_migration_db, "ref-open", status="pending")
++
++    count = pre_migration_db.execute(text("SELECT count(*) FROM payment_attempts")).scalar_one()
++    assert count == 3
 +
 +
 +@pytest.mark.parametrize(
@@ -2122,8 +2372,8 @@ index 0000000..8bae047
 +    return [line.strip() for line in buffer.getvalue().splitlines() if line.strip()]
 +
 +
-+def test_postgresql_upgrade_creates_the_type_the_checks_and_the_partial_index() -> None:
-+    """Edge case: PostgreSQL gets the native type, both CHECKs and the index with its WHERE."""
++def test_postgresql_upgrade_creates_the_type_the_checks_and_the_partial_indexes() -> None:
++    """Edge case: PostgreSQL gets the native type, both CHECKs and both indexes with a WHERE."""
 +    statements = _postgresql_statements("upgrade")
 +
 +    assert statements[0] == (
@@ -2137,18 +2387,21 @@ index 0000000..8bae047
 +    assert "FOREIGN KEY(reservation_id) REFERENCES reservations (id) ON DELETE RESTRICT" in (
 +        statements
 +    )
-+    assert statements[-3:] == [
++    assert statements[-4:] == [
 +        "CREATE UNIQUE INDEX ix_payment_attempts_reference ON payment_attempts (reference);",
 +        "CREATE UNIQUE INDEX ix_payment_attempts_gateway_transaction_id "
 +        "ON payment_attempts (gateway_transaction_id);",
 +        "CREATE UNIQUE INDEX uq_payment_attempt_one_kept_approval ON payment_attempts "
 +        "(reservation_id) WHERE status = 'approved' AND NOT refund_due;",
++        "CREATE UNIQUE INDEX uq_payment_attempt_one_pending ON payment_attempts "
++        "(reservation_id) WHERE status = 'pending';",
 +    ]
 +
 +
 +def test_postgresql_downgrade_drops_the_indexes_the_table_and_the_type() -> None:
 +    """Edge case: the downgrade leaves nothing behind, the type included."""
 +    assert _postgresql_statements("downgrade") == [
++        "DROP INDEX uq_payment_attempt_one_pending;",
 +        "DROP INDEX uq_payment_attempt_one_kept_approval;",
 +        "DROP INDEX ix_payment_attempts_gateway_transaction_id;",
 +        "DROP INDEX ix_payment_attempts_reference;",
@@ -2156,7 +2409,7 @@ index 0000000..8bae047
 +        "DROP TYPE payment_status;",
 +    ]
 diff --git a/tests/test_models_schema.py b/tests/test_models_schema.py
-index ab354b9..b899030 100644
+index ab354b9..b3b81a0 100644
 --- a/tests/test_models_schema.py
 +++ b/tests/test_models_schema.py
 @@ -123,6 +123,20 @@ EXPECTED: dict[str, dict[str, FrozenColumn]] = {
@@ -2199,7 +2452,7 @@ index ab354b9..b899030 100644
  }
  
  # ADR-0002: one live reservation per service and date. Both dialects get the same WHERE, so the
-@@ -166,6 +185,13 @@ EXPECTED_UNPAID_RESERVATION_INDEX = (
+@@ -166,6 +185,19 @@ EXPECTED_UNPAID_RESERVATION_INDEX = (
  )
  
  
@@ -2209,11 +2462,17 @@ index ab354b9..b899030 100644
 +    "(reservation_id) WHERE status = 'approved' AND NOT refund_due"
 +)
 +
++# ADR-0034: a reservation has one attempt without a result at most; the open one is given back.
++EXPECTED_ONE_PENDING_INDEX = (
++    "CREATE UNIQUE INDEX uq_payment_attempt_one_pending ON payment_attempts "
++    "(reservation_id) WHERE status = 'pending'"
++)
++
 +
  def test_metadata_holds_exactly_the_frozen_tables() -> None:
      assert set(Base.metadata.tables) == set(EXPECTED)
  
-@@ -217,6 +243,26 @@ def test_reservations_have_exactly_their_two_indexes() -> None:
+@@ -217,6 +249,37 @@ def test_reservations_have_exactly_their_two_indexes() -> None:
      ]
  
  
@@ -2226,14 +2485,25 @@ index ab354b9..b899030 100644
 +    assert str(ddl) == EXPECTED_KEPT_APPROVAL_INDEX
 +
 +
-+def test_payment_attempts_have_exactly_their_three_indexes() -> None:
-+    """The reference and the gateway's transaction, once each, and one kept approval (BE-16)."""
++@pytest.mark.parametrize("dialect", [PG, sqlite.dialect()], ids=["postgresql", "sqlite"])
++def test_one_pending_index_compiles_with_its_where(dialect: Any) -> None:
++    indexes = {str(index.name): index for index in Base.metadata.tables["payment_attempts"].indexes}
++
++    ddl = CreateIndex(indexes["uq_payment_attempt_one_pending"]).compile(dialect=dialect)
++
++    assert str(ddl) == EXPECTED_ONE_PENDING_INDEX
++
++
++def test_payment_attempts_have_exactly_their_four_indexes() -> None:
++    """The reference and the gateway's transaction, once each, one kept approval and one
++    attempt without a result (BE-16)."""
 +    indexes = Base.metadata.tables["payment_attempts"].indexes
 +
 +    assert sorted((str(index.name), bool(index.unique)) for index in indexes) == [
 +        ("ix_payment_attempts_gateway_transaction_id", True),
 +        ("ix_payment_attempts_reference", True),
 +        ("uq_payment_attempt_one_kept_approval", True),
++        ("uq_payment_attempt_one_pending", True),
 +    ]
 +
 +
@@ -2848,15 +3118,16 @@ index 0000000..2538bb8
 ```diff
 diff --git a/app/repositories/payment_repository.py b/app/repositories/payment_repository.py
 new file mode 100644
-index 0000000..0b57985
+index 0000000..1753f04
 --- /dev/null
 +++ b/app/repositories/payment_repository.py
-@@ -0,0 +1,29 @@
+@@ -0,0 +1,50 @@
 +"""Data access of payment attempts: it adds and flushes, and never commits (ADR-0030)."""
 +
++from sqlalchemy import select
 +from sqlalchemy.ext.asyncio import AsyncSession
 +
-+from app.models.payment import PaymentAttempt
++from app.models.payment import PaymentAttempt, PaymentStatus
 +
 +
 +class PaymentRepository:
@@ -2881,6 +3152,26 @@ index 0000000..0b57985
 +        self.db.add(attempt)
 +        await self.db.flush()
 +        return attempt
++
++    async def pending_attempt(self, reservation_id: int) -> PaymentAttempt | None:
++        """Reads the attempt of a reservation that still waits for its result, if there is one.
++
++        A reservation has one at most (uq_payment_attempt_one_pending). The caller holds the
++        reservation's row locked, so no other start of its payment adds one meanwhile. This row
++        is not locked: a notice locks the attempt before the reservation, and locking it after
++        the reservation here could make the two wait for each other (ADR-0034).
++
++        Args:
++            reservation_id: The reservation's id.
++
++        Returns:
++            The pending attempt; None if the reservation has none, or all have their result.
++        """
++        stmt = select(PaymentAttempt).where(
++            PaymentAttempt.reservation_id == reservation_id,
++            PaymentAttempt.status == PaymentStatus.pending,
++        )
++        return (await self.db.execute(stmt)).scalar_one_or_none()
 diff --git a/app/repositories/reservation_repository.py b/app/repositories/reservation_repository.py
 index 5ef91a4..18e57fb 100644
 --- a/app/repositories/reservation_repository.py
@@ -2952,10 +3243,10 @@ index 5ef91a4..18e57fb 100644
  
 diff --git a/tests/test_payment_repository.py b/tests/test_payment_repository.py
 new file mode 100644
-index 0000000..ffce7cd
+index 0000000..a1ad81d
 --- /dev/null
 +++ b/tests/test_payment_repository.py
-@@ -0,0 +1,72 @@
+@@ -0,0 +1,106 @@
 +"""Tests of PaymentRepository on the suite's database (BE-16, ADR-0030, ADR-0034).
 +
 +Rows are seeded through the ORM, bypassing every rule. What a rollback leaves shows what the
@@ -2987,12 +3278,14 @@ index 0000000..ffce7cd
 +    return stored
 +
 +
-+def _attempt(reservation_id: int, reference: str) -> PaymentAttempt:
-+    """Builds a pending attempt to pay a reservation."""
++def _attempt(
++    reservation_id: int, reference: str, status: PaymentStatus = PaymentStatus.pending
++) -> PaymentAttempt:
++    """Builds an attempt to pay a reservation, pending unless told otherwise."""
 +    return PaymentAttempt(
 +        reservation_id=reservation_id,
 +        reference=reference,
-+        status=PaymentStatus.pending,
++        status=status,
 +        amount=Decimal("50000.00"),
 +    )
 +
@@ -3018,7 +3311,7 @@ index 0000000..ffce7cd
 +async def test_add_lets_the_reference_index_refuse_a_repeated_reference(db_session, reservation):
 +    """Unhappy path: the flush asks the index at once, so the error comes from add."""
 +    repository = PaymentRepository(db_session)
-+    await repository.add(_attempt(reservation.id, "ref-1"))
++    await repository.add(_attempt(reservation.id, "ref-1", PaymentStatus.declined))
 +
 +    with pytest.raises(IntegrityError):
 +        await repository.add(_attempt(reservation.id, "ref-1"))
@@ -3028,6 +3321,38 @@ index 0000000..ffce7cd
 +    """Unhappy path: an attempt of a reservation that does not exist is refused by its key."""
 +    with pytest.raises(IntegrityError):
 +        await PaymentRepository(db_session).add(_attempt(reservation.id + 1, "ref-1"))
++
++
++async def test_add_lets_the_index_refuse_a_second_pending_attempt(db_session, reservation):
++    """Unhappy path: a reservation has one attempt without a result at most (ADR-0034)."""
++    repository = PaymentRepository(db_session)
++    await repository.add(_attempt(reservation.id, "ref-1"))
++
++    with pytest.raises(IntegrityError):
++        await repository.add(_attempt(reservation.id, "ref-2"))
++
++
++async def test_pending_attempt_reads_the_one_that_waits_for_its_result(db_session, reservation):
++    """Happy path: the reservation's pending attempt, and not the one that has its result."""
++    repository = PaymentRepository(db_session)
++    await repository.add(_attempt(reservation.id, "ref-1", PaymentStatus.declined))
++    waiting = await repository.add(_attempt(reservation.id, "ref-2"))
++
++    assert await repository.pending_attempt(reservation.id) is waiting
++
++
++async def test_pending_attempt_returns_none_when_the_reservation_has_none(
++    db_session, reservation, persist_package, persist_user, persist_reservation
++):
++    """Unhappy path: its attempt has a result, and another reservation's pending one is not its."""
++    other = await persist_reservation(
++        await persist_package(), await persist_user(), day=date(2027, 1, 21), expires_at=EXPIRES_AT
++    )
++    repository = PaymentRepository(db_session)
++    await repository.add(_attempt(reservation.id, "ref-1", PaymentStatus.declined))
++    await repository.add(_attempt(other.id, "ref-2"))
++
++    assert await repository.pending_attempt(reservation.id) is None
 diff --git a/tests/test_reservation_repository.py b/tests/test_reservation_repository.py
 index 5128aad..8dc6c94 100644
 --- a/tests/test_reservation_repository.py
@@ -3165,10 +3490,10 @@ index 5128aad..8dc6c94 100644
 ```diff
 diff --git a/app/services/payment_service.py b/app/services/payment_service.py
 new file mode 100644
-index 0000000..b5ece0c
+index 0000000..bd2fd1f
 --- /dev/null
 +++ b/app/services/payment_service.py
-@@ -0,0 +1,134 @@
+@@ -0,0 +1,156 @@
 +"""Payments of reservations: a tourist starts one, and the gateway settles it (BE-16, ADR-0034)."""
 +
 +from datetime import date, datetime
@@ -3193,17 +3518,19 @@ index 0000000..b5ece0c
 +
 +
 +class StartedPayment(NamedTuple):
-+    """An attempt that has just started, and where the tourist pays it.
++    """The attempt the tourist pays, and where: a new one, or the one that waits for its result.
 +
 +    Attributes:
 +        attempt: The stored attempt, pending.
 +        checkout: The gateway's page for it.
 +        expires_at: When the reservation's payment window ends, in UTC: the deadline to pay.
++        created: True if this call started the attempt; False if it gave back the open one.
 +    """
 +
 +    attempt: PaymentAttempt
 +    checkout: Checkout
 +    expires_at: datetime
++    created: bool
 +
 +
 +def _still_offered(package: TouristService, day: date) -> bool:
@@ -3247,17 +3574,20 @@ index 0000000..b5ece0c
 +
 +        It locks the reservation's row and checks, in this order: the reservation exists and is
 +        the tourist's; it is not paid; it is live, by the clock and not by the column (ADR-0028,
-+        point 7); its package is out of the recycle bin, active, and offers its date. Then, in
++        point 7); its package is out of the recycle bin, active, and offers its date. A
++        reservation has one attempt without a result at most (ADR-0034): if one waits, it is
++        given back with its page, and nothing is stored or audited, since nothing changes
++        (ADR-0021); the request's session ends the transaction, as on a refusal. Otherwise, in
 +        one transaction (ADR-0030), it stores a pending attempt with a new reference and the
-+        reservation's frozen price, and audits it as stored, by the tourist. The tourist may
-+        start another while the reservation is still payable: each attempt is kept.
++        reservation's frozen price, and audits it as stored, by the tourist. Once an attempt
++        has its result, the next call starts a new one, and each attempt is kept (B5, A6).
 +
 +        Args:
 +            reservation_id: The reservation to pay.
 +            tourist: The tourist who pays, as the tourist guard resolved them.
 +
 +        Returns:
-+            The attempt, the gateway's page and the deadline to pay.
++            The attempt, the gateway's page, the deadline to pay, and whether it is new.
 +
 +        Raises:
 +            NotFoundError: If no reservation has that id, or it is another tourist's: both get
@@ -3283,6 +3613,11 @@ index 0000000..b5ece0c
 +                detail="El paquete de la reserva ya no se ofrece en esa fecha."
 +            )
 +
++        waiting = await self.payment_repo.pending_attempt(reservation.id)
++        if waiting is not None:
++            checkout = self._checkout(waiting, reservation.expires_at)
++            return StartedPayment(waiting, checkout, reservation.expires_at, created=False)
++
 +        attempt = await self.payment_repo.add(
 +            PaymentAttempt(
 +                reservation_id=reservation.id,
@@ -3291,9 +3626,7 @@ index 0000000..b5ece0c
 +                amount=reservation.total_amount,
 +            )
 +        )
-+        checkout = self.gateway.start_payment(
-+            PaymentRequest(attempt.reference, attempt.amount, reservation.expires_at)
-+        )
++        checkout = self._checkout(attempt, reservation.expires_at)
 +        self.audit_service.stage_transaction(
 +            entity_name="PaymentAttempt",
 +            entity_id=str(attempt.id),
@@ -3302,17 +3635,32 @@ index 0000000..b5ece0c
 +            changes={column: audit_value(getattr(attempt, column)) for column in _STARTED_COLUMNS},
 +        )
 +        await self.unit_of_work.commit()
-+        return StartedPayment(attempt, checkout, reservation.expires_at)
++        return StartedPayment(attempt, checkout, reservation.expires_at, created=True)
++
++    def _checkout(self, attempt: PaymentAttempt, expires_at: datetime) -> Checkout:
++        """Asks the gateway for the page where an attempt is paid, open until the deadline.
++
++        Args:
++            attempt: The pending attempt, new or given back.
++            expires_at: When the reservation's payment window ends, in UTC.
++
++        Returns:
++            The gateway's page for the attempt.
++        """
++        return self.gateway.start_payment(
++            PaymentRequest(attempt.reference, attempt.amount, expires_at)
++        )
 diff --git a/tests/test_payment_service.py b/tests/test_payment_service.py
 new file mode 100644
-index 0000000..ea4fd93
+index 0000000..ef6fbb1
 --- /dev/null
 +++ b/tests/test_payment_service.py
-@@ -0,0 +1,265 @@
+@@ -0,0 +1,343 @@
 +"""Tests of PaymentService.start_payment on the suite's database (BE-16, ADR-0034).
 +
-+A tourist starts an attempt to pay a reservation. The rules' clock is fixed at 15 Dec 2026, noon
-+in Bogotá. Each refusal raises its domain error and stores nothing: no attempt, no audit row.
++A tourist starts an attempt to pay a reservation, or gets back the one that waits for its result.
++The rules' clock is fixed at 15 Dec 2026, noon in Bogotá. Each refusal raises its domain error and
++stores nothing: no attempt, no audit row.
 +The gateway is a double autospecced on the fake one, so what the service asks of it is checked.
 +"""
 +
@@ -3432,10 +3780,11 @@ index 0000000..ea4fd93
 +    assert reservation.status is ReservationStatus.pending
 +
 +
-+async def test_a_tourist_may_start_another_attempt_while_the_reservation_is_payable(
-+    db_session, payment_service, persist_package, persist_user, persist_reservation
++async def test_a_second_call_gives_back_the_attempt_that_waits_for_its_result(
++    db_session, payment_service, gateway, persist_package, persist_user, persist_reservation
 +):
-+    """Happy path (A10): a second attempt of the same reservation is kept, with its reference."""
++    """Edge case (ADR-0034): one attempt without a result per reservation; the open one comes
++    back with the same page, and nothing new is stored or audited."""
 +    tourist = await persist_user()
 +    package = await persist_package()
 +    reservation = await persist_reservation(package, tourist, day=DAY, expires_at=WINDOW_ENDS)
@@ -3443,10 +3792,86 @@ index 0000000..ea4fd93
 +    first = await payment_service.start_payment(reservation.id, tourist)
 +    second = await payment_service.start_payment(reservation.id, tourist)
 +
-+    stored = await _attempts(db_session)
-+    assert [attempt.id for attempt in stored] == [first.attempt.id, second.attempt.id]
-+    assert first.attempt.reference != second.attempt.reference
++    [stored] = await _attempts(db_session)
++    assert first.attempt is stored
++    assert second.attempt is stored
++    assert (first.created, second.created) == (True, False)
++    assert second.checkout == first.checkout
++    assert _utc(second.expires_at) == WINDOW_ENDS
++    requests = [call.args[0] for call in gateway.start_payment.call_args_list]
++    assert requests == [PaymentRequest(stored.reference, Decimal("50000.00"), first.expires_at)] * 2
++    assert await _audit_rows(db_session) == 1
++
++
++@pytest.mark.parametrize(
++    ("result", "refund_due"),
++    [
++        (PaymentStatus.declined, False),
++        (PaymentStatus.voided, False),
++        (PaymentStatus.error, False),
++        (PaymentStatus.approved, True),
++    ],
++    ids=["declined", "voided", "error", "approved-waiting-for-a-refund"],
++)
++async def test_an_attempt_with_its_result_lets_the_next_call_start_a_new_one(
++    db_session,
++    payment_service,
++    persist_package,
++    persist_user,
++    persist_reservation,
++    result,
++    refund_due,
++):
++    """Happy path (A10, B5): once the open attempt has its result, a new one starts and both
++    stay; also after an approval that waits to be refunded, while the reservation is payable."""
++    tourist = await persist_user()
++    package = await persist_package()
++    reservation = await persist_reservation(package, tourist, day=DAY, expires_at=WINDOW_ENDS)
++    first = await payment_service.start_payment(reservation.id, tourist)
++    first.attempt.status, first.attempt.refund_due = result, refund_due
++    await db_session.commit()
++
++    second = await payment_service.start_payment(reservation.id, tourist)
++
++    assert second.created is True
++    assert second.attempt.reference != first.attempt.reference
++    assert [(row.id, row.status) for row in await _attempts(db_session)] == [
++        (first.attempt.id, result),
++        (second.attempt.id, PaymentStatus.pending),
++    ]
 +    assert await _audit_rows(db_session) == 2
++
++
++@pytest.mark.parametrize(
++    ("row", "field", "value"),
++    [("reservation", "expires_at", NOW), ("package", "is_available", False)],
++    ids=["window-ended", "package-inactive"],
++)
++async def test_an_open_attempt_is_not_given_back_once_the_reservation_cannot_be_paid(
++    db_session,
++    payment_service,
++    gateway,
++    persist_package,
++    persist_user,
++    persist_reservation,
++    row,
++    field,
++    value,
++):
++    """Unhappy path (B4, A4): with an attempt waiting, the refusal comes first, as without one."""
++    tourist = await persist_user()
++    package = await persist_package()
++    reservation = await persist_reservation(package, tourist, day=DAY, expires_at=WINDOW_ENDS)
++    await payment_service.start_payment(reservation.id, tourist)
++    setattr({"reservation": reservation, "package": package}[row], field, value)
++    await db_session.commit()
++
++    with pytest.raises(ReservationNotPayableError):
++        await payment_service.start_payment(reservation.id, tourist)
++
++    assert len(await _attempts(db_session)) == 1
++    assert await _audit_rows(db_session) == 1
++    gateway.start_payment.assert_called_once()
 +
 +
 +async def test_an_unknown_reservation_is_not_found(db_session, payment_service, persist_user):
@@ -3655,7 +4080,7 @@ index a1d6282..793dc09 100644
  
  
 diff --git a/app/api/routers/reservation.py b/app/api/routers/reservation.py
-index 7de8df9..e59d12e 100644
+index 7de8df9..14402c3 100644
 --- a/app/api/routers/reservation.py
 +++ b/app/api/routers/reservation.py
 @@ -1,12 +1,18 @@
@@ -3664,7 +4089,8 @@ index 7de8df9..e59d12e 100644
  
  from typing import Annotated
  
- from fastapi import APIRouter, Depends, Query, status
+-from fastapi import APIRouter, Depends, Query, status
++from fastapi import APIRouter, Depends, Query, Response, status
  
 -from app.api.dependencies import TouristDep, get_current_admin_user, get_reservation_service
 +from app.api.dependencies import (
@@ -3687,7 +4113,7 @@ index 7de8df9..e59d12e 100644
  from app.services.reservation_service import ReservationService
  
  router = APIRouter()
-@@ -57,6 +64,39 @@ async def create_reservation(
+@@ -57,6 +64,45 @@ async def create_reservation(
      return await reservation_service.create_reservation(booking, tourist)
  
  
@@ -3695,26 +4121,32 @@ index 7de8df9..e59d12e 100644
 +    "/{reservation_id}/pagos",
 +    response_model=PaymentStartResponse,
 +    status_code=status.HTTP_201_CREATED,
++    responses={status.HTTP_200_OK: {"model": PaymentStartResponse}},
 +)
 +async def start_payment(
 +    reservation_id: int,
 +    tourist: TouristDep,
++    response: Response,
 +    payment_service: PaymentService = Depends(get_payment_service),
 +) -> PaymentStartResponse:
 +    """Protected endpoint: a tourist starts paying one of their own reservations (BE-16).
 +
-+    Each call starts a new attempt, while the reservation can still be paid (ADR-0034). The
-+    answer is where to pay; whether the payment went through arrives later, from the gateway.
++    A reservation has one attempt without a result at most (ADR-0034): 201 when the call
++    starts one, 200 with the same body when it gives back the one that waits. The answer is
++    where to pay; whether the payment went through arrives later, from the gateway.
 +
 +    Args:
 +        reservation_id (int): The reservation to pay.
 +        tourist (User): The tourist who pays, resolved by the tourist guard.
++        response (Response): The answer FastAPI sends, whose code says if the attempt is new.
 +        payment_service (PaymentService): Injected business-logic service.
 +
 +    Returns:
 +        PaymentStartResponse: The pending attempt, its amount, the deadline and the page.
 +    """
 +    started = await payment_service.start_payment(reservation_id, tourist)
++    if not started.created:
++        response.status_code = status.HTTP_200_OK
 +    return PaymentStartResponse(
 +        reference=started.attempt.reference,
 +        status=started.attempt.status,
@@ -3765,10 +4197,10 @@ index 0000000..e0cc07f
 +    checkout_url: str
 diff --git a/tests/test_payment_start_route.py b/tests/test_payment_start_route.py
 new file mode 100644
-index 0000000..455e139
+index 0000000..630bf63
 --- /dev/null
 +++ b/tests/test_payment_start_route.py
-@@ -0,0 +1,175 @@
+@@ -0,0 +1,210 @@
 +"""Integration tests of POST /reservas/{reservation_id}/pagos (BE-16; ADR-0029, ADR-0034).
 +
 +A tourist starts paying one of their reservations. The rules' clock is fixed at 15 Dec 2026, noon
@@ -3840,10 +4272,11 @@ index 0000000..455e139
 +    )
 +
 +
-+async def test_each_call_starts_a_new_attempt(
++async def test_a_second_call_answers_200_with_the_attempt_that_waits(
 +    client, db_session, persist_package, persist_user, persist_reservation, make_auth_headers
 +):
-+    """Edge case (A10): calling again while the reservation is payable keeps both attempts."""
++    """Edge case (ADR-0034): while the attempt has no result, calling again gives it back: 200,
++    the same body, and still one attempt and one audit row."""
 +    tourist = await persist_user()
 +    package = await persist_package()
 +    reservation = await persist_reservation(package, tourist, day=DAY, expires_at=WINDOW_ENDS)
@@ -3852,9 +4285,43 @@ index 0000000..455e139
 +    first = await client.post(url, headers=headers)
 +    second = await client.post(url, headers=headers)
 +
-+    assert (first.status_code, second.status_code) == (201, 201)
-+    assert first.json()["reference"] != second.json()["reference"]
-+    assert len(await _attempts(db_session)) == 2
++    assert (first.status_code, second.status_code) == (201, 200)
++    assert second.json() == first.json()
++    assert len(await _attempts(db_session)) == 1
++    assert len((await db_session.execute(select(AuditLog))).scalars().all()) == 1
++
++
++async def test_after_a_result_the_next_call_answers_201_with_a_new_attempt(
++    client, db_session, persist_package, persist_user, persist_reservation, make_auth_headers
++):
++    """Happy path (A10, B5): the gateway declined the first attempt; the next call starts
++    another, with its own reference, and both are kept."""
++    tourist = await persist_user()
++    package = await persist_package()
++    reservation = await persist_reservation(package, tourist, day=DAY, expires_at=WINDOW_ENDS)
++    url, headers = f"/reservas/{reservation.id}/pagos", make_auth_headers(tourist)
++    first = await client.post(url, headers=headers)
++    [declined] = await _attempts(db_session)
++    declined.status = PaymentStatus.declined
++    await db_session.commit()
++
++    second = await client.post(url, headers=headers)
++
++    assert second.status_code == 201
++    assert second.json()["reference"] != first.json()["reference"]
++    assert [row.status for row in await _attempts(db_session)] == [
++        PaymentStatus.declined,
++        PaymentStatus.pending,
++    ]
++
++
++async def test_the_contract_documents_both_answers(client):
++    """Edge case: the OpenAPI document gives the client both codes, with the same body."""
++    response = await client.get("/openapi.json")
++
++    answers = response.json()["paths"]["/reservas/{reservation_id}/pagos"]["post"]["responses"]
++    assert {"200", "201"} <= set(answers)
++    assert answers["200"]["content"] == answers["201"]["content"]
 +
 +
 +async def test_another_tourists_reservation_answers_as_one_that_does_not_exist(
@@ -3989,20 +4456,13 @@ index 0e92c9c..479f010 100644
 
 ```diff
 diff --git a/app/repositories/payment_repository.py b/app/repositories/payment_repository.py
-index 0b57985..fd80fad 100644
+index 1753f04..8bba089 100644
 --- a/app/repositories/payment_repository.py
 +++ b/app/repositories/payment_repository.py
-@@ -1,5 +1,6 @@
- """Data access of payment attempts: it adds and flushes, and never commits (ADR-0030)."""
- 
-+from sqlalchemy import select
- from sqlalchemy.ext.asyncio import AsyncSession
- 
- from app.models.payment import PaymentAttempt
-@@ -27,3 +28,25 @@ class PaymentRepository:
-         self.db.add(attempt)
-         await self.db.flush()
-         return attempt
+@@ -48,3 +48,25 @@ class PaymentRepository:
+             PaymentAttempt.status == PaymentStatus.pending,
+         )
+         return (await self.db.execute(stmt)).scalar_one_or_none()
 +
 +    async def lock_by_reference(self, reference: str) -> PaymentAttempt | None:
 +        """Reads the attempt a reference names and locks its row until the transaction ends.
@@ -4111,7 +4571,7 @@ index 82e15d7..17ffb5b 100644
  async def client():
      """
 diff --git a/tests/test_payment_repository.py b/tests/test_payment_repository.py
-index ffce7cd..79b0358 100644
+index a1ad81d..a3fd009 100644
 --- a/tests/test_payment_repository.py
 +++ b/tests/test_payment_repository.py
 @@ -8,7 +8,7 @@ from datetime import UTC, date, datetime
@@ -4123,16 +4583,16 @@ index ffce7cd..79b0358 100644
  from sqlalchemy.exc import IntegrityError
  
  from app.models.payment import PaymentAttempt, PaymentStatus
-@@ -70,3 +70,53 @@ async def test_add_lets_the_key_refuse_an_attempt_of_no_reservation(db_session,
-     """Unhappy path: an attempt of a reservation that does not exist is refused by its key."""
-     with pytest.raises(IntegrityError):
-         await PaymentRepository(db_session).add(_attempt(reservation.id + 1, "ref-1"))
+@@ -104,3 +104,68 @@ async def test_pending_attempt_returns_none_when_the_reservation_has_none(
+     await repository.add(_attempt(other.id, "ref-2"))
+ 
+     assert await repository.pending_attempt(reservation.id) is None
 +
 +
 +async def test_lock_by_reference_reads_the_attempt_it_names(db_session, reservation):
 +    """Happy path: the attempt with that reference, and no other."""
 +    repository = PaymentRepository(db_session)
-+    await repository.add(_attempt(reservation.id, "ref-1"))
++    await repository.add(_attempt(reservation.id, "ref-1", PaymentStatus.declined))
 +    second = await repository.add(_attempt(reservation.id, "ref-2"))
 +    await db_session.commit()
 +
@@ -4159,6 +4619,21 @@ index ffce7cd..79b0358 100644
 +    [read] = sent_to_postgresql
 +    assert read.startswith("SELECT payment_attempts.id")
 +    assert read.endswith("FOR UPDATE")
++
++
++async def test_pending_attempt_reads_without_a_lock_on_postgresql(
++    db_session, reservation, sent_to_postgresql
++):
++    """Edge case: starting a payment locks only the reservation; locking the attempt after it
++    would invert the order a notice keeps (attempt, then reservation) (ADR-0034)."""
++    await PaymentRepository(db_session).add(_attempt(reservation.id, "ref-1"))
++    sent_to_postgresql.clear()
++
++    await PaymentRepository(db_session).pending_attempt(reservation.id)
++
++    [read] = sent_to_postgresql
++    assert read.startswith("SELECT payment_attempts.id")
++    assert "FOR UPDATE" not in read
 +
 +
 +async def test_lock_by_reference_replaces_a_stale_copy_the_session_holds(db_session, reservation):
@@ -4286,7 +4761,7 @@ index 8dc6c94..b2643d6 100644
 
 ```diff
 diff --git a/app/services/payment_service.py b/app/services/payment_service.py
-index b5ece0c..496335b 100644
+index bd2fd1f..461a12d 100644
 --- a/app/services/payment_service.py
 +++ b/app/services/payment_service.py
 @@ -1,21 +1,24 @@
@@ -4317,7 +4792,7 @@ index b5ece0c..496335b 100644
  
  # The columns the CREATE row of an attempt records: the attempt as stored (ADR-0021, point 6).
  _STARTED_COLUMNS = ("reservation_id", "reference", "status", "amount")
-@@ -54,6 +57,33 @@ def _still_offered(package: TouristService, day: date) -> bool:
+@@ -56,6 +59,34 @@ def _still_offered(package: TouristService, day: date) -> bool:
      )
  
  
@@ -4328,7 +4803,8 @@ index b5ece0c..496335b 100644
 +
 +    It may when the gateway charged the attempt's amount, the reservation is neither paid nor
 +    cancelled, and its package still offers its date. One whose window ended may be confirmed
-+    too (B1), if its day is still ahead; whether its date is free, the index decides.
++    too (B1), but not if its day has come: an exception declared for want of notice
++    (ADR-0034). Whether its date is free, the index decides.
 +
 +    Args:
 +        reservation: The reservation, locked, with its package and windows loaded.
@@ -4351,10 +4827,10 @@ index b5ece0c..496335b 100644
  class PaymentService:
      """Business rules of payments. It ends its own transaction (ADR-0030)."""
  
-@@ -132,3 +162,90 @@ class PaymentService:
+@@ -154,3 +185,90 @@ class PaymentService:
+         return self.gateway.start_payment(
+             PaymentRequest(attempt.reference, attempt.amount, expires_at)
          )
-         await self.unit_of_work.commit()
-         return StartedPayment(attempt, checkout, reservation.expires_at)
 +
 +    async def handle_event(self, headers: Mapping[str, str], body: bytes) -> None:
 +        """Applies a gateway's notice about an attempt; a notice that arrives twice counts once.
@@ -4444,10 +4920,10 @@ index b5ece0c..496335b 100644
 +        return True
 diff --git a/tests/test_payment_settlement.py b/tests/test_payment_settlement.py
 new file mode 100644
-index 0000000..83881c9
+index 0000000..6e0d3ca
 --- /dev/null
 +++ b/tests/test_payment_settlement.py
-@@ -0,0 +1,502 @@
+@@ -0,0 +1,513 @@
 +"""Tests of PaymentService.handle_event on the suite's database (BE-16, ADR-0034).
 +
 +A tourist starts an attempt at noon in Bogotá, 15 Dec 2026, with the window ending at 12:20;
@@ -4777,7 +5253,8 @@ index 0000000..83881c9
 +    db_session, payment_service, gateway, booked, clock, package_change, late
 +):
 +    """Unhappy path (B2, B3): the package was withdrawn after the payment started; also late,
-+    with the date free (C6): B3 rules and B1 is its only exception."""
++    with the date free (C6): an expired reservation is confirmed only if its package still
++    offers its date."""
 +    package, tourist, reservation = booked
 +    attempt = await _start(payment_service, reservation, tourist)
 +    for field, value in package_change.items():
@@ -4798,11 +5275,20 @@ index 0000000..83881c9
 +async def test_a_second_approval_of_a_paid_reservation_waits_to_be_refunded(
 +    db_session, payment_service, gateway, booked
 +):
-+    """Unhappy path (C6): two attempts started, both paid; the second is refunded, not kept."""
++    """Unhappy path (C6): a net. With one open attempt per reservation, a second approval has no
++    normal path; one stored by hand and approved after the first is refunded, not kept."""
 +    _, tourist, reservation = booked
 +    first = await _start(payment_service, reservation, tourist)
-+    second = await _start(payment_service, reservation, tourist)
 +    await _notify(payment_service, gateway, first)
++    second = await PaymentRepository(db_session).add(
++        PaymentAttempt(
++            reservation_id=reservation.id,
++            reference="e" * 32,
++            status=PaymentStatus.pending,
++            amount=Decimal("50000.00"),
++        )
++    )
++    await db_session.commit()
 +
 +    await _notify(payment_service, gateway, second, transaction_id="fake-2")
 +
@@ -4840,7 +5326,8 @@ index 0000000..83881c9
 +    day,
 +    revived,
 +):
-+    """Edge case (C6): a late approval does not revive a reservation for today or earlier."""
++    """Edge case (C6): a late approval does not revive a reservation for today or earlier, the
++    exception declared for want of notice."""
 +    package, tourist = await persist_package(), await persist_user()
 +    reservation = await persist_reservation(package, tourist, day=day, expires_at=WINDOW_ENDS)
 +    attempt = await _start(payment_service, reservation, tourist)
