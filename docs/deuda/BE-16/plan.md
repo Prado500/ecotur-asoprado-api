@@ -5,7 +5,7 @@
 > verificación (`ad3f764`) y ese HEAD solo cambian siete archivos de `docs/`.
 > **Enmendado en sitio según E1** (la última sección): P6 decidida, P13 nueva (un solo intento de pago abierto por
 > reserva), los Anexos A, C, F, G, H, I y J, y todo lo medido, otra vez.
-> **Estado: pendiente de la aprobación de David.** Ninguna fase ejecutada.
+> **Estado: aprobado por David el 18 dic 2026 (18:04), con E1 y E2** (al final). Ninguna fase ejecutada.
 > **Context7 no conectó** (`CONNECT_TIMEOUT`): ninguna API se contrastó con Context7. Lo que el plan usa de SQLAlchemy
 > (`with_for_update`, `populate_existing`, `begin_nested`, `ORMExecuteState`), Alembic, Pydantic (`StrictInt`,
 > `model_validate_json`) y FastAPI/Starlette (`Request.body`, `Headers`) se leyó en el código instalado del `venv/` y se
@@ -5894,3 +5894,153 @@ cambie: el punto 5 (el servicio y la ruta de iniciar un pago, sus tests, sus mut
 P8 y P12; los tests de las fases posteriores y los pasos de David que hoy inician dos intentos de una misma reserva;
 la Verificación final; los Residuales R1 y R8; "Qué medí y qué no", con cada cifra recalculada y las de esta versión
 buscadas con `grep`; y `progress.json`. Di qué Anexos quedan byte a byte como estaban. No cambies esta sección.
+
+### E2 — Aprobación de David, con tres textos de ADR-0034 y una frase suya (18 dic 2026, 18:04)
+
+Escrita por la sesión Mentor con lo que David dijo el 18 dic entre las 17:45 y las 18:04. **No vuelve al
+planificador:** ningún Anexo cambia (extraídos de este archivo después de la enmienda, los doce son idénticos a los
+del commit `b663f12`, el plan enmendado tal como llegó). Lo que añade es un parche sobre el texto de ADR-0034, que
+midió la sesión en copias `git archive` de `277075a`, en Linux (CPython 3.14.10, con las dependencias de
+`constraints.txt`). Lo que va entre corchetes es de la sesión Mentor, no de David.
+
+**Texto de David, literal:**
+
+~~~~
+(17:45) si, me gustaría que las leyeras enteras, pero antes que lo hagas, esa enmienda tuya implica otras 2 horas de mutantes_ y, ¿cuando nstalamos wompi como tal?
+
+(17:53) ok, hagamoslo de una vez. vey y lee las fuentes de informacion completas y modificas el adr.sobre el plan, lo aprobaria d euna, peor no me queda claro si p13 asi como esta va a ser un dolor de cabeza para el tema de la pasarela de pagos.
+
+(18:04) ok, autorizo los textos. solo ponles una frase que si hace sentido, se re consulta en su momento, y apruebo el plan
+~~~~
+
+1. **Aprobación.** David aprueba el plan a las 18:04, con E1 y con esta enmienda. Con ella queda aceptado
+   **ADR-0034** (B7), que escribe la fase A, y **P13** queda como la trae el plan, de (a) a (g), con el borde de la
+   nota 2 declarado en el ADR. `<fecha>` es **`18 dic 2026`** en los dos archivos de la fase A.
+
+2. **Lo que David preguntó de P13 (17:53) y lo que tenía delante al aprobar.** Preguntó si un solo intento abierto por
+   reserva va a dar problemas con la pasarela real. La respuesta de la sesión, **leída en las páginas de Wompi y sin
+   probar:** mientras el intento sigue abierto, la segunda llamada devuelve la misma referencia, y lo que pasa
+   depende de lo que ocurrió con ella.
+
+   | Qué pasó con la referencia | Qué pasa al pulsar "Pagar" otra vez |
+   |---|---|
+   | Nadie pagó con ella (el turista cerró la página) | No se usó: el turista vuelve a la misma página y paga |
+   | Se pagó y la transacción sigue en `PENDING` | Wompi no crea otra transacción con esa referencia, y el turista espera el resultado: es lo que busca el punto 5 de E1 |
+   | Se pagó, Wompi la rechazó y su aviso todavía no ha llegado | El intento sigue abierto con una referencia que ya se usó: el turista no puede volver a pagar hasta que el aviso llegue o su reserva venza |
+
+   El tercer caso es el borde. Cuando el aviso llega, la llamada siguiente crea un intento nuevo (B5); el borde dura
+   lo que tarde el aviso, y lo peor que deja es una reserva que vence a su plazo, como la de quien no pagó. Ninguna
+   página leída dice cuánto tarda un aviso ni qué ve el turista cuando Wompi rechaza una referencia repetida.
+   [Estimación de la sesión, sin medir: quitar la regla, si un día hiciera falta, toca un método del servicio y un
+   índice, con su migración.] Con eso delante, David aprobó P13 como está.
+
+3. **Tres textos de ADR-0034** (David, 18:04, con los tres delante y enteros):
+   - **Punto 1.** Decía que con la hora límite la página de Wompi "deja de cobrar cuando el plazo termina". La página
+     "Widget & Checkout Web", leída entera, dice de `expiration-time` que activa una cuenta atrás con el tiempo que
+     queda; no dice qué pasa con un pago que se intenta después. El texto nuevo dice eso.
+   - **Punto 11.** Gana el borde de la nota 2.
+   - **"Evidencia".** Gana una viñeta con las fuentes de la decisión del intento único (E1, punto 5), que E1 pedía
+     leer enteras antes de citarlas en el ADR.
+
+   **La fase A aplica el Anexo A, después este parche, y después sustituye `<fecha>`:**
+
+~~~~diff
+diff --git a/docs/adr/0034-el-pago-pasa-por-un-puerto-y-cada-intento-queda-guardado.md b/docs/adr/0034-el-pago-pasa-por-un-puerto-y-cada-intento-queda-guardado.md
+index e784496..f5f3c05 100644
+--- a/docs/adr/0034-el-pago-pasa-por-un-puerto-y-cada-intento-queda-guardado.md
++++ b/docs/adr/0034-el-pago-pasa-por-un-puerto-y-cada-intento-queda-guardado.md
+@@ -38,10 +38,11 @@ en `app/core/storage.py`. El adaptador real de Wompi es `(backlog BE-27)`.
+ 1. **Un puerto de dos sentidos** (A1): `PaymentGateway`, en `app/services/payment_gateway.py`, con
+    `start_payment(PaymentRequest) -> Checkout` (preparar el pago de un intento) e
+    `interpret_event(headers, body) -> PaymentEvent` (comprobar que un aviso viene de la pasarela y leerlo). La petición
+-   lleva la referencia, el monto y la hora en que termina el plazo de la reserva (P9: una pasarela que admite una hora
+-   límite, como el `expiration-time` de Wompi, deja de cobrar cuando el plazo termina). El evento lleva la referencia,
+-   el id de la transacción en la pasarela, el resultado, el monto cobrado y el medio de pago. El servicio de pagos solo
+-   conoce el puerto.
++   lleva la referencia, el monto y la hora en que termina el plazo de la reserva (P9: Wompi admite una hora límite,
++   `expiration-time`, que muestra al turista una cuenta atrás; su página no dice qué pasa con un pago que se intenta
++   después de esa hora: comprobarlo es de `(backlog BE-27)` y, si tiene sentido, se vuelve a consultar en su momento).
++   El evento lleva la referencia, el id de la transacción en la pasarela, el resultado, el monto cobrado y el medio de
++   pago. El servicio de pagos solo conoce el puerto.
+ 2. **Los adaptadores viven en `app/adapters/`** (P2), una capa del contrato de capas de import-linter entre
+    `app.api | app.cli` y `app.services`: un adaptador importa el puerto que implementa, y ningún servicio importa un
+    adaptador. El contrato que prohíbe FastAPI y Starlette a los servicios se lo prohíbe también a los adaptadores:
+@@ -124,8 +125,11 @@ en `app/core/storage.py`. El adaptador real de Wompi es `(backlog BE-27)`.
+     Un intento abandonado (nadie pagó ni llegó aviso) se devuelve en la llamada siguiente mientras la reserva se pueda
+     pagar; queda `pending` para siempre el de una reserva que ya no se puede pagar (vencida, cancelada o de un paquete
+     retirado). Con el adaptador falso nadie cobra: que no se cobre dos veces sobre una misma referencia lo impide la
+-    pasarela real, y comprobarlo en su entorno de pruebas es de `(backlog BE-27)`. SQLite no bloquea filas: lo
+-    concurrente lo prueba David contra PostgreSQL.
++    pasarela real, y comprobarlo en su entorno de pruebas es de `(backlog BE-27)`. Con una pasarela real, si un pago se
++    rechaza y su aviso tarda en llegar, el intento sigue abierto con una referencia que ya se usó: el turista no puede
++    volver a pagar hasta que el aviso llegue o su reserva venza (leído en las páginas de Wompi, sin probar). Si tiene
++    sentido, el intento único se vuelve a consultar en su momento, al hacer `(backlog BE-27)` (David, 18 dic 2026).
++    SQLite no bloquea filas: lo concurrente lo prueba David contra PostgreSQL.
+ 12. **Fuera de este ADR:** el adaptador de Wompi (BE-27), devolver dinero y las cancelaciones (BE-71, BE-72, BE-85),
+     los ingresos (BE-75), la consulta completa de una reserva (BE-77) y el cliente (FE-13).
+ 
+@@ -185,6 +189,16 @@ en `app/core/storage.py`. El adaptador real de Wompi es `(backlog BE-27)`.
+ - Stripe, "How PaymentIntents and SetupIntents work" (https://docs.stripe.com/payments/paymentintents/lifecycle),
+   leída entera el 18 dic 2026: "Create the PaymentIntent as soon as you know the amount to charge so Stripe can record
+   all attempted payments", y un intento rechazado deja el pago listo para intentarse otra vez.
++- Para el intento único del punto 6, a petición de David, leídas por la sesión Mentor el 18 dic 2026 (la de Stripe
++  entera y las dos de Wompi en extracto antes de que él decidiera; las tres enteras antes de que aprobara el plan):
++  Stripe, "The Payment Intents API" (https://docs.stripe.com/payments/payment-intents; copia guardada del 14 dic 2026),
++  que recomienda reutilizar el mismo pago cuando el proceso se interrumpe y se retoma, en vez de crear otro, y cuenta
++  "No double charges" entre las ventajas de su modelo; Wompi, "Transactions"
++  (https://docs.wompi.co/en/docs/colombia/transacciones/), donde la referencia es única por transacción, una repetida
++  recibe un 422 "Duplicate reference" y toda transacción nace en `PENDING`; y la "Widget & Checkout Web" de arriba,
++  donde la referencia única sirve también para evitar transacciones duplicadas por accidente. Ninguna de las tres
++  recomienda impedir el reintento: apuntan a que el reintento use el mismo pago. Y ninguna dice qué ve el turista cuando
++  la pasarela rechaza una referencia repetida: es de `(backlog BE-27)`, donde, si tiene sentido, se vuelve a consultar.
+ - Stripe, "Receive Stripe events in your webhook endpoint" (https://docs.stripe.com/webhooks), **en extracto** (el
+   ejemplo de endpoint y las secciones "Event ordering", "Handle duplicate events" y "Verify events are sent from
+   Stripe"), leída el 18 dic 2026: un aviso puede llegar más de una vez y en cualquier orden; se verifica la firma sobre
+~~~~
+
+4. **La frase de David** ("si hace sentido, se re consulta en su momento"). Va en los tres textos, con la redacción de
+   la sesión: "si tiene sentido, se vuelve a consultar". [Lectura de la sesión: "su momento" es la fila BE-27, cuando
+   se instale Wompi; y lo que se vuelve a consultar es, en el punto 1, qué hace Wompi con un pago posterior a la hora
+   límite; en el punto 11, el intento único; y en "Evidencia", las fuentes y lo que ve el turista. David autorizó los
+   tres textos sin esa frase y pidió añadirla: cómo quedó en cada sitio se le muestra en el mensaje que le avisa de
+   esta enmienda, y si la quiere de otra forma va en otra enmienda, antes de la fase A.]
+
+5. **Un cambio más de la sesión sobre un texto que David ya había autorizado.** La viñeta de "Evidencia" decía que las
+   tres páginas se leyeron enteras "antes de que él decidiera". No era así: antes de su decisión (14:59) la sesión
+   había leído entera la de Stripe y, en extracto, las dos de Wompi (así lo dice E1); las de Wompi las leyó enteras
+   después de las 17:53. La viñeta lo dice ahora de esa forma, y a David se le avisa en el mismo mensaje.
+
+6. **Qué leyó la sesión, y cómo.** Con el navegador integrado de la aplicación, que da el texto entero de la página,
+   el 18 dic entre las 17:53 y las 18:04: Wompi, "Widget & Checkout Web" y "Transactions". Stripe, "The Payment
+   Intents API", entera desde antes de las 14:59 (copia guardada del 14 dic 2026). **No leída entera por la sesión:**
+   Wompi, "Events" (en extracto, por la mañana); ADR-0034 la declara leída entera por el planificador. E1 anotaba
+   que "Widget & Checkout Web" no dice si una transacción rechazada cuenta como referencia usada. Leídas enteras:
+   "Widget & Checkout Web" dice que una referencia usada para un pago no se puede volver a usar, sin distinguir
+   resultados; y "Transactions", que la referencia es única por transacción y que una repetida recibe un 422
+   "Duplicate reference". La sesión lee de ahí que una rechazada también cuenta (el tercer caso de la nota 2).
+   Probado no está: es de la fila BE-27.
+
+7. **Medido por la sesión** (salidas leídas antes de escribir esto):
+
+   | Comprobación | Resultado |
+   |---|---|
+   | Los doce Anexos, extraídos de `b663f12` y de este archivo con E2 (`cmp`) | idénticos |
+   | E1, comparada con la de `b663f12` (`cmp`) | idéntica |
+   | El Anexo A y encima el parche, con `git -c core.autocrlf=false apply`, sobre una copia limpia | aplican |
+   | `scripts/check_docs.py` en esa copia | `Documentación coherente`, exit 0 |
+   | Verificación final, 9 y 17, en esa copia | 2 (antes de sustituir `<fecha>`, como dice el plan) y 1 |
+   | El parche sobre la copia del estado final (A a L): `pytest tests/test_check_docs.py` | `257 passed` |
+   | Esa copia: `scripts/check.py --no-tests` | `Compuerta superada.` |
+
+   ADR-0034 queda con 216 líneas (eran 202). **No repetido con el parche puesto:** la suite entera; el parche toca
+   solo un `.md` de `docs/adr/`, y en `tests/` solo `test_check_docs.py` nombra `docs/adr` (`grep`, en la copia del
+   estado final). La Verificación final 19 no cambia: el parche toca un archivo que el Anexo A ya crea.
+
+8. **Una frase del cuerpo que queda vieja.** P9 (a), líneas 456 y 457: "con él, la página de Wompi deja de cobrar
+   cuando el plazo termina, y el caso de B1 se vuelve raro". Ninguna página leída lo dice. El cuerpo no se edita:
+   rige el punto 1 de ADR-0034 con este parche. La decisión de P9 no cambia (el puerto lleva `expires_at`).
+
+9. **Sin decidir, y fuera de esta enmienda:** si se abre la fila que sugiere el residual R4. David preguntó a las
+   17:45 cuándo se instala Wompi: es la fila BE-27, y su sitio en el orden no se ha tocado. **Antes de la fase B,**
+   el `.env` de David necesita `PAYMENT_EVENTS_SECRET` (R2). Lo siguiente es `/implementar BE-16 A`, con la
+   aprobación dada también en Claude Code.
