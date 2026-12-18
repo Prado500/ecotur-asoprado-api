@@ -1,0 +1,69 @@
+{
+  "plan_file": "docs/deuda/BE-16/plan.md",
+  "current_target": "Fase_A",
+  "phases": {
+    "Fase_A": {
+      "status": "pending",
+      "commit": null,
+      "description": "ADR-0034 y la línea de estado de ADR-0002, con <fecha> por la de aprobación (Anexo A)."
+    },
+    "Fase_B": {
+      "status": "pending",
+      "commit": null,
+      "description": "Settings: PAYMENT_GATEWAY (solo fake) y PAYMENT_EVENTS_SECRET obligatorio, en .env.example y conftest.py (Anexo B)."
+    },
+    "Fase_C": {
+      "status": "pending",
+      "commit": null,
+      "description": "La tabla payment_attempts, una fila por intento, y la migración b16d2a7c4e91 (Anexo C)."
+    },
+    "Fase_D": {
+      "status": "pending",
+      "commit": null,
+      "description": "ReservationNotPayableError → 409 e InvalidPaymentEventError → 400, registradas (Anexo D)."
+    },
+    "Fase_E": {
+      "status": "pending",
+      "commit": null,
+      "description": "El puerto PaymentGateway, el adaptador falso en app/adapters/ y la capa nueva del contrato (Anexo E)."
+    },
+    "Fase_F": {
+      "status": "pending",
+      "commit": null,
+      "description": "PaymentRepository.add y ReservationRepository.lock (FOR UPDATE, populate_existing) (Anexo F)."
+    },
+    "Fase_G": {
+      "status": "pending",
+      "commit": null,
+      "description": "PaymentService.start_payment: dueño, estado por la hora, paquete; intento auditado (Anexo G)."
+    },
+    "Fase_H": {
+      "status": "pending",
+      "commit": null,
+      "description": "POST /reservas/{reservation_id}/pagos, sus dependencias y el inventario (Anexo H). Punto de corte (B8): el PR puede salir aquí."
+    },
+    "Fase_I": {
+      "status": "pending",
+      "commit": null,
+      "description": "lock_by_reference y confirm, sin SAVEPOINT; sent_to_postgresql pasa a tests/conftest.py (Anexo I)."
+    },
+    "Fase_J": {
+      "status": "pending",
+      "commit": null,
+      "description": "PaymentService.handle_event: confirmar, revivir (B1) o dejar por devolver (B2, B3, P6); deshacer y repetir (Anexo J)."
+    },
+    "Fase_K": {
+      "status": "pending",
+      "commit": null,
+      "description": "El webhook público POST /pagos/eventos y el inventario (Anexo K)."
+    },
+    "Fase_L": {
+      "status": "pending",
+      "commit": null,
+      "description": "Las tres docstrings que decían que no había pagos (Anexo L); después, la ronda de David PG0 a PG-fin."
+    }
+  },
+  "allowed_statuses": ["pending", "partial", "completed"],
+  "last_handoff": "Estado inicial.",
+  "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
+}
