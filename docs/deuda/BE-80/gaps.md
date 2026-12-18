@@ -413,3 +413,77 @@ Evidencia de lo comprobado (auditor con contexto fresco, rama `item/be-80`, HEAD
   invariante que promete ADR-0033 (punto 1) queda en la base: `NOT NULL` sin valor por defecto, comprobado en la suite
   (`SQLITE_CONSTRAINT_NOTNULL`) y en el SQL de PostgreSQL (`ALTER COLUMN availability_mode DROP DEFAULT`). En
   PostgreSQL real lo prueba la ronda de David, fuera de la fase.
+
+## Auditoría Fase G — 2026-12-17
+**Veredicto Fase G: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. La fase es el Anexo G sin cambios. La compuerta, el RED (MC6) y la Verificación final completa (1 a 18,
+con E1, nota 4) dan lo que el plan dice. Es la última fase del plan. Quedan, fuera de esta auditoría y a cargo de David,
+su ronda contra PostgreSQL (PG0 a PG-fin) y los dos textos de AGENTS §3 (R1).
+
+Evidencia de lo comprobado (auditor con contexto fresco, rama `item/be-80`, HEAD `3a4ad5f`):
+
+- Árbol: `git status --short` vacío al empezar, después de la compuerta, después de las copias y antes de escribir este
+  bloque. Las copias de esta auditoría están fuera del repositorio, en
+  `C:\Users\dalde\AppData\Local\Temp\be80-auditG`: `head`, `mc6` y `mf6` (`git archive HEAD`); `c0` y `cmc6`
+  (`git archive c3489c1` más `tests/test_migration_chain.py`). Ninguna tiene `.env` (`ls -a | grep -c '^\.env$'` → `0`
+  en las cinco). Ninguna corrida tocó una base que no fuera SQLite en memoria; no se leyó `.env`.
+- Commit de la fase: `git show --stat 8506b85` → `tests/test_migration_chain.py | 18 ++++++++++++++++++`,
+  `1 file changed, 18 insertions(+)`: el único archivo de E1, nota 3. Padre `cf8756c`, la auditoría de F; `8506b85` es
+  ancestro de HEAD. `git diff --name-status cf8756c..HEAD` → `A tests/test_migration_chain.py`,
+  `A docs/deuda/BE-80/handoff-Fase_G.md` y `M docs/deuda/BE-80/progress.json`; `3a4ad5f` solo toca los dos últimos.
+- Contenido: el bloque del Anexo G (`plan.md:1827-1850`, 24 líneas) frente a `git show 8506b85 --format=` con `diff` →
+  idéntico, línea `index 0000000..3f3c155` incluida; `git rev-parse --short 8506b85:tests/test_migration_chain.py` →
+  `3f3c155`, el blob de destino del Anexo.
+- Mensaje de commit: el cuerpo crudo (`git cat-file -p 8506b85`, tras la cabecera) comparado con `diff` contra
+  `plan.md:1811-1821` sin la sangría de cinco espacios → idéntico, con el trailer. Sin `!` (B7).
+- `progress.json` (`3a4ad5f`): JSON válido (`json.load`, UTF-8); `Fase_G` `completed` con commit `8506b85`, que es real;
+  las siete fases `completed`, todas dentro de `allowed_statuses`; `current_target` `null`, porque no quedan fases;
+  `last_handoff` presente y remite a `handoff-Fase_G.md`. El diff de `3a4ad5f` solo cambia `current_target`,
+  `last_handoff` y `status` y `commit` de `Fase_G`. `edit_rules` es el mismo texto en las ocho versiones del archivo
+  (`git log -p -- docs/deuda/BE-80/progress.json`).
+- Compuerta, corrida por mí sobre HEAD (`./venv/Scripts/python.exe scripts/check.py`, Python 3.14.3) → exit 0:
+  `102 files already formatted` · `All checks passed!` · `Success: no issues found in 97 source files` ·
+  `Analyzed 67 files, 224 dependencies.` · `Contracts: 4 kept, 0 broken.` (los cuatro `KEPT`) ·
+  `Documentación coherente (…)` · `1263 passed, 60 warnings in 123.04s` · `TOTAL 1626 10 250 6 99.15%` ·
+  `Compuerta superada.` Las diez líneas sin cubrir son las de la línea base: `database.py` 31-35, `main.py` 88,
+  `user_repository.py` 95, `schemas/user.py` 112 y 126, `tourist_services_service.py` 76 y 352. Contra la línea base
+  (`verificacion.md:320-346`): tests 1247 → 1263 (+1 de B, +6 de C, +8 de F, +1 de G); cobertura 99,15 %, igual;
+  formato 99 → 102 y mypy 94 → 97 archivos, sin errores; contratos 4 kept, igual. Es el criterio de aceptación de E1 y
+  lo que dice el handoff. Ninguna cifra baja.
+- Archivo tocado: `ruff check` → `All checks passed!`; `ruff format --check` → `1 file already formatted`; `mypy` →
+  `Success: no issues found in 1 source file`.
+- RED (MC6, como lo define E1): el `down_revision` de `b80a1d4c7e29` pasa de `'b70a4c1e2d93'` a `'b19c3f5a7b32'` con un
+  `sed` sobre una línea que aparece una vez (`grep -c` → `1`); `diff -r` contra la copia sin mutar: solo la línea 15 de
+  la migración. Solo el test (`-B -p no:cacheprovider --no-cov`): `head` → `1 passed`; `mc6` →
+  `AssertionError: assert 2 == 1`, `where 2 = len(['b70a4c1e2d93', 'b81a3e6f0c52'])`, `1 failed`; `c0` → `1 passed`;
+  `cmc6` → `assert 2 == 1`, `len(['b70a4c1e2d93', 'b80a1d4c7e29'])`, `1 failed`. Las cabezas cambian con la copia: el
+  test lee el `alembic/` de su propia raíz. Suite completa sobre `mc6` →
+  `FAILED tests/test_migration_chain.py::test_the_migrations_have_a_single_head`, `1 failed, 1262 passed, 60 warnings`.
+  **MC6 muerto.** Sonda mía, fuera del plan: el `down_revision` de `b81a3e6f0c52` a `'b70a4c1e2d93'` (`mf6`) →
+  `assert 2 == 1`, `len(['b80a1d4c7e29', 'b81a3e6f0c52'])`, `1 failed`.
+- El test y la CLI leen el mismo directorio: `alembic.ini:8` dice `script_location = %(here)s/alembic` y
+  `version_locations` está comentado, así que `ScriptDirectory(str(ALEMBIC))` lee `alembic/versions`;
+  `./venv/Scripts/python.exe -m alembic heads` → `b81a3e6f0c52 (head)`.
+- Punto de corte con G (E1 lo daba deducido de C más uno): `scripts/check.py` sobre `c0`
+  (`Raíz del repo: C:\Users\dalde\AppData\Local\Temp\be80-auditG\c0`) → exit 0 · `101 files already formatted` ·
+  `All checks passed!` · `Success: no issues found in 96 source files` · `Contracts: 4 kept, 0 broken.` ·
+  `Documentación coherente (…)` · `1255 passed, 60 warnings` · `TOTAL 1626 10 250 6 99.15%` · `Compuerta superada.`
+  Coincide con lo deducido y con el handoff.
+- Verificación final, por ser la última fase (sobre HEAD, en Git Bash): 1 → `0`; 2 → `0`; 3 → `30` (alembic 24: 12 en
+  las cinco migraciones de origen y 12 en `b80a1d4c7e29`; tests 6: 4 en `test_reservations_schema.py` y 2 en
+  `test_service_availability_schema.py`); 4 → `5` y `3`; 5 → `6`; 6 → `1`; 7 → `15` y `b81a3e6f0c52 (head)`; 8 → `0`;
+  9 → `0` y `0`; 10 → `0` y `0`; 11 → `0`; 12 → `1` en cada uno de los cinco archivos; 13 → `2`; 14 → `1`; `1` y `1`;
+  `0`, `0` y `0`; 15 → `0`; 16 → `18` (alembic 2, app 4, docs/adr 3, tests 9); 17 → la compuerta de arriba; 18 → `1`.
+  Son los valores del plan con E1, nota 4. Fuera de las rutas del comando 16, `git diff --name-status 30ad787..HEAD`
+  solo añade `docs/deuda/BE-80/` y tres archivos (`docs/CONTEXT.md`, `docs/backlog.md` y
+  `docs/bitacora/2026-12-17.md`) que vienen del commit del plan, `9ef1cc3`, y de ninguna fase; `AGENTS.md`,
+  `alembic/env.py` y las migraciones aplicadas no cambian. La deuda no asoma: ninguna clave primaria lleva `index=True`
+  en `app/` ni `indexed=True` en el esquema congelado, `availability_mode` no tiene valor por defecto en el modelo ni en
+  el esquema congelado, y los seis nombres `ix_<tabla>_id` solo quedan donde el plan los explica.
+- AGENTS: un test de esquema sin mocks, rutas, excepciones de dominio ni capas nuevas; nombre, constante, docstrings y
+  aserción en inglés; la aserción compara un número de cabezas, ningún texto (§5). Un solo caso, como lo define E1
+  ("cualquier otra comprobación de la cadena", fuera de alcance). El residual R2 del plan queda hecho por G (E1, nota
+  4).
+- Pendiente después de esta auditoría (del plan, no hallazgos): la ronda PG0 a PG-fin de David contra PostgreSQL, con
+  su salida en la bitácora; R1, los dos textos de AGENTS §3, que commitea David.
