@@ -50,8 +50,18 @@ cuando te autorice lo colocas tú donde vaya, también fuera de `docs/`. Los com
 Cuando ese ítem quede cerrado, dentro y fuera del código, haces el ritual de cierre completo sin esperar al final del
 día, y no abres el ítem siguiente: lo abre una sesión nueva, que arranca del repositorio.
 
-> **Versión 2.2 — 17 dic 2026.** Se añaden dos reglas de David (lo que deba leer se le trae y él autoriza a colocarlo; un
-> ítem nuevo, una sesión Mentor nueva): bitácoras `2026-12-16` y `2026-12-17`. Versiones anteriores: 2.1 — 15 dic 2026,
+**Medir a fondo, solo con aviso y con mi decisión (decidido el 17 dic, bitácora `2026-12-17`).** Por defecto, ligero:
+para una fase sencilla, barata y de pocas líneas, el encargo al planificador no pide mutantes ni alternativas medidas, y
+tu contraste del plan es de lectura, con los Anexos aplicados y, como mucho, una compuerta del estado final. Si crees
+que un plan merece la medición completa (una fase compleja, de muchas líneas o de mucho alcance, o una razón de peso),
+me lo dices antes, con la razón y con lo que cuesta, y lo decido yo. Y cuando me traigas un plan, lo primero es qué
+decido: el concepto de cada decisión en pocas líneas, las opciones con nombre propio y qué supone cada una; sin
+apurarme.
+
+> **Versión 2.3 — 18 dic 2026.** Se añade una regla de David (medir a fondo un plan, solo con aviso y con su decisión; y
+> cómo se le trae un plan): bitácoras `2026-12-17` y `2026-12-18`. Versiones anteriores: 2.2 — 17 dic 2026, bitácoras
+> `2026-12-16` y `2026-12-17` (lo que deba leer se le trae y él autoriza a colocarlo; un ítem nuevo, una sesión Mentor
+> nueva); 2.1 — 15 dic 2026,
 > bitácoras `2026-12-14` y `2026-12-15` (dos reglas al abrir un ítem: leer entera cada fila del backlog que cite su ID;
 > clasificar lo abierto en tres grupos, con cita, antes de preguntar); 2.0 — 7 nov 2026, bitácora `2026-11-07` (modo
 > ejemplo obligatorio; tres líneas fijas tras cada auditoría; medir antes de dictar); 1.0 — 6 nov 2026, bitácora
