@@ -48,3 +48,25 @@ class PaymentRepository:
             PaymentAttempt.status == PaymentStatus.pending,
         )
         return (await self.db.execute(stmt)).scalar_one_or_none()
+
+    async def lock_by_reference(self, reference: str) -> PaymentAttempt | None:
+        """Reads the attempt a reference names and locks its row until the transaction ends.
+
+        On PostgreSQL, a second notice of the same attempt waits here until the first one's
+        transaction ends, and then reads the attempt as the first one left it: a notice that
+        arrives twice, even at once, is applied once (ADR-0034). SQLite ignores FOR UPDATE.
+        populate_existing replaces any copy of the row the session already holds.
+
+        Args:
+            reference: The reference the app gave the gateway.
+
+        Returns:
+            The attempt; None if no attempt has that reference.
+        """
+        stmt = (
+            select(PaymentAttempt)
+            .where(PaymentAttempt.reference == reference)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        return (await self.db.execute(stmt)).scalars().first()

@@ -4,16 +4,12 @@ Rows are seeded through the ORM, bypassing every rule. The clock is a parameter 
 Dec 2026, noon in Bogotá. What a rollback leaves shows what the repository did not commit.
 """
 
-from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import event, select, update
-from sqlalchemy.dialects import postgresql
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import ORMExecuteState
-from sqlalchemy.sql import ClauseElement
 
 from app.models.reservation import Reservation, ReservationStatus
 from app.models.service import AvailabilityMode, TouristService
@@ -281,25 +277,6 @@ async def test_live_from_returns_the_live_ones_of_the_package_by_date_with_their
     ]
 
 
-@pytest.fixture
-def sent_to_postgresql(db_session) -> Iterator[list[str]]:
-    """Records each ORM statement of the test's session, compiled as PostgreSQL would get it.
-
-    SQLite drops FOR UPDATE, so the text the suite runs cannot show the lock; the statement
-    compiled for PostgreSQL does.
-    """
-    statements: list[str] = []
-
-    def record(state: ORMExecuteState) -> None:
-        statement = state.statement
-        assert isinstance(statement, ClauseElement)
-        statements.append(str(statement.compile(dialect=postgresql.dialect())))
-
-    event.listen(db_session.sync_session, "do_orm_execute", record)
-    yield statements
-    event.remove(db_session.sync_session, "do_orm_execute", record)
-
-
 @pytest.mark.parametrize(
     ("status", "expires_at", "live"),
     [
@@ -383,3 +360,54 @@ async def test_lock_replaces_a_stale_copy_the_session_holds(db_session, persist_
     assert locked is not None
     assert locked.reservation is held
     assert held.status is EXPIRED
+
+
+async def test_confirm_marks_a_payable_pending_confirmed_without_committing(
+    db_session, persist_user
+):
+    """Happy path: the column says confirmed; a rollback leaves the reservation pending."""
+    user = await persist_user()
+    package = await _package(db_session)
+    [reservation_id] = await _seed(db_session, _reservation(package.id, user.id))
+    repository = ReservationRepository(db_session)
+
+    await repository.confirm(reservation_id)
+    assert await _states(db_session) == {reservation_id: CONFIRMED}
+    await db_session.rollback()
+
+    assert await _states(db_session) == {reservation_id: PENDING}
+
+
+async def test_confirm_revives_an_expired_reservation_whose_date_is_free(db_session, persist_user):
+    """Edge case (B1): no live reservation holds the date, so the expired one takes it back."""
+    user, other = await persist_user(), await persist_user()
+    package = await _package(db_session)
+    expired, freed = await _seed(
+        db_session,
+        _reservation(package.id, user.id, status=EXPIRED, expires_at=NOW),
+        _reservation(package.id, other.id, status=CANCELLED),
+    )
+
+    await ReservationRepository(db_session).confirm(expired)
+    await db_session.commit()
+
+    assert await _states(db_session) == {expired: CONFIRMED, freed: CANCELLED}
+
+
+async def test_confirm_lets_the_index_refuse_an_expired_whose_date_was_taken(
+    db_session, persist_user
+):
+    """Unhappy path (B1): another live reservation took the date; the error comes at once."""
+    user, other = await persist_user(), await persist_user()
+    package = await _package(db_session)
+    expired, taker = await _seed(
+        db_session,
+        _reservation(package.id, user.id, status=EXPIRED, expires_at=NOW),
+        _reservation(package.id, other.id),
+    )
+
+    with pytest.raises(IntegrityError):
+        await ReservationRepository(db_session).confirm(expired)
+    await db_session.rollback()
+
+    assert await _states(db_session) == {expired: EXPIRED, taker: PENDING}

@@ -8,7 +8,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.models.payment import PaymentAttempt, PaymentStatus
@@ -104,3 +104,68 @@ async def test_pending_attempt_returns_none_when_the_reservation_has_none(
     await repository.add(_attempt(other.id, "ref-2"))
 
     assert await repository.pending_attempt(reservation.id) is None
+
+
+async def test_lock_by_reference_reads_the_attempt_it_names(db_session, reservation):
+    """Happy path: the attempt with that reference, and no other."""
+    repository = PaymentRepository(db_session)
+    await repository.add(_attempt(reservation.id, "ref-1", PaymentStatus.declined))
+    second = await repository.add(_attempt(reservation.id, "ref-2"))
+    await db_session.commit()
+
+    assert await repository.lock_by_reference("ref-2") is second
+
+
+async def test_lock_by_reference_returns_none_for_an_unknown_reference(db_session, reservation):
+    """Unhappy path: no attempt has the reference, also when another one exists."""
+    repository = PaymentRepository(db_session)
+    await repository.add(_attempt(reservation.id, "ref-1"))
+
+    assert await repository.lock_by_reference("ref-unknown") is None
+
+
+async def test_lock_by_reference_reads_the_row_for_update_on_postgresql(
+    db_session, reservation, sent_to_postgresql
+):
+    """Edge case: two notices of the same attempt are serialized by this lock on PostgreSQL."""
+    await PaymentRepository(db_session).add(_attempt(reservation.id, "ref-1"))
+    sent_to_postgresql.clear()
+
+    await PaymentRepository(db_session).lock_by_reference("ref-1")
+
+    [read] = sent_to_postgresql
+    assert read.startswith("SELECT payment_attempts.id")
+    assert read.endswith("FOR UPDATE")
+
+
+async def test_pending_attempt_reads_without_a_lock_on_postgresql(
+    db_session, reservation, sent_to_postgresql
+):
+    """Edge case: starting a payment locks only the reservation; locking the attempt after it
+    would invert the order a notice keeps (attempt, then reservation) (ADR-0034)."""
+    await PaymentRepository(db_session).add(_attempt(reservation.id, "ref-1"))
+    sent_to_postgresql.clear()
+
+    await PaymentRepository(db_session).pending_attempt(reservation.id)
+
+    [read] = sent_to_postgresql
+    assert read.startswith("SELECT payment_attempts.id")
+    assert "FOR UPDATE" not in read
+
+
+async def test_lock_by_reference_replaces_a_stale_copy_the_session_holds(db_session, reservation):
+    """Edge case: another notice settled the attempt; the copy in the session still says pending."""
+    held = await PaymentRepository(db_session).add(_attempt(reservation.id, "ref-1"))
+    await db_session.commit()
+    await db_session.execute(
+        update(PaymentAttempt)
+        .where(PaymentAttempt.id == held.id)
+        .values(status=PaymentStatus.declined),
+        execution_options={"synchronize_session": False},
+    )
+    assert held.status is PaymentStatus.pending
+
+    locked = await PaymentRepository(db_session).lock_by_reference("ref-1")
+
+    assert locked is held
+    assert held.status is PaymentStatus.declined

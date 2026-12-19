@@ -238,6 +238,28 @@ class ReservationRepository:
         reservation, live = row
         return LockedReservation(reservation, bool(live))
 
+    async def confirm(self, reservation_id: int) -> None:
+        """Marks a reservation confirmed: a payment of it was approved (BE-16, ADR-0034).
+
+        One UPDATE, run at once, so the indexes judge it now. Only one index can refuse it,
+        uq_reservation_active_service_date, when another live reservation took the date of an
+        expired one: going from pending or expired to confirmed never adds a row to
+        uq_reservation_one_pending_per_user. So the caller knows the reason without reading
+        the text of the error (ADR-0028, point 11).
+
+        Args:
+            reservation_id: The reservation's id, locked by the caller.
+
+        Raises:
+            IntegrityError: Another live reservation holds the date. The session must be rolled
+                back before it is used again; the service does it.
+        """
+        await self.db.execute(
+            update(Reservation)
+            .where(Reservation.id == reservation_id)
+            .values(status=ReservationStatus.confirmed)
+        )
+
     async def expire_overdue(self, now: datetime) -> list[int]:
         """Marks expired every pending reservation whose payment window ended, of anyone.
 
