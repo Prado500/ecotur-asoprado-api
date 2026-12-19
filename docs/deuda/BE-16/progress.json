@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-16/plan.md",
-  "current_target": "Fase_H",
+  "current_target": "Fase_I",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -38,8 +38,8 @@
       "description": "PaymentService.start_payment: dueño, estado por la hora, paquete; devuelve el intento abierto o crea uno auditado (Anexo G)."
     },
     "Fase_H": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "4518d7d",
       "description": "POST /reservas/{reservation_id}/pagos (201, o 200 con el intento abierto), sus dependencias y el inventario (Anexo H). Punto de corte (B8): el PR puede salir aquí."
     },
     "Fase_I": {
@@ -64,6 +64,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase G (24ecda5): Anexo G byte a byte (PaymentService.start_payment y StartedPayment; 21 tests); RED 1 error (No module named 'app.services.payment_service'); compuerta en 0, 1354 passed, 99.22 %, 112 files, mypy 0 en 107, 76 files/264 deps, 4 kept; MG1 a MG8 muertos con las cifras del plan.",
+  "last_handoff": "Fase H (4518d7d): Anexo H byte a byte (PaymentStartResponse, get_payment_gateway, get_payment_service, la ruta 201/200 y el inventario; 11 tests de la ruta + 5 del inventario); RED 15 failed, 1355 passed, 60 warnings; compuerta en 0, 1370 passed, 61 warnings, 99.23 %, 114 files, mypy 0 en 109, 77 files/274 deps, 4 kept; MH1 a MH3 muertos con las cifras del plan. Punto de corte (B8).",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
