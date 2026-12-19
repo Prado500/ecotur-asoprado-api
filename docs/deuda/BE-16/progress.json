@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-16/plan.md",
-  "current_target": "Fase_D",
+  "current_target": "Fase_E",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -18,8 +18,8 @@
       "description": "La tabla payment_attempts, una fila por intento y un solo intento abierto por reserva, y la migración b16d2a7c4e91 (Anexo C)."
     },
     "Fase_D": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "f9e42b6",
       "description": "ReservationNotPayableError → 409 e InvalidPaymentEventError → 400, registradas (Anexo D)."
     },
     "Fase_E": {
@@ -64,6 +64,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase C (f99a486): Anexo C byte a byte (PaymentAttempt y PaymentStatus, migración b16d2a7c4e91 sobre b81a3e6f0c52 con sus cuatro índices únicos y dos CHECK); RED 11 failed/1266 passed/12 errors; compuerta en 0, 1289 passed, 99.16 %, 104 files, mypy 0 en 99, 4 kept; alembic heads → b16d2a7c4e91 (head); MC1-MC7 muertos con las cifras del plan.",
+  "last_handoff": "Fase D (f9e42b6): Anexo D byte a byte (ReservationNotPayableError → 409 e InvalidPaymentEventError → 400, registradas en _DOMAIN_ERROR_STATUS); RED 1 error (ImportError al recoger); compuerta en 0, 1291 passed, 99.16 %, 104 files, mypy 0 en 99, 4 kept; MD1 y MD2 muertos con las cifras del plan.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
