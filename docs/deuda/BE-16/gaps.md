@@ -440,3 +440,59 @@ Sin hallazgos. Evidencia de cada punto del protocolo:
   existentes; ninguna línea añadida en los tests lleva texto en español; las aserciones miran estado guardado, identidad
   del objeto, el SQL compilado para PostgreSQL y el `IntegrityError` del índice seguido del estado tras `rollback()`.
 - E5, nota 6: ningún commit de la enmienda cae entre `4c24bf7` y `1846725`; el Anexo I no toca los dos archivos de E5.
+
+## Auditoría Fase J — 2026-12-19
+**Veredicto Fase J: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Evidencia de cada punto del protocolo:
+
+- Árbol: `git status --short` vacío antes de la auditoría. `git log`: `86f7e29` (fase) y `f269542` (progreso) encima de
+  `6c16373` (auditoría de I); el padre de `86f7e29` es `6c16373`, sin commits ajenos entre medias (E5, nota 6: ninguno
+  de la enmienda; el Anexo J no toca sus dos archivos).
+- `progress.json`: JSON válido; `Fase_J` `completed` con `86f7e29`, que `git show --stat` confirma (los dos archivos de
+  la fase, `634 insertions(+), 3 deletions(-)`); `current_target` `Fase_K`; `last_handoff` de J; `edit_rules` y
+  `allowed_statuses` sin cambios (`git show f269542 -- progress.json` toca solo esas tres claves y `Fase_J`).
+- Mensaje del commit: idéntico al de `plan.md` 961-982 (`diff` del bloque sin la sangría contra
+  `git show -s --format=%B 86f7e29` → sin diferencias).
+- Diff contra el Anexo J: `git diff 86f7e29^ 86f7e29` es idéntico byte a byte (`diff`) a `plan.md` 4763-5439, con sus
+  dos líneas `index` (`bd2fd1f..461a12d`, `0000000..6e0d3ca`). Archivos tocados = los dos de la fase (`plan.md:945`).
+  "Cambios exactos": `handle_event` (`app/services/payment_service.py:189-209`), `_settle` (`:211-274`) y `_may_confirm`
+  (`:62-87`) con las cuatro condiciones de P6 que E1 (puntos 1 a 4) decide por devolver: monto, estado, paquete que
+  ofrece la fecha y día por delante si la ventana terminó.
+- Tests (RED primero), re-ejecutado en una copia `git archive 86f7e29^` fuera del repo con solo los `tests/*` del
+  Anexo aplicados: `24 failed, 1378 passed, 61 warnings`, igual a `plan.md:955` y a "J RED" (`plan.md:98`); los 24,
+  `AttributeError: 'PaymentService' object has no attribute 'handle_event'` (24 de 24). Los 24 casos de `plan.md:948-954`
+  existen (contados por nombre y parámetro) y pasan en la compuerta. Cada caso de E1 tiene su test: caso 1,
+  `…could_no_longer_be_paid_waits_to_be_refunded` (cinco, con y sin retraso); caso 2, `…second_approval…`; caso 3,
+  `…another_amount…`; caso 4, `…whose_day_is_ahead[its-day-is-today]`.
+- Mutantes, cada uno en su copia `git archive 86f7e29` fuera del repo, sobre `app/services/payment_service.py`,
+  `pytest -q` completo (el `diff` de cada copia contra el original, una sola línea o dos):
+  MJ1 (`if attempt is None:`) → `1 failed, 1401 passed, 61 warnings` (`test_the_same_notice_twice_counts_once`);
+  MJ2 (`True` por la comparación del monto) → `1 failed, 1401 passed, 61 warnings`
+  (`test_an_approval_of_another_amount_waits_to_be_refunded`); MJ3 (sin `_still_offered`) → `5 failed, 1397 passed,
+  61 warnings` (los cinco de `…could_no_longer_be_paid…`); MJ4 (`>= today`) → `1 failed, 1401 passed, 61 warnings`
+  (`…[its-day-is-today]`); MJ5 (`raise` en el `except IntegrityError`) → `1 failed, 1401 passed, 61 warnings`
+  (`test_a_late_approval_whose_date_was_taken_waits_to_be_refunded`, con el `IntegrityError` del índice de fechas);
+  MJ6 (sin `await self.unit_of_work.rollback()`) → `1402 passed, 61 warnings`: **vivo, como el plan lo declara**
+  (`plan.md:152`, 158-161, 956-957: solo PostgreSQL aborta la transacción; lo prueba PG6); MJ7 (`confirmed` entre los
+  estados) → `1 failed, 1401 passed, 61 warnings` (`…second_approval…`, que muere en
+  `uq_payment_attempt_one_kept_approval`, la red de la base que P6 caso 2 nombra); MJ8 (sin el `return` del aviso
+  `pending`) → `1 failed, 1401 passed, 61 warnings` (`…has_not_ended_changes_nothing`). Las ocho cifras, iguales a la
+  tabla de mutantes (`plan.md` 147-154) y a P6 (`plan.md` 399-410).
+- Compuerta re-ejecutada (`./venv/Scripts/python.exe scripts/check.py`, exit 0): `115 files already formatted`,
+  `All checks passed!`, `Success: no issues found in 110 source files`, `Analyzed 77 files, 276 dependencies.`,
+  `Contracts: 4 kept, 0 broken.`, `Documentación coherente`, `TOTAL 1854 10 278 6 99.25%`, `1402 passed, 61 warnings`,
+  `Compuerta superada.` Igual a "J GREEN" (`plan.md:99`), al criterio de aceptación (`plan.md:956`) y a `handoff-J.md`.
+  Frente a la línea base de `verificacion.md` (1263 · 99,15 % · ruff 0 · mypy 0 · 4 kept) ninguna cifra baja; frente a
+  I, 36 sentencias y 12 ramas más, todas cubiertas: `payment_service.py` no aparece entre los archivos con líneas sin
+  cubrir (las 10 siguen en `database.py`, `main.py:90`, `user_repository.py:95`, `schemas/user.py` y
+  `tourist_services_service.py`).
+- Sobre lo tocado: `ruff check` → `All checks passed!`; `ruff format --check` → `2 files already formatted`; `mypy` →
+  `Success: no issues found in 2 source files`.
+- Verificación final (no es la última fase; solo los comandos que J mueve, sobre `HEAD`): 3 → 3 líneas (alta, barrido y
+  `confirm`) · 4 → 2 (el alta y `_may_confirm`, `payment_service.py:84`) · 13 → 1 (el `assert` de la clave foránea) ·
+  14 → 2 · 15 → 0 · 19 → 32 (31 de I más `tests/test_payment_settlement.py`) · 20 → 0. Coherentes con el plan.
+- AGENTS §3 y §5: el servicio cierra su transacción con `UnitOfWork` y audita cada cambio con `SYSTEM_ACTOR` y
+  `changed_fields` (ADR-0021, ADR-0030); sin excepciones de dominio nuevas, sin esquema ni variables nuevas. Tests sin
+  mocks (el adaptador falso real firma cada aviso; solo se fija el reloj de las reglas), con las fábricas de
+  `conftest.py`; ninguna aserción sobre texto en español; cada test relee el estado guardado y las filas de auditoría.
