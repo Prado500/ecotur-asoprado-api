@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-16/plan.md",
-  "current_target": "Fase_K",
+  "current_target": "Fase_L",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -53,8 +53,8 @@
       "description": "PaymentService.handle_event: confirmar, revivir (B1) o dejar por devolver (B2, B3, P6); deshacer y repetir (Anexo J)."
     },
     "Fase_K": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "20920a9",
       "description": "El webhook público POST /pagos/eventos y el inventario (Anexo K)."
     },
     "Fase_L": {
@@ -64,6 +64,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase J (86f7e29): Anexo J byte a byte (también sus líneas index): handle_event, _settle y _may_confirm; 24 tests en tests/test_payment_settlement.py; RED 24 failed, 1378 passed, 61 warnings (AttributeError handle_event); compuerta en 0, 1402 passed, 61 warnings, 99.25 %, 115 files, mypy 0 en 110, 77 files/276 deps, 4 kept; MJ1 a MJ5, MJ7 y MJ8 muertos y MJ6 vivo (declarado, PG6), con las cifras del plan.",
+  "last_handoff": "Fase K (20920a9): Anexo K byte a byte (también sus líneas index): POST /pagos/eventos público, include_router bajo /pagos e inventario; RED 12 failed, 1401 passed, 61 warnings (10 del webhook y 2 del inventario); compuerta en 0, 1413 passed, 61 warnings, 99.25 %, 117 files, mypy 0 en 112, 78 files/281 deps, 4 kept; MK1 y MK2 muertos con las cifras del plan.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
