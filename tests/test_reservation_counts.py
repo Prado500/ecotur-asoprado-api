@@ -1,8 +1,9 @@
 """Tests of the reservations counted by real status (BE-18; ADR-0028, point 7).
 
-The first part of the metrics, the one that needs no payment (decision B2): a pending
-reservation whose payment window ended counts as expired. The rules' clock is fixed at 15 Dec
-2026, noon in Bogotá; a day of creation is a day in Colombia, which starts at 05:00 UTC.
+The first part of the metrics (decision B2); the revenue is backlog BE-75. A pending
+reservation whose payment window ended counts as expired, and a confirmed one was paid
+(ADR-0034). The rules' clock is fixed at 15 Dec 2026, noon in Bogotá; a day of creation is a
+day in Colombia, which starts at 05:00 UTC.
 """
 
 from datetime import UTC, date, datetime, timedelta
