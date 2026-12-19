@@ -205,3 +205,56 @@ Sin hallazgos. Evidencia de cada comprobación:
   usuario (excepción (c) de AGENTS §4). Docstrings Google Style en inglés; los tests afirman tipos e igualdades
   estrictas, sin texto en español ni mocks.
 - No es la última fase: la "Verificación final" no aplica todavía.
+
+## Auditoría Fase F — 2026-12-19
+**Veredicto Fase F: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Evidencia de cada comprobación:
+
+- Árbol: `git status --short` vacío; HEAD `dbbd073` (progress) sobre `a9962e2` (fase F).
+- `progress.json`: JSON válido; `Fase_F` `completed` con `commit` `a9962e2`, que `git show --stat` confirma (4 archivos,
+  309 inserciones, 1 borrado); `current_target` `Fase_G`; `last_handoff` presente y de la fase F; `edit_rules` sin
+  cambios (`git show dbbd073 -- progress.json` toca solo `current_target`, `Fase_F` y `last_handoff`). `dbbd073` toca
+  solo `handoff-F.md` y `progress.json`.
+- Mensaje de commit: idéntico al bloque "Commit" de la fase F (líneas 805-825 de `plan.md`, sin la sangría, contra
+  `git show -s --format=%B a9962e2`: la única diferencia es la línea vacía final que añade `%B`).
+- Archivos: `app/repositories/payment_repository.py` (nuevo), `app/repositories/reservation_repository.py`,
+  `tests/test_payment_repository.py` (nuevo), `tests/test_reservation_repository.py`: los cuatro de la fase y nada más.
+- Cambios exactos: el Anexo F (bloque `diff` desde la línea 3118 de `plan.md`, 367 líneas) extraído a un archivo del
+  scratchpad y aplicado con `git -c core.autocrlf=false apply` sobre una copia `git archive a9962e2^`; `diff -rq` contra
+  `git archive a9962e2` → vacío (exit 0): el commit es byte a byte el Anexo. Ningún `\r` en el commit
+  (`git show a9962e2 | grep -c $'\r'` → 0). Las enmiendas E1 a E4 no mencionan la fase F (el giro de E1 sobre los tests
+  de F, el primer intento guardado como rechazado, ya está en el Anexo: `tests/test_payment_repository.py`, casos de la
+  referencia repetida y de `pending_attempt`).
+- Tests (RED primero): los once casos de "Tests (RED primero)" (línea 795) están en el Anexo y pasan en la compuerta:
+  `add` (id, `refund_due` por defecto, `rollback` sin fila), referencia repetida, reserva inexistente, segundo intento
+  abierto, `pending_attempt` (el que espera y no el que tiene resultado; `None`, también con el de otra reserva), `lock`
+  en cinco casos parametrizados, paquete y franjas cargados, `None` para id desconocido, `FOR UPDATE` en la sentencia
+  compilada para PostgreSQL, copia vieja reemplazada. RED re-ejecutado por esta auditoría (copia `git archive a9962e2^`
+  más solo `tests/*` del Anexo): `pytest -q` → `ERROR tests/test_payment_repository.py` · `1 error in 1.75s`; solo
+  `tests/test_reservation_repository.py` → `9 failed, 16 passed`. Igual a "F RED" del plan (línea 90) y al handoff.
+- Mutantes, re-ejecutados por esta auditoría (cada uno en su copia `git archive a9962e2` fuera del repo, `pytest -q`
+  completo con el Python del `venv`; `app` importado desde la copia):
+  MF1 (sin `.with_for_update()`) → `1 failed, 1332 passed, 60 warnings`
+  (`test_lock_reads_the_row_for_update_on_postgresql`);
+  MF2 (sin `.execution_options(populate_existing=True)`) → `1 failed, 1332 passed, 60 warnings`
+  (`test_lock_replaces_a_stale_copy_the_session_holds`);
+  MF3 (`Reservation.status.in_([pending, confirmed])` en lugar de `_holds_its_date(now)`) → `1 failed, 1332 passed,
+  60 warnings` (`[ended-pending]`);
+  MF4 (`pending_attempt` sin el filtro de estado) → `2 failed, 1331 passed, 60 warnings` (los dos de `pending_attempt`);
+  MF5 (`pending_attempt` sin el filtro de reserva) → `1 failed, 1332 passed, 60 warnings`
+  (`test_pending_attempt_returns_none_when_the_reservation_has_none`).
+  Los cinco, muertos con las cifras de la tabla de mutantes del plan (líneas 128-132).
+- Compuerta re-ejecutada (`./venv/Scripts/python.exe scripts/check.py`, exit 0): `110 files already formatted`,
+  `All checks passed!`, `Success: no issues found in 105 source files`, `Analyzed 75 files, 249 dependencies.`,
+  los cuatro contratos `KEPT`, `Contracts: 4 kept, 0 broken.`, `Documentación coherente`, `1333 passed, 60 warnings`,
+  `TOTAL 1742 10 254 6 99.20%`, `Compuerta superada.` Igual a "F GREEN" del plan (línea 91), al criterio de aceptación
+  (línea 802) y a `handoff-F.md`; frente a la línea base de `verificacion.md` (1263 · 99,15 % · ruff 0 en 102 · mypy 0
+  en 97 · 4 kept) ninguna cifra baja, y las 10 sentencias sin cubrir son las mismas: el código nuevo queda cubierto.
+- Sobre lo tocado: ruff y mypy en 0 sobre todo el árbol en la compuerta, que incluye los cuatro archivos.
+- AGENTS §3 y §5: `PaymentRepository.add` hace `add` y `flush`, sin `commit` (ADR-0030); `pending_attempt` sin bloqueo,
+  como pide el orden de bloqueos de ADR-0034; `lock` decide la vida por `_holds_its_date` en SQL (ADR-0028, punto 7;
+  ADR-0031). Sin excepciones de dominio nuevas. Docstrings Google Style en inglés; tests sin mocks, con fábricas de
+  `tests/conftest.py`, aserciones sobre id, estado, `live`, identidad de instancia y la sentencia compilada; ninguna
+  sobre texto en español.
+- No es la última fase: la "Verificación final" no aplica todavía.
