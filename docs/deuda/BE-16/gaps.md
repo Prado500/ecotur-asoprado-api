@@ -116,3 +116,42 @@ Sin hallazgos. Evidencia de cada comprobación:
   `ON DELETE RESTRICT` (ADR-0026) y la suite la comprueba con `PRAGMA foreign_keys=ON`. Tests sin mocks y sin
   aserciones sobre texto en español.
 - No es la última fase: la "Verificación final" no aplica todavía.
+
+## Auditoría Fase D — 2026-12-19
+**Veredicto Fase D: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Evidencia de cada comprobación:
+
+- Árbol: `git status --short` vacío; HEAD `4f15629` (progress) sobre `f9e42b6` (fase D).
+- `progress.json`: JSON válido; `Fase_D` `completed` con `commit` `f9e42b6`, que `git show --stat` confirma (3 archivos,
+  52+); `current_target` `Fase_E`; `last_handoff` presente; `edit_rules` sin cambios (`git show 4f15629` toca solo
+  `current_target`, el `status`/`commit` de `Fase_D` y `last_handoff`). `check_docs.py --estado` →
+  `BE-16: … en ejecución (objetivo: Fase_E) → handoffs: A, B, C, D`.
+- Mensaje de commit: idéntico al bloque "Commit" de la fase D (líneas 734-746 de `plan.md`, sin la sangría, contra
+  `git log -1 --format=%B f9e42b6`: `diff` vacío).
+- Archivos: `app/core/exceptions.py`, `app/main.py`, `tests/test_domain_error_handler.py`: los tres de la fase y nada
+  más (`4f15629` toca solo `handoff-D.md` y `progress.json`; `git diff f9e42b6 HEAD -- app tests` vacío).
+- Cambios exactos: el Anexo D (líneas 2518-2629 de `plan.md`) contra `git diff f9e42b6^ f9e42b6`: idénticos línea a
+  línea, incluidas las líneas `index` (`b434a83..302a244`, `4a3b971..1e6b8b6`, `08caaa9..f9d3e65`): los blobs del commit
+  son byte a byte los del Anexo. `git apply --reverse --check` del Anexo sobre HEAD, OK. Las enmiendas E1 a E4 no
+  tocan la fase D.
+- Tests (RED primero): los dos casos nuevos de `test_known_domain_errors_map_to_documented_status`
+  (`tests/test_domain_error_handler.py:54-55`) existen y pasan. RED reproducido en una copia `git archive f9e42b6^`
+  con el test de `f9e42b6`: `ERROR tests/test_domain_error_handler.py` · `1 error in 1.66s`, el esperado por el plan.
+- Mutantes, re-ejecutados por esta auditoría (suite entera, cada uno en su copia `git archive HEAD` fuera del repo,
+  con el Python del `venv`; `app` importado desde la copia):
+  MD1 (`ReservationNotPayableError` fuera de `_DOMAIN_ERROR_STATUS`) → `1 failed, 1290 passed, 60 warnings`
+  (`…[exc14-409]`); MD2 (`InvalidPaymentEventError` → `HTTP_401_UNAUTHORIZED`) → `1 failed, 1290 passed, 60 warnings`
+  (`…[exc15-400]`). Los dos, muertos con las cifras de la tabla de mutantes del plan (líneas 121-122).
+- Compuerta re-ejecutada (`./venv/Scripts/python.exe scripts/check.py`, exit 0): `104 files already formatted`,
+  `All checks passed!`, `Success: no issues found in 99 source files`, `Analyzed 68 files, 231 dependencies.`,
+  `Contracts: 4 kept, 0 broken.`, `Documentación coherente`, `1291 passed, 60 warnings`,
+  `TOTAL 1664 10 250 6 99.16%`, `Compuerta superada.` Igual a "D GREEN" del plan (línea 87) y a `handoff-D.md`; frente
+  a la línea base de `verificacion.md` (1263 · 99,15 % · ruff 0 en 102 · mypy 0 en 97 · 4 kept) ninguna cifra baja.
+- Sobre lo tocado: `ruff check` de los tres → `All checks passed!`; `mypy` de los tres →
+  `Success: no issues found in 3 source files`.
+- AGENTS §3: las dos excepciones son subclases de `DomainError` y están en `_DOMAIN_ERROR_STATUS` en el mismo commit
+  (`app/main.py:151` y `:157`); ninguna subclase queda sin registrar (16 de 16, por introspección); Verificación final
+  11 (`grep -cE "Error: status\.HTTP_" app/main.py`) → 16, su valor final. 409 por estado y 400 por lo enviado, como
+  ADR-0029. Docstrings Google Style en inglés; el test afirma solo códigos, sin texto en español ni mocks.
+- No es la última fase: la "Verificación final" no aplica todavía.
