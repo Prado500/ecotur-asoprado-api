@@ -59,6 +59,7 @@ PROTECTED_ROUTES: tuple[ProtectedRoute, ...] = (
     ProtectedRoute("PATCH", "/usuarios/{cedula}", "user", _EMPTY_BODY),
     ProtectedRoute("POST", "/reservas/", "tourist", _EMPTY_BODY),
     ProtectedRoute("GET", "/reservas/mias", "tourist"),
+    ProtectedRoute("POST", "/reservas/{reservation_id}/pagos", "tourist"),
 )
 
 # Every route a tourist may not enter: the admin ones and the superadmin ones.
@@ -86,10 +87,12 @@ _TOURIST_PAST_USER_GUARD: dict[tuple[str, str], int] = {
 }
 
 # What each tourist route answers a tourist once its guard lets them through, with the table's
-# body: validation's 422 for the empty body, and the tourist's own (empty) listing.
+# body: validation's 422 for the empty body, the tourist's own (empty) listing, and 404 for a
+# reservation that does not exist.
 _TOURIST_PAST_TOURIST_GUARD: dict[tuple[str, str], int] = {
     ("POST", "/reservas/"): 422,
     ("GET", "/reservas/mias"): 200,
+    ("POST", "/reservas/{reservation_id}/pagos"): 404,
 }
 
 PUBLIC_ROUTES: frozenset[tuple[str, str]] = frozenset(
@@ -125,7 +128,11 @@ _ANONYMOUS_ON_PUBLIC_ROUTE: dict[tuple[str, str], int] = {
 }
 
 # Path parameters that name no stored row: the guard must answer before any lookup could.
-_PATH_PARAMS: dict[str, str] = {"cedula": "0000000000", "service_id": "999"}
+_PATH_PARAMS: dict[str, str] = {
+    "cedula": "0000000000",
+    "service_id": "999",
+    "reservation_id": "999",
+}
 
 
 def _url(route: ProtectedRoute) -> str:

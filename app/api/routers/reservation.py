@@ -1,12 +1,18 @@
-"""Reservation routes: a tourist books a package on a date (BE-70) and reads them (BE-17)."""
+"""Reservation routes: a tourist books (BE-70), reads (BE-17) and pays (BE-16) reservations."""
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Response, status
 
-from app.api.dependencies import TouristDep, get_current_admin_user, get_reservation_service
+from app.api.dependencies import (
+    TouristDep,
+    get_current_admin_user,
+    get_payment_service,
+    get_reservation_service,
+)
 from app.models.reservation import Reservation
 from app.repositories.reservation_repository import ListedReservation
+from app.schemas.payment import PaymentStartResponse
 from app.schemas.reservation import (
     AdminReservationResponse,
     CreationPeriod,
@@ -17,6 +23,7 @@ from app.schemas.reservation import (
     ReservationFilters,
     ReservationResponse,
 )
+from app.services.payment_service import PaymentService
 from app.services.reservation_service import ReservationService
 
 router = APIRouter()
@@ -55,6 +62,45 @@ async def create_reservation(
         ReservationResponse: The stored reservation, with the cedula of its tourist.
     """
     return await reservation_service.create_reservation(booking, tourist)
+
+
+@router.post(
+    "/{reservation_id}/pagos",
+    response_model=PaymentStartResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses={status.HTTP_200_OK: {"model": PaymentStartResponse}},
+)
+async def start_payment(
+    reservation_id: int,
+    tourist: TouristDep,
+    response: Response,
+    payment_service: PaymentService = Depends(get_payment_service),
+) -> PaymentStartResponse:
+    """Protected endpoint: a tourist starts paying one of their own reservations (BE-16).
+
+    A reservation has one attempt without a result at most (ADR-0034): 201 when the call
+    starts one, 200 with the same body when it gives back the one that waits. The answer is
+    where to pay; whether the payment went through arrives later, from the gateway.
+
+    Args:
+        reservation_id (int): The reservation to pay.
+        tourist (User): The tourist who pays, resolved by the tourist guard.
+        response (Response): The answer FastAPI sends, whose code says if the attempt is new.
+        payment_service (PaymentService): Injected business-logic service.
+
+    Returns:
+        PaymentStartResponse: The pending attempt, its amount, the deadline and the page.
+    """
+    started = await payment_service.start_payment(reservation_id, tourist)
+    if not started.created:
+        response.status_code = status.HTTP_200_OK
+    return PaymentStartResponse(
+        reference=started.attempt.reference,
+        status=started.attempt.status,
+        amount=started.attempt.amount,
+        expires_at=started.expires_at,
+        checkout_url=started.checkout.url,
+    )
 
 
 @router.get("/mias", response_model=list[OwnReservationResponse])

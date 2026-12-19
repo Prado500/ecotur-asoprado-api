@@ -5,18 +5,22 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.adapters.fake_payment_gateway import FakePaymentGateway
 from app.core.config import Settings, get_settings
 from app.core.security import ACCESS_TOKEN_SCOPE
 from app.core.storage import AzureStorageClient
 from app.db.database import get_db
 from app.models.user import User, UserRole
 from app.repositories.audit_repository import AuditRepository
+from app.repositories.payment_repository import PaymentRepository
 from app.repositories.reservation_repository import ReservationRepository
 from app.repositories.service_repository import ServiceRepository
 from app.repositories.unit_of_work import UnitOfWork
 from app.repositories.user_repository import UserRepository
 from app.schemas.token import TokenData
 from app.services.audit_service import AuditService
+from app.services.payment_gateway import PaymentGateway
+from app.services.payment_service import PaymentService
 from app.services.reservation_service import ReservationService
 from app.services.tourist_services_service import TouristServicesService
 from app.services.user_access_policy import UserAccessPolicy
@@ -111,6 +115,47 @@ def get_reservation_service(
         AuditService(AuditRepository(db)),
         UnitOfWork(db),
         settings,
+    )
+
+
+def get_payment_gateway(settings: Settings = Depends(get_settings)) -> PaymentGateway:
+    """Builds the payment gateway that Settings.payment_gateway names (ADR-0034).
+
+    Only the fake exists until the Wompi adapter (backlog BE-27), and Settings refuses any other
+    value at startup, so there is nothing to choose yet. Its events are checked with the secret
+    of the injected settings, so overriding get_settings changes it (ADR-0013).
+
+    Args:
+        settings (Settings): Application settings; supplies the events secret.
+
+    Returns:
+        PaymentGateway: The adapter, behind the port the payment service knows.
+    """
+    return FakePaymentGateway(settings.payment_events_secret)
+
+
+def get_payment_service(
+    db: AsyncSession = Depends(get_db),
+    gateway: PaymentGateway = Depends(get_payment_gateway),
+) -> PaymentService:
+    """Builds the payment service over the request's session.
+
+    Every repository and the unit of work share that one session, so the service stores its
+    writes together or not at all (ADR-0030).
+
+    Args:
+        db (AsyncSession): The request's session.
+        gateway (PaymentGateway): The payment gateway the settings name.
+
+    Returns:
+        PaymentService: The service, ready for one request.
+    """
+    return PaymentService(
+        PaymentRepository(db),
+        ReservationRepository(db),
+        AuditService(AuditRepository(db)),
+        UnitOfWork(db),
+        gateway,
     )
 
 
