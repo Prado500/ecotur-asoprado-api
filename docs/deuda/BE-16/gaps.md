@@ -321,3 +321,74 @@ Evidencia de cada comprobación:
   en español (`grep -n "detail\|match=" tests/test_payment_service.py` → nada). Sin excepciones de dominio nuevas ni
   cambios de esquema.
 - No es la última fase: la "Verificación final" no aplica todavía.
+
+## Auditoría Fase H — 2026-12-19
+**Veredicto Fase H: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. El opcional de la auditoría de la fase G (tres rechazos que no afirmaban el puerto) quedó atendido fuera de
+las fases por la enmienda E5: RESUELTO (`f3af857`), con el texto 1 de E5 aplicado tal cual (ver abajo).
+
+Evidencia de cada comprobación:
+
+- Árbol: `git status --short` vacío antes y después de la auditoría; HEAD `a7b18c3` (progress) sobre `4518d7d` (fase H).
+- `progress.json`: JSON válido; `Fase_H` `completed` con `commit` `4518d7d`, que `git show --stat` confirma (5 archivos,
+  343 inserciones, 5 borrados); `current_target` `Fase_I`; `last_handoff` presente y de la fase H; `edit_rules` sin
+  cambios (`git diff 4518d7d~1 a7b18c3 -- progress.json` toca solo `current_target`, `Fase_H` y `last_handoff`).
+  `a7b18c3` toca solo `handoff-H.md` y `progress.json`. `check_docs.py --estado` → `BE-16: verificado → planeado → en
+  ejecución (objetivo: Fase_I) → handoffs: A, B, C, D, E, F, G, H → última auditoría: PASS`.
+- Commits entre la auditoría de G (`272e16d`) y la fase H (E5, nota 6): `f3af857`, `21e9fee` y `7fef46a`, ninguno de
+  fase. `f3af857` (solo `tests/test_payment_service.py`) y `21e9fee` (solo `app/services/payment_gateway.py`) son
+  idénticos, línea a línea, a los textos 1 y 2 de E5 (`plan.md` 6247-6300 y 6308-6320 contra `git show --format=`:
+  `diff` vacío en los dos). `7fef46a` toca solo `docs/` (CONTEXT, backlog, bitácora y `plan.md`); en `plan.md` cambia la
+  línea de estado de la cabecera y añade E5 al final: ningún Anexo ni el cuerpo cambian. Ninguno toca un archivo de H.
+- Mensaje de commit: idéntico al bloque "Commit" de la fase H (`plan.md` 887-904, sin la sangría, contra
+  `git log -1 --format=%B 4518d7d` sin las líneas vacías finales: `diff` vacío).
+- Archivos: `app/schemas/payment.py` (nuevo), `app/api/dependencies.py`, `app/api/routers/reservation.py`,
+  `tests/test_route_guards.py`, `tests/test_payment_start_route.py` (nuevo): los cinco de la fase y nada más.
+- Cambios exactos: el bloque `diff` del Anexo H (`plan.md` 4007-4452) contra `git diff 4518d7d~1 4518d7d` → `diff`
+  vacío, y las cinco líneas `index` coinciden (`793dc09`, `14402c3`, `e0cc07f`, `630bf63`, `479f010`): el commit es byte
+  a byte el Anexo. Ningún `\r` en el diff ni en los cinco blobs. Están `PaymentStartResponse`, `get_payment_gateway`
+  (con `Depends(get_settings)`) y `get_payment_service`; la ruta con `TouristDep`, 201 en el decorador, 200 por el
+  `Response` inyectado cuando `started.created` es falso, y el 200 en `responses`; en el inventario, la ruta de turista,
+  su 404 en `_TOURIST_PAST_TOURIST_GUARD` y `reservation_id` en `_PATH_PARAMS` (P3, P13 c; E1 punto 5).
+- Tests (RED primero): los 11 de la ruta (1 + 1 + 1 + 1 + 1 + 4 + 1 + 1) están en el archivo y pasan; las 5 entradas del
+  inventario también. RED re-ejecutado por esta auditoría (copia `git archive 4518d7d^` más los dos archivos de tests de
+  `4518d7d`, `pytest -q` completo; `app` importado desde la copia): `15 failed, 1355 passed, 60 warnings in 132.74s`, los
+  mismos quince que el plan (`plan.md:94`, `plan.md:879`): 10 de la ruta y 5 del inventario; el de la reserva de otro
+  turista pasa sin la ruta, como el plan declara.
+- Mutantes, re-ejecutados por esta auditoría (copia `git archive HEAD`, `pytest -q` completo, uno a la vez, archivo
+  restaurado y comprobado con `cmp` entre uno y otro):
+  MH1 (`tourist: UserDep`, importado) → `2 failed, 1368 passed, 61 warnings` (`test_tourist_route_rejects_admin_and_superadmin[POST /reservas/{reservation_id}/pagos-admin]`, `[...-superadmin]`);
+  MH2 (`status_code=status.HTTP_200_OK` en el decorador) → `5 failed, 1365 passed, 61 warnings` (camino feliz, segunda
+  llamada, nuevo intento tras un resultado, OpenAPI y precio congelado);
+  MH3 (`if False:` en lugar de `if not started.created:`, 201 siempre) → `1 failed, 1369 passed, 61 warnings`
+  (`test_a_second_call_answers_200_with_the_attempt_that_waits`).
+  Los tres, muertos con las cifras de la tabla de mutantes (`plan.md` 141-143) y de P13 (c2) (`plan.md:539`).
+- Compuerta re-ejecutada (`./venv/Scripts/python.exe scripts/check.py`, exit 0): `114 files already formatted`,
+  `All checks passed!`, `Success: no issues found in 109 source files`, `Analyzed 77 files, 274 dependencies.`, los
+  cuatro contratos `KEPT`, `Contracts: 4 kept, 0 broken.`, `Documentación coherente`, `1370 passed, 61 warnings`,
+  `TOTAL 1813 10 266 6 99.23%`, `Compuerta superada.` Igual a "H GREEN = punto de corte" (`plan.md:95`), a la columna del
+  corte de "Qué medí" (`plan.md` 61-69), al criterio de aceptación (`plan.md:880`) y a `handoff-H.md`. Frente a la línea
+  base de `verificacion.md` (1263 · 99,15 % · ruff 0 en 102 · mypy 0 en 97 · 4 kept) ninguna cifra baja. Las 10
+  sentencias sin cubrir están en `database.py`, `main.py:90`, `user_repository.py:95`, `schemas/user.py` y
+  `tourist_services_service.py`: ninguna en un archivo de H, cuyos tres archivos de `app` quedan con cobertura completa.
+  El aviso de más (60 → 61) es el `StarletteDeprecationWarning` del 422 (S5), como anticipa el plan.
+- Sobre lo tocado: `ruff check` → `All checks passed!`; `ruff format --check` → `5 files already formatted`; `mypy` →
+  `Success: no issues found in 5 source files`.
+- Verificación final en el corte (comandos de `plan.md` 1398-1447, sobre el árbol en `a7b18c3`; para el 1 rige E5, nota 5):
+  1 → 535 (E5: 535; el cuerpo dice 530) · 2 → 7 · 3 → 2 líneas (`reservation_repository.py:257` expired,
+  `reservation_service.py:162` pending) · 4 → 1 (`reservation_service.py:162`) · 5 → 3 · 6 → 51 · 7 → 20 ·
+  8 → `alembic/versions/b16d2a7c4e91_payment_attempts.py` y 0 · 9 → 0 · 10 → 2 · 11 → 16 · 12 → 2 y 2 · 13 → 0 ·
+  14 → 1 · 15 → 0 · 16 → 4 · 17 → 1 · 18 → la compuerta de arriba · 19 → 30 (app 14, 7 nuevos; tests 10, 5 nuevos;
+  alembic 1; docs/adr 2; `.env.example`, `conftest.py`, `pyproject.toml`) · 20 → 0 · 21 → `b16d2a7c4e91 (head)`
+  (corrido por esta auditoría en una copia `git archive HEAD` sin `.env`, con `DATABASE_URL` de SQLite, como dice el
+  plan; el handoff no lo corrió) · 22 → 4. Todas iguales a las cifras "en el corte" del plan.
+- AGENTS §3 y §5: el router solo orquesta y arma la respuesta (ADR-0024), devuelve un DTO de salida sobre `BaseModel`
+  sin validadores de entrada (A9) y nunca el modelo ORM; la configuración llega por `Depends(get_settings)` (ADR-0013);
+  `app.api` importa el adaptador, lo que el contrato de capas permite (KEPT). La ruta nueva está en el inventario como
+  ruta de turista con su código tras el guard (ADR-0012). Sin excepciones de dominio nuevas, sin cambios de esquema y
+  sin variables nuevas. Tests con las fábricas de `tests/conftest.py`, sin mocks, commit antes de cada petición;
+  ninguna aserción sobre texto en español (el 409 solo comprueba que `detail` es `str`).
+- Punto de corte (B8; P10): lo que el plan pide medir en el corte está medido arriba y coincide. Lo que sigue al corte
+  (PR aquí con PG0 a PG3, los dos "Pagar" a la vez de PG4 y PG-fin, y un ítem nuevo con I a L; o seguir con I) es
+  decisión de David, no de la fase.
