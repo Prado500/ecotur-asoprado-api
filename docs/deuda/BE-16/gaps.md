@@ -549,3 +549,48 @@ Sin hallazgos. Evidencia de cada punto del protocolo:
   real firma cada aviso; solo se fija el reloj de las reglas), con las fábricas de `conftest.py`; ninguna aserción
   sobre texto en español (el 400 se comprueba por código, claves y tipo de `detail`); cada test comprueba el estado
   guardado (intentos, reservas por `/reservas/mias`, filas de auditoría).
+
+## Auditoría Fase L — 2026-12-19
+**Veredicto Fase L: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Evidencia de cada punto del protocolo:
+
+- Árbol: `git status --short` vacío antes de la auditoría. `git log`: `cbabed3` (fase) y `1daefe8` (progreso), encima
+  de `b6ec161` (auditoría de K).
+- `progress.json`: `Fase_L` `completed` con `cbabed3`; `git show --stat cbabed3` existe y toca solo
+  `app/schemas/reservation.py` (4 ++--), `app/services/reservation_service.py` (7 +++---) y
+  `tests/test_reservation_counts.py` (7 +++---), `3 files changed, 10 insertions(+), 8 deletions(-)`: los tres de
+  `plan.md:1017-1018`, ninguno más. `current_target` pasa de `Fase_L` a `null` (no hay fase siguiente; `1daefe8`);
+  `last_handoff` presente y de L; `edit_rules` y `allowed_statuses` intactos; JSON válido.
+- Mensaje de commit: idéntico al bloque de `plan.md:1023-1036` (asunto, cuerpo, viñetas y `Co-Authored-By`).
+- Anexo L (`plan.md:5773-5824`, sin las cercas) frente a `git diff cbabed3~1 cbabed3`: `diff` sin diferencias, líneas
+  `index` incluidas (`7efd924..63ef2d6`, `9d2166f..cd0a174`, `c34d8fc..2ae95e3`): la imagen previa es la del plan y el
+  resultado es byte a byte el del Anexo. Ningún `\r` en `git show cbabed3`. Solo docstrings: ninguna línea de código ni
+  de aserción cambia (`plan.md:1019`); ningún otro texto ("Fuera de alcance", `plan.md:1022`). Ningún otro commit desde
+  la auditoría de H toca esos tres archivos.
+- Tests (RED primero): ninguno nuevo por plan (`plan.md:1020`). Patrón 4 (comando 5 de la Verificación final) → `0`; el
+  RED de 3 líneas es el de `handoff-L.md` y el que mide la auditoría de K (`5 → 3`). Un `grep` más amplio
+  (`no payment|payments exist|before payment|until payments|without payment` en `app` y `tests`) tampoco da nada.
+- Sobre lo tocado: `ruff check` → `All checks passed!`; `ruff format --check` → `3 files already formatted`; `mypy` →
+  `Success: no issues found in 3 source files`.
+- Compuerta re-ejecutada (`./venv/Scripts/python.exe scripts/check.py`, exit 0): `117 files already formatted`,
+  `All checks passed!`, `Success: no issues found in 112 source files`, `Analyzed 78 files, 281 dependencies.`,
+  `Contracts: 4 kept, 0 broken.`, `Documentación coherente`, `TOTAL 1866 10 278 6 99.25%`,
+  `1413 passed, 61 warnings`, `Compuerta superada.` Igual a las cifras de K (criterio de aceptación,
+  `plan.md:1021`), a `handoff-L.md` y al comando 18. Frente a la línea base de `verificacion.md` (1263 · 99,15 % ·
+  ruff 0 · mypy 0 · 4 kept) ninguna cifra baja.
+- Verificación final completa (`plan.md:1392-1448`; L es la última fase), en Git Bash desde la raíz sobre `1daefe8`:
+  1 → `779` (E5, nota 5; el cuerpo dice 774) · 2 → `8` · 3 → 3 líneas (`reservation_repository.py:260` confirmed,
+  `:279` expired, `reservation_service.py:162` pending) · 4 → 2 líneas (`payment_service.py:84`, `_may_confirm`, y
+  `reservation_service.py:162`, el alta) · 5 → `0` · 6 → `53` · 7 → `20` · 8 →
+  `alembic/versions/b16d2a7c4e91_payment_attempts.py` y `0` · 9 → `0` · 10 → `2` · 11 → `16` · 12 → `2` y `2` ·
+  13 → `1` · 14 → `2` · 15 → `0` · 16 → `5` · 17 → `1` · 18 → la compuerta de arriba · 19 → `37` (por estado:
+  app 17, 8 nuevos; tests 14, 7 nuevos; alembic 1 nuevo; docs/adr 2, 1 nuevo; `.env.example`, `conftest.py` y
+  `pyproject.toml`, igual a la "Regla de alcance", `plan.md:602-604`) · 20 → `0` · 21 → `b16d2a7c4e91 (head)`, exit 0,
+  en una copia `git archive HEAD` fuera del repo, sin `.env` (`ls` → `No such file or directory`), con
+  `DATABASE_URL="sqlite+aiosqlite:///./heads.db"` y el Python del `venv/` · 22 → `4`. Los 22 dan lo del plan.
+- AGENTS §4 y §5: texto en inglés; las tres frases nuevas son ciertas en el código (`confirm` escribe `confirmed`,
+  `reservation_repository.py:260`; `_may_confirm` admite `expired`, `payment_service.py:84`, que es el revivir de
+  ADR-0034); ningún test, mock ni aserción cambia.
+- Fuera del alcance de la auditoría: la ronda de David contra PostgreSQL (PG0 a PG-fin, `plan.md:1039`) va después del
+  commit de L y no está hecha; los residuales R1 a R11 del plan siguen siendo de David y no de ninguna fase.
