@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-16/plan.md",
-  "current_target": "Fase_B",
+  "current_target": "Fase_C",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -8,8 +8,8 @@
       "description": "ADR-0034 y la línea de estado de ADR-0002, con <fecha> por la de aprobación (Anexo A)."
     },
     "Fase_B": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "099b061",
       "description": "Settings: PAYMENT_GATEWAY (solo fake) y PAYMENT_EVENTS_SECRET obligatorio, en .env.example y conftest.py (Anexo B)."
     },
     "Fase_C": {
@@ -64,6 +64,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase A (2791930): ADR-0034 (Anexo A + parches E2, E3, E4; 223 lineas) y estado de ADR-0002, <fecha> = 18 dic 2026; compuerta en 0, 1263 passed, 99.15 %. Antes de B: PAYMENT_EVENTS_SECRET en el .env de David (R2).",
+  "last_handoff": "Fase B (099b061): Anexo B byte a byte (payment_gateway Literal['fake'], payment_events_secret obligatorio, .env.example y TEST_ENVIRONMENT); RED 8 failed/1261 passed; compuerta en 0, 1269 passed, 99.15 %; MB1-MB3 muertos. El .env de David con PAYMENT_EVENTS_SECRET no lo verifico (AGENTS §2).",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
