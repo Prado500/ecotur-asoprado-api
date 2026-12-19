@@ -216,7 +216,9 @@ async def test_an_open_attempt_is_not_given_back_once_the_reservation_cannot_be_
     gateway.start_payment.assert_called_once()
 
 
-async def test_an_unknown_reservation_is_not_found(db_session, payment_service, persist_user):
+async def test_an_unknown_reservation_is_not_found(
+    db_session, payment_service, gateway, persist_user
+):
     """Unhappy path: no reservation has the id; nothing is written."""
     tourist = await persist_user()
 
@@ -225,6 +227,7 @@ async def test_an_unknown_reservation_is_not_found(db_session, payment_service, 
 
     assert await _attempts(db_session) == []
     assert await _audit_rows(db_session) == 0
+    gateway.start_payment.assert_not_called()
 
 
 @pytest.mark.parametrize(
@@ -235,6 +238,7 @@ async def test_an_unknown_reservation_is_not_found(db_session, payment_service, 
 async def test_another_tourists_reservation_is_not_found(
     db_session,
     payment_service,
+    gateway,
     persist_package,
     persist_user,
     persist_reservation,
@@ -257,6 +261,7 @@ async def test_another_tourists_reservation_is_not_found(
 
     assert await _attempts(db_session) == []
     assert await _audit_rows(db_session) == 0
+    gateway.start_payment.assert_not_called()
 
 
 @pytest.mark.parametrize(
@@ -311,6 +316,7 @@ async def test_a_reservation_that_cannot_be_paid_is_refused(
 async def test_a_reservation_whose_package_no_longer_offers_its_date_is_refused(
     db_session,
     payment_service,
+    gateway,
     persist_package,
     persist_user,
     persist_reservation,
@@ -327,6 +333,7 @@ async def test_a_reservation_whose_package_no_longer_offers_its_date_is_refused(
 
     assert await _attempts(db_session) == []
     assert await _audit_rows(db_session) == 0
+    gateway.start_payment.assert_not_called()
 
 
 async def test_a_package_window_that_covers_the_date_lets_it_be_paid(
