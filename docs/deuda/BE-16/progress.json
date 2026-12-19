@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-16/plan.md",
-  "current_target": "Fase_C",
+  "current_target": "Fase_D",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -13,8 +13,8 @@
       "description": "Settings: PAYMENT_GATEWAY (solo fake) y PAYMENT_EVENTS_SECRET obligatorio, en .env.example y conftest.py (Anexo B)."
     },
     "Fase_C": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "f99a486",
       "description": "La tabla payment_attempts, una fila por intento y un solo intento abierto por reserva, y la migración b16d2a7c4e91 (Anexo C)."
     },
     "Fase_D": {
@@ -64,6 +64,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase B (099b061): Anexo B byte a byte (payment_gateway Literal['fake'], payment_events_secret obligatorio, .env.example y TEST_ENVIRONMENT); RED 8 failed/1261 passed; compuerta en 0, 1269 passed, 99.15 %; MB1-MB3 muertos. El .env de David con PAYMENT_EVENTS_SECRET no lo verifico (AGENTS §2).",
+  "last_handoff": "Fase C (f99a486): Anexo C byte a byte (PaymentAttempt y PaymentStatus, migración b16d2a7c4e91 sobre b81a3e6f0c52 con sus cuatro índices únicos y dos CHECK); RED 11 failed/1266 passed/12 errors; compuerta en 0, 1289 passed, 99.16 %, 104 files, mypy 0 en 99, 4 kept; alembic heads → b16d2a7c4e91 (head); MC1-MC7 muertos con las cifras del plan.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
