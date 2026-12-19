@@ -21,7 +21,8 @@ class PaymentRequest(NamedTuple):
         reference: The attempt's reference, unique; the gateway sends it back with the result.
         amount: The amount to charge, in Colombian pesos.
         expires_at: When the reservation's payment window ends, in UTC. A gateway that admits a
-            deadline for a payment receives it, so it stops taking money when the window ends.
+            deadline for a payment receives it; what it does with a payment tried after that
+            deadline is for its adapter to check (ADR-0034, point 1).
     """
 
     reference: str
