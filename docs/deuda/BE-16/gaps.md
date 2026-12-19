@@ -155,3 +155,53 @@ Sin hallazgos. Evidencia de cada comprobación:
   11 (`grep -cE "Error: status\.HTTP_" app/main.py`) → 16, su valor final. 409 por estado y 400 por lo enviado, como
   ADR-0029. Docstrings Google Style en inglés; el test afirma solo códigos, sin texto en español ni mocks.
 - No es la última fase: la "Verificación final" no aplica todavía.
+
+## Auditoría Fase E — 2026-12-19
+**Veredicto Fase E: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Evidencia de cada comprobación:
+
+- Árbol: `git status --short` vacío; HEAD `f426829` (progress) sobre `95a1615` (fase E).
+- `progress.json`: JSON válido; `Fase_E` `completed` con `commit` `95a1615`, que `git show --stat` confirma (5 archivos,
+  429+ 4-); `current_target` `Fase_F`; `last_handoff` presente; `edit_rules` sin cambios (`git show f426829` toca solo
+  `current_target`, el `status`/`commit` de `Fase_E` y `last_handoff`). `check_docs.py --estado` →
+  `BE-16: … en ejecución (objetivo: Fase_F) → handoffs: A, B, C, D, E`.
+- Mensaje de commit: idéntico al bloque "Commit" de la fase E (líneas 765-785 de `plan.md`, sin la sangría, contra
+  `git show -s --format=%B 95a1615`: la única diferencia es la línea vacía final que añade `%B`).
+- Archivos: `app/services/payment_gateway.py`, `app/adapters/__init__.py`, `app/adapters/fake_payment_gateway.py`,
+  `pyproject.toml`, `tests/test_fake_payment_gateway.py`: los cinco de la fase y nada más (`f426829` toca solo
+  `handoff-E.md` y `progress.json`).
+- Cambios exactos: el Anexo E (líneas 2635-3113 de `plan.md`) extraído a un archivo del scratchpad y aplicado con
+  `git -c core.autocrlf=false apply` sobre una copia `git archive 95a1615^`; `diff -rq` contra `git archive 95a1615` →
+  vacío (exit 0): el commit es byte a byte el Anexo. Ningún `\r` en el commit (`git show 95a1615 | grep -c $'\r'` → 0).
+  Las enmiendas E1 a E4 no tocan la fase E (solo ADR-0034 y la fase A).
+- Tests (RED primero): `tests/test_fake_payment_gateway.py` es el del Anexo (27 casos con los parametrizados: puerto,
+  página, cinco estados, forma de Wompi, cabecera en cualquier caja, centavos a pesos, otro secreto, cuerpo cambiado,
+  tres cabeceras inválidas, once cuerpos ilegibles y uno que no es JSON) y pasa en la compuerta. RED del handoff
+  (`ModuleNotFoundError: No module named 'app.adapters'`, `1 error`) coincide con "E RED" del plan (línea 88).
+- Mutantes, re-ejecutados por esta auditoría (cada uno en su copia `git archive 95a1615` fuera del repo, con el Python
+  del `venv`; `app` importado desde la copia):
+  ME1 (`if False and not hmac.compare_digest(...)`) → `5 failed, 1313 passed, 60 warnings`;
+  ME2 (`amount=Decimal(transaction.amount_in_cents)`, sin `scaleb(-2)`) → `7 failed, 1311 passed, 60 warnings`;
+  ME3 (`amount_in_cents: int = Field(gt=0)`) → `2 failed, 1316 passed, 60 warnings`;
+  ME4 (`import app.adapters.fake_payment_gateway` en `app/services/audit_service.py`, otro servicio que el del
+  ejecutor; `scripts/check.py --no-tests`) → `Capas: api | cli -> adapters -> services -> repositories -> models BROKEN`
+  · `Contracts: 3 kept, 1 broken.` · `Compuerta NO superada: import-linter` (exit 1; ruff, mypy y docs en verde);
+  ME5 (`import starlette` en el adaptador, `--no-tests`) → `Los servicios y los adaptadores no conocen el transporte
+  HTTP BROKEN` · `Contracts: 3 kept, 1 broken.` · `Compuerta NO superada: import-linter` (exit 1).
+  Los cinco, muertos con las cifras de la tabla de mutantes del plan (líneas 123-127).
+- Compuerta re-ejecutada (`./venv/Scripts/python.exe scripts/check.py`, exit 0): `108 files already formatted`,
+  `All checks passed!`, `Success: no issues found in 103 source files`, `Analyzed 74 files, 246 dependencies.`,
+  los cuatro contratos `KEPT` (dos con el nombre nuevo del Anexo), `Contracts: 4 kept, 0 broken.`,
+  `Documentación coherente`, `1318 passed, 60 warnings`, `TOTAL 1720 10 252 6 99.19%`, `Compuerta superada.` Igual a
+  "E GREEN" del plan (línea 89), al criterio de aceptación (línea 760) y a `handoff-E.md`; frente a la línea base de
+  `verificacion.md` (1263 · 99,15 % · ruff 0 en 102 · mypy 0 en 97 · 4 kept) ninguna cifra baja.
+- Sobre lo tocado: `ruff check app/adapters app/services/payment_gateway.py tests/test_fake_payment_gateway.py` →
+  `All checks passed!`; `mypy` de los mismos → `Success: no issues found in 4 source files`.
+- AGENTS §3: `app.adapters` es capa entre `app.api | app.cli` y `app.services` y fuente del contrato sin HTTP
+  (`pyproject.toml:113-126`; Verificación final 10, `grep -c "app.adapters" pyproject.toml` → 2, su valor final);
+  ningún módulo fuera de `app/adapters/` importa un adaptador (`grep` en `app/`: solo una mención en un docstring).
+  El adaptador lanza `InvalidPaymentEventError`, registrada en la fase D; su texto en español es un `detail` para el
+  usuario (excepción (c) de AGENTS §4). Docstrings Google Style en inglés; los tests afirman tipos e igualdades
+  estrictas, sin texto en español ni mocks.
+- No es la última fase: la "Verificación final" no aplica todavía.
