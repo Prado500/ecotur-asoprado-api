@@ -5,7 +5,7 @@
 > verificación (`ad3f764`) y ese HEAD solo cambian siete archivos de `docs/`.
 > **Enmendado en sitio según E1** (la última sección): P6 decidida, P13 nueva (un solo intento de pago abierto por
 > reserva), los Anexos A, C, F, G, H, I y J, y todo lo medido, otra vez.
-> **Estado: aprobado por David el 18 dic 2026 (18:04), con E1, E2 y E3 (19 dic)** (al final). Ninguna fase ejecutada.
+> **Estado: aprobado por David el 18 dic 2026 (18:04), con E1, E2, E3 y E4 (19 dic)** (al final). Ninguna fase ejecutada.
 > **Context7 no conectó** (`CONNECT_TIMEOUT`): ninguna API se contrastó con Context7. Lo que el plan usa de SQLAlchemy
 > (`with_for_update`, `populate_existing`, `begin_nested`, `ORMExecuteState`), Alembic, Pydantic (`StrictInt`,
 > `model_validate_json`) y FastAPI/Starlette (`Request.body`, `Headers`) se leyó en el código instalado del `venv/` y se
@@ -6126,3 +6126,94 @@ index f5f3c05..6435e8a 100644
 
 4. **Dónde más queda la regla:** en la fila BE-27 del backlog, que es la que lee entera quien abra ese ítem, con lo
    que quedó leído y sin probar. La aprobación del plan (E2, nota 1) no cambia.
+
+### E4 — Dos páginas que ADR-0034 daba por leídas enteras, leídas enteras, y un paréntesis de su punto 11 (19 dic 2026, 09:32)
+
+Escrita por la sesión Mentor del 19 dic (otra conversación que la de E1 a E3) con lo que David dijo ese día entre las
+09:20 y las 09:32, antes de ejecutar ninguna fase. **No vuelve al planificador:** ningún Anexo cambia (el cuerpo del
+plan, sus doce Anexos y E1 a E3 son los del commit `a5b90ac`, salvo la línea de estado de la cabecera), y la
+aprobación (E2, nota 1) no cambia. Añade un parche sobre el texto de ADR-0034, que se aplica después del de E3.
+
+**Texto de David, literal:**
+
+~~~~
+(09:20) Leer y enmendar. Incluye también la página de Stripe "How PaymentIntents and SetupIntents work", que está en el mismo caso. No vi en Claude Code cómo abrió el planificador esas páginas.
+
+(09:32) autorizo los 3 textos.
+~~~~
+
+1. **Qué pasaba.** La "Evidencia" de ADR-0034 (Anexo A) da por "leídas enteras el 18 dic 2026" dos páginas de Wompi,
+   "Events" y "Widget & Checkout Web", y una de Stripe, "How PaymentIntents and SetupIntents work". Lo escribió el
+   planificador en su primera corrida. En la segunda, el mismo agente escribió que no tiene con qué leer una página web
+   (líneas 201 y 1514 de este archivo); sus herramientas son `Read, Grep, Glob, Bash, Write` y Context7
+   (`.claude/agents/plan-redactor.md:4`), y Context7 no conectó. Cómo leyó esas páginas en la primera corrida no está
+   en ningún archivo, y David no lo vio (09:20). De las tres, la sesión Mentor del 18 dic leyó entera "Widget &
+   Checkout Web" y halló una frase que la página no decía (E2, nota 3); "Events" la tenía solo en extracto (E2, nota
+   6), y la de Stripe no la había abierto. David eligió leer y enmendar antes de que la fase A escriba el ADR como
+   aceptado, frente a ejecutar la fase y corregir después con un addendum, o dejarlo como estaba.
+
+2. **Qué leyó la sesión, y cómo.** Con el navegador integrado de la aplicación, que da el texto entero de la página,
+   el 19 dic entre las 09:20 y las 09:32: Wompi, "Events", y Stripe, "How PaymentIntents and SetupIntents work".
+
+   | Página | Lo que ADR-0034 le atribuye | Leída entera |
+   |---|---|---|
+   | Wompi, "Events" | pide un 200 y, si no, reintenta tres veces: a los 30 minutos, a las 3 horas y a las 24 horas | coincide |
+   | Wompi, "Events" | la firma SHA256, en el cuerpo y en `X-Event-Checksum` | coincide; la lista de campos firmados puede variar |
+   | Wompi, "Events" | el aviso `transaction.updated` "con un estado final" | precisión: llega cuando cambia el estado de una transacción, "usually to a final state" |
+   | Stripe, "How PaymentIntents and SetupIntents work" | su cita, y que un intento rechazado deja el pago listo para intentarse otra vez | coincide: la cita es literal |
+
+   La precisión no cambia ninguna regla: el punto 7 de ADR-0034 ya responde 200 al aviso de una transacción que no
+   terminó. **Un hallazgo más:** el punto 11 decía, entre paréntesis, "Wompi puede anular una aprobada". "Events" no lo
+   dice. La sesión leyó entera Wompi, "Transactions" (https://docs.wompi.co/en/docs/colombia/transacciones/), para
+   buscarlo: dice que hay una operación para anular una transacción con tarjeta, "only available for certain
+   statuses", y no nombra cuáles. **No comprobado por esta sesión:** "Widget & Checkout Web" (la leyó entera la del 18
+   dic) y las demás fuentes de "Evidencia", que el ADR declara en extracto.
+
+3. **Tres textos de ADR-0034** (David, 09:32, con los tres delante):
+   - **"Evidencia", la viñeta de Wompi.** Gana tres líneas: quién la da por leída, quién la leyó entera y cuándo, y la
+     precisión.
+   - **"Evidencia", la viñeta de Stripe.** Gana dos líneas, con lo mismo.
+   - **Punto 11.** El paréntesis dice lo que dice la página. La regla no cambia: cuenta el primer resultado.
+
+   **La fase A aplica el Anexo A, después el parche de E2, después el de E3, después este, y después sustituye
+   `<fecha>`** (que sigue siendo `18 dic 2026`, el día de la aprobación):
+
+~~~~diff
+diff --git a/docs/adr/0034-el-pago-pasa-por-un-puerto-y-cada-intento-queda-guardado.md b/docs/adr/0034-el-pago-pasa-por-un-puerto-y-cada-intento-queda-guardado.md
+--- a/docs/adr/0034-el-pago-pasa-por-un-puerto-y-cada-intento-queda-guardado.md
++++ b/docs/adr/0034-el-pago-pasa-por-un-puerto-y-cada-intento-queda-guardado.md
+@@ -120,4 +120,5 @@
+ 11. **Límites declarados.** Hasta `(backlog BE-71)` nadie devuelve de forma automática un pago marcado `refund_due`
+-    (B1). Un cambio posterior del resultado de una transacción (Wompi puede anular una aprobada) no se aplica: cuenta el
+-    primero. Si la pasarela avisara de otra transacción con una referencia que ya tiene resultado, tampoco: Wompi no
++    (B1). Un cambio posterior del resultado de una transacción no se aplica: cuenta el primero (Wompi tiene una
++    operación para anular una transacción con tarjeta, "only available for certain statuses": su página no dice
++    cuáles). Si la pasarela avisara de otra transacción con una referencia que ya tiene resultado, tampoco: Wompi no
+     deja usar dos veces una referencia. No hay lista de direcciones permitidas: la firma es la única prueba de origen.
+@@ -188,2 +189,5 @@
+   again"; y el parámetro `expiration-time`.
++  El planificador las da por leídas enteras, y no consta cómo las leyó. La sesión Mentor leyó entera la segunda el 18
++  dic 2026 y la primera el 19 dic 2026: coinciden con lo dicho, con una precisión: el aviso llega cuando cambia el
++  estado de una transacción, "usually to a final state".
+ - Stripe, "How PaymentIntents and SetupIntents work" (https://docs.stripe.com/payments/paymentintents/lifecycle),
+@@ -191,2 +195,4 @@
+   all attempted payments", y un intento rechazado deja el pago listo para intentarse otra vez.
++  El planificador la da por leída entera, y no consta cómo la leyó; la sesión Mentor la leyó entera el 19 dic 2026, y
++  la cita y la frase coinciden con la página.
+ - Para el intento único del punto 6, a petición de David, leídas por la sesión Mentor el 18 dic 2026 (la de Stripe
+~~~~
+
+4. **Medido por la sesión** (copia `git archive` de `a5b90ac` fuera del repositorio, en Linux, CPython 3.14.10 de
+   `uv`; salidas leídas antes de escribir esto): el Anexo A, el parche de E2, el de E3 y este, extraídos de este
+   archivo, aplican en ese orden con `git -c core.autocrlf=false apply`; `scripts/check_docs.py` en esa copia,
+   `Documentación coherente`, exit 0; ADR-0034 queda con 223 líneas (eran 217), y ninguna línea nueva pasa de 117
+   columnas; `grep -c "<fecha>"` en los dos archivos de la fase da 1 y 1, como espera su RED. Los trozos del parche
+   llevan una línea de contexto. **No repetido:** la suite y la compuerta; el parche toca solo ese `.md`.
+
+5. **Dos frases del cuerpo que quedan viejas.** El residual R7 ("Wompi puede anular una aprobada: `VOIDED`") y la
+   línea de Wompi de "Referencias" ("leídas enteras el 18 dic 2026"). El cuerpo no se edita: rige ADR-0034 con este
+   parche. El destino de R7 no cambia.
+
+6. **Dónde más queda:** en la fila BE-27 del backlog, entre lo leído y sin probar, en qué estados se puede anular una
+   transacción con tarjeta. **Lo siguiente es `/implementar BE-16 A`,** con la aprobación dada antes en Claude Code:
+   David dijo el 19 dic (09:17) que el 18 no alcanzó a darla. Antes de la fase B, `PAYMENT_EVENTS_SECRET` en su `.env`.
