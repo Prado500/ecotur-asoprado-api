@@ -8,6 +8,7 @@ HTTP layer injects them with ``Depends(get_settings)``; code with no request cal
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -41,8 +42,8 @@ class Settings(DatabaseSettings):
     """Whole application configuration: one field per environment variable, named in upper case.
 
     Required (no default, non-empty): jwt_secret_key, mail_username, mail_password,
-    azure_storage_connection_string and the inherited database_url. The rest keep the defaults
-    the app had before this module existed.
+    azure_storage_connection_string, payment_events_secret and the inherited database_url. The
+    rest keep the defaults the app had before this module existed.
     """
 
     jwt_secret_key: str = Field(min_length=1)
@@ -58,6 +59,11 @@ class Settings(DatabaseSettings):
     # other until the oldest of them leaves it (BE-70, ADR-0028).
     unpaid_reservations_limit: int = Field(default=3, gt=0)
     unpaid_reservations_window_hours: int = Field(default=24, gt=0)
+    # The payment gateway the app talks to (BE-16, ADR-0034). Only the local fake exists until
+    # the Wompi adapter (backlog BE-27): any other value stops the app at startup.
+    payment_gateway: Literal["fake"] = "fake"
+    # Signs the gateway's events: the webhook refuses an event this secret did not sign.
+    payment_events_secret: str = Field(min_length=1)
 
     mail_username: str = Field(min_length=1)
     mail_password: str = Field(min_length=1)

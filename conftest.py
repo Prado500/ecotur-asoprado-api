@@ -17,6 +17,8 @@ TEST_ENVIRONMENT = {
     "RESERVATION_PAYMENT_MINUTES": "30",
     "UNPAID_RESERVATIONS_LIMIT": "3",
     "UNPAID_RESERVATIONS_WINDOW_HOURS": "24",
+    "PAYMENT_GATEWAY": "fake",
+    "PAYMENT_EVENTS_SECRET": "test-only-payment-events-secret",
     "MAIL_USERNAME": "smtp-account@test.com",
     "MAIL_PASSWORD": "test-mail-password",
     "MAIL_FROM": "sender@test.com",
