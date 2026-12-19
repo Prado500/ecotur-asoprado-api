@@ -5,7 +5,7 @@
 > verificación (`ad3f764`) y ese HEAD solo cambian siete archivos de `docs/`.
 > **Enmendado en sitio según E1** (la última sección): P6 decidida, P13 nueva (un solo intento de pago abierto por
 > reserva), los Anexos A, C, F, G, H, I y J, y todo lo medido, otra vez.
-> **Estado: aprobado por David el 18 dic 2026 (18:04), con E1 y E2** (al final). Ninguna fase ejecutada.
+> **Estado: aprobado por David el 18 dic 2026 (18:04), con E1, E2 y E3 (19 dic)** (al final). Ninguna fase ejecutada.
 > **Context7 no conectó** (`CONNECT_TIMEOUT`): ninguna API se contrastó con Context7. Lo que el plan usa de SQLAlchemy
 > (`with_for_update`, `populate_existing`, `begin_nested`, `ORMExecuteState`), Alembic, Pydantic (`StrictInt`,
 > `model_validate_json`) y FastAPI/Starlette (`Request.body`, `Headers`) se leyó en el código instalado del `venv/` y se
@@ -6044,3 +6044,85 @@ index e784496..f5f3c05 100644
    17:45 cuándo se instala Wompi: es la fila BE-27, y su sitio en el orden no se ha tocado. **Antes de la fase B,**
    el `.env` de David necesita `PAYMENT_EVENTS_SECRET` (R2). Lo siguiente es `/implementar BE-16 A`, con la
    aprobación dada también en Claude Code.
+
+### E3 — Lo que David quiso decir con "en su momento": se vuelve a consultar la documentación de Wompi (19 dic 2026, 08:50)
+
+Escrita por la sesión Mentor con lo que David dijo el 19 dic entre las 08:39 y las 08:50, antes de ejecutar ninguna
+fase. **No vuelve al planificador:** ningún Anexo cambia (extraídos de este archivo después de la enmienda, los doce
+son idénticos a los del commit `6fae9d4`), y E1 y E2 quedan como estaban. Corrige una lectura de la sesión que E2
+(nota 4) dejó escrita a nombre de David en el texto de ADR-0034. E3 rige sobre E2 donde difieran.
+
+**Texto de David, literal:**
+
+~~~~
+(08:39) ...y sobre la frase del adr y "su momento", a que te refieres con eso?
+
+(08:46) ahhh, ok. por "en su momento" quise decir que, cuando se fuese a utilizar esa información que consultaste de la documentaciuón de wompi, si hacia sentido, esta fuese re-consultada o ampliadapara que si o si se cuente con la info mas reciente y actualizada de fuentes fiables y de autoridad en la materia (los docs de wompi en este caso)
+
+(08:50) asi con los quedaria que me muestras esta bien y si, autorizo los 3 textos asi para que escribas E3 al final del plan de BE-16
+~~~~
+
+1. **Qué estaba mal en E2.** David pidió el 18 dic (18:04) una frase: "si hace sentido, se re consulta en su momento".
+   La sesión la leyó como volver a consultar el intento único al hacer la fila BE-27, y así la escribió en el punto
+   11 de ADR-0034, con el nombre de David. Él hablaba de otra cosa: de volver a consultar o ampliar **la documentación
+   de Wompi** cuando se vaya a usar lo que de ella se leyó, para contar con la información más reciente de la fuente.
+   La decisión del intento único (E1, punto 5; P13) no cambia, y esta frase no la deja sujeta a revisión.
+
+2. **Tres textos de ADR-0034** (David, 08:50, con los tres delante, cada uno con lo que decía y lo que diría):
+   - **Punto 11.** Lleva la regla de David, entera y una sola vez.
+   - **"Evidencia".** La viñeta de las fuentes del intento único remite al punto 11.
+   - **Punto 1.** Pierde la frase: la regla del punto 11 cubre todo lo que el ADR dice de Wompi.
+
+   **La fase A aplica el Anexo A, después el parche de E2, después este, y después sustituye `<fecha>`** (que sigue
+   siendo `18 dic 2026`, el día de la aprobación):
+
+~~~~diff
+diff --git a/docs/adr/0034-el-pago-pasa-por-un-puerto-y-cada-intento-queda-guardado.md b/docs/adr/0034-el-pago-pasa-por-un-puerto-y-cada-intento-queda-guardado.md
+index f5f3c05..6435e8a 100644
+--- a/docs/adr/0034-el-pago-pasa-por-un-puerto-y-cada-intento-queda-guardado.md
++++ b/docs/adr/0034-el-pago-pasa-por-un-puerto-y-cada-intento-queda-guardado.md
+@@ -40,9 +40,8 @@ en `app/core/storage.py`. El adaptador real de Wompi es `(backlog BE-27)`.
+    `interpret_event(headers, body) -> PaymentEvent` (comprobar que un aviso viene de la pasarela y leerlo). La petición
+    lleva la referencia, el monto y la hora en que termina el plazo de la reserva (P9: Wompi admite una hora límite,
+    `expiration-time`, que muestra al turista una cuenta atrás; su página no dice qué pasa con un pago que se intenta
+-   después de esa hora: comprobarlo es de `(backlog BE-27)` y, si tiene sentido, se vuelve a consultar en su momento).
+-   El evento lleva la referencia, el id de la transacción en la pasarela, el resultado, el monto cobrado y el medio de
+-   pago. El servicio de pagos solo conoce el puerto.
++   después de esa hora, y comprobarlo es de `(backlog BE-27)`). El evento lleva la referencia, el id de la transacción
++   en la pasarela, el resultado, el monto cobrado y el medio de pago. El servicio de pagos solo conoce el puerto.
+ 2. **Los adaptadores viven en `app/adapters/`** (P2), una capa del contrato de capas de import-linter entre
+    `app.api | app.cli` y `app.services`: un adaptador importa el puerto que implementa, y ningún servicio importa un
+    adaptador. El contrato que prohíbe FastAPI y Starlette a los servicios se lo prohíbe también a los adaptadores:
+@@ -127,9 +126,10 @@ en `app/core/storage.py`. El adaptador real de Wompi es `(backlog BE-27)`.
+     retirado). Con el adaptador falso nadie cobra: que no se cobre dos veces sobre una misma referencia lo impide la
+     pasarela real, y comprobarlo en su entorno de pruebas es de `(backlog BE-27)`. Con una pasarela real, si un pago se
+     rechaza y su aviso tarda en llegar, el intento sigue abierto con una referencia que ya se usó: el turista no puede
+-    volver a pagar hasta que el aviso llegue o su reserva venza (leído en las páginas de Wompi, sin probar). Si tiene
+-    sentido, el intento único se vuelve a consultar en su momento, al hacer `(backlog BE-27)` (David, 18 dic 2026).
+-    SQLite no bloquea filas: lo concurrente lo prueba David contra PostgreSQL.
++    volver a pagar hasta que el aviso llegue o su reserva venza (leído en las páginas de Wompi, sin probar). Lo que este
++    ADR dice de Wompi sale de su documentación tal como estaba el 18 dic 2026: cuando esa información se vaya a usar, si
++    tiene sentido se vuelve a consultar o se amplía, para contar con la más reciente de la fuente (David, 18 y 19 dic
++    2026). SQLite no bloquea filas: lo concurrente lo prueba David contra PostgreSQL.
+ 12. **Fuera de este ADR:** el adaptador de Wompi (BE-27), devolver dinero y las cancelaciones (BE-71, BE-72, BE-85),
+     los ingresos (BE-75), la consulta completa de una reserva (BE-77) y el cliente (FE-13).
+ 
+@@ -198,7 +198,8 @@ en `app/core/storage.py`. El adaptador real de Wompi es `(backlog BE-27)`.
+   recibe un 422 "Duplicate reference" y toda transacción nace en `PENDING`; y la "Widget & Checkout Web" de arriba,
+   donde la referencia única sirve también para evitar transacciones duplicadas por accidente. Ninguna de las tres
+   recomienda impedir el reintento: apuntan a que el reintento use el mismo pago. Y ninguna dice qué ve el turista cuando
+-  la pasarela rechaza una referencia repetida: es de `(backlog BE-27)`, donde, si tiene sentido, se vuelve a consultar.
++  la pasarela rechaza una referencia repetida: es de `(backlog BE-27)`. Estas páginas se vuelven a consultar cuando su
++  información se vaya a usar (punto 11).
+ - Stripe, "Receive Stripe events in your webhook endpoint" (https://docs.stripe.com/webhooks), **en extracto** (el
+   ejemplo de endpoint y las secciones "Event ordering", "Handle duplicate events" y "Verify events are sent from
+   Stripe"), leída el 18 dic 2026: un aviso puede llegar más de una vez y en cualquier orden; se verifica la firma sobre
+~~~~
+
+3. **Medido por la sesión** (copia `git archive` de `277075a`, en Linux, CPython 3.14.10; salidas leídas antes de
+   escribir esto): el Anexo A, el parche de E2 y este, extraídos de este archivo, aplican en ese orden con
+   `git -c core.autocrlf=false apply`; `scripts/check_docs.py` en esa copia, exit 0; ADR-0034 queda con 217 líneas.
+   **No repetido:** la suite y la compuerta; el parche toca solo ese `.md`.
+
+4. **Dónde más queda la regla:** en la fila BE-27 del backlog, que es la que lee entera quien abra ese ítem, con lo
+   que quedó leído y sin probar. La aprobación del plan (E2, nota 1) no cambia.
