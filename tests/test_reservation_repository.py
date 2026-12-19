@@ -4,12 +4,16 @@ Rows are seeded through the ORM, bypassing every rule. The clock is a parameter 
 Dec 2026, noon in Bogotá. What a rollback leaves shows what the repository did not commit.
 """
 
+from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import event, select, update
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import ORMExecuteState
+from sqlalchemy.sql import ClauseElement
 
 from app.models.reservation import Reservation, ReservationStatus
 from app.models.service import AvailabilityMode, TouristService
@@ -275,3 +279,107 @@ async def test_live_from_returns_the_live_ones_of_the_package_by_date_with_their
         (early, second.cedula),
         (late, first.cedula),
     ]
+
+
+@pytest.fixture
+def sent_to_postgresql(db_session) -> Iterator[list[str]]:
+    """Records each ORM statement of the test's session, compiled as PostgreSQL would get it.
+
+    SQLite drops FOR UPDATE, so the text the suite runs cannot show the lock; the statement
+    compiled for PostgreSQL does.
+    """
+    statements: list[str] = []
+
+    def record(state: ORMExecuteState) -> None:
+        statement = state.statement
+        assert isinstance(statement, ClauseElement)
+        statements.append(str(statement.compile(dialect=postgresql.dialect())))
+
+    event.listen(db_session.sync_session, "do_orm_execute", record)
+    yield statements
+    event.remove(db_session.sync_session, "do_orm_execute", record)
+
+
+@pytest.mark.parametrize(
+    ("status", "expires_at", "live"),
+    [
+        (PENDING, NOW + timedelta(seconds=1), True),
+        (PENDING, NOW, False),
+        (CONFIRMED, NOW - timedelta(days=1), True),
+        (EXPIRED, NOW + timedelta(minutes=10), False),
+        (CANCELLED, NOW + timedelta(minutes=10), False),
+    ],
+    ids=["payable-pending", "ended-pending", "confirmed", "expired", "cancelled"],
+)
+async def test_lock_says_whether_the_reservation_is_live_by_the_clock(
+    db_session, persist_user, status, expires_at, live
+):
+    """Happy path and edges: live is decided as _holds_its_date does, not by the column."""
+    user = await persist_user()
+    package = await _package(db_session)
+    [reservation_id] = await _seed(
+        db_session, _reservation(package.id, user.id, status=status, expires_at=expires_at)
+    )
+
+    locked = await ReservationRepository(db_session).lock(reservation_id, NOW)
+
+    assert locked is not None
+    assert (locked.reservation.id, locked.reservation.status, locked.live) == (
+        reservation_id,
+        status,
+        live,
+    )
+
+
+async def test_lock_loads_the_package_and_its_windows(db_session, persist_user):
+    """Happy path: the package and its windows come loaded, so the caller can judge the date."""
+    user = await persist_user()
+    package = await _package(db_session)
+    [reservation_id] = await _seed(db_session, _reservation(package.id, user.id))
+    db_session.expunge_all()
+
+    locked = await ReservationRepository(db_session).lock(reservation_id, NOW)
+
+    assert locked is not None
+    assert locked.reservation.service.id == package.id
+    assert locked.reservation.service.availability_windows == []
+
+
+async def test_lock_returns_none_for_an_unknown_id(db_session):
+    """Unhappy path: no reservation has the id."""
+    assert await ReservationRepository(db_session).lock(999, NOW) is None
+
+
+async def test_lock_reads_the_row_for_update_on_postgresql(
+    db_session, persist_user, sent_to_postgresql
+):
+    """Edge case: the read locks the row on PostgreSQL, where payments run concurrently."""
+    user = await persist_user()
+    package = await _package(db_session)
+    [reservation_id] = await _seed(db_session, _reservation(package.id, user.id))
+    db_session.expunge_all()
+
+    await ReservationRepository(db_session).lock(reservation_id, NOW)
+
+    reads = [sql for sql in sent_to_postgresql if "\nFROM reservations" in sql]
+    assert len(reads) == 1
+    assert reads[0].endswith("FOR UPDATE")
+
+
+async def test_lock_replaces_a_stale_copy_the_session_holds(db_session, persist_user):
+    """Edge case: another writer expired the row; the copy in the session still says pending."""
+    user = await persist_user()
+    package = await _package(db_session)
+    held = _reservation(package.id, user.id)
+    [reservation_id] = await _seed(db_session, held)
+    await db_session.execute(
+        update(Reservation).where(Reservation.id == reservation_id).values(status=EXPIRED),
+        execution_options={"synchronize_session": False},
+    )
+    assert held.status is PENDING
+
+    locked = await ReservationRepository(db_session).lock(reservation_id, NOW)
+
+    assert locked is not None
+    assert locked.reservation is held
+    assert held.status is EXPIRED

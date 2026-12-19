@@ -13,6 +13,7 @@ from app.models.reservation import (
     ReservationStatus,
     ReservationStatusFilter,
 )
+from app.models.service import TouristService
 from app.models.user import User
 
 _PENDING = ReservationStatus.pending
@@ -49,6 +50,19 @@ class ReservationCounts(NamedTuple):
     confirmed: int
     cancelled: int
     expired: int
+
+
+class LockedReservation(NamedTuple):
+    """A reservation read under a row lock, and whether it holds its date now (BE-16).
+
+    Attributes:
+        reservation: The stored reservation, with its package and the package's windows loaded.
+        live: Whether it is live now: confirmed, or pending within its payment window, decided
+            in SQL by _holds_its_date and never by the column alone (ADR-0028, point 7).
+    """
+
+    reservation: Reservation
+    live: bool
 
 
 def _holds_its_date(now: datetime) -> ColumnElement[bool]:
@@ -193,6 +207,36 @@ class ReservationRepository:
         self.db.add(reservation)
         await self.db.flush()
         return reservation
+
+    async def lock(self, reservation_id: int, now: datetime) -> LockedReservation | None:
+        """Reads a reservation and locks its row until the transaction ends (FOR UPDATE).
+
+        On PostgreSQL, a payment, a booking or the scheduled task that writes the same row waits
+        for this transaction; and this read waits for theirs and returns the row as they left
+        it. SQLite has no row locks and ignores the clause. populate_existing replaces any copy
+        of the row the session already holds, so the caller decides on what is stored (BE-16).
+
+        Args:
+            reservation_id: The reservation's id.
+            now: The current instant, in UTC.
+
+        Returns:
+            The reservation and whether it is live; None if no reservation has that id.
+        """
+        stmt = (
+            select(Reservation, _holds_its_date(now))
+            .options(
+                selectinload(Reservation.service).selectinload(TouristService.availability_windows)
+            )
+            .where(Reservation.id == reservation_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        row = (await self.db.execute(stmt)).tuples().first()
+        if row is None:
+            return None
+        reservation, live = row
+        return LockedReservation(reservation, bool(live))
 
     async def expire_overdue(self, now: datetime) -> list[int]:
         """Marks expired every pending reservation whose payment window ended, of anyone.
