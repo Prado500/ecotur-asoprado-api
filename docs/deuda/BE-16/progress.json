@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-16/plan.md",
-  "current_target": "Fase_E",
+  "current_target": "Fase_F",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -23,8 +23,8 @@
       "description": "ReservationNotPayableError → 409 e InvalidPaymentEventError → 400, registradas (Anexo D)."
     },
     "Fase_E": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "95a1615",
       "description": "El puerto PaymentGateway, el adaptador falso en app/adapters/ y la capa nueva del contrato (Anexo E)."
     },
     "Fase_F": {
@@ -64,6 +64,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase D (f9e42b6): Anexo D byte a byte (ReservationNotPayableError → 409 e InvalidPaymentEventError → 400, registradas en _DOMAIN_ERROR_STATUS); RED 1 error (ImportError al recoger); compuerta en 0, 1291 passed, 99.16 %, 104 files, mypy 0 en 99, 4 kept; MD1 y MD2 muertos con las cifras del plan.",
+  "last_handoff": "Fase E (95a1615): Anexo E byte a byte (puerto PaymentGateway, FakePaymentGateway en app/adapters/, app.adapters como capa y fuente del contrato sin HTTP); RED 1 error (No module named 'app.adapters'); compuerta en 0, 1318 passed, 99.19 %, 108 files, mypy 0 en 103, 74 files/246 deps, 4 kept; ME1 a ME5 muertos con las cifras del plan.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
