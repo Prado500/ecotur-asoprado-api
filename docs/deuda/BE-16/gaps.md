@@ -258,3 +258,66 @@ Sin hallazgos. Evidencia de cada comprobación:
   `tests/conftest.py`, aserciones sobre id, estado, `live`, identidad de instancia y la sentencia compilada; ninguna
   sobre texto en español.
 - No es la última fase: la "Verificación final" no aplica todavía.
+
+## Auditoría Fase G — 2026-12-19
+**Veredicto Fase G: PASS (0 bloqueantes, 1 opcionales).**
+
+[OPCIONAL] — Fase G — El texto de "Tests (RED primero)" dice "Cada rechazo: nada escrito y el puerto sin llamar", pero
+el Anexo G, aplicado byte a byte, solo afirma el puerto en los rechazos de B4 (`assert_not_called`) y en los del intento
+abierto (`assert_called_once`); `test_an_unknown_reservation_is_not_found`, `test_another_tourists_reservation_is_not_found`
+y `test_a_reservation_whose_package_no_longer_offers_its_date_is_refused` comprueban "nada escrito" y no el puerto. Es una
+diferencia interna del plan (el Anexo rige como "Cambios exactos"), no una omisión del ejecutor. La rama del paquete queda
+cubierta de todos modos: una sonda que llama al puerto antes del 409 del paquete muere
+(`test_an_open_attempt_is_not_given_back_once_the_reservation_cannot_be_paid[package-inactive]`, `1 failed, 20 passed`);
+la del 404 no: una sonda que llama al puerto antes de `raise NotFoundError` sobrevive (`tests/test_payment_service.py`
+solo: `21 passed in 0.68s`). Impacto hoy nulo (el adaptador falso no tiene efectos); a valorar en la fase H o en BE-27
+— evidencia: `tests/test_payment_service.py` (Anexo G, `plan.md` líneas 3877-3885, 3888-3917, 3956-3987); `plan.md:840`.
+
+Evidencia de cada comprobación:
+
+- Árbol: `git status --short` vacío; HEAD `3383dff` (progress) sobre `24ecda5` (fase G).
+- `progress.json`: JSON válido; `Fase_G` `completed` con `commit` `24ecda5`, que `git show --stat` confirma (2 archivos,
+  499 inserciones); `current_target` `Fase_H`; `last_handoff` presente y de la fase G; `edit_rules` sin cambios
+  (`git show 3383dff -- progress.json` toca solo `current_target`, `Fase_G` y `last_handoff`). `3383dff` toca solo
+  `handoff-G.md` y `progress.json`.
+- Mensaje de commit: idéntico al bloque "Commit" de la fase G (líneas 845-864 de `plan.md`, sin la sangría, contra
+  `git log -1 --format=%B 24ecda5` sin las líneas vacías finales: `diff` vacío).
+- Archivos: `app/services/payment_service.py` (nuevo) y `tests/test_payment_service.py` (nuevo): los dos de la fase y
+  nada más.
+- Cambios exactos: el bloque `diff` del Anexo G (`plan.md` líneas 3491-4001) contra `git show 24ecda5 --format=` →
+  `diff` vacío, con los mismos índices de blob (`bd2fd1f`, `ef6fbb1`): el commit es byte a byte el Anexo. Ningún `\r`
+  (`git show 24ecda5 | grep -c $'\r'` → 0). Enmiendas: E1, punto 5 (un solo intento abierto por reserva) está en el
+  Anexo: `pending_attempt` después de las cuatro comprobaciones de P7, devuelto con `created=False` sin `stage_transaction`
+  ni `commit`; E2 a E4 no tocan la fase G.
+- Tests (RED primero): los 21 del plan (1 + 1 + 4 + 2 + 1 + 2 + 5 + 4 + 1) están en el archivo y pasan. RED re-ejecutado
+  por esta auditoría (copia `git archive 24ecda5^` más solo `tests/test_payment_service.py`): `ModuleNotFoundError: No
+  module named 'app.services.payment_service'` · `1 error in 1.63s`, igual a "G RED" (`plan.md:92`) y al esperado (`1 error`).
+- Mutantes, re-ejecutados por esta auditoría (cada uno en su copia `git archive 24ecda5` en el scratchpad, `pytest -q`
+  completo con el Python del `venv`, uno a la vez; `app` importado desde la copia, comprobado por la ruta del traceback):
+  MG1 (`if locked is None:`) → `2 failed, 1352 passed, 60 warnings` (`test_another_tourists_reservation_is_not_found[payable]`, `[expired]`);
+  MG2 (`reservation.status is not ReservationStatus.pending` en lugar de `not locked.live`) → `3 failed, 1351 passed, 60 warnings`;
+  MG3 (`if False:` en lugar de `not _still_offered(...)`) → `5 failed, 1349 passed, 60 warnings`;
+  MG4 (`_still_offered` sin `deleted_at is None`) → `1 failed, 1353 passed, 60 warnings` (`[in-the-recycle-bin]`);
+  MG5 (`PaymentRequest(..., availability_rules.utc_now())`) → `2 failed, 1352 passed, 60 warnings` (camino feliz y segunda llamada);
+  MG6 (`if False:` en lugar de `if waiting is not None:`) → `1 failed, 1353 passed, 60 warnings`, con
+  `UNIQUE constraint failed: payment_attempts.reservation_id` (el índice de C es la red, como dice P13 (a));
+  MG7 (el bloque del intento abierto antes de la comprobación de `confirmed`) → `2 failed, 1352 passed, 60 warnings`
+  (`[window-ended]`, `[package-inactive]`);
+  MG8 (`stage_transaction` y `commit()` en la rama del intento abierto) → `1 failed, 1353 passed, 60 warnings`.
+  Los ocho, muertos con las cifras de la tabla de mutantes del plan (`plan.md` líneas 133-140) y del criterio (`plan.md:841`).
+- Compuerta re-ejecutada (`./venv/Scripts/python.exe scripts/check.py`, exit 0): `112 files already formatted`,
+  `All checks passed!`, `Success: no issues found in 107 source files`, `Analyzed 76 files, 264 dependencies.`,
+  los cuatro contratos `KEPT`, `Contracts: 4 kept, 0 broken.`, `Documentación coherente`, `1354 passed, 60 warnings`,
+  `TOTAL 1792 10 264 6 99.22%`, `Compuerta superada.` Igual a "G GREEN" (`plan.md:93`), al criterio de aceptación
+  (`1354 passed`, 99,22 %) y a `handoff-G.md`; frente a la línea base de `verificacion.md` (1263 · 99,15 % · ruff 0 en 102
+  · mypy 0 en 97 · 4 kept) ninguna cifra baja; las 10 sentencias sin cubrir son las mismas y `payment_service.py` queda
+  entre los archivos con cobertura completa.
+- Sobre lo tocado: `ruff check` → `All checks passed!`; `ruff format --check` → `2 files already formatted`; `mypy` →
+  `Success: no issues found in 2 source files`.
+- AGENTS §3 y §5: el servicio no importa FastAPI ni Starlette, devuelve un `NamedTuple` (`StartedPayment`, ADR-0024),
+  lanza `NotFoundError` y `ReservationNotPayableError` (registrada en `_DOMAIN_ERROR_STATUS` desde D, `app/main.py:157`),
+  cierra su transacción con `UnitOfWork` (ADR-0030) y audita el `CREATE` con lo guardado (ADR-0021). Tests con el doble
+  `create_autospec(FakePaymentGateway, instance=True)` y las fábricas de `tests/conftest.py`; ninguna aserción sobre texto
+  en español (`grep -n "detail\|match=" tests/test_payment_service.py` → nada). Sin excepciones de dominio nuevas ni
+  cambios de esquema.
+- No es la última fase: la "Verificación final" no aplica todavía.
