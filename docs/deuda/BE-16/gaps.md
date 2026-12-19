@@ -67,3 +67,52 @@ Sin hallazgos. Evidencia de cada comprobación:
 Nota (no es hallazgo de la fase): el plan (E2 nota 9, E3 nota 6) pide `PAYMENT_EVENTS_SECRET` en el `.env` de David
 antes de B. Ningún agente puede comprobarlo (AGENTS §2); desde `099b061` la app local no arranca sin esa variable
 (Residual R2). Lo confirma David.
+
+## Auditoría Fase C — 2026-12-19
+**Veredicto Fase C: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Evidencia de cada comprobación:
+
+- Árbol: `git status --short` vacío; HEAD `c7a5f8d` (progress) sobre `f99a486` (fase C).
+- `progress.json`: JSON válido; `Fase_C` `completed` con `commit` `f99a486`, que `git show --stat` confirma (5 archivos,
+  533+); `current_target` `Fase_D`; `last_handoff` presente; `edit_rules` sin cambios (`git diff c7a5f8d~1 c7a5f8d`
+  toca solo `current_target`, el `status`/`commit` de `Fase_C` y `last_handoff`). `check_docs.py --estado` →
+  `BE-16: … en ejecución (objetivo: Fase_D) → handoffs: A, B, C`.
+- Mensaje de commit: idéntico al bloque "Commit" de la fase C (líneas 700-721 de `plan.md`, sin la sangría, contra
+  `git log -1 --format=%B f99a486`: `diff` vacío).
+- Archivos: `alembic/versions/b16d2a7c4e91_payment_attempts.py` (nuevo), `app/models/__init__.py`,
+  `app/models/payment.py` (nuevo), `tests/test_migration_payment_attempts.py` (nuevo), `tests/test_models_schema.py`:
+  los cinco de la fase y nada más (`c7a5f8d` toca solo `handoff-C.md` y `progress.json`).
+- Cambios exactos: el Anexo C (líneas 1906-2512 de `plan.md`) se aplica en reversa sobre HEAD
+  (`git -c core.autocrlf=false apply --reverse --check` OK); sus líneas `+`/`-` son idénticas a las de
+  `git diff f99a486~1 f99a486`, 0 `\r`; los cinco blobs de `f99a486` tienen los hashes de las líneas `index` del Anexo
+  (`7d90b1f`, `2c2b77d`, `b152f00`, `f7eb002`, `b3b81a0`). Las enmiendas E1-E4 no cambian el Anexo C.
+- Tests (RED primero): reproducido en una copia `git archive f99a486~1` más los dos archivos de tests de `f99a486`:
+  `11 failed, 1266 passed, 60 warnings, 12 errors` (las 12, en la fixture de la migración), igual al esperado del plan.
+  Los tests exigidos existen (son el Anexo byte a byte) y pasan en la compuerta.
+- Mutantes (suite entera, cada uno en una copia `git archive HEAD` del scratchpad, sin `.env`; `import app` desde la
+  copia; la copia sin mutar → `1289 passed, 60 warnings`), iguales al plan (líneas 114-120):
+  MC1 → `4 failed, 1285 passed` (los tres `test_upgrade_keeps/admits_*` y el SQL de PostgreSQL de subida);
+  MC2 → `2 failed, 1287 passed` (`[refund-of-a-refusal]` y el SQL de subida);
+  MC3 → `2 failed, 1287 passed` (`test_upgrade_refuses_to_delete_a_reservation_with_attempts` y el SQL de subida);
+  MC4 → `1 failed, 1288 passed` (`test_migration_chain.py::test_the_migrations_have_a_single_head`);
+  MC5 → `2 failed, 1287 passed` (`test_kept_approval_index_compiles_with_its_where[postgresql|sqlite]`);
+  MC6 → `4 failed, 1285 passed` (los mismos cuatro de MC1);
+  MC7 → `2 failed, 1287 passed` (`test_one_pending_index_compiles_with_its_where[postgresql|sqlite]`); todos con
+  `60 warnings`. Los siete, muertos.
+- Criterio de aceptación: `./venv/Scripts/python.exe -m alembic heads` → `b16d2a7c4e91 (head)`.
+- Compuerta re-ejecutada (`./venv/Scripts/python.exe scripts/check.py`, exit 0): `104 files already formatted`,
+  `All checks passed!`, `Success: no issues found in 99 source files`, `Analyzed 68 files, 231 dependencies.`,
+  `Contracts: 4 kept, 0 broken.`, `Documentación coherente`, `1289 passed, 60 warnings`,
+  `TOTAL 1658 10 250 6 99.16%`, `Compuerta superada.` Igual a "C GREEN" del plan (línea 85) y a `handoff-C.md`; frente
+  a la línea base de `verificacion.md` (1263 · 99,15 % · ruff 0 en 102 · mypy 0 en 97 · 4 kept) ninguna cifra baja;
+  las 10 sentencias sin cubrir son las de la línea base (ninguna de `app/models/payment.py`).
+- Sobre lo tocado: `ruff check --force-exclude` de los cinco → `All checks passed!`; `ruff format --check
+  --force-exclude` → `4 files already formatted` (la migración, excluida por `pyproject.toml`, como las anteriores);
+  `mypy` de los cinco → `Success: no issues found in 5 source files`.
+- AGENTS §3: el modelo nuevo está en `__all__` de `app/models/__init__.py`; nulabilidad solo por la anotación; tipo
+  SQL explícito en cada columna salvo la PK y la FK, como en `reservation.py:114-116`; la PK sin índice propio; los dos
+  índices parciales llevan `postgresql_where` y `sqlite_where` con el mismo texto (ADR-0002); la FK es
+  `ON DELETE RESTRICT` (ADR-0026) y la suite la comprueba con `PRAGMA foreign_keys=ON`. Tests sin mocks y sin
+  aserciones sobre texto en español.
+- No es la última fase: la "Verificación final" no aplica todavía.
