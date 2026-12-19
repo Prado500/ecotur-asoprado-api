@@ -5,7 +5,7 @@
 > verificación (`ad3f764`) y ese HEAD solo cambian siete archivos de `docs/`.
 > **Enmendado en sitio según E1** (la última sección): P6 decidida, P13 nueva (un solo intento de pago abierto por
 > reserva), los Anexos A, C, F, G, H, I y J, y todo lo medido, otra vez.
-> **Estado: aprobado por David el 18 dic 2026 (18:04), con E1, E2, E3 y E4 (19 dic)** (al final). Ninguna fase ejecutada.
+> **Estado: aprobado por David el 18 dic 2026 (18:04), con E1, E2, E3, E4 y E5 (19 dic)** (al final). Qué fases están ejecutadas lo dice `progress.json`.
 > **Context7 no conectó** (`CONNECT_TIMEOUT`): ninguna API se contrastó con Context7. Lo que el plan usa de SQLAlchemy
 > (`with_for_update`, `populate_existing`, `begin_nested`, `ORMExecuteState`), Alembic, Pydantic (`StrictInt`,
 > `model_validate_json`) y FastAPI/Starlette (`Request.body`, `Headers`) se leyó en el código instalado del `venv/` y se
@@ -6217,3 +6217,134 @@ diff --git a/docs/adr/0034-el-pago-pasa-por-un-puerto-y-cada-intento-queda-guard
 6. **Dónde más queda:** en la fila BE-27 del backlog, entre lo leído y sin probar, en qué estados se puede anular una
    transacción con tarjeta. **Lo siguiente es `/implementar BE-16 A`,** con la aprobación dada antes en Claude Code:
    David dijo el 19 dic (09:17) que el 18 no alcanzó a darla. Antes de la fase B, `PAYMENT_EVENTS_SECRET` en su `.env`.
+
+### E5 — El opcional de la auditoría de la fase G, y una frase del docstring del puerto (19 dic 2026, 12:27)
+
+Escrita por la sesión Mentor del 19 dic después de la auditoría de la fase G (PASS, 0 bloqueantes y 1 opcional) y antes
+de la fase H. **No vuelve al planificador y no es una fase:** ningún Anexo cambia, `progress.json` no cambia, y los
+Anexos H a L aplican encima (nota 4). Los dos cambios los coloca la sesión Mentor, con la autorización de David (regla
+suya del 16 dic), y David los commitea antes de `/implementar BE-16 H`.
+
+**Texto de David, literal:**
+
+~~~~
+(12:25) ok, mas despacio. entiendo que el problema es por un test, pero por que me propones dejar cosas para BE-27? a mi lo que mas me interesa es evitar futuros tropiezos con la integracion del sandbox de wompi
+
+(12:27) si, autorizo las dos y colocalas
+~~~~
+
+1. **El opcional** (`gaps.md`, auditoría de la fase G). El texto de la fase G dice "Cada rechazo: nada escrito y el
+   puerto sin llamar" (línea 840 de este archivo). El Anexo G lo comprueba en los rechazos de B4 y no en tres tests:
+   el del id desconocido, el de la reserva de otro turista y el del paquete que ya no ofrece la fecha, que solo miran
+   que no se escribió nada. Medido por el auditor y repetido por la sesión: una sonda que llama al puerto antes del
+   404 sobrevive (`21 passed` en `tests/test_payment_service.py`). El servicio está bien: llama al puerto después de
+   todas las comprobaciones. Lo que falta es el test que lo vigile, y con el adaptador de Wompi `(backlog BE-27)` esa
+   llamada deja de ser inocua.
+
+2. **Texto 1: tres tests comprueban también que la pasarela no se llamó.** Ningún test nuevo.
+
+~~~~diff
+diff --git a/tests/test_payment_service.py b/tests/test_payment_service.py
+--- a/tests/test_payment_service.py
++++ b/tests/test_payment_service.py
+@@ -216,7 +216,9 @@
+     gateway.start_payment.assert_called_once()
+ 
+ 
+-async def test_an_unknown_reservation_is_not_found(db_session, payment_service, persist_user):
++async def test_an_unknown_reservation_is_not_found(
++    db_session, payment_service, gateway, persist_user
++):
+     """Unhappy path: no reservation has the id; nothing is written."""
+     tourist = await persist_user()
+ 
+@@ -225,6 +227,7 @@
+ 
+     assert await _attempts(db_session) == []
+     assert await _audit_rows(db_session) == 0
++    gateway.start_payment.assert_not_called()
+ 
+ 
+ @pytest.mark.parametrize(
+@@ -235,6 +238,7 @@
+ async def test_another_tourists_reservation_is_not_found(
+     db_session,
+     payment_service,
++    gateway,
+     persist_package,
+     persist_user,
+     persist_reservation,
+@@ -257,6 +261,7 @@
+ 
+     assert await _attempts(db_session) == []
+     assert await _audit_rows(db_session) == 0
++    gateway.start_payment.assert_not_called()
+ 
+ 
+ @pytest.mark.parametrize(
+@@ -311,6 +316,7 @@
+ async def test_a_reservation_whose_package_no_longer_offers_its_date_is_refused(
+     db_session,
+     payment_service,
++    gateway,
+     persist_package,
+     persist_user,
+     persist_reservation,
+@@ -327,6 +333,7 @@
+ 
+     assert await _attempts(db_session) == []
+     assert await _audit_rows(db_session) == 0
++    gateway.start_payment.assert_not_called()
+ 
+ 
+ async def test_a_package_window_that_covers_the_date_lets_it_be_paid(
+~~~~
+
+3. **Texto 2: el docstring de `PaymentRequest`** (fase E; hallado por la sesión Mentor al leer el puerto, no por el
+   auditor). Decía que una pasarela con hora límite "stops taking money when the window ends". Es la frase que E2
+   quitó del punto 1 de ADR-0034: la página de Wompi no la dice. Quien planee `(backlog BE-27)` lee este archivo.
+
+~~~~diff
+diff --git a/app/services/payment_gateway.py b/app/services/payment_gateway.py
+--- a/app/services/payment_gateway.py
++++ b/app/services/payment_gateway.py
+@@ -21,7 +21,8 @@
+         reference: The attempt's reference, unique; the gateway sends it back with the result.
+         amount: The amount to charge, in Colombian pesos.
+         expires_at: When the reservation's payment window ends, in UTC. A gateway that admits a
+-            deadline for a payment receives it, so it stops taking money when the window ends.
++            deadline for a payment receives it; what it does with a payment tried after that
++            deadline is for its adapter to check (ADR-0034, point 1).
+     """
+ 
+     reference: str
+~~~~
+
+4. **Medido por la sesión** (copia `git archive` de `272e16d` fuera del repositorio, en Linux, CPython 3.14.10 de
+   `uv` y las dependencias de `constraints.txt`; salidas leídas antes de escribir esto):
+
+   | Comprobación | Resultado |
+   |---|---|
+   | `tests/test_payment_service.py`, con el texto 1 | `21 passed` |
+   | La sonda (el puerto llamado antes del 404), sin el texto 1 | `21 passed`: sobrevive |
+   | La misma sonda, con el texto 1 | `3 failed, 18 passed`: muere |
+   | `ruff format --check`, `ruff check` y `mypy` sobre los dos archivos | sin hallazgos |
+   | La suite entera, en el estado de G con los dos textos | `1354 passed, 60 warnings` |
+   | `scripts/check.py --no-tests`, con los dos textos | `Compuerta superada.` |
+   | Los Anexos H a L, extraídos de este archivo, con `git -c core.autocrlf=false apply`, encima | aplican los cinco |
+   | La suite entera, en el estado final (A a L) con los dos textos | `1413 passed, 61 warnings` |
+
+   Las cifras de tests del plan no cambian en ninguna fase: no nace ningún test. **No repetido:** la cobertura y los
+   mutantes de las fases; los repite el auditor de cada una.
+
+5. **Una cifra de la Verificación final cambia: la del comando 1.** Los dos textos añaden cinco líneas que nombran la
+   pasarela. Medido con el mismo `grep`: **779 líneas** en el estado final (el plan dice 774) **y 535 en el corte** (el
+   plan dice 530). Los comandos 5, 13 y 22, medidos también, dan lo que dice el plan (0, 1 y 4); el 19 no cambia: los
+   dos archivos ya están en el alcance. El cuerpo no se edita: para el comando 1 rige esta nota.
+
+6. **Para los auditores de H a L.** Entre el commit de la auditoría de G y el de la fase H hay commits de esta
+   enmienda (`tests/test_payment_service.py`, `app/services/payment_gateway.py` y documentos). No son de ninguna
+   fase. El `diff` de cada fase contra su Anexo no cambia: ningún Anexo posterior toca esos dos archivos. El texto
+   del Anexo E conserva la frase vieja del docstring: rige el texto 2.
+
+7. **Lo siguiente** es `/implementar BE-16 H`, la del punto de corte.
