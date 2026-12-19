@@ -496,3 +496,56 @@ Sin hallazgos. Evidencia de cada punto del protocolo:
   `changed_fields` (ADR-0021, ADR-0030); sin excepciones de dominio nuevas, sin esquema ni variables nuevas. Tests sin
   mocks (el adaptador falso real firma cada aviso; solo se fija el reloj de las reglas), con las fábricas de
   `conftest.py`; ninguna aserción sobre texto en español; cada test relee el estado guardado y las filas de auditoría.
+
+## Auditoría Fase K — 2026-12-19
+**Veredicto Fase K: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Evidencia de cada punto del protocolo:
+
+- Árbol: `git status --short` vacío antes y después de la auditoría. `git log`: `20920a9` (fase) y `890a8d2` (progreso)
+  encima de `9c73105` (auditoría de J); el padre de `20920a9` es `9c73105`, sin commits ajenos entre medias (E5, nota 6:
+  el Anexo K no toca los dos archivos de la enmienda).
+- `progress.json`: JSON válido; `Fase_K` `completed` con `20920a9`, que `git show --stat` confirma (los cuatro archivos
+  de la fase, `267 insertions(+), 2 deletions(-)`); `current_target` `Fase_L`; `last_handoff` de K; `edit_rules` y
+  `allowed_statuses` sin cambios (`git show 890a8d2 -- progress.json` toca solo esas tres claves y `Fase_K`).
+- Mensaje del commit: idéntico al de `plan.md` 1000-1013 (`diff` del bloque sin la sangría contra
+  `git log -1 --format=%B 20920a9` → sin diferencias).
+- Diff contra el Anexo K: el bloque `diff` de `plan.md` 5445-5768, aplicado con `git -c core.autocrlf=false apply`
+  sobre una copia `git archive 20920a9^` fuera del repo, deja la copia igual a `git archive 20920a9` (`diff -r -q` vacío);
+  las cuatro líneas `index` del commit son las del Anexo (`0000000..55d8f37`, `1e6b8b6..4205713`, `0000000..568b9e6`,
+  `479f010..901e9a1`). Archivos tocados = los cuatro de la fase (`plan.md:986-987`). "Cambios exactos": la ruta pública
+  lee `await request.body()` y responde `MessageResponse` con la constante `EVENT_RECEIVED`
+  (`app/api/routers/payment.py:11,15-36`); `include_router(payment.router, prefix="/pagos")` (`app/main.py:230`); en el
+  inventario, `("POST", "/pagos/eventos")` en `PUBLIC_ROUTES` y su 400 en `_ANONYMOUS_ON_PUBLIC_ROUTE`
+  (`tests/test_route_guards.py:106,125`).
+- Tests (RED primero), re-ejecutado en una copia `git archive 20920a9^` con solo los `tests/*` del Anexo aplicados:
+  `12 failed, 1401 passed, 61 warnings`, igual a `plan.md:995` y a "K RED" (`plan.md:100`): los 10 de
+  `tests/test_payment_webhook_route.py` (los casos de `plan.md:991-994`, contados por nombre y parámetro) y 2 del
+  inventario (`test_every_route_is_listed_as_protected_or_public`,
+  `test_public_route_answers_without_token[POST /pagos/eventos]`). Los 12 pasan en la compuerta.
+- Mutantes, cada uno en su copia `git archive 20920a9` fuera del repo, sobre `app/api/routers/payment.py`, `pytest -q`
+  completo: MK1 (`status_code=202` en el decorador) → `6 failed, 1407 passed, 61 warnings` (los seis del webhook que
+  esperan 200); MK2 (`json.dumps(await request.json()).encode()` en vez de `await request.body()`) →
+  `2 failed, 1411 passed, 61 warnings` (`test_the_signature_covers_the_body_exactly_as_it_arrived` y
+  `test_public_route_answers_without_token[POST /pagos/eventos]`). Las dos cifras, iguales a la tabla de mutantes
+  (`plan.md:155-156`) y a P3 (d) y (e) (`plan.md:322-327`); el test del cuerpo compacto con CRLF mata MK2, como P3 (e)
+  dice que debía.
+- Compuerta re-ejecutada (`./venv/Scripts/python.exe scripts/check.py`, exit 0): `117 files already formatted`,
+  `All checks passed!`, `Success: no issues found in 112 source files`, `Analyzed 78 files, 281 dependencies.`,
+  `Contracts: 4 kept, 0 broken.`, `Documentación coherente`, `TOTAL 1866 10 278 6 99.25%`, `1413 passed, 61 warnings`,
+  `Compuerta superada.` Igual a "K GREEN" (`plan.md:101`), al criterio de aceptación (`plan.md:996`) y a `handoff-K.md`.
+  Frente a la línea base de `verificacion.md` (1263 · 99,15 % · ruff 0 · mypy 0 · 4 kept) ninguna cifra baja; frente a
+  J, 12 sentencias más, todas cubiertas (`app/api/routers/payment.py` no aparece entre los archivos con líneas sin
+  cubrir; las 10 siguen en `database.py`, `main.py:90`, `user_repository.py:95`, `schemas/user.py` y
+  `tourist_services_service.py`).
+- Sobre lo tocado: `ruff check` → `All checks passed!`; `ruff format --check` → `4 files already formatted`; `mypy` →
+  `Success: no issues found in 4 source files`.
+- Verificación final (no es la última fase; solo los comandos que K mueve, sobre `HEAD`): 2 → 8 · 6 → 53 · 7 → 20 ·
+  11 → 16 · 16 → 5 · 19 → 34 (32 de J más el router y `tests/test_payment_webhook_route.py`; L suma sus tres) ·
+  20 → 0 · 1 → 779 (E5, nota 5) · 5 → 3 (lo baja L). Coherentes con el plan.
+- AGENTS §3 y §5: el router solo orquesta (pasa cabeceras y cuerpo al servicio y arma la respuesta con su constante,
+  ADR-0024); ruta nueva inventariada (ADR-0012, punto 4) como pública con su código anónimo; sin excepciones de dominio,
+  esquema ni variables nuevas; sin lista de IP (fuera de alcance, `plan.md:997`). Tests sin mocks (el adaptador falso
+  real firma cada aviso; solo se fija el reloj de las reglas), con las fábricas de `conftest.py`; ninguna aserción
+  sobre texto en español (el 400 se comprueba por código, claves y tipo de `detail`); cada test comprueba el estado
+  guardado (intentos, reservas por `/reservas/mias`, filas de auditoría).
