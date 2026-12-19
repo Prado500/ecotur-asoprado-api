@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-16/plan.md",
-  "current_target": "Fase_G",
+  "current_target": "Fase_H",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -33,8 +33,8 @@
       "description": "PaymentRepository.add y pending_attempt, y ReservationRepository.lock (FOR UPDATE, populate_existing) (Anexo F)."
     },
     "Fase_G": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "24ecda5",
       "description": "PaymentService.start_payment: dueño, estado por la hora, paquete; devuelve el intento abierto o crea uno auditado (Anexo G)."
     },
     "Fase_H": {
@@ -64,6 +64,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase F (a9962e2): Anexo F byte a byte (PaymentRepository.add y pending_attempt sin bloqueo; ReservationRepository.lock con FOR UPDATE, populate_existing y _holds_its_date); RED 1 error (No module named 'app.repositories.payment_repository'), reservas solo 9 failed, 16 passed; compuerta en 0, 1333 passed, 99.20 %, 110 files, mypy 0 en 105, 75 files/249 deps, 4 kept; MF1 a MF5 muertos con las cifras del plan.",
+  "last_handoff": "Fase G (24ecda5): Anexo G byte a byte (PaymentService.start_payment y StartedPayment; 21 tests); RED 1 error (No module named 'app.services.payment_service'); compuerta en 0, 1354 passed, 99.22 %, 112 files, mypy 0 en 107, 76 files/264 deps, 4 kept; MG1 a MG8 muertos con las cifras del plan.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
