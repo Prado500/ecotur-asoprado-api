@@ -15,10 +15,12 @@ from app.core.exceptions import (
     DomainError,
     InvalidCredentialsError,
     InvalidImageUrlError,
+    InvalidPaymentEventError,
     InvalidVerificationTokenError,
     NotFoundError,
     PackageNotBookableError,
     PendingReservationExistsError,
+    ReservationNotPayableError,
     StorageUnavailableError,
     UnpaidReservationsCooldownError,
     UnsupportedMediaTypeError,
@@ -145,11 +147,14 @@ _DOMAIN_ERROR_STATUS: dict[type[DomainError], int] = {
     StorageUnavailableError: status.HTTP_503_SERVICE_UNAVAILABLE,
     UnsupportedMediaTypeError: status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
     InvalidImageUrlError: status.HTTP_400_BAD_REQUEST,
+    # An event the gateway did not sign, or that cannot be read: it depends on what was sent
+    InvalidPaymentEventError: status.HTTP_400_BAD_REQUEST,
     # Rejections that depend on the state of the system, not on what was sent (ADR-0029)
     PackageNotBookableError: status.HTTP_409_CONFLICT,
     DateAlreadyReservedError: status.HTTP_409_CONFLICT,
     PendingReservationExistsError: status.HTTP_409_CONFLICT,
     UnpaidReservationsCooldownError: status.HTTP_409_CONFLICT,
+    ReservationNotPayableError: status.HTTP_409_CONFLICT,
 }
 
 

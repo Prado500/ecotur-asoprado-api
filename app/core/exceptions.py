@@ -289,6 +289,49 @@ class UnpaidReservationsCooldownError(DomainError):
         super().__init__(detail)
 
 
+class ReservationNotPayableError(DomainError):
+    """Signals that a reservation cannot be paid as it stands (BE-16, ADR-0034).
+
+    Raised when a tourist starts a payment of a reservation that is paid, cancelled, or whose
+    payment window ended, even while the column still says pending (ADR-0028, point 7); or
+    whose package is inactive, in the recycle bin, or no longer offers the reservation's date.
+    The answer depends on the state, not on what was sent, so the global handler maps it to an
+    HTTP 409 Conflict response (ADR-0029).
+
+    Attributes:
+        detail (str): Human-readable explanation of why the reservation cannot be paid.
+    """
+
+    def __init__(self, detail: str):
+        """Initializes the error with a human-readable failure explanation.
+
+        Args:
+            detail (str): Reason exposed to the API consumer.
+        """
+        super().__init__(detail)
+
+
+class InvalidPaymentEventError(DomainError):
+    """Signals that a payment event was not signed by the gateway, or cannot be read.
+
+    Raised by a payment gateway adapter when the signature of an event does not match the
+    secret, or when its body is not an event the adapter knows. The answer depends on what was
+    sent, so the global handler maps it to an HTTP 400 Bad Request response (ADR-0029), and
+    nothing is written (ADR-0034).
+
+    Attributes:
+        detail (str): Human-readable explanation of the refused event.
+    """
+
+    def __init__(self, detail: str):
+        """Initializes the error with a human-readable failure explanation.
+
+        Args:
+            detail (str): Reason exposed to the API consumer.
+        """
+        super().__init__(detail)
+
+
 class InvalidImageUrlError(DomainError):
     """Signals that an image URL is not an acceptable blob of the own storage account.
 
