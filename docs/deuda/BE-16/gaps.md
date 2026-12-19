@@ -392,3 +392,51 @@ Evidencia de cada comprobación:
 - Punto de corte (B8; P10): lo que el plan pide medir en el corte está medido arriba y coincide. Lo que sigue al corte
   (PR aquí con PG0 a PG3, los dos "Pagar" a la vez de PG4 y PG-fin, y un ítem nuevo con I a L; o seguir con I) es
   decisión de David, no de la fase.
+
+## Auditoría Fase I — 2026-12-19
+**Veredicto Fase I: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Evidencia de cada punto del protocolo:
+
+- Árbol: `git status --short` vacío antes y después de la auditoría (fuera de este bloque). `git log`: `1846725` (fase) y
+  `779850f` (progreso) encima de `4c24bf7` (auditoría de H); ningún commit ajeno entre medias.
+- `progress.json`: JSON válido; `Fase_I` `completed` con `1846725`, que `git show --stat` confirma (los cinco archivos
+  de la fase, `189 insertions(+), 25 deletions(-)`); `current_target` `Fase_J`; `last_handoff` de I; `edit_rules` y
+  `allowed_statuses` sin cambios (`git diff 1846725 779850f -- progress.json` toca solo esas tres claves).
+- Mensaje del commit: idéntico al de `plan.md` 923-941 (`diff` del cuerpo del bloque, sin las cercas, contra
+  `git log -1 --format=%B 1846725` → sin diferencias).
+- Diff contra el Anexo I: `git diff --abbrev=7 1846725~1 1846725` es idéntico byte a byte (`cmp`) a `plan.md`
+  4458-4757, con sus cinco líneas `index`; 0 `\r`. Archivos tocados = los cinco de la fase (`plan.md:908`). Cada punto
+  de "Cambios exactos" está: `lock_by_reference` con `with_for_update()` y `populate_existing`
+  (`app/repositories/payment_repository.py:52-72`), `confirm` como un solo `UPDATE` sin `SAVEPOINT` ni `commit()`
+  (`app/repositories/reservation_repository.py:241-261`), y `sent_to_postgresql` movida a `tests/conftest.py:103-124`
+  y quitada de `tests/test_reservation_repository.py`.
+- Tests (RED primero), re-ejecutado en una copia `git archive 1846725~1` fuera del repo con solo los `tests/*` del Anexo
+  aplicados: los 7 esperados en rojo (4 de `lock_by_reference`, 3 de `confirm`), `7 failed, 1371 passed, 61 warnings`,
+  igual a `plan.md:918`; el octavo (`test_pending_attempt_reads_without_a_lock_on_postgresql`) pasa ya en RED, como
+  dice el plan. Los 8 existen y pasan en la compuerta.
+- Mutantes, cada uno en su copia `git archive HEAD` fuera del repo, `pytest -q` completo:
+  MI1 (`lock_by_reference` sin `.with_for_update()`) → `1 failed, 1377 passed, 61 warnings`
+  (`test_lock_by_reference_reads_the_row_for_update_on_postgresql`); MI2 (sin
+  `.execution_options(populate_existing=True)`) → `1 failed, 1377 passed, 61 warnings`
+  (`test_lock_by_reference_replaces_a_stale_copy_the_session_holds`); MI3 (`pending_attempt` con `.with_for_update()`)
+  → `1 failed, 1377 passed, 61 warnings` (`test_pending_attempt_reads_without_a_lock_on_postgresql`). Los tres muertos,
+  con las cifras de la tabla de mutantes (`plan.md` 144-146) y de P13 b (`plan.md:529`).
+- Compuerta re-ejecutada (`./venv/Scripts/python.exe scripts/check.py`, exit 0): `114 files already formatted`,
+  `All checks passed!`, `Success: no issues found in 109 source files`, `Analyzed 77 files, 274 dependencies.`,
+  `Contracts: 4 kept, 0 broken.`, `Documentación coherente`, `TOTAL 1818 10 266 6 99.23%`, `1378 passed, 61 warnings`,
+  `Compuerta superada.` Igual a "I GREEN" (`plan.md:97`), al criterio de aceptación (`plan.md:919`) y a `handoff-I.md`.
+  Frente a la línea base de `verificacion.md` (1263 · 99,15 % · ruff 0 en 102 · mypy 0 en 97 · 4 kept) ninguna cifra
+  baja; frente a H, cobertura igual con 5 sentencias más. Los dos repositorios tocados no aparecen entre los archivos
+  con líneas sin cubrir (las 10 están en `database.py`, `main.py:90`, `user_repository.py:95`, `schemas/user.py` y
+  `tourist_services_service.py`).
+- Sobre lo tocado: `ruff check` → `All checks passed!`; `ruff format --check` → `5 files already formatted`; `mypy` →
+  `Success: no issues found in 5 source files`.
+- Verificación final (no es la última fase; solo los comandos que I mueve, sobre `HEAD`): 3 → 3 líneas (el alta, el
+  barrido y `confirm`, `reservation_repository.py:260`) · 14 → 2 · 15 → 0 · 19 → 31 (30 del corte más
+  `tests/conftest.py`) · 20 → 0. Coherentes con el plan.
+- AGENTS §3 y §5: los repositorios no confirman (`confirm` y `lock_by_reference` sin `commit()`, ADR-0030); sin
+  excepciones de dominio nuevas, sin esquema ni variables nuevas. Tests sin mocks, con las fábricas y ayudantes
+  existentes; ninguna línea añadida en los tests lleva texto en español; las aserciones miran estado guardado, identidad
+  del objeto, el SQL compilado para PostgreSQL y el `IntegrityError` del índice seguido del estado tras `rollback()`.
+- E5, nota 6: ningún commit de la enmienda cae entre `4c24bf7` y `1846725`; el Anexo I no toca los dos archivos de E5.
