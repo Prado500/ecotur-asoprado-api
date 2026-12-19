@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-16/plan.md",
-  "current_target": "Fase_F",
+  "current_target": "Fase_G",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -28,8 +28,8 @@
       "description": "El puerto PaymentGateway, el adaptador falso en app/adapters/ y la capa nueva del contrato (Anexo E)."
     },
     "Fase_F": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "a9962e2",
       "description": "PaymentRepository.add y pending_attempt, y ReservationRepository.lock (FOR UPDATE, populate_existing) (Anexo F)."
     },
     "Fase_G": {
@@ -64,6 +64,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase E (95a1615): Anexo E byte a byte (puerto PaymentGateway, FakePaymentGateway en app/adapters/, app.adapters como capa y fuente del contrato sin HTTP); RED 1 error (No module named 'app.adapters'); compuerta en 0, 1318 passed, 99.19 %, 108 files, mypy 0 en 103, 74 files/246 deps, 4 kept; ME1 a ME5 muertos con las cifras del plan.",
+  "last_handoff": "Fase F (a9962e2): Anexo F byte a byte (PaymentRepository.add y pending_attempt sin bloqueo; ReservationRepository.lock con FOR UPDATE, populate_existing y _holds_its_date); RED 1 error (No module named 'app.repositories.payment_repository'), reservas solo 9 failed, 16 passed; compuerta en 0, 1333 passed, 99.20 %, 110 files, mypy 0 en 105, 75 files/249 deps, 4 kept; MF1 a MF5 muertos con las cifras del plan.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
