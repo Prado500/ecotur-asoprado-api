@@ -1,4 +1,5 @@
 import itertools
+from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -9,8 +10,11 @@ import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import event
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.orm import ORMExecuteState
 from sqlalchemy.pool import StaticPool
+from sqlalchemy.sql import ClauseElement
 
 from app.api.dependencies import get_storage_client
 from app.core.config import get_settings
@@ -94,6 +98,29 @@ async def db_session():
     """
     async with TestingSessionLocal() as session:
         yield session
+
+
+@pytest.fixture
+def sent_to_postgresql(db_session) -> Iterator[list[str]]:
+    """
+    Records each ORM statement of the test's session, compiled as PostgreSQL would get it.
+
+    SQLite drops FOR UPDATE, so the text the suite runs cannot show a row lock; the statement
+    compiled for PostgreSQL does (BE-16).
+
+    Yields:
+        list[str]: The statements, in the order the session ran them.
+    """
+    statements: list[str] = []
+
+    def record(state: ORMExecuteState) -> None:
+        statement = state.statement
+        assert isinstance(statement, ClauseElement)
+        statements.append(str(statement.compile(dialect=postgresql.dialect())))
+
+    event.listen(db_session.sync_session, "do_orm_execute", record)
+    yield statements
+    event.remove(db_session.sync_session, "do_orm_execute", record)
 
 
 @pytest_asyncio.fixture

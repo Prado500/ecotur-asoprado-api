@@ -30,6 +30,7 @@ REQUIRED = (
     "mail_username",
     "mail_password",
     "azure_storage_connection_string",
+    "payment_events_secret",
 )
 
 OPTIONAL_DEFAULTS = {
@@ -40,6 +41,7 @@ OPTIONAL_DEFAULTS = {
     "reservation_payment_minutes": 30,
     "unpaid_reservations_limit": 3,
     "unpaid_reservations_window_hours": 24,
+    "payment_gateway": "fake",
     "mail_from": None,
     "mail_port": 465,
     "mail_server": "smtp.gmail.com",
@@ -60,6 +62,7 @@ VALID_REQUIRED = {
     "mail_username": "smtp-account@test.com",
     "mail_password": "config-test-mail-password",
     "azure_storage_connection_string": "UseDevelopmentStorage=true",
+    "payment_events_secret": "config-test-payment-events-secret",
 }
 
 BOOTSTRAP_VALUES = {
@@ -186,6 +189,36 @@ def test_reservation_settings_reject_zero_and_negatives(
         Settings(_env_file=None)
 
     assert [(e["type"], e["loc"]) for e in exc_info.value.errors()] == [("greater_than", (field,))]
+
+
+@pytest.mark.parametrize("value", ["wompi", "FAKE", ""])
+def test_payment_gateway_refuses_one_the_app_does_not_have(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    """Unhappy path: only the fake exists until BE-27, so any other value stops the app."""
+    _set_required(monkeypatch)
+    monkeypatch.setenv("PAYMENT_GATEWAY", value)
+
+    with pytest.raises(ValidationError) as exc_info:
+        Settings(_env_file=None)
+
+    assert [(e["type"], e["loc"]) for e in exc_info.value.errors()] == [
+        ("literal_error", ("payment_gateway",))
+    ]
+
+
+def test_payment_settings_are_read_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Happy path: the gateway and the secret that signs its events come from their variables."""
+    _set_required(monkeypatch)
+    monkeypatch.setenv("PAYMENT_GATEWAY", "fake")
+    monkeypatch.setenv("PAYMENT_EVENTS_SECRET", "another-events-secret")
+
+    settings = Settings(_env_file=None)
+
+    assert (settings.payment_gateway, settings.payment_events_secret) == (
+        "fake",
+        "another-events-secret",
+    )
 
 
 def test_mail_sender_defaults_to_mail_username(monkeypatch: pytest.MonkeyPatch) -> None:

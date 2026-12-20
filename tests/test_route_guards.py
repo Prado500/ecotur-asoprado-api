@@ -59,6 +59,7 @@ PROTECTED_ROUTES: tuple[ProtectedRoute, ...] = (
     ProtectedRoute("PATCH", "/usuarios/{cedula}", "user", _EMPTY_BODY),
     ProtectedRoute("POST", "/reservas/", "tourist", _EMPTY_BODY),
     ProtectedRoute("GET", "/reservas/mias", "tourist"),
+    ProtectedRoute("POST", "/reservas/{reservation_id}/pagos", "tourist"),
 )
 
 # Every route a tourist may not enter: the admin ones and the superadmin ones.
@@ -86,10 +87,12 @@ _TOURIST_PAST_USER_GUARD: dict[tuple[str, str], int] = {
 }
 
 # What each tourist route answers a tourist once its guard lets them through, with the table's
-# body: validation's 422 for the empty body, and the tourist's own (empty) listing.
+# body: validation's 422 for the empty body, the tourist's own (empty) listing, and 404 for a
+# reservation that does not exist.
 _TOURIST_PAST_TOURIST_GUARD: dict[tuple[str, str], int] = {
     ("POST", "/reservas/"): 422,
     ("GET", "/reservas/mias"): 200,
+    ("POST", "/reservas/{reservation_id}/pagos"): 404,
 }
 
 PUBLIC_ROUTES: frozenset[tuple[str, str]] = frozenset(
@@ -100,6 +103,7 @@ PUBLIC_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/usuarios/login"),
         ("GET", "/servicios/"),
         ("GET", "/servicios/{service_id}/disponibilidad"),
+        ("POST", "/pagos/eventos"),
         ("GET", "/"),
         ("GET", "/openapi.json"),
         ("GET", "/docs"),
@@ -109,7 +113,8 @@ PUBLIC_ROUTES: frozenset[tuple[str, str]] = frozenset(
 )
 
 # What each public route answers a request with no token and no body: validation's 422 where the
-# route needs a body or a query parameter, 200 everywhere else. A guard would answer 401 first.
+# route needs a body or a query parameter, the webhook's 400 for an event nobody signed, 200
+# everywhere else. A guard would answer 401 first.
 _ANONYMOUS_ON_PUBLIC_ROUTE: dict[tuple[str, str], int] = {
     ("POST", "/usuarios/registro"): 422,
     ("GET", "/usuarios/verificar-email"): 422,
@@ -117,6 +122,7 @@ _ANONYMOUS_ON_PUBLIC_ROUTE: dict[tuple[str, str], int] = {
     ("POST", "/usuarios/login"): 422,
     ("GET", "/servicios/"): 200,
     ("GET", "/servicios/{service_id}/disponibilidad"): 422,
+    ("POST", "/pagos/eventos"): 400,
     ("GET", "/"): 200,
     ("GET", "/openapi.json"): 200,
     ("GET", "/docs"): 200,
@@ -125,7 +131,11 @@ _ANONYMOUS_ON_PUBLIC_ROUTE: dict[tuple[str, str], int] = {
 }
 
 # Path parameters that name no stored row: the guard must answer before any lookup could.
-_PATH_PARAMS: dict[str, str] = {"cedula": "0000000000", "service_id": "999"}
+_PATH_PARAMS: dict[str, str] = {
+    "cedula": "0000000000",
+    "service_id": "999",
+    "reservation_id": "999",
+}
 
 
 def _url(route: ProtectedRoute) -> str:

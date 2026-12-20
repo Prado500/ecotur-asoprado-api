@@ -107,21 +107,23 @@ root_package = "app"
 # Necesario para que los contratos puedan prohibir paquetes externos (fastapi, starlette).
 include_external_packages = true
 
-# Capas (ADR-0003 y AGENTS.md): una capa solo importa hacia abajo.
+# Capas (ADR-0003 y AGENTS.md): una capa solo importa hacia abajo. Los adaptadores implementan
+# los puertos de los servicios, y ningún servicio importa un adaptador (ADR-0034).
 [[tool.importlinter.contracts]]
-name = "Capas: api | cli -> services -> repositories -> models"
+name = "Capas: api | cli -> adapters -> services -> repositories -> models"
 type = "layers"
 layers = [
     "app.api | app.cli",
+    "app.adapters",
     "app.services",
     "app.repositories",
     "app.models",
 ]
 
 [[tool.importlinter.contracts]]
-name = "Los servicios no conocen el transporte HTTP"
+name = "Los servicios y los adaptadores no conocen el transporte HTTP"
 type = "forbidden"
-source_modules = ["app.services"]
+source_modules = ["app.services", "app.adapters"]
 forbidden_modules = ["fastapi", "starlette", "app.api"]
 
 [[tool.importlinter.contracts]]

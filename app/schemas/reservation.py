@@ -222,8 +222,8 @@ class ReservationCountsResponse(BaseModel):
     """How many reservations have each real status (BE-18).
 
     The four are always there, zero included. A pending reservation whose payment window ended
-    counts as expired (ADR-0028, point 7); before payments exist none is confirmed by the
-    application (decision B2).
+    counts as expired (ADR-0028, point 7); a confirmed one was paid: an approved payment
+    confirmed it (ADR-0034).
 
     Attributes:
         pending: Pending, within their payment window.

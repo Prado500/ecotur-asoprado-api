@@ -337,9 +337,10 @@ class ReservationService:
     ) -> ReservationCounts:
         """Counts the platform's reservations by real status, for an admin (BE-18).
 
-        Before payments exist none is paid: in practice it tells live unpaid ones from expired
-        ones (decision B2). A pending reservation whose payment window ended counts as expired.
-        The optional period is a range of days of creation in Colombia, as in the listing.
+        Confirmed are the paid ones: an approved payment confirmed them (ADR-0034). A pending
+        reservation whose payment window ended counts as expired, and one revived by a late
+        payment counts as confirmed. The optional period is a range of days of creation in
+        Colombia, as in the listing.
 
         Args:
             created_from: The first day of creation in Colombia, included.

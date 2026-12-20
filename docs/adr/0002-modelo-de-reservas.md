@@ -3,7 +3,9 @@
 - **Estado:** aceptado (David, oct 23, validado verbalmente con la gerencia de ASOPRADO el 23 oct 2026). **Superado
   parcialmente por ADR-0028** (11 dic 2026): una reserva la hace una cuenta de turista, no cualquier usuario. **Y por
   ADR-0031** (14 dic 2026): calcular la disponibilidad no vence ninguna reserva. **Y por ADR-0032** (16 dic 2026): ya hay
-  una tarea programada que vence las reservas sin pagar. El resto sigue vigente.
+  una tarea programada que vence las reservas sin pagar. **Y por ADR-0034** (18 dic 2026): un pago aprobado confirma una
+  `pending` solo si todavía se puede pagar, y puede confirmar una reserva vencida cuya fecha sigue libre. El resto sigue
+  vigente.
 - **Ubicación en el repo:** `docs/adr/0002-modelo-de-reservas.md`
 
 ## Decisión (resumen)

@@ -105,6 +105,18 @@ sobreingeniería. Explicas el trade-off de cada decisión no trivial. Dices las 
   y nada más: lee `DatabaseSettings`, nunca `Settings`, y abre un motor propio sin `echo`. `stage_expiries`
   (`app/services/reservation_expiry.py`) vence y prepara la auditoría sin confirmar; confirma quien la llama. Ningún
   lector se apoya en que la tarea haya corrido: decide por la hora (ADR-0028, punto 7).
+- **Pagos (ADR-0034):** el servicio de pagos solo conoce el puerto `PaymentGateway`
+  (`app/services/payment_gateway.py`); los adaptadores viven en `app/adapters/`, una capa del contrato entre
+  `app.api | app.cli` y `app.services`, sin FastAPI ni Starlette, y el adaptador lo construye `get_payment_gateway`
+  (`app/api/dependencies.py`) según `Settings.payment_gateway`, que hoy solo admite `fake`. Cada intento de pago es
+  una fila de `payment_attempts`, también el rechazado, y una reserva tiene uno solo sin resultado
+  (`uq_payment_attempt_one_pending`): iniciar otro pago lo devuelve (200) y no crea otro. Iniciar un pago llama al
+  puerto solo después de todas sus comprobaciones: ningún rechazo lo llama. El webhook (`POST /pagos/eventos`) lee
+  el cuerpo sin tocar; responde 400 al aviso sin firma válida o que no se puede leer, y 200 a todos los demás,
+  también al repetido y al de un intento que no existe; y cuenta el primer resultado de cada intento. Un pago
+  aprobado confirma la reserva solo si todavía se puede pagar, o si venció con la fecha libre y su día por delante;
+  si no, queda `refund_due`, y nadie lo devuelve hasta `(backlog BE-71)`. Quien bloquee las dos filas lo hace en
+  orden: intento, después reserva.
 - Invariantes de negocio críticas viven también en la base de datos (índices únicos, FK, CHECK), no solo
   en Python (ADR-0002).
 - SOLID, KISS, DRY, YAGNI. Código aburrido y predecible. Nada de generalidad especulativa.
@@ -187,4 +199,4 @@ el fallo que AF-05 corrigió.
 
 ## 10. Requerimientos nuevos
 Las features se reciben en sintaxis EARS (Ubiquitous, Event-driven, State-driven, Unwanted, Optional) y se
-traducen literalmente a pruebas antes de implementar. Modelo de reservas y pagos: ADR-0002 y el ADR de pagos.
+traducen literalmente a pruebas antes de implementar. Modelo de reservas y pagos: ADR-0002 y ADR-0034.

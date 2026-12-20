@@ -123,6 +123,20 @@ EXPECTED: dict[str, dict[str, FrozenColumn]] = {
         "created_at": FrozenColumn(TZ, server_default="now()"),
         "updated_at": FrozenColumn(TZ, server_default="now()", onupdate="now()"),
     },
+    "payment_attempts": {
+        "id": FrozenColumn("INTEGER", primary_key=True),
+        "reservation_id": FrozenColumn("INTEGER", foreign_key=("reservations.id", "RESTRICT")),
+        "reference": FrozenColumn("VARCHAR(64)", indexed=True, unique=True),
+        "status": FrozenColumn("payment_status"),
+        "amount": FrozenColumn("NUMERIC(10, 2)"),
+        "gateway_transaction_id": FrozenColumn(
+            "VARCHAR(64)", nullable=True, indexed=True, unique=True
+        ),
+        "payment_method": FrozenColumn("VARCHAR(50)", nullable=True),
+        "refund_due": FrozenColumn("BOOLEAN", default=False),
+        "created_at": FrozenColumn(TZ, server_default="now()"),
+        "settled_at": FrozenColumn(TZ, nullable=True),
+    },
     "audit_logs": {
         "id": FrozenColumn("INTEGER", primary_key=True),
         "entity_name": FrozenColumn("VARCHAR(50)", indexed=True),
@@ -139,6 +153,7 @@ EXPECTED_ENUMS: dict[str, list[str]] = {
     "servicecategory": ["agroturismo", "recreacional", "metalmecanico", "otro"],
     "availability_mode": ["always", "date_ranges"],
     "reservation_status": ["pending", "confirmed", "cancelled", "expired"],
+    "payment_status": ["pending", "approved", "declined", "voided", "error"],
     "audit_action_enum": ["CREATE", "UPDATE", "SOFT_DELETE", "RECOVER", "ACTIVATE", "DEACTIVATE"],
 }
 
@@ -149,6 +164,10 @@ EXPECTED_CHECKS: dict[str, dict[str, str]] = {
     "tourist_services": {"ck_tourist_services_min_lead_days_at_least_one": "min_lead_days >= 1"},
     "service_availability_windows": {
         "ck_service_availability_windows_end_not_before_start": "end_date >= start_date"
+    },
+    "payment_attempts": {
+        "ck_payment_attempts_amount_positive": "amount > 0",
+        "ck_payment_attempts_refund_only_if_approved": "status = 'approved' OR NOT refund_due",
     },
 }
 
@@ -163,6 +182,19 @@ EXPECTED_LIVE_RESERVATION_INDEX = (
 EXPECTED_UNPAID_RESERVATION_INDEX = (
     "CREATE UNIQUE INDEX uq_reservation_one_pending_per_user ON reservations (user_id) "
     "WHERE status = 'pending'"
+)
+
+
+# ADR-0034: a reservation keeps one approved payment; another approval waits to be refunded.
+EXPECTED_KEPT_APPROVAL_INDEX = (
+    "CREATE UNIQUE INDEX uq_payment_attempt_one_kept_approval ON payment_attempts "
+    "(reservation_id) WHERE status = 'approved' AND NOT refund_due"
+)
+
+# ADR-0034: a reservation has one attempt without a result at most; the open one is given back.
+EXPECTED_ONE_PENDING_INDEX = (
+    "CREATE UNIQUE INDEX uq_payment_attempt_one_pending ON payment_attempts "
+    "(reservation_id) WHERE status = 'pending'"
 )
 
 
@@ -214,6 +246,37 @@ def test_reservations_have_exactly_their_two_indexes() -> None:
     assert sorted(str(index.name) for index in indexes) == [
         "uq_reservation_active_service_date",
         "uq_reservation_one_pending_per_user",
+    ]
+
+
+@pytest.mark.parametrize("dialect", [PG, sqlite.dialect()], ids=["postgresql", "sqlite"])
+def test_kept_approval_index_compiles_with_its_where(dialect: Any) -> None:
+    indexes = {str(index.name): index for index in Base.metadata.tables["payment_attempts"].indexes}
+
+    ddl = CreateIndex(indexes["uq_payment_attempt_one_kept_approval"]).compile(dialect=dialect)
+
+    assert str(ddl) == EXPECTED_KEPT_APPROVAL_INDEX
+
+
+@pytest.mark.parametrize("dialect", [PG, sqlite.dialect()], ids=["postgresql", "sqlite"])
+def test_one_pending_index_compiles_with_its_where(dialect: Any) -> None:
+    indexes = {str(index.name): index for index in Base.metadata.tables["payment_attempts"].indexes}
+
+    ddl = CreateIndex(indexes["uq_payment_attempt_one_pending"]).compile(dialect=dialect)
+
+    assert str(ddl) == EXPECTED_ONE_PENDING_INDEX
+
+
+def test_payment_attempts_have_exactly_their_four_indexes() -> None:
+    """The reference and the gateway's transaction, once each, one kept approval and one
+    attempt without a result (BE-16)."""
+    indexes = Base.metadata.tables["payment_attempts"].indexes
+
+    assert sorted((str(index.name), bool(index.unique)) for index in indexes) == [
+        ("ix_payment_attempts_gateway_transaction_id", True),
+        ("ix_payment_attempts_reference", True),
+        ("uq_payment_attempt_one_kept_approval", True),
+        ("uq_payment_attempt_one_pending", True),
     ]
 
 

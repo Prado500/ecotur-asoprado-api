@@ -12,7 +12,7 @@ Minor version under [Semantic Versioning](https://semver.org/), pre-released to 
 
 * **`POST /usuarios/reenviar-verificacion`** (public): a tourist who has not verified their email asks for a new link. It always answers 200 with the same body, whether or not an email is sent, and waits at least 60 seconds between two links (ADR-0023).
 * **First superadmin by operator command:** `python -m app.cli.bootstrap_superadmin`, run once per environment. It is not an HTTP route and does not run at start-up (ADR-0015).
-* **Configuration validated at start-up:** one `Settings` class reads every environment variable. Five are required (`DATABASE_URL`, `JWT_SECRET_KEY`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `AZURE_STORAGE_CONNECTION_STRING`); if one is missing the app does not start (ADR-0013).
+* **Configuration validated at start-up:** one `Settings` class reads every environment variable. Six are required (`DATABASE_URL`, `JWT_SECRET_KEY`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `AZURE_STORAGE_CONNECTION_STRING`, `PAYMENT_EVENTS_SECRET`); if one is missing the app does not start (ADR-0013).
 * **Every route of the routers declares its response schema** in the OpenAPI. Services return domain data and routers build the answer (ADR-0024).
 
 **Changed contracts**
