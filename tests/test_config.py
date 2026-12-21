@@ -207,11 +207,11 @@ def test_reservation_settings_reject_zero_and_negatives(
     assert [(e["type"], e["loc"]) for e in exc_info.value.errors()] == [("greater_than", (field,))]
 
 
-@pytest.mark.parametrize("value", ["wompi", "FAKE", ""])
+@pytest.mark.parametrize("value", ["WOMPI", "FAKE", ""])
 def test_payment_gateway_refuses_one_the_app_does_not_have(
     monkeypatch: pytest.MonkeyPatch, value: str
 ) -> None:
-    """Unhappy path: only the fake exists until BE-27, so any other value stops the app."""
+    """Unhappy path: the gateways are fake and wompi, in lower case; any other stops the app."""
     _set_required(monkeypatch)
     monkeypatch.setenv("PAYMENT_GATEWAY", value)
 
@@ -245,6 +245,84 @@ def test_wompi_keys_are_read_from_the_environment(monkeypatch: pytest.MonkeyPatc
     settings = Settings(_env_file=None)
 
     assert {name: getattr(settings, name) for name in WOMPI_KEYS} == WOMPI_KEYS
+
+
+@pytest.mark.parametrize("environment", ["test", "prod"])
+def test_wompi_starts_with_the_three_keys_of_one_environment(
+    monkeypatch: pytest.MonkeyPatch, environment: str
+) -> None:
+    """Happy path: the three keys of Sandbox, or the three of Production."""
+    _set_required(monkeypatch)
+    _set_wompi_keys(
+        monkeypatch,
+        **{name: value.replace("test", environment) for name, value in WOMPI_KEYS.items()},
+    )
+    monkeypatch.setenv("PAYMENT_GATEWAY", "wompi")
+
+    assert Settings(_env_file=None).payment_gateway == "wompi"
+
+
+def test_the_fake_gateway_needs_no_wompi_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Edge case (B1): an environment that has not changed its gateway starts without the keys,
+    as develop does after the merge."""
+    _set_required(monkeypatch)
+    _clear(monkeypatch, ("payment_gateway", *WOMPI_KEYS))
+
+    assert Settings(_env_file=None).payment_gateway == "fake"
+
+
+@pytest.mark.parametrize(
+    ("changes", "named"),
+    [
+        ({"wompi_public_key": ""}, {"WOMPI_PUBLIC_KEY"}),
+        ({"wompi_integrity_secret": ""}, {"WOMPI_INTEGRITY_SECRET"}),
+        ({"wompi_events_secret": ""}, {"WOMPI_EVENTS_SECRET"}),
+        ({"wompi_public_key": "prv_test_sentinel"}, {"WOMPI_PUBLIC_KEY"}),
+        ({"wompi_events_secret": "prod_events_sentinel"}, {"WOMPI_EVENTS_SECRET"}),
+        (
+            {
+                "wompi_integrity_secret": "test_events_sentinel",
+                "wompi_events_secret": "test_integrity_sentinel",
+            },
+            {"WOMPI_INTEGRITY_SECRET", "WOMPI_EVENTS_SECRET"},
+        ),
+    ],
+    ids=[
+        "no-public-key",
+        "no-integrity-secret",
+        "no-events-secret",
+        "private-key-instead-of-public",
+        "secret-of-another-environment",
+        "secrets-swapped",
+    ],
+)
+def test_wompi_does_not_start_with_a_wrong_key(
+    monkeypatch: pytest.MonkeyPatch, changes: dict[str, str], named: set[str]
+) -> None:
+    """Unhappy path: one error that names the wrong variables, only them, and no value."""
+    _set_required(monkeypatch)
+    _set_wompi_keys(monkeypatch, **changes)
+    monkeypatch.setenv("PAYMENT_GATEWAY", "wompi")
+
+    with pytest.raises(ValidationError) as exc_info:
+        Settings(_env_file=None)
+
+    [error] = exc_info.value.errors()
+    assert (error["type"], error["loc"]) == ("value_error", ())
+    assert {name.upper() for name in WOMPI_KEYS if name.upper() in error["msg"]} == named
+    assert "sentinel" not in str(exc_info.value)
+
+
+def test_wompi_does_not_start_without_any_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Unhappy path: only the gateway was changed; the error names the three variables."""
+    _set_required(monkeypatch)
+    _clear(monkeypatch, tuple(WOMPI_KEYS))
+    monkeypatch.setenv("PAYMENT_GATEWAY", "wompi")
+
+    with pytest.raises(ValidationError) as exc_info:
+        Settings(_env_file=None)
+
+    assert all(name.upper() in str(exc_info.value) for name in WOMPI_KEYS)
 
 
 def test_mail_sender_defaults_to_mail_username(monkeypatch: pytest.MonkeyPatch) -> None:
