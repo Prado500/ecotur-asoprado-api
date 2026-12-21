@@ -1,0 +1,39 @@
+{
+  "plan_file": "docs/deuda/BE-27/plan.md",
+  "current_target": "Fase_A",
+  "phases": {
+    "Fase_A": {
+      "status": "pending",
+      "commit": null,
+      "description": "ADR-0035 y la línea de estado de ADR-0034, con <fecha> por la de aprobación (Anexo A)."
+    },
+    "Fase_B": {
+      "status": "pending",
+      "commit": null,
+      "description": "El puerto puede devolver None: aviso firmado que no es de un pago; handle_event no hace nada (Anexo B)."
+    },
+    "Fase_C": {
+      "status": "pending",
+      "commit": null,
+      "description": "WompiPaymentGateway: la dirección de pago firmada y el aviso comprobado y leído (Anexo C)."
+    },
+    "Fase_D": {
+      "status": "pending",
+      "commit": null,
+      "description": "Las tres llaves de Wompi en Settings, vacías por defecto; nadie las lee todavía (Anexo D)."
+    },
+    "Fase_E": {
+      "status": "pending",
+      "commit": null,
+      "description": "PAYMENT_GATEWAY=wompi: se exigen las llaves y get_payment_gateway elige el adaptador (Anexo E)."
+    },
+    "Fase_F": {
+      "status": "pending",
+      "commit": null,
+      "description": "Los README y dos docstrings, después de las rondas 1 y 2 de David (Anexo F)."
+    }
+  },
+  "allowed_statuses": ["pending", "partial", "completed"],
+  "last_handoff": "Estado inicial.",
+  "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
+}
