@@ -2,7 +2,7 @@
 
 > Fuente: `docs/deuda/BE-27/verificacion.md` (confirmada; **rige su adenda del 21 dic** y, sobre ella y
 > sobre este cuerpo, **E1**, al final). Base: `6db4622`, rama `item/be-27`, árbol limpio.
-> **Estado: por aprobar por David.** Qué fases están ejecutadas lo dice `progress.json`.
+> **Estado: aprobado por David el 21 dic 2026 (10:15), con E1 y E2.** Qué fases están ejecutadas lo dice `progress.json`.
 > **Medición ligera** (B5). No creo que el ítem ni ninguna fase merezca la completa: lo que falta por saber está en
 > Wompi, y lo ven tus rondas, no más mutantes.
 > **Context7 no conectó** (`CONNECT_TIMEOUT`): nada se contrastó con él. Sin red, no abrí ninguna página de Wompi, de
@@ -2701,3 +2701,41 @@ Mentor, no de David.
    verificación dentro de la fase. [Dicho por la sesión Mentor antes de que decidiera: dentro del ítem, ese trabajo
    es el paso 2.6, que ya está en el plan; estrenar un registro en la aplicación es lo que va a la fila. Este plan
    no cambia por R3.]
+
+### E2 — Aprobación de David, con el orden de los tres campos sin exigir y un añadido a su ronda 2 (21 dic 2026, 10:11 y 10:15)
+
+Sus frases literales, con su hora, están en `docs/bitacora/2026-12-21.md`. Lo que va entre corchetes es de la sesión
+Mentor, no de David.
+
+1. **Aprobado (10:15).** A la pregunta de la sesión Mentor, "¿Apruebas el plan de BE-27, con ese añadido en la ronda
+   2?", David respondió: "si, Apruebas el plan de BE-27, con ese añadido en la ronda 2". Aprueba el plan tal como
+   está en el commit `386ce0b` (el cuerpo que el planificador enmendó según E1), con E1 y con esta enmienda. **Con la
+   aprobación queda aceptado ADR-0035,** que escribe la fase A: `<fecha>` es `21 dic 2026` en los dos archivos de su
+   Anexo. La aprobación se da también en Claude Code, remitiendo a la cabecera y a E1 y E2.
+2. **R7 — el orden de los tres campos no se exige; el límite queda declarado (10:11).** En sus palabras: "dejarlo
+   declarado, es un mvp y necesio qu e funcione." El planificador y la sesión Mentor le recomendaron exigir también
+   el orden id, estado, monto. El adaptador se queda como lo dicta el Anexo C: los tres campos, una vez cada uno, en
+   el orden que traiga cada aviso. El límite es el del punto 7 de ADR-0035, tal como está en el Anexo A. **Ningún
+   Anexo cambia.** Destino del residual: la fila BE-89 del backlog, precisada el 21 dic por la sesión.
+   - [Una frase de E1 que deja de ser exacta: su punto 1 dice "Con la lista exacta, esa cota vuelve a valer". El
+     planificador midió que no del todo (R7). Rige el punto 7 de ADR-0035.]
+3. **Un añadido a la ronda 2, en el paso 2.3 (10:15).** Después de ver el `POST /pagos/eventos` con `200 OK` en el
+   inspector de ngrok, David anota de ese aviso, sin copiar su cuerpo entero:
+   - la lista `signature.properties` tal como llegó, en su orden;
+   - la forma del `id` de la transacción: cuántos tramos separados por guiones tiene y cuántas cifras cada uno, no
+     su valor;
+   - y cuántas cifras tiene `timestamp`.
+
+   Ningún resultado detiene: si la lista no fuera esos tres campos, la aplicación ya habría respondido 400 y la ronda
+   estaría en el paso 2.6. [Lo sugirió el planificador al entregar la versión enmendada y lo propuso la sesión
+   Mentor. Con R7 declarado, es el dato que dice si Wompi firma como su página describe y cuántas cifras del id
+   podrían pasar al monto. Es un texto de los pasos de David: no mueve ningún Anexo ni ninguna cifra, y no vuelve al
+   planificador.]
+4. **Lo que no cambia:** los seis Anexos, las cifras, la Verificación final, los residuales y `progress.json`, como
+   están en `386ce0b`.
+5. **Contraste de la sesión Mentor, de lectura, con los Anexos aplicados** (`mentor.md` 2.3): el texto de E1,
+   idéntico al de `b2bf84a`; los seis Anexos del plan enmendado, extraídos del archivo, aplican en orden con
+   `git apply` sobre una copia `git archive` de `b2bf84a` fuera del repositorio; los Anexos B, D, E y F son byte a
+   byte los de `92bb3aa`. Leídos: el resumen, las propuestas, las fases, los pasos de David, la Verificación final,
+   los residuales, ADR-0035 y el adaptador. No leídos: los tests de los Anexos ni los README. **No corrida por la
+   sesión:** la compuerta; las cifras son las que declara el planificador.
