@@ -105,10 +105,13 @@ sobreingeniería. Explicas el trade-off de cada decisión no trivial. Dices las 
   y nada más: lee `DatabaseSettings`, nunca `Settings`, y abre un motor propio sin `echo`. `stage_expiries`
   (`app/services/reservation_expiry.py`) vence y prepara la auditoría sin confirmar; confirma quien la llama. Ningún
   lector se apoya en que la tarea haya corrido: decide por la hora (ADR-0028, punto 7).
-- **Pagos (ADR-0034):** el servicio de pagos solo conoce el puerto `PaymentGateway`
+- **Pagos (ADR-0034, ADR-0035):** el servicio de pagos solo conoce el puerto `PaymentGateway`
   (`app/services/payment_gateway.py`); los adaptadores viven en `app/adapters/`, una capa del contrato entre
   `app.api | app.cli` y `app.services`, sin FastAPI ni Starlette, y el adaptador lo construye `get_payment_gateway`
-  (`app/api/dependencies.py`) según `Settings.payment_gateway`, que hoy solo admite `fake`. Cada intento de pago es
+  (`app/api/dependencies.py`) según `Settings.payment_gateway`, `fake` o `wompi` (ADR-0035): con `wompi` la
+  aplicación no arranca sin sus tres llaves, del mismo ambiente; el adaptador de Wompi devuelve `None` ante un aviso
+  firmado que no es de un pago, y rechaza el de un pago cuya lista firmada no sea exactamente el id, el estado y el
+  monto de la transacción; y ninguna llave de Wompi va al repositorio. Cada intento de pago es
   una fila de `payment_attempts`, también el rechazado, y una reserva tiene uno solo sin resultado
   (`uq_payment_attempt_one_pending`): iniciar otro pago lo devuelve (200) y no crea otro. Iniciar un pago llama al
   puerto solo después de todas sus comprobaciones: ningún rechazo lo llama. El webhook (`POST /pagos/eventos`) lee
