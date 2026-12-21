@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-27/plan.md",
-  "current_target": "Fase_E",
+  "current_target": "Fase_F",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -23,8 +23,8 @@
       "description": "Las tres llaves de Wompi en Settings, vacías por defecto; nadie las lee todavía (Anexo D)."
     },
     "Fase_E": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "23212d5",
       "description": "PAYMENT_GATEWAY=wompi: se exigen las llaves y get_payment_gateway elige el adaptador (Anexo E)."
     },
     "Fase_F": {
@@ -34,6 +34,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase D (3c35957): las tres llaves de Wompi en Settings, vacías por defecto (Anexo D); RED medido, los dos fallos previstos; compuerta en 0, 1499 passed, 99.28 %. Sin residuales nuevos.",
+  "last_handoff": "Fase E (23212d5): PAYMENT_GATEWAY admite wompi, exige sus tres llaves y elige el adaptador (Anexo E); RED medido, 15 de los 18 casos nuevos; compuerta en 0, 1517 passed, 99.29 %. Antes de la F, las rondas 1 y 2 de David.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
