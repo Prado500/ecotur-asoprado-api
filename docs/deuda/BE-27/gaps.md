@@ -196,3 +196,63 @@ Evidencia de cada comprobación:
 - No es la última fase: la "Verificación final" no aplica todavía. De ella se corrieron los comandos 1, 2, 5 a 8, 10 y 12,
   con el resultado del plan; el 3 da una línea (`app/adapters/fake_payment_gateway.py:3`) y el 11 da 14 de 18, porque
   faltan los cuatro archivos de la fase F.
+
+## Auditoría Fase F — 2026-12-21
+**Veredicto Fase F: PASS (0 bloqueantes, 1 opcionales).**
+
+[OPCIONAL] — Fase F — Los dos README y el docstring del webhook dicen, sin nombrar la pasarela, que todo aviso firmado responde 200, también el que no trata de un pago, y que solo es 400 el que no lleva firma válida o no se puede leer (`README.md:244`, `README.es.md:241`, `app/api/routers/payment.py:22-27`). Hay dos casos en que no es así: con `fake`, el valor por defecto, un aviso firmado que no es de un pago se rechaza; y con `wompi`, también un `transaction.updated` bien firmado cuya lista de campos no es exactamente id, estado y monto — sonda sobre una copia de la fase: `nequi_token.updated` firmado da `InvalidPaymentEventError` con el falso y `None` con Wompi; un `transaction.updated` firmado con cuatro campos da `InvalidPaymentEventError` con Wompi; esa excepción es 400 (`app/main.py:151`). No incumple el plan: es el texto literal del Anexo F, y las dos conductas están decididas (P3; E1 y ADR-0035, punto 5). El falso nunca manda ese aviso. El primer caso lo declara también `handoff-F.md`.
+
+Evidencia de cada comprobación:
+
+- Árbol: `git status --short` vacío antes de escribir este bloque; HEAD `1e8063f` (progress) sobre `73b55ba` (fase F),
+  cuyo padre es `a145ef6` (la bitácora de David con el cierre de sus rondas).
+- Precondición: `docs/bitacora/2026-12-21.md` registra las rondas 1 y 2 terminadas (paso 2.7) y ninguna detenida; se
+  commiteó antes que la fase.
+- `progress.json`: JSON válido; `Fase_F` `completed` con `commit` `73b55ba`, que `git show --stat` confirma (4 archivos,
+  82+/11-); `current_target` `null`, porque no quedan fases; `last_handoff` presente; frente a `a145ef6` solo cambian esos
+  campos: `edit_rules` y las otras cinco fases siguen igual, y sus hashes existen.
+- Mensaje de commit: idéntico al bloque "Commit" de la fase F (extraído de `plan.md`, comparado con
+  `git log -1 --format=%B 73b55ba`).
+- Archivos: `73b55ba` toca solo los cuatro de la fase; `1e8063f`, solo `handoff-F.md` y `progress.json`.
+- Cambios exactos: el Anexo F extraído de `plan.md` (193 líneas) y `git diff 73b55ba~1 73b55ba` son iguales byte a byte,
+  incluidas las líneas `index`; aplicado además sobre una copia `git archive` del padre, da los cuatro archivos del commit.
+  El diff no lleva `\r`. En los dos `.py` solo cambian docstrings: sin ellos, el árbol sintáctico es el mismo.
+- RED y GREEN del plan (`git grep -cE "[/]pagos"`): en `73b55ba~1`, vacío (exit 1); en `73b55ba`, 4 y 4. La fase no lleva
+  tests nuevos.
+- Lo que dicen los README, leído contra el código: los cinco campos de la respuesta, el 201 y el 200, los 409 y 404 de
+  `POST /reservas/{reservation_id}/pagos` (`app/services/payment_service.py`), los prefijos y el error de arranque
+  (`app/core/config.py`), y la página de pago firmada coinciden. Las dos versiones dicen lo mismo.
+- No es hallazgo de esta fase: los README no nombran el límite de `(backlog BE-91)`, un pago aprobado sobre una referencia
+  ya rechazada que la aplicación ignora. E3 dice que no cambia ningún Anexo, y el arreglo es ese ítem.
+- `AGENTS.md`: ninguna ruta, excepción, variable, dependencia ni test nuevo; docstrings en inglés. Que `AGENTS.md:111` diga
+  "hoy solo admite `fake`" es el residual R1, de David, tras esta auditoría.
+- Compuerta re-ejecutada (`./venv/Scripts/python.exe scripts/check.py`, exit 0): `120 files already formatted`,
+  `All checks passed!`, `Success: no issues found in 115 source files`, `4 kept, 0 broken` (import-linter en verde),
+  `Documentación coherente`, `1517 passed, 61 warnings`, `99.29%`. Línea base de `verificacion.md`: 1413 passed ·
+  99,25 % · ruff 0 en 117 · mypy 0 en 112 · 4 kept. Igual a lo pegado en `handoff-F.md`. `ruff check`,
+  `ruff format --check` y `mypy` sobre los dos `.py` de la fase: sin errores.
+- "Verificación final" del plan, los trece comandos sobre `1e8063f`, todos con el valor esperado:
+
+```text
+1.  3 líneas: app/adapters/wompi_payment_gateway.py:23, :124 y :159
+2.  vacío
+3.  vacío
+4.  README.es.md:4 · README.md:4
+5.  3 líneas: tests/test_wompi_routes.py:18, :90 y :100
+6.  1 línea: app/adapters/wompi_payment_gateway.py:15 (from urllib.parse import urlencode)
+7.  vacío
+8.  6 líneas: .env.example:75-77 · conftest.py:23-25
+9.  vacío
+10. vacío
+11. 18
+12. vacío
+13. exit 0; 1517 passed; 99.29 %
+```
+
+- Fuera de los comandos del plan: en `app/`, `tests/` y `.env.example`, las menciones de BE-27 que quedan citan el origen;
+  ninguna lo da por pendiente. El `openapi.json` generado en la copia contiene "not about a payment", el texto que busca
+  el paso 3.1 de David.
+- No comprobado: la ronda 3 de David, en `develop`, que va tras el merge y el CD; nada contra Wompi ni contra PostgreSQL:
+  las rondas 1 y 2 constan por la bitácora y no se repitieron; los nombres del panel de Wompi y que guarde una URL de
+  eventos por ambiente, contrastados solo con el plan y la bitácora; y cómo se ven los README en GitHub. Context7 no
+  conectó.
