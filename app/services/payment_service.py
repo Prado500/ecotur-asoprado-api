@@ -190,10 +190,11 @@ class PaymentService:
         """Applies a gateway's notice about an attempt; a notice that arrives twice counts once.
 
         The gateway reads the notice first: one it did not sign, or cannot read, raises before
-        anything is read or written. A notice whose transaction has not ended, of an attempt
-        nobody started, or of an attempt that already has its result, changes nothing. When
-        the index of live dates refuses a confirmation, everything is undone and the notice is
-        applied again, as a payment that waits to be refunded (ADR-0034).
+        anything is read or written. A notice that is not about a payment (ADR-0035), whose
+        transaction has not ended, of an attempt nobody started, or of an attempt that already
+        has its result, changes nothing. When the index of live dates refuses a confirmation,
+        everything is undone and the notice is applied again, as a payment that waits to be
+        refunded (ADR-0034).
 
         Args:
             headers: The headers of the request that brought the notice.
@@ -203,6 +204,8 @@ class PaymentService:
             InvalidPaymentEventError: If the gateway did not sign the notice, or cannot read it.
         """
         event = self.gateway.interpret_event(headers, body)
+        if event is None:
+            return
         now = availability_rules.utc_now()
         if not await self._settle(event, now, may_confirm=True):
             await self.unit_of_work.rollback()

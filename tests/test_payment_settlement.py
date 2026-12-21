@@ -2,12 +2,14 @@
 
 A tourist starts an attempt at noon in Bogotá, 15 Dec 2026, with the window ending at 12:20;
 the gateway's notice arrives at NOW or, for B1, at LATER, after the window. The fake gateway
-signs each notice as the real fake does; nothing is mocked. Two notices at the same instant are
-PostgreSQL's to test (David's steps); here they arrive one after the other.
+signs each notice as the real fake does; only the notice that is not about a payment, which the
+fake never sends, comes from a double. Two notices at the same instant are PostgreSQL's to test
+(David's steps); here they arrive one after the other.
 """
 
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from unittest.mock import create_autospec
 
 import pytest
 from sqlalchemy import inspect, select, text
@@ -31,7 +33,7 @@ from app.repositories.reservation_repository import ReservationRepository
 from app.repositories.unit_of_work import UnitOfWork
 from app.services import availability_rules
 from app.services.audit_service import AuditService
-from app.services.payment_gateway import PaymentEvent
+from app.services.payment_gateway import PaymentEvent, PaymentGateway
 from app.services.payment_service import PaymentService
 from app.services.reservation_expiry import expire_overdue_reservations
 
@@ -241,6 +243,25 @@ async def test_a_notice_of_an_attempt_nobody_started_changes_nothing(
 
     await _notify(payment_service, gateway, stranger)
 
+    assert (await _state(db_session, attempt)).status is PaymentStatus.pending
+    assert (await _state(db_session, reservation)).status is PENDING
+    assert await _audit(db_session) == []
+
+
+async def test_a_signed_notice_that_is_not_about_a_payment_changes_nothing(
+    db_session, payment_service, booked
+):
+    """Edge case (ADR-0035): the gateway signed it and there is nothing to apply: no error, and
+    nothing is written."""
+    _, tourist, reservation = booked
+    attempt = await _start(payment_service, reservation, tourist)
+    other_gateway = create_autospec(PaymentGateway, instance=True)
+    other_gateway.interpret_event.return_value = None
+    payment_service.gateway = other_gateway
+
+    await payment_service.handle_event({"x-any": "header"}, b"any body")
+
+    other_gateway.interpret_event.assert_called_once_with({"x-any": "header"}, b"any body")
     assert (await _state(db_session, attempt)).status is PaymentStatus.pending
     assert (await _state(db_session, reservation)).status is PENDING
     assert await _audit(db_session) == []
