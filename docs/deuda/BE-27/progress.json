@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-27/plan.md",
-  "current_target": "Fase_D",
+  "current_target": "Fase_E",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -18,8 +18,8 @@
       "description": "WompiPaymentGateway: la dirección de pago firmada y el aviso comprobado y leído; el de un pago firma exactamente id, estado y monto (Anexo C)."
     },
     "Fase_D": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "3c35957",
       "description": "Las tres llaves de Wompi en Settings, vacías por defecto; nadie las lee todavía (Anexo D)."
     },
     "Fase_E": {
@@ -34,6 +34,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase C (bbe2883): WompiPaymentGateway, su fábrica de avisos y 84 tests (Anexo C); RED medido, el ModuleNotFoundError previsto; compuerta en 0, 1498 passed, 99.28 %, adaptador al 100 %. Sin residuales nuevos.",
+  "last_handoff": "Fase D (3c35957): las tres llaves de Wompi en Settings, vacías por defecto (Anexo D); RED medido, los dos fallos previstos; compuerta en 0, 1499 passed, 99.28 %. Sin residuales nuevos.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
