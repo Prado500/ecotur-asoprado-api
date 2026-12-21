@@ -69,3 +69,46 @@ Sin hallazgos. Evidencia de cada comprobación:
 - No comprobado: el 200 del webhook ante un aviso así, por HTTP. Ningún adaptador devuelve `None` todavía, y el test de
   esa ruta es de la fase E; aquí se leyó en el router, que responde 200 si `handle_event` no lanza.
 - No es la última fase: la "Verificación final" no aplica todavía.
+
+## Auditoría Fase C — 2026-12-21
+**Veredicto Fase C: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Evidencia de cada comprobación:
+
+- Árbol: `git status --short` vacío antes de escribir este bloque; HEAD `14d5776` (progress) sobre `bbe2883` (fase C),
+  cuyo padre es `a9857b5` (la auditoría de la fase B).
+- `progress.json`: JSON válido; `Fase_C` `completed` con `commit` `bbe2883`, que `git show --stat` confirma (3 archivos,
+  717+); `current_target` `Fase_D`; `last_handoff` presente; frente a `a9857b5` solo cambian esos campos: `edit_rules` y
+  las otras cinco fases siguen igual.
+- Mensaje de commit: idéntico al bloque "Commit" de la fase C (extraído de `plan.md`, comparado con
+  `git log -1 --format=%B bbe2883`).
+- Archivos: `bbe2883` toca solo los tres de la fase; `14d5776`, solo `handoff-C.md` y `progress.json`.
+- Cambios exactos: el Anexo C extraído de `plan.md` y `git diff bbe2883^ bbe2883` son iguales byte a byte (29511
+  caracteres, incluidas las líneas `index`). El commit no lleva `\r`. E1 (la lista exacta) está en
+  `app/adapters/wompi_payment_gateway.py:198`; el orden no se exige, como dice E2.
+- RED, reproducido en una copia `git archive` de `bbe2883` sin el adaptador (`import app` resuelve a la copia):
+  `ModuleNotFoundError: No module named 'app.adapters.wompi_payment_gateway'` al recoger el archivo. Es el que el plan
+  dedujo.
+- GREEN: `tests/test_wompi_payment_gateway.py`, 84 passed; con esos tests solos, el adaptador queda en 66 sentencias y 12
+  ramas, 100 %.
+- Los tests detectan el fallo: diez cambios del adaptador en esa copia (lista que admite más campos, repetidos o cualquiera;
+  sin comparar la firma; sin distinguir mayúsculas; comparar texto y no bytes; hora sin zona; moneda libre; tope de 21;
+  otro secreto) hacen fallar al menos un caso cada uno.
+- Sonda propia, fuera de la suite: con sustitutos Unicode sueltos en la referencia, el id, el medio de pago o la firma,
+  `NaN`, enteros de 5000 cifras, claves repetidas y anidamiento de 50 000 niveles, todo acaba en `InvalidPaymentEventError`
+  y nada en otra excepción. La firma de integridad coincide con un SHA-256 calculado aparte. El ejemplo del punto 7 de
+  ADR-0035 (id recortado al reordenar la lista) se comporta como el ADR lo declara: es el límite que David aceptó en E2.
+- Criterio de aceptación: 1498 tests, los 1414 de la fase B más 84; adaptador al 100 %; import-linter, 4 kept.
+- `AGENTS.md`: el adaptador no importa FastAPI, Starlette, un cliente HTTP ni la configuración; `InvalidPaymentEventError`
+  ya estaba registrada (`app/main.py:151`); ninguna ruta, excepción ni variable nueva; los topes de `id` (64) y
+  `payment_method_type` (50) son los de sus columnas (`app/models/payment.py:92-93`); la fábrica de avisos está en
+  `tests/conftest.py`; ninguna aserción sobre texto en español. Ninguna llave de Wompi en el repositorio (comando 7 de la
+  "Verificación final": vacío). Nadie construye el adaptador todavía, como dice el plan.
+- Compuerta re-ejecutada (`./venv/Scripts/python.exe scripts/check.py`, seis pasos en verde): `119 files already
+  formatted`, `Success: no issues found in 114 source files`, `Contracts: 4 kept, 0 broken.`, `Documentación coherente`,
+  `1498 passed, 61 warnings`, `99.28%`. Línea base de `verificacion.md`: 1413 passed · 99,25 % · ruff 0 en 117 · mypy 0 en
+  112 · 4 kept. Igual a lo pegado en `handoff-C.md`. `ruff check`, `ruff format --check` y `mypy` sobre los tres archivos
+  de la fase: sin errores.
+- No comprobado: nada contra Wompi (que su página acepte la firma y que un aviso real la pase son las rondas 1 y 2 de
+  David), ni se abrió su documentación; el adaptador por HTTP, que es de la fase E; y nada contra PostgreSQL.
+- No es la última fase: la "Verificación final" no aplica todavía.
