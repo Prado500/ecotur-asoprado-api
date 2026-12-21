@@ -15,7 +15,7 @@
     "Fase_C": {
       "status": "pending",
       "commit": null,
-      "description": "WompiPaymentGateway: la dirección de pago firmada y el aviso comprobado y leído (Anexo C)."
+      "description": "WompiPaymentGateway: la dirección de pago firmada y el aviso comprobado y leído; el de un pago firma exactamente id, estado y monto (Anexo C)."
     },
     "Fase_D": {
       "status": "pending",

@@ -1,7 +1,7 @@
 # PLAN — BE-27: Cobrar con Wompi en su ambiente de pruebas, con un adaptador que no llama a nadie
 
-> Fuente: `docs/deuda/BE-27/verificacion.md` (confirmada; **rige su adenda del 21 dic**). Base: `6db4622`, rama
-> `item/be-27`, árbol limpio.
+> Fuente: `docs/deuda/BE-27/verificacion.md` (confirmada; **rige su adenda del 21 dic** y, sobre ella y
+> sobre este cuerpo, **E1**, al final). Base: `6db4622`, rama `item/be-27`, árbol limpio.
 > **Estado: por aprobar por David.** Qué fases están ejecutadas lo dice `progress.json`.
 > **Medición ligera** (B5). No creo que el ítem ni ninguna fase merezca la completa: lo que falta por saber está en
 > Wompi, y lo ven tus rondas, no más mutantes.
@@ -15,32 +15,34 @@
 2. **Qué no cambia:** rutas, cuerpos, códigos, modelo, migraciones y dependencias. Sin red, sin librería nueva y sin
    llave privada. Ningún commit lleva `!`. `develop` arranca tras el merge sin tocar su configuración.
 3. **Un caso de test se reescribe:** en `tests/test_config.py:194`, el valor rechazado `wompi` pasa a `WOMPI`, porque
-   `wompi` ya es válido. Ninguno se quita. Tests: 1413 → 1513; cobertura: 99,25 % → 99,29 %.
-4. **Algo que la adenda no traía y te pido mirar (P2).** La lista de campos que firma Wompi viaja en el aviso **sin
-   firmar**. Quien tuviera el aviso de un pago rechazado podría apuntarla a copias de los valores y escribir `APPROVED` en el
-   estado, con la firma intacta. El plan exige que la firma cubra el id, el estado y el monto; si no, 400. El límite de B3
-   (la referencia) sigue como lo aceptaste.
+   `wompi` ya es válido. Ninguno se quita. Tests: 1413 → 1517; cobertura: 99,25 % → 99,29 %.
+4. **Un aviso de pago firma exactamente tres campos (P2, decidido por ti en E1).** La lista de lo firmado viaja en el aviso
+   **sin firmar,** y los valores se firman pegados: con uno de menos, un pago rechazado podría pasar por `APPROVED`; con
+   uno de más, el id se podría cambiar. El plan exige el id, el estado y el monto, cada uno una vez y ninguno más; si no,
+   400. **Algo que E1 no trae y te pido mirar (R7):** el orden se sigue leyendo de cada aviso, y con solo reordenar los
+   tres el id todavía se puede recortar. Lo declara el ADR, punto 7. El límite de B3 (la referencia) sigue como lo
+   aceptaste.
 5. **Una desviación (P8):** el ejemplo de firma de integridad que publica Wompi sí se reproduce, pero no va a la suite:
    su texto lleva un secreto con el prefijo `prod_integrity_`, y pediste que ninguna llave entre al repositorio.
 6. **ADR-0035 nuevo,** que supersede en parte a ADR-0034 (P7).
 7. **Riesgo principal:** nadie ha comprobado la firma de los avisos contra Wompi, y su ejemplo publicado no se reproduce.
    Lo resuelve tu ronda 2. Por eso las rondas 1 y 2 van **antes de la fase F**: si algo difiere, se corrige antes de
    describirlo en los README.
-8. **Te toca aprobar P1 a P11.**
+8. **P1 a P11 ya las decidiste (E1). Te toca aprobar el plan enmendado.**
 
 ## Qué medí y qué no
 
-**Dónde:** copias `git archive` de `6db4622` en
-`C:\Users\dalde\AppData\Local\Temp\claude\s\526779444893\scratchpad\be27`, con
+**Dónde:** una copia `git archive` de `b2bf84a` (de `6db4622` a ella solo cambian archivos de `docs/`) en
+`C:\Users\dalde\AppData\Local\Temp\claude\s\526779444893\scratchpad\be27-e1`, con
 `C:\projects\ecotur-asoprado\venv\Scripts\python.exe` por ruta (Python 3.14.3, Pydantic 2.12.5, pydantic-settings
-2.13.1, FastAPI 0.135.1). Ninguna copia tiene `.env`. Nada se ejecutó sobre el árbol.
+2.13.1, FastAPI 0.135.1). La copia no tiene `.env`. Nada se ejecutó sobre el árbol.
 
-**Medido:**
+**Medido tras E1:**
 
 - **Los Anexos,** extraídos de este `plan.md` y aplicados en orden con `git apply` sobre una copia limpia: sin error, y
   el resultado es igual al estado del que salieron.
 - **La compuerta completa del estado final, una vez, en esa copia;** `import app` desde ella da
-  `C:\Users\dalde\AppData\Local\Temp\claude\s\526779444893\scratchpad\be27\final\app\__init__.py`:
+  `C:\Users\dalde\AppData\Local\Temp\claude\s\526779444893\scratchpad\be27-e1\final\app\__init__.py`:
 
 ```text
 120 files already formatted
@@ -50,7 +52,7 @@ Analyzed 80 files, 293 dependencies.
 Contracts: 4 kept, 0 broken.
 Documentación coherente (reglas: R1 comandos, R2 fechas de cronograma, R3 bloques, R4 decisiones, R5 deadline).
 TOTAL                                       1950     10    298      6  99.29%
-1513 passed, 61 warnings in 66.54s (0:01:06)
+1517 passed, 61 warnings in 66.80s (0:01:06)
 === RESUMEN ===
   ✔ ruff format --check
   ✔ ruff check
@@ -62,18 +64,26 @@ TOTAL                                       1950     10    298      6  99.29%
 Compuerta superada.
 ```
 
+  Hubo otra corrida antes, sobre un borrador que solo difería en la prosa del ADR, con el mismo resultado.
+
 - El ejemplo de firma de integridad de Wompi, con la función del adaptador: `37c84077…3bf5`, el que cita la
   verificación. El texto del ejemplo lo puse de memoria; que el resultado coincida es lo que lo valida.
+- **El orden de la lista (ADR-0035, punto 7):** sobre un aviso firmado con un secreto inventado, el adaptador acepta el id
+  recortado; probados todos los cortes de esa cadena en los seis órdenes, el id solo cambia en dos y el estado, en ninguno.
 - Una sonda con 15 cuerpos mal formados (JSON sin fin, enteros de 5000 cifras, `NaN`, texto que no es UTF-8…): todos
   acaban en `InvalidPaymentEventError`, ninguno en otra excepción.
-- El error de arranque al faltar llaves (nombra las variables, no los valores) y, en `cmd`, las líneas de Python de tus
-  rondas: la que diagnostica un aviso, con uno bueno, uno mal firmado y uno en `USD`; y la que saca `checkout_url` de un
-  archivo, sin llegar a abrir el navegador.
+- En `cmd`, la línea de Python que diagnostica un aviso (2.6), con uno bueno, uno mal firmado, uno en `USD` y
+  uno que firma un cuarto campo.
 - Los comandos 1 a 9 de la "Verificación final", en la copia.
 
+**Medido en la versión anterior del plan y sin repetir** (E1 no toca ese código): el error de arranque al faltar llaves
+(nombra las variables, no los valores) y, en `cmd`, la línea que saca `checkout_url` de un archivo, sin llegar a abrir el
+navegador.
+
 **No medido:** nada contra Wompi ni contra PostgreSQL; el RED de cada fase (lo que se dice de él es deducido) ni la
-compuerta de los estados intermedios (al escribirlos corrí ruff, mypy y sus archivos de test; el de B, ya con C); mutantes, alternativas
-y la tabla contra la línea base (B5). La línea base es la de la verificación, sin repetir.
+compuerta de los estados intermedios (en la versión anterior corrí ruff, mypy y sus archivos de test; el de B, ya con C); lo
+que un id recortado deja en la base (leído en `payment_service.py`); mutantes, alternativas y la tabla contra la línea
+base (B5). La línea base es la de la verificación, sin repetir.
 
 ## Objetivo y decisiones bloqueadas
 
@@ -86,8 +96,9 @@ Que un entorno pueda cobrar con el Web Checkout de Wompi en Sandbox, y que un av
 5. `fake` sigue siendo el valor por defecto (A11); nada para simular pagos desde el cliente (B7).
 6. Ninguna llave de Wompi en el repositorio, ni de prueba (A5); los valores de los tests son inventados.
 7. Las rondas: tu máquina, tu máquina con ngrok, y `develop` tras el merge (B1, B2).
+8. La lista firmada de un `transaction.updated` es exactamente id, estado y monto, en cualquier orden; otra es 400 (E1).
 
-## Propuestas (C1 a C11 de la adenda; las eliges tú al aprobar)
+## Propuestas (C1 a C11 de la adenda; decididas por David en E1)
 
 Ninguna alternativa se midió.
 
@@ -105,8 +116,10 @@ texto va en la dirección y en la firma. **Monto:** `int(amount * 100)`, exacto 
   usarlo. Un único `except ValueError` convierte todo rechazo en 400.
 - **La firma sale de `signature.checksum`,** no de la cabecera. Son equivalentes según Wompi; una sola fuente evita decidir
   qué hacer si difieren: la cabecera no se mira. Además, un cuerpo guardado basta para diagnosticar.
-- **La firma tiene que cubrir id, estado y monto** (punto 4 del resumen). Costo: si Wompi dejara de firmar uno, sus avisos
-  serían 400 hasta cambiar el adaptador. Se vería en tu ronda 2 o en su "Debugger".
+- **Un aviso de pago firma exactamente id, estado y monto** (David, E1; punto 4 del resumen): cada uno una vez, ninguno más,
+  en el orden que traiga. Costo: si Wompi firmara un cuarto campo, o dejara de firmar uno, sus avisos serían 400 hasta
+  cambiar el adaptador. Se vería en tu ronda 2 o en su "Debugger". Lo que queda abierto con la lista exacta: ADR-0035,
+  punto 7, y R7.
 - **20 campos firmados como mucho:** la ruta es pública, y sin tope un cuerpo pequeño podría pedir un trabajo enorme. Los
   valores firmados son textos o enteros; otro tipo es 400, porque la página no dice cómo lo escribiría Wompi.
 
@@ -157,10 +170,13 @@ La fase A añade además una línea al "Estado" de ADR-0034, como se hizo con AD
 
 ### P8 — Los tests (C8)
 
-- **100 casos más:** 80 del adaptador, 8 de las rutas con Wompi (incluidos los dos de `get_payment_gateway`), 11 de
+- **104 casos más:** 84 del adaptador, 8 de las rutas con Wompi (incluidos los dos de `get_payment_gateway`), 11 de
   `Settings` y 1 del servicio.
 - **Los avisos** los arma y firma una fábrica de `tests/conftest.py`, que no usa el adaptador. Los campos del sobre y los
   que la aplicación lee son los de la adenda; `customer_email` y `redirect_url`, que ningún test usa, son de memoria.
+- **La lista exacta (E1):** un caso con el id partido entre dos campos, que comprueba además que la firma sigue coincidiendo,
+  y tres con una lista que no es la de los tres campos. El que admitía un cuarto campo ahora solo cambia el orden, y el del
+  tope de 20 usa un aviso que no es de un pago.
 - **Un test fija el límite de B3** (otra referencia pasa la firma): si un día falla, sus textos caducaron.
 - **El ejemplo de integridad de Wompi, medido y fuera de la suite** (punto 5 del resumen). La suite comprueba la misma
   cadena con un secreto inventado. Si lo quieres dentro, dilo al aprobar: es un test de cuatro líneas en la fase C.
@@ -271,11 +287,12 @@ la que dicte el sistema al ejecutar.
 - **Archivos (3):** `app/adapters/wompi_payment_gateway.py` (nuevo), `tests/test_wompi_payment_gateway.py` (nuevo),
   `tests/conftest.py`.
 - **Cambios exactos:** Anexo C (P1 a P4). Nadie lo construye todavía.
-- **Tests (RED primero):** 80 casos: la dirección y su firma, la misma con y sin zona, los centavos; los cinco estados; la
-  firma en mayúsculas, con otros campos y en otro orden; el aviso de otro tipo; el alterado, el de otro secreto y el que
-  apunta la lista a copias; los cuerpos, sobres y firmas mal formados; y los firmados que la aplicación no sabe leer. RED
-  deducido: `ModuleNotFoundError` al recoger el archivo.
-- **Criterio de aceptación:** compuerta en 0, 1494 tests; el adaptador, al 100 % de sentencias y ramas (medido);
+- **Tests (RED primero):** 84 casos: la dirección y su firma, la misma con y sin zona, los centavos; los cinco estados; la
+  firma en mayúsculas y con los tres campos en otro orden; el aviso de otro tipo; el alterado, el de otro secreto, el que
+  apunta la lista a copias, el del id partido entre dos campos y las listas que no son los tres; los cuerpos, sobres y
+  firmas mal formados; y los firmados que la aplicación no sabe leer. RED deducido: `ModuleNotFoundError` al recoger el
+  archivo.
+- **Criterio de aceptación:** compuerta en 0, 1498 tests; el adaptador, al 100 % de sentencias y ramas (medido);
   import-linter, 4 kept.
 - **Fuera de alcance:** `Settings` y quién elige el adaptador (D y E); red; `redirect-url`.
 - **Commit:**
@@ -290,7 +307,8 @@ la que dicte el sistema al ejecutar.
     page, the same for the same attempt; and the event, parsed before
     it can be authenticated, so whatever it brings ends in the domain
     error and never in a 500. The list of signed fields is not signed
-    itself, so the signature has to cover what decides the payment.
+    itself, so a payment's has to be exactly the id, the status and
+    the amount.
   - tests/conftest.py: a factory of events signed as Wompi does,
     which does not use the adapter.
   - tests/test_wompi_payment_gateway.py: both directions, the forged
@@ -306,7 +324,7 @@ la que dicte el sistema al ejecutar.
 - **Cambios exactos:** Anexo D. Tres campos `str` vacíos por defecto, con sus líneas y sus valores inventados.
 - **Tests (RED primero):** los tres en `OPTIONAL_DEFAULTS` y `test_wompi_keys_are_read_from_the_environment`. RED
   deducido: fallan ese test y `test_optional_variables_keep_their_current_defaults`.
-- **Criterio de aceptación:** compuerta en 0, 1495 tests; `PAYMENT_GATEWAY=wompi` sigue rechazado.
+- **Criterio de aceptación:** compuerta en 0, 1499 tests; `PAYMENT_GATEWAY=wompi` sigue rechazado.
 - **Fuera de alcance:** admitir `wompi` y exigir las llaves (E); `SecretStr` (BE-44).
 - **Commit:**
   ```
@@ -335,7 +353,7 @@ la que dicte el sistema al ejecutar.
   rechazado pasa a `WOMPI`.** En `test_wompi_routes.py`, 8: qué adaptador se construye (2), iniciar dos veces da la misma
   página, aprobado, rechazado, de otro tipo, y los dos falsificados. RED deducido: los que usan `wompi` fallan con
   `literal_error` o reciben el adaptador falso.
-- **Criterio de aceptación:** compuerta en 0, 1513 tests; `get_payment_gateway` tiene prueba directa con los dos valores.
+- **Criterio de aceptación:** compuerta en 0, 1517 tests; `get_payment_gateway` tiene prueba directa con los dos valores.
 - **Fuera de alcance:** los README y los docstrings del falso y del webhook (F); distinguir Sandbox de Producción.
 - **Commit:**
   ```
@@ -364,7 +382,7 @@ la que dicte el sistema al ejecutar.
 - **Archivos (4):** `README.md`, `README.es.md`, `app/adapters/fake_payment_gateway.py`, `app/api/routers/payment.py`.
 - **Cambios exactos:** Anexo F (P10). En los dos `.py`, solo docstrings.
 - **Tests (RED primero):** ninguno nuevo. RED: `git grep -cE "[/]pagos" -- README.md README.es.md` sale vacío; GREEN: 4 y 4.
-- **Criterio de aceptación:** compuerta en 0, 1513 tests, cobertura ≥ 99,25 %; "Verificación final" completa.
+- **Criterio de aceptación:** compuerta en 0, 1517 tests, cobertura ≥ 99,25 %; "Verificación final" completa.
 - **Fuera de alcance:** `AGENTS.md` (R1); la versión y el alcance que declaran los README.
 - **Commit:**
   ```
@@ -676,8 +694,9 @@ venv\Scripts\python.exe -c "%C%" "%TEMP%\aviso.json"
 ```
 
 La primera línea que empieza por `ValueError` o `pydantic_core` dice la causa (medido): `the signature does not match`, la
-firma; `the signature does not cover what decides the payment`, P2; o el campo que falta. No sigas hasta entender la
-diferencia: el arreglo es una enmienda a este plan, antes de la fase F.
+firma; `the signature does not cover exactly what decides the payment`, P2: la lista que mandó Wompi está en
+`signature.properties` del cuerpo; o el campo que falta. No sigas hasta entender la diferencia: el
+arreglo es una enmienda a este plan, antes de la fase F.
 
 **2.7 — Fin de las rondas 1 y 2.** `Ctrl+C` en las ventanas 3 y 2. La URL de eventos del panel se queda como está: la cambia
 la ronda 3. En el `.env`: `PAYMENT_GATEWAY=fake`, `RESERVATION_PAYMENT_MINUTES=30` y `UNPAID_RESERVATIONS_LIMIT=3`. Las tres
@@ -772,7 +791,7 @@ git diff --name-only 6db4622..HEAD -- alembic app/models app/repositories app/sc
 git diff --name-only 6db4622..HEAD -- app tests conftest.py .env.example README.md README.es.md docs/adr | wc -l
 # 12. Ningún commit con ! → vacío
 git log --format=%s 6db4622..HEAD | grep -E "^[a-z]+(\([^)]*\))?!:"
-# 13. Compuerta → exit 0; 1513 passed; cobertura ≥ 99,25 %
+# 13. Compuerta → exit 0; 1517 passed; cobertura ≥ 99,25 %
 ./venv/Scripts/python.exe scripts/check.py
 ```
 
@@ -784,7 +803,8 @@ corrieron.
 - **R1 — `AGENTS.md:111`** (lo lees y lo commiteas tú, tras la última auditoría). Donde dice "según
   `Settings.payment_gateway`, que hoy solo admite `fake`.", propongo: "según `Settings.payment_gateway`, `fake` o `wompi`
   (ADR-0035): con `wompi` la aplicación no arranca sin sus tres llaves, del mismo ambiente; un adaptador devuelve `None`
-  ante un aviso firmado que no es de un pago, y ninguna llave de Wompi va al repositorio." Y, en el título de la viñeta,
+  ante un aviso firmado que no es de un pago; el de Wompi rechaza el de un pago cuya lista firmada no sea exactamente el
+  id, el estado y el monto de la transacción; y ninguna llave de Wompi va al repositorio." Y, en el título de la viñeta,
   "(ADR-0034, ADR-0035)".
 - **R2 — `redirect-url`** (P6). Destino: nota en la fila FE-13, con P11.
 - **R3 — Un aviso rechazado no deja rastro del motivo.** La aplicación responde 400 y no registra la causa; no usa
@@ -796,6 +816,11 @@ corrieron.
   escribe nada, y solo ocurre con un aviso alterado como en B3. Destino: nota en la fila BE-89.
 - **R5 — `PAYMENT_EVENTS_SECRET` obligatoria con `wompi`** (P5). Destino: ninguno, salvo que quieras hacerla condicional.
 - **R6 — `sent_at` no se guarda:** nada de este ítem lo necesita. Sigue como nota de la fila BE-77.
+- **R7 — Reordenar los tres campos recorta el id** (medido; ADR-0035, punto 7). El índice único no detiene ese aviso, tampoco
+  uno ya contado: E1 y la fila BE-89 dan esa cota por entera con la lista exacta. Con ids como los de ejemplo de Wompi no
+  confirma una reserva; sí cierra un intento ajeno con un resultado que no es el suyo. Exigir también el orden del ejemplo (id, estado,
+  monto) lo cerraría, porque el estado separa el id de las cifras; costo: 400 si Wompi cambia el orden. No lo hago: E1 dice
+  que el orden se lee de cada aviso. Destino: decisión tuya al aprobar; si se queda así, precisar la fila BE-89.
 
 ## Referencias
 
@@ -805,7 +830,8 @@ Context7 no conectó: **ninguna línea sale de Context7.** No tuve red: ninguna 
   prueba en Sandbox", leídas enteras el 21 dic 2026 por la sesión Mentor; aquí, sobre su transcripción en la adenda ·
   https://docs.wompi.co/docs/colombia/eventos/ · https://docs.wompi.co/docs/colombia/widget-checkout-web/ ·
   https://docs.wompi.co/docs/colombia/ambientes-y-llaves/ ·
-  https://docs.wompi.co/docs/colombia/datos-de-prueba-en-sandbox/
+  https://docs.wompi.co/docs/colombia/datos-de-prueba-en-sandbox/ · tras E1, del texto que guardó el verificador:
+  "Eventos" en español, leído entero; en las demás, solo los ids de ejemplo
 - ngrok · "Free Plan Limits" y "Get Started with ngrok", leídas enteras ese día por la sesión Mentor; aquí, sobre su
   resumen · https://ngrok.com/docs/pricing-limits/free-plan-limits · https://ngrok.com/docs/start
 - Pydantic · 2.12.5 · `model_validator(mode="after")`, `StringConstraints` y `BaseModel.model_validate_json`: **leídos los
@@ -838,15 +864,16 @@ index 193dd19..248365d 100644
    a B9), las propuestas P1 a P12 del plan y la enmienda E1 del plan (18 dic, de las 14:30 a las 15:17), donde David
 diff --git a/docs/adr/0035-el-adaptador-de-wompi-arma-la-pagina-de-pago-y-lee-el-aviso-antes-de-darlo-por-bueno.md b/docs/adr/0035-el-adaptador-de-wompi-arma-la-pagina-de-pago-y-lee-el-aviso-antes-de-darlo-por-bueno.md
 new file mode 100644
-index 0000000..a0af87a
+index 0000000..47dc263
 --- /dev/null
 +++ b/docs/adr/0035-el-adaptador-de-wompi-arma-la-pagina-de-pago-y-lee-el-aviso-antes-de-darlo-por-bueno.md
-@@ -0,0 +1,112 @@
+@@ -0,0 +1,135 @@
 +# ADR-0035 — El adaptador de Wompi arma la página de pago sin llamar a nadie, y lee el aviso antes de poder darlo por bueno
 +
 +- **Estado:** aceptado (David, <fecha>, al aprobar el plan de BE-27)
 +- **Propuesta:** Claude, `plan-redactor` (21 dic 2026), sobre las decisiones de David del 21 dic (B1 a B7 de la adenda de
-+  la verificación de BE-27) y las propuestas P1 a P11 del plan
++  la verificación de BE-27), las propuestas P1 a P11 del plan y su enmienda E1 (21 dic, 09:37), donde David decidió
++  sobre ellas y fijó la lista exacta del punto 5
 +- **Ubicación en el repo:**
 +  `docs/adr/0035-el-adaptador-de-wompi-arma-la-pagina-de-pago-y-lee-el-aviso-antes-de-darlo-por-bueno.md`
 +- **Supersede parcialmente:** ADR-0034, en cuatro frases que con Wompi no se cumplen:
@@ -892,22 +919,38 @@ index 0000000..a0af87a
 +   distinguir mayúsculas y en tiempo constante; la cabecera `X-Event-Checksum`, que Wompi da por equivalente, no se lee.
 +   Todo cuerpo que no se deje interpretar es `InvalidPaymentEventError` (400) y nunca un 500. La lista admite 20
 +   campos como mucho, para que un cuerpo sin autenticar no pueda pedir un trabajo sin límite.
-+5. **La firma tiene que cubrir lo que decide el pago:** el id de la transacción, su estado y su monto. La lista de campos
-+   firmados no va firmada: sin esta regla, quien tuviera un aviso de un pago rechazado podría apuntarla a copias de los
-+   valores firmados y escribir `APPROVED` en el estado de verdad. Un `transaction.updated` cuya firma no cubra los tres
-+   es 400.
++5. **La firma de un aviso de pago cubre exactamente lo que lo decide** (David, 21 dic: E1 del plan): el id de la
++   transacción, su estado y su monto, cada uno una vez y ningún otro campo, en el orden que traiga cada aviso. Un
++   `transaction.updated` con cualquier otra lista es 400. La lista de campos firmados no va firmada, y los valores se
++   firman uno tras otro, sin separador. Si se admitiera una lista sin uno de los tres, quien tuviera un aviso de un pago
++   rechazado podría apuntarla a copias de los valores firmados y escribir `APPROVED` en el estado de verdad. Si se
++   admitiera una con más, quien tuviera uno aprobado podría pasar el final del id a un campo añadido y nombrarlo detrás
++   del id: la cadena firmada sería la misma, y el id, otro.
 +6. **Un aviso firmado que no es de un pago responde 200 y no cambia nada** (David, 21 dic: B4). El puerto lo dice
 +   devolviendo `None`, y el servicio no hace nada con él. Hoy son `nequi_token.updated` y
 +   `bancolombia_transfer_token.updated`, y la lista puede crecer. En cambio, un `transaction.updated` firmado que la
 +   aplicación no sabe leer (un estado que no es uno de los cinco, otra moneda, un campo que falta) es 400: trata de
 +   dinero, y un 200 lo perdería en silencio. `environment` no se comprueba: cada ambiente firma con su propio secreto.
-+7. **Límite aceptado por David (21 dic: B3): la firma no cubre la referencia.** En el ejemplo de Wompi cubre los tres
-+   valores del punto 5 y nada más, y la aplicación busca el intento por la referencia. Quien tuviera un aviso real,
-+   firmado y todavía sin procesar podría cambiarle la referencia, el medio de pago o la moneda sin romper la firma; y,
-+   como los valores se firman uno tras otro sin separador, pasar cifras del `timestamp` al monto. Lo acotan que el aviso
-+   viaja por HTTPS de Wompi a la aplicación, que una transacción se guarda una sola vez y que el monto tiene que ser el
-+   del intento (ADR-0034, puntos 4 y 8). Contrastar el aviso preguntándole a Wompi por la transacción es
-+   `(backlog BE-89)`.
++7. **Límite aceptado por David (21 dic: B3): la firma no cubre la referencia,** por la que la aplicación busca el
++   intento. Con la lista exacta del punto 5, quien tuviera un aviso real y firmado todavía podría, sin romper la firma:
++   - cambiar la referencia, el medio de pago o la moneda, que no van firmados;
++   - mover cifras entre el monto y el `timestamp`, que en el orden del ejemplo de Wompi se firman seguidos: nada acota
++     el `timestamp`;
++   - **recortar el id, si reordena la lista,** porque el orden tampoco va firmado. De un aviso con el id
++     `1234-1610641025-49201`, `APPROVED`, su monto y su `timestamp`, la lista id, monto, estado lee el id
++     `1234-1610641025-4`, el monto `9201` y, como `timestamp`, las cifras del monto verdadero seguidas de las del
++     `timestamp` verdadero: la cadena firmada es la misma. Con la lista monto, id, estado, el id se recorta por delante.
++
++   El estado no lo puede cambiar: el id, el monto y el `timestamp` no llevan letras de las que sacarlo.
++
++   **Qué lo acota, y qué no.** El aviso viaja por HTTPS de Wompi a la aplicación. Una transacción se guarda una sola vez
++   (ADR-0034, punto 4): eso detiene un aviso ya contado que conserve su id, **no uno con el id recortado.** Y un pago
++   solo confirma la reserva si su monto es el del intento (ADR-0034, punto 8). Con el id recortado, el monto son las
++   cifras que el id pierde: cinco como mucho en los ids de ejemplo de Wompi, menos de 1000 pesos, y la aplicación no
++   admite un paquete de menos de 40 000. Con ids de esa forma no confirma nada. Sí cierra el intento de la otra
++   referencia, con una transacción que no existe: `approved` y por devolver si el aviso era de un pago aprobado, o con su
++   mismo resultado si no lo era; y el aviso verdadero de ese intento ya no cuenta (ADR-0034, punto 7). Contrastar el
++   aviso preguntándole a Wompi por la transacción es `(backlog BE-89)`.
 +8. **Leído en la documentación de Wompi y sin probar al escribir este ADR.** Lo comprueba David en el ambiente de
 +   pruebas, con el resultado en la bitácora del día: que Wompi acepta la firma de la página y que un aviso real pasa la
 +   comprobación; qué pasa con un pago que se intenta después de `expiration-time`; qué hace la página con una
@@ -920,9 +963,10 @@ index 0000000..a0af87a
 +  antes, también con 400 a un aviso firmado de otro tipo, que él nunca manda.
 +- **Recibir este código no pide configuración nueva.** Usar Wompi en un entorno es poner cuatro variables y, en el panel
 +  de Wompi, la URL de eventos.
-+- **Si Wompi dejara de firmar uno de los tres valores del punto 5,** todos sus avisos de pago serían 400: ningún pago se
-+  confirmaría hasta cambiar el adaptador. Se vería en el "Debugger" de su panel. Lo mismo si cambiara los prefijos de
-+  las llaves, al arrancar.
++- **Si Wompi firmara un cuarto campo, o dejara de firmar uno de los tres del punto 5,** todos sus avisos de pago serían
++  400: ningún pago se confirmaría hasta cambiar el adaptador. Su página avisa de que la lista puede variar en cada
++  aviso; David lo acepta (E1). Se vería en el "Debugger" de su panel. Lo mismo si cambiara los prefijos de las llaves,
++  al arrancar.
 +- **Wompi guarda una sola URL de eventos por ambiente,** y la aplicación tiene tres entornos: el de pruebas avisa a uno
 +  solo a la vez.
 +- Al terminar de pagar, el turista se queda en la página de Wompi hasta que el cliente tenga adónde recibirlo (FE-13).
@@ -936,7 +980,8 @@ index 0000000..a0af87a
 +2. **Consultar a Wompi la transacción de cada aviso.** No elegida para este ítem por David (B3): es `(backlog BE-89)`.
 +3. **Usar `PAYMENT_EVENTS_SECRET` también para Wompi.** No elegida: al cambiar de pasarela, olvidar el valor viejo dejaría
 +   arrancar la aplicación y rechazar todos los avisos.
-+4. **Aceptar cualquier `signature.properties`.** No elegida: es el caso del punto 5.
++4. **Aceptar cualquier `signature.properties`, o cualquiera que contenga los tres campos.** No elegidas: son los dos
++   casos del punto 5. La segunda es la que traía el plan; David la cambió por la lista exacta (E1).
 +5. **Una excepción nueva, o un tipo de evento nuevo, para el aviso que no es de un pago.** No elegidas: no es un error, y
 +   el servicio no necesita saber nada más de él.
 +6. **Un addendum a ADR-0034.** No elegida: un addendum no cambia un punto ni trae reglas nuevas (ADR-0009, punto 3 y su
@@ -949,7 +994,11 @@ index 0000000..a0af87a
 +  (https://docs.wompi.co/docs/colombia/widget-checkout-web/) y "Ambientes y llaves"
 +  (https://docs.wompi.co/docs/colombia/ambientes-y-llaves/). El verificador de BE-27 declara haber leído ese
 +  mismo día enteras las tres ("Eventos", en inglés; de la versión en español, un extracto). Quien redactó este ADR no
-+  tuvo acceso a la red: trabajó sobre la transcripción de la adenda y no leyó las páginas.
++  tuvo acceso a la red: trabajó sobre la transcripción de la adenda y no abrió las páginas.
++- Los cortes del punto 7 se enumeraron con el adaptador el 21 dic 2026, sobre un aviso firmado con un secreto inventado;
++  lo que deja cada uno en la base se leyó en el código, sin ejecutarlo. Los ids de ejemplo de Wompi (ese y otros cuatro)
++  salen del texto de sus páginas que guardó el verificador: el de "Eventos" en español, leído entero al enmendar el
++  plan; en los demás solo se buscaron los ids.
 +- El ejemplo de firma de integridad que publica "Widget & Checkout Web" (`37c84077…3bf5`) se reproduce con la función del
 +  adaptador. El de "Eventos" no se reproduce: el SHA-256 de la cadena que publica no es el que publica (verificación de
 +  BE-27, rincón 6). La primera comprobación de esa firma contra Wompi es la de David.
@@ -1076,10 +1125,10 @@ index 6e0d3ca..7a69172 100644
 ````diff
 diff --git a/app/adapters/wompi_payment_gateway.py b/app/adapters/wompi_payment_gateway.py
 new file mode 100644
-index 0000000..532fe03
+index 0000000..99eeb0b
 --- /dev/null
 +++ b/app/adapters/wompi_payment_gateway.py
-@@ -0,0 +1,205 @@
+@@ -0,0 +1,209 @@
 +"""The Wompi payment gateway: the page where a tourist pays, and the events Wompi sends (BE-27).
 +
 +It calls nothing (ADR-0035). The page is Wompi's Web Checkout: an address built here, whose data
@@ -1107,10 +1156,13 @@ index 0000000..532fe03
 +TRANSACTION_UPDATED = "transaction.updated"
 +"""The only kind of event about a payment; Wompi sends others and may add more."""
 +
-+_DECIDES_THE_PAYMENT = {"transaction.id", "transaction.status", "transaction.amount_in_cents"}
-+"""What the signature has to cover. The event itself says what it covers, and that list is not
-+signed: without this check, pointing the list at copies of the signed values would let the real
-+ones be changed."""
++_DECIDES_THE_PAYMENT = sorted(
++    ["transaction.id", "transaction.status", "transaction.amount_in_cents"]
++)
++"""What the signature of a payment's event has to cover: these three, each once, and no other. The
++event itself says what it covers, and that list is not signed. With one missing, the list could be
++pointed at copies of the signed values and the real ones changed; with one more, the end of the id
++could be moved to it, because the values are signed with nothing between them."""
 +
 +_MAX_SIGNED_FIELDS = 20
 +"""Bounds the work an event nobody has authenticated yet can ask for; Wompi's page shows three."""
@@ -1248,8 +1300,9 @@ index 0000000..532fe03
 +        Wompi signs the values that the event itself names, its timestamp and the events secret,
 +        so the body is parsed before it is authenticated: nothing in it is trusted, and nothing
 +        of it is returned, until the signature matches. The signature is the one of the body,
-+        in any case; Wompi repeats it in the X-Event-Checksum header, which is not read. It does
-+        not cover the reference: a declared limit (ADR-0035, point 6).
++        in any case; Wompi repeats it in the X-Event-Checksum header, which is not read. Of a
++        payment, it has to cover exactly the id, the status and the amount, in any order (ADR-0035,
++        point 5). It does not cover the reference, one of the limits declared there (point 7).
 +
 +        Args:
 +            headers: The headers of the request that brought the event; not used.
@@ -1260,7 +1313,7 @@ index 0000000..532fe03
 +
 +        Raises:
 +            InvalidPaymentEventError: If the signature is missing or does not match, or the event
-+                is about a payment and lacks something the app needs.
++                is about a payment and signs other fields or lacks something the app needs.
 +        """
 +        # Whatever an unauthenticated body brings has to end in a 400, never in a 500: every
 +        # refusal below is a ValueError, and so is pydantic's ValidationError.
@@ -1273,8 +1326,8 @@ index 0000000..532fe03
 +                raise ValueError("the signature does not match")
 +            if event.event != TRANSACTION_UPDATED:
 +                return None
-+            if not _DECIDES_THE_PAYMENT.issubset(event.signature.properties):
-+                raise ValueError("the signature does not cover what decides the payment")
++            if sorted(event.signature.properties) != _DECIDES_THE_PAYMENT:
++                raise ValueError("the signature does not cover exactly what decides the payment")
 +            transaction = _Transaction.model_validate(event.data.get("transaction"))
 +        except ValueError as error:
 +            raise InvalidPaymentEventError(detail=_REFUSED) from error
@@ -1364,10 +1417,10 @@ index 17ffb5b..04fb5ef 100644
 +    return _make
 diff --git a/tests/test_wompi_payment_gateway.py b/tests/test_wompi_payment_gateway.py
 new file mode 100644
-index 0000000..8e921f6
+index 0000000..279d64a
 --- /dev/null
 +++ b/tests/test_wompi_payment_gateway.py
-@@ -0,0 +1,401 @@
+@@ -0,0 +1,443 @@
 +"""Unit tests of the Wompi adapter (BE-27, ADR-0035): the page it builds, the events it reads.
 +
 +No database and no network: the adapter calls nothing. The events have the shape of Wompi's page
@@ -1530,16 +1583,11 @@ index 0000000..8e921f6
 +    assert _read(gateway, event) is not None
 +
 +
-+def test_what_is_signed_is_read_from_each_event(
++def test_the_order_of_what_is_signed_is_read_from_each_event(
 +    gateway: WompiPaymentGateway, make_wompi_event: EventFactory
 +) -> None:
-+    """Edge case: Wompi may sign other fields, or in another order, without telling."""
-+    properties = (
-+        "transaction.amount_in_cents",
-+        "transaction.reference",
-+        "transaction.status",
-+        "transaction.id",
-+    )
++    """Edge case: Wompi may sign the three fields in another order, without telling."""
++    properties = ("transaction.amount_in_cents", "transaction.status", "transaction.id")
 +
 +    assert _read(gateway, make_wompi_event(EVENTS_SECRET, properties=properties)) is not None
 +
@@ -1630,6 +1678,52 @@ index 0000000..8e921f6
 +        _read(gateway, event)
 +
 +
++def test_an_id_split_between_two_fields_is_refused(
++    gateway: WompiPaymentGateway, make_wompi_event: EventFactory
++) -> None:
++    """Unhappy path: the values are signed with nothing between them. Whoever holds an approved
++    event could move the end of its id to a field of their own, named right after it: the signed
++    text is the same and the id is another, so the app would not know it has already counted it."""
++    event = make_wompi_event(EVENTS_SECRET)
++    transaction = event["data"]["transaction"]
++    transaction["id"], event["data"]["rest"] = transaction["id"][:-1], transaction["id"][-1]
++    properties = ("transaction.id", "rest", "transaction.status", "transaction.amount_in_cents")
++    event["signature"]["properties"] = list(properties)
++    signed_anew = make_wompi_event(EVENTS_SECRET, data=event["data"], properties=properties)
++    assert signed_anew == event, "the signature has to match, or the list is not what is tested"
++
++    with pytest.raises(InvalidPaymentEventError):
++        _read(gateway, event)
++
++
++@pytest.mark.parametrize(
++    "properties",
++    [
++        ("transaction.id", "transaction.status"),
++        (
++            "transaction.id",
++            "transaction.status",
++            "transaction.amount_in_cents",
++            "transaction.amount_in_cents",
++        ),
++        (
++            "transaction.id",
++            "transaction.status",
++            "transaction.amount_in_cents",
++            "transaction.reference",
++        ),
++    ],
++    ids=["one-missing", "one-twice", "a-fourth"],
++)
++def test_a_payment_signed_over_other_fields_is_refused(
++    gateway: WompiPaymentGateway, make_wompi_event: EventFactory, properties: tuple[str, ...]
++) -> None:
++    """Unhappy path: well signed, but a payment signs its id, its status and its amount, each
++    once, and nothing else; Wompi may change the list, and then the adapter has to change."""
++    with pytest.raises(InvalidPaymentEventError):
++        _read(gateway, make_wompi_event(EVENTS_SECRET, properties=properties))
++
++
 +def test_the_signature_does_not_cover_the_reference(
 +    gateway: WompiPaymentGateway, make_wompi_event: EventFactory
 +) -> None:
@@ -1715,17 +1809,18 @@ index 0000000..8e921f6
 +        _read(gateway, event)
 +
 +
-+@pytest.mark.parametrize(("named", "read"), [(20, True), (21, False)])
++@pytest.mark.parametrize(("named", "accepted"), [(20, True), (21, False)])
 +def test_a_signature_names_twenty_fields_at_most(
-+    gateway: WompiPaymentGateway, make_wompi_event: EventFactory, named: int, read: bool
++    gateway: WompiPaymentGateway, make_wompi_event: EventFactory, named: int, accepted: bool
 +) -> None:
-+    """Edge case: well signed, but the list bounds the work an unauthenticated body asks for."""
-+    decisive = ("transaction.id", "transaction.status", "transaction.amount_in_cents")
-+    properties = decisive + ("transaction.currency",) * (named - len(decisive))
-+    event = make_wompi_event(EVENTS_SECRET, properties=properties)
++    """Edge case: an event that is not about a payment may sign any fields, but the list bounds
++    the work an unauthenticated body asks for."""
++    event = make_wompi_event(
++        EVENTS_SECRET, kind="nequi_token.updated", properties=("transaction.id",) * named
++    )
 +
-+    if read:
-+        assert _read(gateway, event) is not None
++    if accepted:
++        assert _read(gateway, event) is None
 +    else:
 +        with pytest.raises(InvalidPaymentEventError):
 +            _read(gateway, event)
