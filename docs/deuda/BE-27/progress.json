@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-27/plan.md",
-  "current_target": "Fase_C",
+  "current_target": "Fase_D",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -13,8 +13,8 @@
       "description": "El puerto puede devolver None: aviso firmado que no es de un pago; handle_event no hace nada (Anexo B)."
     },
     "Fase_C": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "bbe2883",
       "description": "WompiPaymentGateway: la dirección de pago firmada y el aviso comprobado y leído; el de un pago firma exactamente id, estado y monto (Anexo C)."
     },
     "Fase_D": {
@@ -34,6 +34,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase B (0726f43): interpret_event puede devolver None y handle_event no hace nada (Anexo B); RED medido, el AttributeError previsto; compuerta en 0, 1414 passed, 99.26 %. Sin residuales nuevos.",
+  "last_handoff": "Fase C (bbe2883): WompiPaymentGateway, su fábrica de avisos y 84 tests (Anexo C); RED medido, el ModuleNotFoundError previsto; compuerta en 0, 1498 passed, 99.28 %, adaptador al 100 %. Sin residuales nuevos.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
