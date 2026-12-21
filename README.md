@@ -12,7 +12,7 @@ Minor version under [Semantic Versioning](https://semver.org/), pre-released to 
 
 * **`POST /usuarios/reenviar-verificacion`** (public): a tourist who has not verified their email asks for a new link. It always answers 200 with the same body, whether or not an email is sent, and waits at least 60 seconds between two links (ADR-0023).
 * **First superadmin by operator command:** `python -m app.cli.bootstrap_superadmin`, run once per environment. It is not an HTTP route and does not run at start-up (ADR-0015).
-* **Configuration validated at start-up:** one `Settings` class reads every environment variable. Six are required (`DATABASE_URL`, `JWT_SECRET_KEY`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `AZURE_STORAGE_CONNECTION_STRING`, `PAYMENT_EVENTS_SECRET`); if one is missing the app does not start (ADR-0013).
+* **Configuration validated at start-up:** one `Settings` class reads every environment variable. Six are required (`DATABASE_URL`, `JWT_SECRET_KEY`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `AZURE_STORAGE_CONNECTION_STRING`, `PAYMENT_EVENTS_SECRET`); if one is missing the app does not start (ADR-0013). With `PAYMENT_GATEWAY=wompi`, Wompi's three keys are required too (ADR-0035).
 * **Every route of the routers declares its response schema** in the OpenAPI. Services return domain data and routers build the answer (ADR-0024).
 
 **Changed contracts**
@@ -66,6 +66,7 @@ The architecture strictly enforces the **Separation of Concerns (SoC)** through 
  ┣ 📂 .azure-pipelines/  # CI/CD flow definition (Pipeline as Code)
  ┣ 📂 alembic/           # Database version control and scripts
  ┣ 📂 app/               # Main application source code
+ ┃ ┣ 📂 adapters/        # Payment gateways behind the port of the services: the fake one and Wompi
  ┃ ┣ 📂 api/             # Routers (Slim Controllers) and Dependency Injection
  ┃ ┣ 📂 cli/             # Commands run by an operator or a scheduler (a second adapter next to HTTP)
  ┃ ┣ 📂 core/            # Global configs, security (JWT), storage clients, and emails
@@ -149,6 +150,23 @@ SELECT count(*) FROM reservations WHERE status = 'pending' AND expires_at <= now
 
 The `develop` job was created with these blocks on 16 Dec 2026; on 17 Dec its runs ended in `Succeeded` every 10 minutes, and it expired a reservation left unpaid in `develop`, with its audit row by `system`. The jobs of `staging` and `main` have not been created. A cron with fixed hours is read in UTC. The logs are off, so a failed run leaves no output: run the command by hand to see its error (`docker run --rm -e DATABASE_URL=... <image> expire-reservations`, or locally `python -m app.cli.expire_reservations`). If the job stops, no answer of the API is wrong: every reader decides by the clock (ADR-0028), and the next booking marks what is overdue.
 
+### Payments: use Wompi in an environment
+
+`PAYMENT_GATEWAY` names the gateway of each environment (ADR-0034, ADR-0035): `fake`, the default, charges nothing and calls nobody; `wompi` takes the tourist to Wompi's Web Checkout. To use Wompi, with its panel in the mode that matches (Sandbox for tests):
+
+1. Set four variables in that environment, with the keys of "Desarrollo > Programadores". They are secrets, except the public key, and never go in the repository. The private key is not used.
+
+| Variable | Value | Prefix in Sandbox |
+| --- | --- | --- |
+| `PAYMENT_GATEWAY` | `wompi` | |
+| `WOMPI_PUBLIC_KEY` | Public key | `pub_test_` |
+| `WOMPI_INTEGRITY_SECRET` | Integrity secret: signs the payment page | `test_integrity_` |
+| `WOMPI_EVENTS_SECRET` | Events secret: signs the notices | `test_events_` |
+
+2. In the same panel, set the events URL to `<API Base URL>/pagos/eventos`. Wompi keeps one URL for Sandbox and one for Production, so Sandbox notifies a single environment at a time.
+
+If a key is missing, is in the place of another or belongs to another mode than the other two, the app does not start and the error names the variable, never its value. `PAYMENT_EVENTS_SECRET` is still required: it signs the notices of the fake gateway, and Wompi's are never checked with it.
+
 ---
 
 ##  Tech Stack
@@ -223,6 +241,7 @@ Run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once per clone, so 
 * **`POST /usuarios/reenviar-verificacion`**: Asks for a new verification link; always answers 200 with the same body.
 * **`GET /servicios/`**: Public catalog (automatically omits soft-deleted services via ORM filters).
 * **`GET /servicios/{id}/disponibilidad?date_from=2027-01-01&date_to=2027-01-31`**: The days of the range a package can be booked on, as a list of dates. Days before its lead time or more than 365 days ahead are left out, not refused; an inactive package, or one with no free day, answers `[]`; a package in the recycle bin answers 404; a range that ends before it starts, 422. It only reads (ADR-0031).
+* **`POST /pagos/eventos`**: The webhook: the payment gateway notifies here the result of a payment, never the client. No token: the gateway signs each notice. Every signed notice answers 200, also a repeated one, one of a payment nobody started and one that is not about a payment; one without a valid signature, or that cannot be read, answers 400 and changes nothing (ADR-0034, ADR-0035).
 
 **Payload Example (`/usuarios/registro`):**
 
@@ -288,6 +307,22 @@ Run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once per clone, so 
 ```
 
 The answer (201) is the `pending` reservation, with the tourist's `cedula`, the package's price and party size frozen, and `expires_at`, the instant (UTC) its payment window ends; the window's length is the `RESERVATION_PAYMENT_MINUTES` setting. The date must be past the package's lead time (1 day) and at most 365 days ahead, in Colombian time (400). A package in the recycle bin answers 404, as one that does not exist. The package must be active and offer the date; a tourist holds one unpaid reservation at a time; one who let `UNPAID_RESERVATIONS_LIMIT` reservations expire unpaid within `UNPAID_RESERVATIONS_WINDOW_HOURS` hours waits; a date held by another live reservation is taken (all 409, ADR-0029). `PUT /servicios/{id}` also answers `reservations_left_outside`: the live reservations, from today on, on dates the package no longer offers (ADR-0028).
+
+* **`POST /reservas/{reservation_id}/pagos`**: Starts paying one of the caller's own `pending` reservations (Tourists Only). No body. It answers 201 with a new attempt, or 200 with the same body if one still waits for its result: treat both alike.
+
+**Answer Example (`/reservas/{reservation_id}/pagos`):**
+
+```json
+{
+  "reference": "0f8fad5bd9cb469fa16570867728950e",
+  "status": "pending",
+  "amount": "85000.00",
+  "expires_at": "2026-12-21T15:30:00Z",
+  "checkout_url": "https://checkout.wompi.co/p/?public-key=..."
+}
+```
+
+The client takes the tourist to `checkout_url` as it is: its data is signed. `expires_at` is the instant (UTC) the reservation's payment window ends. The result does not come back in this answer nor when the tourist returns: it reaches the webhook, and `GET /reservas/mias` shows it. After a declined payment, calling again starts another attempt while the reservation is alive. A reservation that is paid, cancelled or expired, or whose package no longer offers its date, answers 409; one that does not exist or is another tourist's, 404 (ADR-0034).
 
 * **`GET /reservas/mias?group=upcoming&limit=20&offset=0`**: The caller's own reservations, by group (Tourists Only): `upcoming` (the default) and `past` are the live ones by their day in Colombia; `cancelled` and `expired` the ones that did not happen.
 * **`GET /reservas/?status=live&date_from=2027-01-01&date_to=2027-01-31`**: The platform's reservations, newest first, with five optional filters that combine: `cedula`, `service_id`, `status` (`pending`, `confirmed`, `cancelled`, `expired` or `live`), the day of the service (`date_from`, `date_to`) and the day of creation (`created_from`, `created_to`) (Admins/Superadmins Only). A filter not in use is not sent: an empty one answers 422, and an empty `cedula`, `[]`.

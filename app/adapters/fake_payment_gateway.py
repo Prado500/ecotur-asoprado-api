@@ -1,10 +1,10 @@
 """The fake payment gateway: local and without network, for the suite and for development.
 
-It stands in for Wompi until backlog BE-27 (ADR-0034). It charges nothing: whoever simulates a
-payment decides its result, and ``notice`` builds the event the gateway would send about it,
-signed as ``interpret_event`` checks. The event has the shape of Wompi's transaction.updated;
-its signature is simpler than Wompi's: an HMAC-SHA256 of the whole body with the events
-secret, in the X-Event-Checksum header.
+It stands in for Wompi where PAYMENT_GATEWAY is fake (ADR-0034). It charges nothing: whoever
+simulates a payment decides its result, and ``notice`` builds the event the gateway would send
+about it, signed as ``interpret_event`` checks. The event has the shape of Wompi's
+transaction.updated; its signature is simpler than Wompi's: an HMAC-SHA256 of the whole body with
+the events secret, in the X-Event-Checksum header.
 """
 
 import hashlib
