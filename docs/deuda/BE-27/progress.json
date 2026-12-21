@@ -1,10 +1,10 @@
 {
   "plan_file": "docs/deuda/BE-27/plan.md",
-  "current_target": "Fase_A",
+  "current_target": "Fase_B",
   "phases": {
     "Fase_A": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "e886ccd",
       "description": "ADR-0035 y la línea de estado de ADR-0034, con <fecha> por la de aprobación (Anexo A)."
     },
     "Fase_B": {
@@ -34,6 +34,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Estado inicial.",
+  "last_handoff": "Fase A (e886ccd): ADR-0035 (Anexo A, 135 líneas) y estado de ADR-0034, <fecha> = 21 dic 2026; compuerta en 0, 1413 passed, 99.25 %. Sin residuales nuevos.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
