@@ -1,3 +1,4 @@
+import hashlib
 import itertools
 from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
@@ -442,3 +443,67 @@ def reservation_service(db_session) -> ReservationService:
         UnitOfWork(db_session),
         get_settings(),
     )
+
+
+# ==========================================
+# WOMPI EVENT FACTORY (BE-27)
+# ==========================================
+
+
+@pytest.fixture
+def make_wompi_event():
+    """
+    Centralized factory that builds an event as Wompi sends it, signed as its page says.
+
+    It signs by itself, without the adapter: SHA-256 of the values that properties names, in
+    their order, the timestamp and the events secret. The secret is always an invented one.
+
+    Returns:
+        Callable[..., dict]: Factory taking the events secret; keyword arguments change the
+        kind of the event, what its signature covers, its whole data, or any field of its
+        transaction, all before signing. The caller writes the dict as JSON, and may change
+        it first to break the signature.
+    """
+
+    def _make(
+        events_secret: str,
+        *,
+        kind: str = "transaction.updated",
+        properties: tuple[str, ...] = (
+            "transaction.id",
+            "transaction.status",
+            "transaction.amount_in_cents",
+        ),
+        data: dict[str, Any] | None = None,
+        **changes: Any,
+    ) -> dict[str, Any]:
+        transaction = {
+            "id": "11-1797354000-10001",
+            "amount_in_cents": 5000000,
+            "reference": "a" * 32,
+            "customer_email": "tourist@test.com",
+            "currency": "COP",
+            "payment_method_type": "CARD",
+            "redirect_url": None,
+            "status": "APPROVED",
+            **changes,
+        }
+        content = {"transaction": transaction} if data is None else data
+        timestamp = 1797354000
+        signed = ""
+        for path in properties:
+            value: Any = content
+            for key in path.split("."):
+                value = value[key]
+            signed += str(value)
+        checksum = hashlib.sha256(f"{signed}{timestamp}{events_secret}".encode()).hexdigest()
+        return {
+            "event": kind,
+            "data": content,
+            "environment": "test",
+            "signature": {"properties": list(properties), "checksum": checksum},
+            "timestamp": timestamp,
+            "sent_at": "2026-12-15T17:00:00.000Z",
+        }
+
+    return _make

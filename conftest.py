@@ -19,6 +19,10 @@ TEST_ENVIRONMENT = {
     "UNPAID_RESERVATIONS_WINDOW_HOURS": "24",
     "PAYMENT_GATEWAY": "fake",
     "PAYMENT_EVENTS_SECRET": "test-only-payment-events-secret",
+    # Invented: only their prefixes are Wompi's (ADR-0035).
+    "WOMPI_PUBLIC_KEY": "pub_test_invented-for-the-suite",
+    "WOMPI_INTEGRITY_SECRET": "test_integrity_invented-for-the-suite",
+    "WOMPI_EVENTS_SECRET": "test_events_invented-for-the-suite",
     "MAIL_USERNAME": "smtp-account@test.com",
     "MAIL_PASSWORD": "test-mail-password",
     "MAIL_FROM": "sender@test.com",

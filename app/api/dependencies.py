@@ -6,6 +6,7 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.fake_payment_gateway import FakePaymentGateway
+from app.adapters.wompi_payment_gateway import WompiPaymentGateway
 from app.core.config import Settings, get_settings
 from app.core.security import ACCESS_TOKEN_SCOPE
 from app.core.storage import AzureStorageClient
@@ -119,18 +120,24 @@ def get_reservation_service(
 
 
 def get_payment_gateway(settings: Settings = Depends(get_settings)) -> PaymentGateway:
-    """Builds the payment gateway that Settings.payment_gateway names (ADR-0034).
+    """Builds the payment gateway that Settings.payment_gateway names (ADR-0034, ADR-0035).
 
-    Only the fake exists until the Wompi adapter (backlog BE-27), and Settings refuses any other
-    value at startup, so there is nothing to choose yet. Its events are checked with the secret
-    of the injected settings, so overriding get_settings changes it (ADR-0013).
+    Settings has already refused, at startup, any other value and a Wompi without its keys. The
+    secrets come from the injected settings, so overriding get_settings changes them (ADR-0013),
+    and each gateway has its own: with Wompi, an event of the fake one is refused.
 
     Args:
-        settings (Settings): Application settings; supplies the events secret.
+        settings (Settings): Application settings; supplies the name and the secrets.
 
     Returns:
         PaymentGateway: The adapter, behind the port the payment service knows.
     """
+    if settings.payment_gateway == "wompi":
+        return WompiPaymentGateway(
+            public_key=settings.wompi_public_key,
+            integrity_secret=settings.wompi_integrity_secret,
+            events_secret=settings.wompi_events_secret,
+        )
     return FakePaymentGateway(settings.payment_events_secret)
 
 

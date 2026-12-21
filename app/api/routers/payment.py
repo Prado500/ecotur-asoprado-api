@@ -19,11 +19,12 @@ async def receive_payment_event(
 ) -> MessageResponse:
     """Public endpoint: the payment gateway notifies the result of an attempt (webhook).
 
-    No token: the gateway signs each event, and its adapter checks the signature over the body
+    No token: the gateway signs each event, and its adapter checks the signature on the body
     exactly as it arrived, so the route reads the raw body and not a schema. Every event the
-    gateway signed answers 200, also one it sends again, one of an attempt nobody started and
-    one that has not ended, because the gateway sends again whatever does not get a 200
-    (ADR-0034). One it did not sign, or that cannot be read, answers 400 and changes nothing.
+    gateway signed answers 200, also one it sends again, one of an attempt nobody started, one
+    that has not ended and one that is not about a payment, because the gateway sends again
+    whatever does not get a 200 (ADR-0034, ADR-0035). One it did not sign, or that cannot be
+    read, answers 400 and changes nothing.
 
     Args:
         request (Request): The gateway's request; its headers and its body.

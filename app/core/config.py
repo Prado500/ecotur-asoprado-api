@@ -8,14 +8,21 @@ HTTP layer injects them with ``Depends(get_settings)``; code with no request cal
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Repository-root .env, located by this file and not by the working directory. Optional:
 # process environment variables take priority over it.
 ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
+
+# How each of Wompi's keys starts; the gap is the environment, "test" or "prod" (ADR-0035).
+WOMPI_KEY_PREFIXES = {
+    "wompi_public_key": "pub_{}_",
+    "wompi_integrity_secret": "{}_integrity_",
+    "wompi_events_secret": "{}_events_",
+}
 
 
 class DatabaseSettings(BaseSettings):
@@ -43,7 +50,8 @@ class Settings(DatabaseSettings):
 
     Required (no default, non-empty): jwt_secret_key, mail_username, mail_password,
     azure_storage_connection_string, payment_events_secret and the inherited database_url. The
-    rest keep the defaults the app had before this module existed.
+    rest keep the defaults the app had before this module existed. Wompi's three keys are
+    required only when payment_gateway is wompi.
     """
 
     jwt_secret_key: str = Field(min_length=1)
@@ -59,11 +67,17 @@ class Settings(DatabaseSettings):
     # other until the oldest of them leaves it (BE-70, ADR-0028).
     unpaid_reservations_limit: int = Field(default=3, gt=0)
     unpaid_reservations_window_hours: int = Field(default=24, gt=0)
-    # The payment gateway the app talks to (BE-16, ADR-0034). Only the local fake exists until
-    # the Wompi adapter (backlog BE-27): any other value stops the app at startup.
-    payment_gateway: Literal["fake"] = "fake"
-    # Signs the gateway's events: the webhook refuses an event this secret did not sign.
+    # The payment gateway the app talks to (ADR-0034, ADR-0035): the local fake, or Wompi. Any
+    # other value stops the app at startup.
+    payment_gateway: Literal["fake", "wompi"] = "fake"
+    # Signs the events of the fake gateway: the webhook refuses one this secret did not sign.
+    # Required whatever the gateway; Wompi's events have their own secret, below.
     payment_events_secret: str = Field(min_length=1)
+    # Wompi's keys (BE-27, ADR-0035), the three of one environment, Sandbox or Production.
+    # Empty where the gateway is not Wompi.
+    wompi_public_key: str = ""
+    wompi_integrity_secret: str = ""
+    wompi_events_secret: str = ""
 
     mail_username: str = Field(min_length=1)
     mail_password: str = Field(min_length=1)
@@ -86,6 +100,38 @@ class Settings(DatabaseSettings):
             str: The address the verification email is sent from.
         """
         return self.mail_from or self.mail_username
+
+    @model_validator(mode="after")
+    def _wompi_has_the_keys_of_one_environment(self) -> Self:
+        """Refuses to start with Wompi unless its three keys are there and belong together.
+
+        A missing key, one in another's place or one of another environment would otherwise be
+        found by the first tourist who pays. The environment is the one most of the keys belong
+        to, so the error names the odd ones.
+
+        Returns:
+            Self: The same settings.
+
+        Raises:
+            ValueError: Naming the wrong variables and never their values.
+        """
+        if self.payment_gateway != "wompi":
+            return self
+        wrong_by_environment = [
+            [
+                name.upper()
+                for name, prefix in WOMPI_KEY_PREFIXES.items()
+                if not getattr(self, name).startswith(prefix.format(environment))
+            ]
+            for environment in ("test", "prod")
+        ]
+        wrong = min(wrong_by_environment, key=len)
+        if wrong:
+            raise ValueError(
+                "PAYMENT_GATEWAY=wompi needs Wompi's three keys, of one environment. "
+                f"Missing or with another prefix: {', '.join(wrong)}"
+            )
+        return self
 
 
 class SuperadminBootstrapSettings(DatabaseSettings):

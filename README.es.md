@@ -12,7 +12,7 @@ Versión menor según [Semantic Versioning](https://semver.org/), prepublicada e
 
 * **`POST /usuarios/reenviar-verificacion`** (pública): un turista que no ha verificado su correo pide otro enlace. Responde siempre 200 con el mismo cuerpo, salga o no un correo, y entre dos enlaces pasan al menos 60 segundos (ADR-0023).
 * **Primer superadmin por comando de operador:** `python -m app.cli.bootstrap_superadmin`, una vez por entorno. No es una ruta HTTP ni corre al arrancar (ADR-0015).
-* **Configuración validada al arrancar:** una clase `Settings` lee todas las variables de entorno. Seis son obligatorias (`DATABASE_URL`, `JWT_SECRET_KEY`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `AZURE_STORAGE_CONNECTION_STRING`, `PAYMENT_EVENTS_SECRET`); si falta una, la aplicación no arranca (ADR-0013).
+* **Configuración validada al arrancar:** una clase `Settings` lee todas las variables de entorno. Seis son obligatorias (`DATABASE_URL`, `JWT_SECRET_KEY`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `AZURE_STORAGE_CONNECTION_STRING`, `PAYMENT_EVENTS_SECRET`); si falta una, la aplicación no arranca (ADR-0013). Con `PAYMENT_GATEWAY=wompi`, también lo son las tres llaves de Wompi (ADR-0035).
 * **Toda ruta de los enrutadores declara su schema de respuesta** en el OpenAPI. Los servicios devuelven datos del dominio y los enrutadores arman la respuesta (ADR-0024).
 
 **Contratos que cambiaron**
@@ -66,6 +66,7 @@ La arquitectura impone estrictamente la **Separación de Responsabilidades (SoC)
  ┣ 📂 .azure-pipelines/  # Definición de flujos CI/CD (Pipeline as Code)
  ┣ 📂 alembic/           # Scripts y control de versiones de la base de datos
  ┣ 📂 app/               # Código fuente principal de la aplicación
+ ┃ ┣ 📂 adapters/        # Pasarelas de pago detrás del puerto de los servicios: la falsa y Wompi
  ┃ ┣ 📂 api/             # Enrutadores (Slim Controllers) e Inyección de Dependencias
  ┃ ┣ 📂 cli/             # Comandos que ejecuta un operador o un planificador (segundo adaptador junto al HTTP)
  ┃ ┣ 📂 core/            # Configuraciones globales, seguridad (JWT), clientes de almacenamiento y correos
@@ -149,6 +150,23 @@ SELECT count(*) FROM reservations WHERE status = 'pending' AND expires_at <= now
 
 El job de `develop` se creó con estos bloques el 16 dic 2026; el 17 dic sus corridas terminaban en `Succeeded` cada 10 minutos, y venció una reserva dejada sin pagar en `develop`, con su fila de auditoría de autor `system`. Los jobs de `staging` y `main` no se han creado. Un cron con horas fijas se lee en UTC. Los registros están apagados, así que una corrida fallida no deja salida: para ver el error se corre el comando a mano (`docker run --rm -e DATABASE_URL=... <imagen> expire-reservations` o, en local, `python -m app.cli.expire_reservations`). Si el job se detiene, ninguna respuesta de la API es falsa: todo lector decide por la hora (ADR-0028), y la siguiente creación marca lo que haya vencido.
 
+### Pagos: usar Wompi en un entorno
+
+`PAYMENT_GATEWAY` nombra la pasarela de cada entorno (ADR-0034, ADR-0035): `fake`, el valor por defecto, no cobra ni llama a nadie; `wompi` lleva al turista al Web Checkout de Wompi. Para usar Wompi, con su panel en el modo que corresponda (Sandbox para pruebas):
+
+1. Poner cuatro variables en ese entorno, con las llaves de "Desarrollo > Programadores". Son secretas, salvo la pública, y nunca van al repositorio. La llave privada no se usa.
+
+| Variable | Valor | Prefijo en Sandbox |
+| --- | --- | --- |
+| `PAYMENT_GATEWAY` | `wompi` | |
+| `WOMPI_PUBLIC_KEY` | Llave pública | `pub_test_` |
+| `WOMPI_INTEGRITY_SECRET` | Secreto de integridad: firma la página de pago | `test_integrity_` |
+| `WOMPI_EVENTS_SECRET` | Secreto de eventos: firma los avisos | `test_events_` |
+
+2. En el mismo panel, poner como URL de eventos `<URL base de la API>/pagos/eventos`. Wompi guarda una URL para Sandbox y otra para Producción, así que Sandbox avisa a un solo entorno a la vez.
+
+Si una llave falta, está en el lugar de otra o es de un modo distinto al de las otras dos, la aplicación no arranca y el error nombra la variable, nunca su valor. `PAYMENT_EVENTS_SECRET` sigue siendo obligatoria: firma los avisos de la pasarela falsa, y los de Wompi nunca se comprueban con ella.
+
 ---
 
 ## Stack Tecnológico
@@ -220,6 +238,7 @@ docker-compose exec web alembic upgrade head
 * **`POST /usuarios/reenviar-verificacion`**: Pide un nuevo enlace de verificación; responde siempre 200 con el mismo cuerpo.
 * **`GET /servicios/`**: Catálogo público (omite automáticamente los servicios borrados lógicamente mediante filtros del ORM).
 * **`GET /servicios/{id}/disponibilidad?date_from=2027-01-01&date_to=2027-01-31`**: Los días del rango en que se puede reservar un paquete, como una lista de fechas. Los días anteriores a su antelación o a más de 365 días se omiten, no se rechazan; un paquete inactivo, o sin ningún día libre, responde `[]`; uno en la papelera, 404; un rango que termina antes de empezar, 422. Solo lee (ADR-0031).
+* **`POST /pagos/eventos`**: El webhook: aquí la pasarela de pagos avisa del resultado de un pago; nunca lo llama el cliente. Sin token: la pasarela firma cada aviso. Todo aviso firmado responde 200, también el repetido, el de un pago que nadie empezó y el que no trata de un pago; uno sin firma válida, o que no se puede leer, responde 400 y no cambia nada (ADR-0034, ADR-0035).
 
 **Ejemplo de Payload (`/usuarios/registro`):**
 
@@ -285,6 +304,22 @@ docker-compose exec web alembic upgrade head
 ```
 
 La respuesta (201) es la reserva `pending`, con la `cedula` del turista, el precio y el tamaño del grupo del paquete congelados y `expires_at`, el instante (UTC) en que vence su plazo para pagar; la duración del plazo es el ajuste `RESERVATION_PAYMENT_MINUTES`. La fecha debe cumplir la antelación del paquete (1 día) y estar como mucho a 365 días, en hora de Colombia (400). Un paquete en la papelera responde 404, igual que uno que no existe. El paquete debe estar activo y ofrecer la fecha; un turista tiene una sola reserva sin pagar a la vez; quien dejó vencer `UNPAID_RESERVATIONS_LIMIT` reservas sin pagar en las últimas `UNPAID_RESERVATIONS_WINDOW_HOURS` horas espera; una fecha que ocupa otra reserva viva está tomada (todos 409, ADR-0029). `PUT /servicios/{id}` responde además `reservations_left_outside`: las reservas vivas, de hoy en adelante, en fechas que el paquete ya no ofrece (ADR-0028).
+
+* **`POST /reservas/{reservation_id}/pagos`**: Empieza a pagar una reserva `pending` propia de quien llama (Solo Turistas). Sin cuerpo. Responde 201 con un intento nuevo, o 200 con el mismo cuerpo si hay uno que espera su resultado: los dos se tratan igual.
+
+**Ejemplo de Respuesta (`/reservas/{reservation_id}/pagos`):**
+
+```json
+{
+  "reference": "0f8fad5bd9cb469fa16570867728950e",
+  "status": "pending",
+  "amount": "85000.00",
+  "expires_at": "2026-12-21T15:30:00Z",
+  "checkout_url": "https://checkout.wompi.co/p/?public-key=..."
+}
+```
+
+El cliente lleva al turista a `checkout_url` tal como viene: sus datos van firmados. `expires_at` es el instante (UTC) en que vence el plazo para pagar la reserva. El resultado no vuelve en esta respuesta ni cuando el turista regresa: llega al webhook, y lo muestra `GET /reservas/mias`. Después de un pago rechazado, llamar otra vez empieza otro intento mientras la reserva siga viva. Una reserva pagada, cancelada o vencida, o cuyo paquete ya no ofrece su fecha, responde 409; una que no existe o es de otro turista, 404 (ADR-0034).
 
 * **`GET /reservas/mias?group=upcoming&limit=20&offset=0`**: Las reservas de quien llama, por grupo (Solo Turistas): `upcoming` (el valor por defecto) y `past` son las vivas según su día en Colombia; `cancelled` y `expired`, las que no ocurrieron.
 * **`GET /reservas/?status=live&date_from=2027-01-01&date_to=2027-01-31`**: Las reservas de la plataforma, de la más nueva a la más antigua, con cinco filtros opcionales que se combinan: `cedula`, `service_id`, `status` (`pending`, `confirmed`, `cancelled`, `expired` o `live`), el día del servicio (`date_from`, `date_to`) y el día de creación (`created_from`, `created_to`) (Solo Admins/Superadmins). Un filtro que no se usa no se envía: vacío responde 422, y `cedula` vacía, `[]`.

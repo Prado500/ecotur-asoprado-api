@@ -71,15 +71,17 @@ class PaymentGateway(Protocol):
             Where the client takes the tourist to pay it.
         """
 
-    def interpret_event(self, headers: Mapping[str, str], body: bytes) -> PaymentEvent:
+    def interpret_event(self, headers: Mapping[str, str], body: bytes) -> PaymentEvent | None:
         """Checks that an event comes from the gateway, and reads it.
 
         Args:
             headers: The headers of the request that brought the event.
-            body: The body of that request, exactly as it arrived: its signature covers it.
+            body: The body of that request, exactly as it arrived: its signature is checked
+                over it, or over values it carries.
 
         Returns:
-            The event, in the app's terms.
+            The event, in the app's terms; None if the gateway signed it but it is not about a
+            payment: there is nothing to apply, and it is not an error (ADR-0035).
 
         Raises:
             InvalidPaymentEventError: If the gateway did not sign it, or it cannot be read.
