@@ -151,3 +151,48 @@ Sin hallazgos. Evidencia de cada comprobación:
   plan; y nada contra Wompi ni contra PostgreSQL.
 - No es la última fase: la "Verificación final" no aplica todavía; de ella solo se corrieron los comandos 7, 10 y 12, los
   tres vacíos.
+
+## Auditoría Fase E — 2026-12-21
+**Veredicto Fase E: PASS (0 bloqueantes, 1 opcionales).**
+
+[OPCIONAL] — Fase E — Una llave con el prefijo correcto y el resto mal pegado deja arrancar la aplicación: el validador solo mira cómo empieza (`app/core/config.py`, `_wompi_has_the_keys_of_one_environment`) — sonda con valores inventados en variables de entorno: `WOMPI_EVENTS_SECRET="test_events_X "` (espacio al final) y las tres llaves con el prefijo solo (`pub_test_`, `test_integrity_`, `test_events_`) construyen `Settings`. No incumple el plan: P5 y ADR-0035, punto 3, piden mirar "sus prefijos". Efecto deducido, no medido: el error se vería en la página de Wompi o en un 400 del webhook, no al arrancar.
+
+Evidencia de cada comprobación:
+
+- Árbol: `git status --short` vacío antes de escribir este bloque; HEAD `a67d543` (progress) sobre `23212d5` (fase E),
+  cuyo padre es `c147a4f` (la auditoría de la fase D).
+- `progress.json`: `Fase_E` `completed` con `commit` `23212d5`, que `git show --stat` confirma (5 archivos, 346+/15-);
+  `current_target` `Fase_F`; `last_handoff` presente; frente a `c147a4f` solo cambian esos campos: `edit_rules` y las
+  otras cinco fases siguen igual.
+- Mensaje de commit: idéntico al bloque "Commit" de la fase E (extraído de `plan.md`, comparado con
+  `git log -1 --format=%B 23212d5`).
+- Archivos: `23212d5` toca solo los cinco de la fase; `a67d543`, solo `handoff-E.md` y `progress.json`.
+- Cambios exactos: el Anexo E extraído de `plan.md`, aplicado con `git apply` sobre una copia `git archive` de `23212d5^`,
+  da los cinco archivos del commit, iguales (`cmp`, sin contar `\r`). El diff del commit no lleva `\r`.
+- RED, reproducido en una copia de `23212d5` con `app/core/config.py` y `app/api/dependencies.py` de su padre
+  (`import app` resuelve a la copia): `15 failed, 56 passed`, los mismos 15 que nombra `handoff-E.md`.
+- GREEN: `tests/test_config.py` y `tests/test_wompi_routes.py`, 71 passed. Están los 18 casos nuevos del plan (10 y 8), y
+  el valor rechazado `wompi` pasó a `WOMPI`.
+- Los tests detectan el fallo: nueve cambios en otra copia (sin validar; validar también con `fake`; un solo ambiente;
+  nombrar las llaves del otro ambiente; prefijo público laxo; construir siempre el falso; secretos cambiados; usar
+  `PAYMENT_EVENTS_SECRET`; `wompi` por defecto) hacen fallar al menos un caso cada uno.
+- Arranque real, fuera de la suite (los tests de rutas usan `model_copy`, que no pasa por el validador): importando
+  `app.main` en la copia con variables de entorno inventadas, `wompi` con llaves arranca y da `WompiPaymentGateway`; `wompi`
+  sin llaves no arranca y nombra las tres; `fake` sin llaves arranca y da `FakePaymentGateway`.
+- El error no enseña valores: con llaves ausentes, de otro ambiente o cambiadas por la privada, el texto solo nombra las
+  variables; lo asegura además `hide_input_in_errors=True` (`app/core/config.py:42`), que ya existía.
+- Criterio de aceptación: 1517 tests, los 1499 de la fase D más 18; `get_payment_gateway` tiene prueba directa con los dos
+  valores (`tests/test_wompi_routes.py:90` y `:100`).
+- `AGENTS.md`: el adaptador lo construye `get_payment_gateway` con la configuración inyectada; ninguna ruta, excepción,
+  variable ni dependencia nueva; `InvalidPaymentEventError` sigue registrada (`app/main.py:151`); sin mocks, y ninguna
+  aserción sobre texto en español. Que `AGENTS.md` diga "hoy solo admite `fake`" es el residual R1, de David.
+- Compuerta re-ejecutada (`./venv/Scripts/python.exe scripts/check.py`, exit 0): `120 files already formatted`,
+  `All checks passed!`, `Success: no issues found in 115 source files`, `Contracts: 4 kept, 0 broken.`,
+  `Documentación coherente`, `1517 passed, 61 warnings`, `99.29%`. Línea base de `verificacion.md`: 1413 passed ·
+  99,25 % · ruff 0 en 117 · mypy 0 en 112 · 4 kept. Igual a lo pegado en `handoff-E.md`. `ruff check` y `mypy` sobre los
+  cuatro `.py` de la fase: sin errores.
+- No comprobado: nada contra Wompi (rondas 1 y 2 de David, precondición de la fase F) ni contra PostgreSQL; el arranque
+  con el `.env` de David o con la configuración de `develop`; y los prefijos de las llaves, contrastados solo con el plan.
+- No es la última fase: la "Verificación final" no aplica todavía. De ella se corrieron los comandos 1, 2, 5 a 8, 10 y 12,
+  con el resultado del plan; el 3 da una línea (`app/adapters/fake_payment_gateway.py:3`) y el 11 da 14 de 18, porque
+  faltan los cuatro archivos de la fase F.
