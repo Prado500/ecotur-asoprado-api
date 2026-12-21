@@ -2555,3 +2555,54 @@ index 55d8f37..0735558 100644
      Args:
          request (Request): The gateway's request; its headers and its body.
 ````
+
+## Enmiendas aprobadas
+
+> Esta sección la escribe la sesión Mentor, al final del plan tal como lo entregó el planificador: las 2557 líneas
+> de arriba no se han tocado (commit `92bb3aa`). **E1 no aprueba el plan:** recoge lo que David decidió sobre las once
+> propuestas y sobre dos residuales. El planificador enmienda en sitio lo que E1 mueve y vuelve a medir (regla del
+> retoque, README de sesiones); la aprobación va después, en su propia enmienda. E1 rige sobre el cuerpo del plan y
+> sobre la adenda de la verificación donde difieran.
+
+### E1 — Decisiones de David sobre P1 a P11, R3 y R5: la lista firmada, exactamente tres campos (21 dic 2026, 09:37 y 09:43)
+
+Sus frases literales, con su hora, están en `docs/bitacora/2026-12-21.md`. Lo que va entre corchetes es de la sesión
+Mentor, no de David.
+
+1. **P2 — la lista de campos firmados tiene que ser exactamente los tres (09:37).** En sus palabras: "vamos con
+   "exactamente los 3"". Un `transaction.updated` es de un pago solo si su `signature.properties` nombra
+   `transaction.id`, `transaction.status` y `transaction.amount_in_cents`, cada uno una vez, y ningún otro campo; con
+   cualquier otra lista, 400. El plan exigía que la lista los contuviera y admitía otros
+   (`_DECIDES_THE_PAYMENT.issubset(...)`).
+   - **Por qué** [hallazgo de la sesión Mentor, leído en el Anexo C y sin ejecutar; David decidió sobre él]: Wompi
+     firma los valores uno tras otro, sin separador. Con campos de más admitidos, quien tuviera un aviso real,
+     firmado y aprobado, podría pasar el último carácter del id de la transacción a un campo añadido y nombrarlo en la
+     lista entre el id y el estado: la cadena firmada es la misma y el id es otro. El índice único de
+     `gateway_transaction_id` ya no lo detendría, y es una de las tres cotas que el punto 7 de ADR-0035 da al límite
+     que David aceptó (B3). Con la lista exacta, esa cota vuelve a valer.
+   - **Lo que no cambia:** el orden de la lista se sigue leyendo de cada aviso, y la firma se arma en ese orden; la
+     comparación, el tope de campos de la lista para los avisos que no son de un pago, el 200 del aviso de otro tipo
+     y todo lo demás de P2.
+   - **Lo que David sabe que acepta:** si Wompi firmara un cuarto campo, o dejara de firmar uno de los tres, sus
+     avisos de pago serían 400 hasta cambiar el adaptador; su ronda 2 enseña la lista real antes del PR.
+   - [Lo que esto mueve, al menos: `app/adapters/wompi_payment_gateway.py` (la comprobación, su constante y su
+     docstring); `tests/test_wompi_payment_gateway.py` (`test_what_is_signed_is_read_from_each_event` afirma hoy que
+     una lista de cuatro campos se acepta; y falta un caso con el id partido entre dos campos, que con el código de
+     hoy pasaría la firma); ADR-0035, puntos 5 y 7, su consecuencia "Si Wompi dejara de firmar…" y su alternativa 4;
+     el punto 4 del resumen, P2, las cuentas de tests de P8 y de las fases C y E, las de "Qué medí y qué no" y de la
+     Verificación final si cambian; el texto del diagnóstico del paso 2.6 si cambia; y el residual R1. En el punto 7
+     del ADR, di qué queda del límite con la lista exacta: la referencia, el medio de pago y la moneda, sin firmar,
+     y las cifras que pueden pasar del `timestamp` al monto; y di, razonado, si reordenar los tres campos puede dar
+     la misma cadena con otros valores.]
+2. **P1 y P3 a P11 — como las recomienda el plan (09:37).** En sus palabras: "doy el visto bueno para las otras 10
+   desiciones del plan."
+3. **R5 — se queda así (09:37).** `PAYMENT_EVENTS_SECRET` sigue obligatoria en todos los entornos y no se hace nada
+   con ella por ahora. En sus palabras: "se indica que se usa solo para el adaptador falso, y que su item be 88
+   quedo en trabajo futuro". [Lectura de la sesión Mentor, por confirmar con él: el plan ya lo indica en
+   `app/core/config.py`, en `.env.example`, en los dos README y en el punto 3 de ADR-0035, y no hay que cambiar
+   ningún Anexo; el destino del residual es una nota en la fila BE-88 del backlog, que escribe la sesión.]
+4. **R3 — fila nueva, de severidad Alta, en `B-FUTURO` (09:43).** En sus palabras: "sobre R3, entonces fila nueva,
+   severidad alta confirmada y va a B-FUTURO". Es la fila BE-90 del backlog. A las 09:37 lo veía como trabajo de
+   verificación dentro de la fase. [Dicho por la sesión Mentor antes de que decidiera: dentro del ítem, ese trabajo
+   es el paso 2.6, que ya está en el plan; estrenar un registro en la aplicación es lo que va a la fila. Este plan
+   no cambia por R3.]
