@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-27/plan.md",
-  "current_target": "Fase_B",
+  "current_target": "Fase_C",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -8,8 +8,8 @@
       "description": "ADR-0035 y la línea de estado de ADR-0034, con <fecha> por la de aprobación (Anexo A)."
     },
     "Fase_B": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "0726f43",
       "description": "El puerto puede devolver None: aviso firmado que no es de un pago; handle_event no hace nada (Anexo B)."
     },
     "Fase_C": {
@@ -34,6 +34,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase A (e886ccd): ADR-0035 (Anexo A, 135 líneas) y estado de ADR-0034, <fecha> = 21 dic 2026; compuerta en 0, 1413 passed, 99.25 %. Sin residuales nuevos.",
+  "last_handoff": "Fase B (0726f43): interpret_event puede devolver None y handle_event no hace nada (Anexo B); RED medido, el AttributeError previsto; compuerta en 0, 1414 passed, 99.26 %. Sin residuales nuevos.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
