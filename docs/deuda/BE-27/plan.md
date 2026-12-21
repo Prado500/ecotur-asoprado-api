@@ -2,7 +2,7 @@
 
 > Fuente: `docs/deuda/BE-27/verificacion.md` (confirmada; **rige su adenda del 21 dic** y, sobre ella y
 > sobre este cuerpo, **E1**, al final). Base: `6db4622`, rama `item/be-27`, árbol limpio.
-> **Estado: aprobado por David el 21 dic 2026 (10:15), con E1 y E2.** Qué fases están ejecutadas lo dice `progress.json`.
+> **Estado: aprobado por David el 21 dic 2026 (10:15), con E1 y E2; y con E3 (12:36), un paso más en su ronda 2.** Qué fases están ejecutadas lo dice `progress.json`.
 > **Medición ligera** (B5). No creo que el ítem ni ninguna fase merezca la completa: lo que falta por saber está en
 > Wompi, y lo ven tus rondas, no más mutantes.
 > **Context7 no conectó** (`CONNECT_TIMEOUT`): nada se contrastó con él. Sin red, no abrí ninguna página de Wompi, de
@@ -2739,3 +2739,38 @@ Mentor, no de David.
    byte los de `92bb3aa`. Leídos: el resumen, las propuestas, las fases, los pasos de David, la Verificación final,
    los residuales, ADR-0035 y el adaptador. No leídos: los tests de los Anexos ni los README. **No corrida por la
    sesión:** la compuerta; las cifras son las que declara el planificador.
+
+### E3 — Un paso más en la ronda 2, después de 2.5: pagar otra vez la referencia rechazada, con el túnel abierto (21 dic 2026, 12:36)
+
+Sus frases literales, con su hora, están en `docs/bitacora/2026-12-21.md`. Lo que va entre corchetes es de la sesión
+Mentor, no de David.
+
+1. **De dónde sale.** En el paso 1.4 de la ronda 1, Wompi aceptó un pago aprobado sobre una referencia cuya
+   transacción anterior se había rechazado. Lo que la aplicación hace con el aviso de ese segundo pago está leído en
+   el código y sin ejecutar, y arreglarlo es `(backlog BE-91)`, el ítem siguiente a este por decisión de David
+   (12:06). [En la ronda 1 no llega ningún aviso: no hay URL de eventos. La ronda 2 sí puede medirlo.]
+2. **Aprobado (12:36).** La sesión Mentor le preguntó "si después de 2.5 va el paso de más (pagar otra vez la misma
+   referencia rechazada, con el túnel abierto)". David respondió: "si, despues de 2.5 hagamos el paso "de mas"".
+3. **El paso, 2.5b.** Va después del `201 Created` de 2.5 y antes de que pasen los 10 minutos de la reserva de T2:
+   pasado el plazo, Wompi cierra la página (visto en 1.1). `%TEMP%\p1.txt` guarda todavía la respuesta del primer
+   "Pagar" de 2.5, con la referencia que se rechazó. Abre esa página otra vez:
+
+   ```cmd
+   venv\Scripts\python.exe -c "%O%" "%TEMP%\p1.txt"
+   ```
+
+   Paga con la tarjeta que aprueba. Después:
+
+   ```cmd
+   Q "SELECT a.id, r.status, a.status, a.refund_due, a.payment_method FROM reservations r JOIN payment_attempts a ON a.reservation_id = r.id WHERE r.id = %R% ORDER BY a.id;"
+   ```
+
+   Esperado, **leído en el código y sin medir:** dos filas, la del intento rechazado, `pending | declined | f | CARD`
+   detrás de su id, y la del intento nuevo de 2.5, `pending | pending | f |`; y en el inspector, un `POST
+   /pagos/eventos` nuevo con `200 OK`. **Anota:** qué dice la página de Wompi, las dos filas, lo que muestra el
+   inspector y, en "Transacciones" del panel, cuántas transacciones tiene esa referencia y en qué estado. **Ningún
+   resultado detiene.** Si Wompi no deja pagar, anótalo: sería distinto de lo visto en 1.4.
+4. **Para qué sirve.** Es la evidencia medida que abre la verificación de `(backlog BE-91)`. No cambia nada de
+   BE-27: el adaptador no se toca por lo que salga.
+5. **Lo que no cambia:** los seis Anexos, las cifras, la Verificación final, los residuales y `progress.json`. Es un
+   texto de los pasos de David: no vuelve al planificador.
