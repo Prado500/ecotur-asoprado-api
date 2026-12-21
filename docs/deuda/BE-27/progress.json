@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-27/plan.md",
-  "current_target": "Fase_F",
+  "current_target": null,
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -28,12 +28,12 @@
       "description": "PAYMENT_GATEWAY=wompi: se exigen las llaves y get_payment_gateway elige el adaptador (Anexo E)."
     },
     "Fase_F": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "73b55ba",
       "description": "Los README y dos docstrings, después de las rondas 1 y 2 de David (Anexo F)."
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase E (23212d5): PAYMENT_GATEWAY admite wompi, exige sus tres llaves y elige el adaptador (Anexo E); RED medido, 15 de los 18 casos nuevos; compuerta en 0, 1517 passed, 99.29 %. Antes de la F, las rondas 1 y 2 de David.",
+  "last_handoff": "Fase F (73b55ba), última del plan: los dos README describen las rutas de pagos y cómo usar Wompi, y dos docstrings al día (Anexo F, blobs idénticos); compuerta en 0, 1517 passed, 99.29 %; Verificación final 1 a 13 con los valores del plan. Falta la ronda 3 de David, en develop.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
