@@ -42,6 +42,9 @@ OPTIONAL_DEFAULTS = {
     "unpaid_reservations_limit": 3,
     "unpaid_reservations_window_hours": 24,
     "payment_gateway": "fake",
+    "wompi_public_key": "",
+    "wompi_integrity_secret": "",
+    "wompi_events_secret": "",
     "mail_from": None,
     "mail_port": 465,
     "mail_server": "smtp.gmail.com",
@@ -65,6 +68,13 @@ VALID_REQUIRED = {
     "payment_events_secret": "config-test-payment-events-secret",
 }
 
+# Invented keys of one Wompi environment: only their prefixes are Wompi's (BE-27, ADR-0035).
+WOMPI_KEYS = {
+    "wompi_public_key": "pub_test_invented",
+    "wompi_integrity_secret": "test_integrity_invented",
+    "wompi_events_secret": "test_events_invented",
+}
+
 BOOTSTRAP_VALUES = {
     "database_url": "sqlite+aiosqlite:///:memory:",
     "superadmin_cedula": "900000001",
@@ -78,6 +88,12 @@ BOOTSTRAP_VALUES = {
 def _set_required(monkeypatch: pytest.MonkeyPatch) -> None:
     """Gives every required setting a valid value in the process environment."""
     for name, value in VALID_REQUIRED.items():
+        monkeypatch.setenv(name.upper(), value)
+
+
+def _set_wompi_keys(monkeypatch: pytest.MonkeyPatch, **changes: str) -> None:
+    """Gives Wompi's three keys an invented value of one environment, except the given ones."""
+    for name, value in {**WOMPI_KEYS, **changes}.items():
         monkeypatch.setenv(name.upper(), value)
 
 
@@ -219,6 +235,16 @@ def test_payment_settings_are_read_from_the_environment(monkeypatch: pytest.Monk
         "fake",
         "another-events-secret",
     )
+
+
+def test_wompi_keys_are_read_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Happy path: each of Wompi's keys comes from its own variable."""
+    _set_required(monkeypatch)
+    _set_wompi_keys(monkeypatch)
+
+    settings = Settings(_env_file=None)
+
+    assert {name: getattr(settings, name) for name in WOMPI_KEYS} == WOMPI_KEYS
 
 
 def test_mail_sender_defaults_to_mail_username(monkeypatch: pytest.MonkeyPatch) -> None:

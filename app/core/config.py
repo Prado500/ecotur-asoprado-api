@@ -62,8 +62,14 @@ class Settings(DatabaseSettings):
     # The payment gateway the app talks to (BE-16, ADR-0034). Only the local fake exists until
     # the Wompi adapter (backlog BE-27): any other value stops the app at startup.
     payment_gateway: Literal["fake"] = "fake"
-    # Signs the gateway's events: the webhook refuses an event this secret did not sign.
+    # Signs the events of the fake gateway: the webhook refuses one this secret did not sign.
+    # Required whatever the gateway; Wompi's events have their own secret, below.
     payment_events_secret: str = Field(min_length=1)
+    # Wompi's keys (BE-27, ADR-0035), the three of one environment, Sandbox or Production.
+    # Empty where the gateway is not Wompi.
+    wompi_public_key: str = ""
+    wompi_integrity_secret: str = ""
+    wompi_events_secret: str = ""
 
     mail_username: str = Field(min_length=1)
     mail_password: str = Field(min_length=1)
