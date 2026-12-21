@@ -112,3 +112,42 @@ Sin hallazgos. Evidencia de cada comprobación:
 - No comprobado: nada contra Wompi (que su página acepte la firma y que un aviso real la pase son las rondas 1 y 2 de
   David), ni se abrió su documentación; el adaptador por HTTP, que es de la fase E; y nada contra PostgreSQL.
 - No es la última fase: la "Verificación final" no aplica todavía.
+
+## Auditoría Fase D — 2026-12-21
+**Veredicto Fase D: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Evidencia de cada comprobación:
+
+- Árbol: `git status --short` vacío antes de escribir este bloque; HEAD `aa4c3a8` (progress) sobre `3c35957` (fase D),
+  cuyo padre es `32a6a14` (la auditoría de la fase C).
+- `progress.json`: JSON válido; `Fase_D` `completed` con `commit` `3c35957`, que `git show --stat` confirma (4 archivos,
+  44+/2-); `current_target` `Fase_E`; `last_handoff` presente; frente a `32a6a14` solo cambian esos campos: `edit_rules` y
+  las otras cinco fases siguen igual.
+- Mensaje de commit: idéntico al bloque "Commit" de la fase D (extraído de `plan.md`, comparado con
+  `git log -1 --format=%B 3c35957`).
+- Archivos: `3c35957` toca solo los cuatro de la fase; `aa4c3a8`, solo `handoff-D.md` y `progress.json`.
+- Cambios exactos: el Anexo D extraído de `plan.md` (113 líneas) y `git diff 3c35957~1 3c35957` son iguales byte a byte
+  (`cmp`), incluidas las líneas `index`. Los cuatro archivos del commit no llevan `\r`.
+- RED, reproducido en una copia `git archive` de `3c35957` con `app/core/config.py` y `.env.example` de su padre
+  (`import app` resuelve a la copia): `2 failed, 51 passed` en `tests/test_config.py`; fallan
+  `test_optional_variables_keep_their_current_defaults` y `test_wompi_keys_are_read_from_the_environment`. Son los dos que
+  el plan dedujo.
+- GREEN: `tests/test_config.py`, 53 passed. Tres cambios de `config.py` en otra copia (llave pública obligatoria, una llave
+  leída de la variable de otra, un valor por defecto no vacío) hacen fallar al menos un test cada uno.
+- Criterio de aceptación: 1499 tests, los 1498 de la fase C más uno; `PAYMENT_GATEWAY=wompi` sigue rechazado
+  (`literal_error` en `payment_gateway`), por el test que ya existía (`tests/test_config.py:211`) y por una sonda sobre la
+  copia. La misma sonda: con `fake` y sin las tres variables, `Settings` se construye y las llaves quedan vacías.
+- `AGENTS.md`: las tres variables son campos de `Settings`, con su línea en `.env.example` (`:75-77`, vacías) y su valor
+  de prueba en el `conftest.py` de la raíz (`:23-25`); nadie más las lee; ninguna ruta, excepción ni dependencia nueva;
+  ninguna aserción sobre texto en español. Ninguna llave de Wompi en el repositorio (comando 7 de la "Verificación final":
+  vacío); `.env` no está versionado.
+- Compuerta re-ejecutada (`./venv/Scripts/python.exe scripts/check.py`, exit 0): `119 files already formatted`,
+  `All checks passed!`, `Success: no issues found in 114 source files`, `Contracts: 4 kept, 0 broken.`,
+  `Documentación coherente`, `1499 passed, 61 warnings`, `99.28%`. Línea base de `verificacion.md`: 1413 passed ·
+  99,25 % · ruff 0 en 117 · mypy 0 en 112 · 4 kept. Igual a lo pegado en `handoff-D.md`. `ruff check`,
+  `ruff format --check` y `mypy` sobre los tres `.py` de la fase: sin errores.
+- No comprobado: el arranque de la aplicación con el `.env` de David o con la configuración de `develop` (no se leyó
+  ninguno); que los prefijos y el menú del panel que nombra `.env.example` sean los de Wompi, contrastados solo con el
+  plan; y nada contra Wompi ni contra PostgreSQL.
+- No es la última fase: la "Verificación final" no aplica todavía; de ella solo se corrieron los comandos 7, 10 y 12, los
+  tres vacíos.
