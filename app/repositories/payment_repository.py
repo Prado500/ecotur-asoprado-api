@@ -1,6 +1,6 @@
 """Data access of payment attempts: it adds and flushes, and never commits (ADR-0030)."""
 
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.payment import PaymentAttempt, PaymentStatus
@@ -50,23 +50,44 @@ class PaymentRepository:
         return (await self.db.execute(stmt)).scalar_one_or_none()
 
     async def lock_by_reference(self, reference: str) -> PaymentAttempt | None:
-        """Reads the attempt a reference names and locks its row until the transaction ends.
+        """Reads the first row of a reference and locks it until the transaction ends.
 
-        On PostgreSQL, a second notice of the same attempt waits here until the first one's
-        transaction ends, and then reads the attempt as the first one left it: a notice that
-        arrives twice, even at once, is applied once (ADR-0034). SQLite ignores FOR UPDATE.
+        A reference may have several rows, one per transaction of the gateway (ADR-0036); the
+        first one, the lowest id, is the attempt the app started, and the only one that can be
+        pending. Every notice of the reference locks that same row, so on PostgreSQL a second
+        notice waits here until the first one's transaction ends; holds_transaction, read after
+        this lock, then finds what the first one stored. SQLite ignores FOR UPDATE.
         populate_existing replaces any copy of the row the session already holds.
 
         Args:
             reference: The reference the app gave the gateway.
 
         Returns:
-            The attempt; None if no attempt has that reference.
+            The reference's first row; None if no attempt has that reference.
         """
         stmt = (
             select(PaymentAttempt)
             .where(PaymentAttempt.reference == reference)
+            .order_by(PaymentAttempt.id)
+            .limit(1)
             .with_for_update()
             .execution_options(populate_existing=True)
         )
-        return (await self.db.execute(stmt)).scalars().first()
+        return (await self.db.execute(stmt)).scalar_one_or_none()
+
+    async def holds_transaction(self, transaction_id: str) -> bool:
+        """Tells whether a transaction of the gateway is already stored, under any reference.
+
+        A notice that arrives twice counts once by this read (ADR-0036). The caller makes it
+        after lock_by_reference: on PostgreSQL each statement sees what was committed before it
+        began, so a notice that waited for the lock sees the row the first one stored. The row
+        is not locked; the unique index on the transaction stays as the net.
+
+        Args:
+            transaction_id: The id the gateway gave the transaction.
+
+        Returns:
+            True if a row already holds that transaction.
+        """
+        stmt = select(exists().where(PaymentAttempt.gateway_transaction_id == transaction_id))
+        return bool((await self.db.execute(stmt)).scalar())
