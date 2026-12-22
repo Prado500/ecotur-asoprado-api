@@ -241,7 +241,7 @@ Run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once per clone, so 
 * **`POST /usuarios/reenviar-verificacion`**: Asks for a new verification link; always answers 200 with the same body.
 * **`GET /servicios/`**: Public catalog (automatically omits soft-deleted services via ORM filters).
 * **`GET /servicios/{id}/disponibilidad?date_from=2027-01-01&date_to=2027-01-31`**: The days of the range a package can be booked on, as a list of dates. Days before its lead time or more than 365 days ahead are left out, not refused; an inactive package, or one with no free day, answers `[]`; a package in the recycle bin answers 404; a range that ends before it starts, 422. It only reads (ADR-0031).
-* **`POST /pagos/eventos`**: The webhook: the payment gateway notifies here the result of a payment, never the client. No token: the gateway signs each notice. Every signed notice answers 200, also a repeated one, one of a payment nobody started and one that is not about a payment; one without a valid signature, or that cannot be read, answers 400 and changes nothing (ADR-0034, ADR-0035).
+* **`POST /pagos/eventos`**: The webhook: the payment gateway notifies here the result of a payment, never the client. No token: the gateway signs each notice. One without a valid signature, or that cannot be read, answers 400 and changes nothing; every other answers 200, also a repeated one, one of a payment nobody started and one that is not about a payment. Each transaction of the gateway is kept in a row of its own and counts once, also a payment made again on the page of a refused one (ADR-0034, ADR-0035, ADR-0036).
 
 **Payload Example (`/usuarios/registro`):**
 

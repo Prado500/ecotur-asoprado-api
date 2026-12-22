@@ -2,7 +2,10 @@
 
 - **Estado:** aceptado (David, 18 dic 2026, al aprobar el plan de BE-16). **Superado parcialmente por ADR-0035**
   (21 dic 2026): el puerto puede decir que un aviso no es de un pago, la pasarela puede ser Wompi, y la firma de Wompi
-  cubre algunos valores del cuerpo y se comprueba después de interpretarlo. El resto sigue vigente.
+  cubre algunos valores del cuerpo y se comprueba después de interpretarlo. **Y por ADR-0036** (22 dic 2026): una
+  referencia puede tener varias filas, una por transacción de la pasarela; cada transacción cuenta una vez, también la
+  que llega sobre una referencia que ya tiene resultado; y dos frases del punto 11 que David midió falsas. El resto
+  sigue vigente.
 - **Propuesta:** Claude, `plan-redactor` (18 dic 2026), sobre las decisiones de David en la fila BE-16 del backlog y en
   las que la citan (30 nov a 3 dic), en la adenda de la verificación (18 dic, de las 10:36 a las 11:31: A1 a A13 y B1
   a B9), las propuestas P1 a P12 del plan y la enmienda E1 del plan (18 dic, de las 14:30 a las 15:17), donde David

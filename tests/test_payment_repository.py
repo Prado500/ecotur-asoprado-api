@@ -59,13 +59,33 @@ async def test_add_flushes_the_attempt_without_committing_it(db_session, reserva
     assert await _count(db_session) == 0
 
 
-async def test_add_lets_the_reference_index_refuse_a_repeated_reference(db_session, reservation):
+async def test_add_stores_another_transaction_of_a_reference_in_a_row_of_its_own(
+    db_session, reservation
+):
+    """Edge case (BE-91): a reference may have several rows, one per transaction."""
+    repository = PaymentRepository(db_session)
+    first = await repository.add(_attempt(reservation.id, "ref-1", PaymentStatus.declined))
+
+    second = await repository.add(_attempt(reservation.id, "ref-1", PaymentStatus.approved))
+
+    assert (first.reference, second.reference) == ("ref-1", "ref-1")
+    assert second.id != first.id
+    assert await _count(db_session) == 2
+
+
+async def test_add_lets_the_transaction_index_refuse_a_transaction_stored_twice(
+    db_session, reservation
+):
     """Unhappy path: the flush asks the index at once, so the error comes from add."""
     repository = PaymentRepository(db_session)
-    await repository.add(_attempt(reservation.id, "ref-1", PaymentStatus.declined))
+    first = _attempt(reservation.id, "ref-1", PaymentStatus.declined)
+    first.gateway_transaction_id = "tx-1"
+    await repository.add(first)
+    again = _attempt(reservation.id, "ref-2", PaymentStatus.declined)
+    again.gateway_transaction_id = "tx-1"
 
     with pytest.raises(IntegrityError):
-        await repository.add(_attempt(reservation.id, "ref-1"))
+        await repository.add(again)
 
 
 async def test_add_lets_the_key_refuse_an_attempt_of_no_reservation(db_session, reservation):
@@ -169,3 +189,63 @@ async def test_lock_by_reference_replaces_a_stale_copy_the_session_holds(db_sess
 
     assert locked is held
     assert held.status is PaymentStatus.declined
+
+
+async def test_lock_by_reference_reads_the_first_row_of_a_reference_with_several(
+    db_session, reservation
+):
+    """Happy path (ADR-0036): the attempt the app started, not a later transaction's row."""
+    repository = PaymentRepository(db_session)
+    started = await repository.add(_attempt(reservation.id, "ref-1", PaymentStatus.declined))
+    await repository.add(_attempt(reservation.id, "ref-1", PaymentStatus.approved))
+    await db_session.commit()
+
+    assert await repository.lock_by_reference("ref-1") is started
+
+
+async def test_lock_by_reference_locks_one_row_by_its_id_on_postgresql(
+    db_session, reservation, sent_to_postgresql
+):
+    """Edge case: every notice of a reference locks the same row, the one with the lowest id."""
+    await PaymentRepository(db_session).add(_attempt(reservation.id, "ref-1"))
+    sent_to_postgresql.clear()
+
+    await PaymentRepository(db_session).lock_by_reference("ref-1")
+
+    [read] = sent_to_postgresql
+    assert read.endswith("ORDER BY payment_attempts.id \n LIMIT %(param_1)s FOR UPDATE")
+
+
+async def test_holds_transaction_finds_a_transaction_stored_under_any_reference(
+    db_session, reservation
+):
+    """Happy path: the transaction is found by its id alone, whatever reference holds it."""
+    stored = _attempt(reservation.id, "ref-1", PaymentStatus.declined)
+    stored.gateway_transaction_id = "tx-1"
+    await PaymentRepository(db_session).add(stored)
+
+    assert await PaymentRepository(db_session).holds_transaction("tx-1") is True
+
+
+async def test_holds_transaction_is_false_for_a_transaction_not_stored(db_session, reservation):
+    """Unhappy path: an attempt without a transaction, or with another one, does not hold it."""
+    repository = PaymentRepository(db_session)
+    other = _attempt(reservation.id, "ref-1", PaymentStatus.declined)
+    other.gateway_transaction_id = "tx-1"
+    await repository.add(other)
+    await repository.add(_attempt(reservation.id, "ref-2"))
+
+    assert await repository.holds_transaction("tx-2") is False
+
+
+async def test_holds_transaction_reads_without_a_lock_on_postgresql(
+    db_session, reservation, sent_to_postgresql
+):
+    """Edge case: the lock is the reference's; this read only looks (ADR-0036)."""
+    sent_to_postgresql.clear()
+
+    await PaymentRepository(db_session).holds_transaction("tx-1")
+
+    [read] = sent_to_postgresql
+    assert read.startswith("SELECT EXISTS (SELECT *")
+    assert "FOR UPDATE" not in read

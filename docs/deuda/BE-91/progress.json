@@ -1,0 +1,34 @@
+{
+  "plan_file": "docs/deuda/BE-91/plan.md",
+  "current_target": null,
+  "phases": {
+    "Fase_A": {
+      "status": "completed",
+      "commit": "abf1e7d",
+      "description": "ADR-0036 y las líneas de estado de ADR-0034 y ADR-0035, con <fecha> por la de aprobación (Anexo A)."
+    },
+    "Fase_B": {
+      "status": "completed",
+      "commit": "a5bb602",
+      "description": "La referencia deja de ser única: migración b91e4a7c2d68, modelo y tests del esquema y del repositorio (Anexo B)."
+    },
+    "Fase_C": {
+      "status": "completed",
+      "commit": "4f6f558",
+      "description": "lock_by_reference bloquea la primera fila de la referencia; holds_transaction busca una transacción sin bloqueo (Anexo C)."
+    },
+    "Fase_D": {
+      "status": "completed",
+      "commit": "37fcdd9",
+      "description": "_settle deduplica por transacción tras el bloqueo y guarda en una fila nueva la transacción de una referencia con resultado (Anexo D)."
+    },
+    "Fase_E": {
+      "status": "completed",
+      "commit": "44dc7c8",
+      "description": "Los README y el docstring del webhook dicen qué avisos responden 400, tras las rondas 1 y 2 de David (Anexo E)."
+    }
+  },
+  "allowed_statuses": ["pending", "partial", "completed"],
+  "last_handoff": "Fase E completada (44dc7c8), la última: los README y el docstring del webhook dicen qué avisos responden 400 (Anexo E); compuerta en 0, 1548 passed, 99.29 %. Verificación final: todo coincide salvo el 15, que lista CONTEXT, PLAN y backlog por tres commits documentales ajenos a las fases. Sigue la auditoría de E; la ronda 3 de David, tras el merge y el CD.",
+  "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
+}

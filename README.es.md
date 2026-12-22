@@ -238,7 +238,7 @@ docker-compose exec web alembic upgrade head
 * **`POST /usuarios/reenviar-verificacion`**: Pide un nuevo enlace de verificación; responde siempre 200 con el mismo cuerpo.
 * **`GET /servicios/`**: Catálogo público (omite automáticamente los servicios borrados lógicamente mediante filtros del ORM).
 * **`GET /servicios/{id}/disponibilidad?date_from=2027-01-01&date_to=2027-01-31`**: Los días del rango en que se puede reservar un paquete, como una lista de fechas. Los días anteriores a su antelación o a más de 365 días se omiten, no se rechazan; un paquete inactivo, o sin ningún día libre, responde `[]`; uno en la papelera, 404; un rango que termina antes de empezar, 422. Solo lee (ADR-0031).
-* **`POST /pagos/eventos`**: El webhook: aquí la pasarela de pagos avisa del resultado de un pago; nunca lo llama el cliente. Sin token: la pasarela firma cada aviso. Todo aviso firmado responde 200, también el repetido, el de un pago que nadie empezó y el que no trata de un pago; uno sin firma válida, o que no se puede leer, responde 400 y no cambia nada (ADR-0034, ADR-0035).
+* **`POST /pagos/eventos`**: El webhook: aquí la pasarela de pagos avisa del resultado de un pago; nunca lo llama el cliente. Sin token: la pasarela firma cada aviso. El aviso sin firma válida, o que no se puede leer, responde 400 y no cambia nada; todos los demás responden 200, también el repetido, el de un pago que nadie empezó y el que no trata de un pago. Cada transacción de la pasarela queda en su propia fila y cuenta una vez, también un pago hecho otra vez en la página de uno rechazado (ADR-0034, ADR-0035, ADR-0036).
 
 **Ejemplo de Payload (`/usuarios/registro`):**
 

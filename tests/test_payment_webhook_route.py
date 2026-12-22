@@ -38,9 +38,11 @@ def _notice(
     gateway: FakePaymentGateway,
     reference: str,
     status: PaymentStatus = PaymentStatus.approved,
+    transaction_id: str = "fake-1",
 ) -> tuple[dict[str, str], bytes]:
-    """The gateway's signed notice about an attempt of 50 000 pesos, paid by card."""
-    return gateway.notice(PaymentEvent(reference, "fake-1", status, Decimal("50000.00"), "CARD"))
+    """The gateway's signed notice about a transaction of 50 000 pesos, paid by card."""
+    event = PaymentEvent(reference, transaction_id, status, Decimal("50000.00"), "CARD")
+    return gateway.notice(event)
 
 
 async def _paying(client, persist_package, persist_user, make_auth_headers):
@@ -223,3 +225,85 @@ async def test_a_late_approval_with_the_date_taken_answers_200_and_waits_for_a_r
         ("Reservation", "system"),
         ("PaymentAttempt", "system"),
     ]
+
+
+async def test_a_payment_made_again_on_a_refused_page_confirms_the_reservation_end_to_end(
+    client, db_session, gateway, persist_package, persist_user, make_auth_headers
+):
+    """Happy path (BE-91): refused, then paid on the same page; 200 both times, two rows of
+    the same reference, and the tourist sees the reservation paid."""
+    headers, reservation_id, reference = await _paying(
+        client, persist_package, persist_user, make_auth_headers
+    )
+    refused = _notice(gateway, reference, PaymentStatus.declined, "fake-1")
+    approved = _notice(gateway, reference, PaymentStatus.approved, "fake-2")
+
+    first = await client.post("/pagos/eventos", content=refused[1], headers=refused[0])
+    second = await client.post("/pagos/eventos", content=approved[1], headers=approved[0])
+
+    assert (first.status_code, second.status_code) == (200, 200)
+    assert first.json() == second.json()
+    rows = (await db_session.execute(select(PaymentAttempt).order_by(PaymentAttempt.id))).scalars()
+    assert [(row.reference, row.status, row.gateway_transaction_id) for row in rows] == [
+        (reference, PaymentStatus.declined, "fake-1"),
+        (reference, PaymentStatus.approved, "fake-2"),
+    ]
+    mine = await client.get("/reservas/mias", headers=headers)
+    assert [(row["id"], row["status"]) for row in mine.json()] == [(reservation_id, "confirmed")]
+
+
+async def test_paying_the_refused_page_after_opening_another_leaves_nothing_to_pay(
+    client, db_session, gateway, persist_package, persist_user, make_auth_headers
+):
+    """Edge case (C4 of BE-91): "Pagar" after the refusal gives another page (201); the old one
+    is paid and confirms the reservation; "Pagar" again answers 409."""
+    headers, reservation_id, reference = await _paying(
+        client, persist_package, persist_user, make_auth_headers
+    )
+    refused = _notice(gateway, reference, PaymentStatus.declined, "fake-1")
+    await client.post("/pagos/eventos", content=refused[1], headers=refused[0])
+    reopened = await client.post(f"/reservas/{reservation_id}/pagos", headers=headers)
+    approved = _notice(gateway, reference, PaymentStatus.approved, "fake-2")
+
+    paid = await client.post("/pagos/eventos", content=approved[1], headers=approved[0])
+
+    assert (reopened.status_code, paid.status_code) == (201, 200)
+    assert reopened.json()["reference"] != reference
+    mine = await client.get("/reservas/mias", headers=headers)
+    assert [(row["id"], row["status"]) for row in mine.json()] == [(reservation_id, "confirmed")]
+    again = await client.post(f"/reservas/{reservation_id}/pagos", headers=headers)
+    assert again.status_code == 409
+    assert set(again.json()) == {"detail"}
+
+
+async def test_a_notice_of_a_transaction_already_stored_answers_200_and_changes_nothing(
+    client, db_session, gateway, persist_package, persist_user, make_auth_headers
+):
+    """Unhappy path guarded (C2 of BE-91): only an altered notice names another attempt with a
+    stored transaction (ADR-0035, point 7); it is a repeated one, and changes nothing."""
+    _, reservation_id, reference = await _paying(
+        client, persist_package, persist_user, make_auth_headers
+    )
+    paid = _notice(gateway, reference)
+    await client.post("/pagos/eventos", content=paid[1], headers=paid[0])
+    db_session.add(
+        PaymentAttempt(
+            reservation_id=reservation_id,
+            reference="e" * 32,
+            status=PaymentStatus.pending,
+            amount=Decimal("50000.00"),
+        )
+    )
+    await db_session.commit()
+    altered = _notice(gateway, "e" * 32)
+
+    response = await client.post("/pagos/eventos", content=altered[1], headers=altered[0])
+
+    assert response.status_code == 200
+    assert set(response.json()) == {"success", "message"}
+    rows = (await db_session.execute(select(PaymentAttempt).order_by(PaymentAttempt.id))).scalars()
+    assert [(row.status, row.gateway_transaction_id) for row in rows] == [
+        (PaymentStatus.approved, "fake-1"),
+        (PaymentStatus.pending, None),
+    ]
+    assert len(await _audit_updates(db_session)) == 2
