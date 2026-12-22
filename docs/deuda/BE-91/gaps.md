@@ -22,3 +22,31 @@ Sin hallazgos. Evidencia de cada comprobación:
 - Compuerta re-ejecutada por el auditor (exit 0), igual a la línea base de `verificacion.md`: 1517 passed; cobertura
   99.29% (`1950 10 298 6`); ruff format 120 archivos; ruff check 0; mypy 0 en 115; import-linter 4 kept, 0 broken.
 - "Verificación final" del plan: no aplica, A no es la última fase.
+
+## Auditoría Fase B — 2026-12-22
+**Veredicto Fase B: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Evidencia de cada comprobación:
+
+- Árbol: `git status --short` vacío antes de escribir este bloque; HEAD `2dbdb66` (registro) sobre `a5bb602` (fase B),
+  cuyo padre es `eb6992e`.
+- `progress.json`: JSON válido; `Fase_B` `completed` con `commit` `a5bb602`, que `git show --stat` confirma (5 archivos,
+  288+/11-); `current_target` `Fase_C`; `last_handoff` presente; `edit_rules` y las otras cuatro fases, sin cambios.
+- Contenido: el Anexo B, extraído de `plan.md` y aplicado sobre una copia de `eb6992e` fuera del repositorio, da un árbol
+  idéntico al de `a5bb602` (`diff -r` vacío). E1 no cambia el Anexo B. Sobre ese resultado, los Anexos C, D y E se
+  aplican en orden sin error.
+- Archivos: solo los cinco de la fase; el registro toca solo `handoff-B.md` y `progress.json`.
+- RED, en una copia de `eb6992e` con solo los tests del Anexo: `5 failed, 33 passed, 6 errors`, como el plan. GREEN, en
+  una copia de `a5bb602`: `44 passed`.
+- Mutantes, en la copia: la subida deja la referencia única (5 fallan); la bajada crea un índice normal (4); la bajada
+  borra filas antes de crear el índice (2); el modelo deja la referencia única (3). Ninguno sobrevive.
+- `alembic heads`: `b91e4a7c2d68 (head)`. La migración no se aplicó a ninguna base real; contra PostgreSQL solo se comprobó
+  el SQL que escribe Alembic (sus tests). La base real es la ronda 1 de David.
+- Invariantes: `ix_payment_attempts_gateway_transaction_id`, `uq_payment_attempt_one_kept_approval` y
+  `uq_payment_attempt_one_pending` siguen únicos en el modelo y tras la subida, fijados por tests.
+- Mensaje del commit: idéntico al del plan, salvo `Claude Opus 5.6` en lugar de `5.5` en `Co-Authored-By`, que el plan
+  permite ("la que dicte el sistema al ejecutar").
+- Compuerta re-ejecutada por el auditor (exit 0): 1526 passed (línea base 1517, +9 como el plan); cobertura 99.29%
+  (`1950 10 298 6`), igual a la línea base; ruff format 121 archivos; ruff check 0; mypy 0 en 116; import-linter 4 kept,
+  0 broken. `mypy` sobre los cinco archivos de la fase, 0; `ruff` con la exclusión del proyecto (`alembic/versions`), 0.
+- "Verificación final" del plan: no aplica, B no es la última fase.
