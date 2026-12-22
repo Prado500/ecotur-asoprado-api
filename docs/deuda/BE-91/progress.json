@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-91/plan.md",
-  "current_target": "Fase_C",
+  "current_target": "Fase_D",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -13,8 +13,8 @@
       "description": "La referencia deja de ser única: migración b91e4a7c2d68, modelo y tests del esquema y del repositorio (Anexo B)."
     },
     "Fase_C": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "4f6f558",
       "description": "lock_by_reference bloquea la primera fila de la referencia; holds_transaction busca una transacción sin bloqueo (Anexo C)."
     },
     "Fase_D": {
@@ -29,6 +29,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase B completada (a5bb602): migración b91e4a7c2d68, modelo y tests del Anexo B; compuerta en 0, 1526 passed, 99.29 %. La migración no se aplicó a ninguna base real (ronda 1 de David). Sigue la fase C (Anexo C).",
+  "last_handoff": "Fase C completada (4f6f558): lock_by_reference bloquea la primera fila de la referencia y holds_transaction busca una transacción sin bloqueo (Anexo C); compuerta en 0, 1531 passed, 99.29 %. Nadie llama todavía a holds_transaction. Sigue la fase D (Anexo D).",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
