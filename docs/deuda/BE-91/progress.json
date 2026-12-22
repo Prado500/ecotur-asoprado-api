@@ -1,0 +1,34 @@
+{
+  "plan_file": "docs/deuda/BE-91/plan.md",
+  "current_target": "Fase_A",
+  "phases": {
+    "Fase_A": {
+      "status": "pending",
+      "commit": null,
+      "description": "ADR-0036 y las líneas de estado de ADR-0034 y ADR-0035, con <fecha> por la de aprobación (Anexo A)."
+    },
+    "Fase_B": {
+      "status": "pending",
+      "commit": null,
+      "description": "La referencia deja de ser única: migración b91e4a7c2d68, modelo y tests del esquema y del repositorio (Anexo B)."
+    },
+    "Fase_C": {
+      "status": "pending",
+      "commit": null,
+      "description": "lock_by_reference bloquea la primera fila de la referencia; holds_transaction busca una transacción sin bloqueo (Anexo C)."
+    },
+    "Fase_D": {
+      "status": "pending",
+      "commit": null,
+      "description": "_settle deduplica por transacción tras el bloqueo y guarda en una fila nueva la transacción de una referencia con resultado (Anexo D)."
+    },
+    "Fase_E": {
+      "status": "pending",
+      "commit": null,
+      "description": "Los README y el docstring del webhook dicen qué avisos responden 400, tras las rondas 1 y 2 de David (Anexo E)."
+    }
+  },
+  "allowed_statuses": ["pending", "partial", "completed"],
+  "last_handoff": "Estado inicial.",
+  "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
+}
