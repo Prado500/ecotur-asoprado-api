@@ -50,3 +50,31 @@ Sin hallazgos. Evidencia de cada comprobación:
   (`1950 10 298 6`), igual a la línea base; ruff format 121 archivos; ruff check 0; mypy 0 en 116; import-linter 4 kept,
   0 broken. `mypy` sobre los cinco archivos de la fase, 0; `ruff` con la exclusión del proyecto (`alembic/versions`), 0.
 - "Verificación final" del plan: no aplica, B no es la última fase.
+
+## Auditoría Fase C — 2026-12-22
+**Veredicto Fase C: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Evidencia de cada comprobación:
+
+- Árbol: `git status --short` vacío antes de escribir este bloque; HEAD `6a28063` (registro) sobre `4f6f558` (fase C),
+  cuyo padre es `945bfdc`. `plan.md` no cambió desde `945bfdc`.
+- `progress.json`: JSON válido; `Fase_C` `completed` con `commit` `4f6f558`, que `git show --stat` confirma (2 archivos,
+  88+/7-); `current_target` `Fase_D`; `last_handoff` presente; `edit_rules` y las otras cuatro fases, sin cambios.
+- Contenido: el Anexo C, extraído de `plan.md` y aplicado sobre una copia de `945bfdc` fuera del repositorio, da los
+  mismos blobs que `4f6f558` (`b568d50` y `67e8052`) y ningún otro archivo distinto. E1 no cambia el Anexo C. Sobre ese
+  resultado, los Anexos D y E se aplican en orden sin error.
+- Archivos: solo los dos de la fase; el registro toca solo `handoff-C.md` y `progress.json`.
+- RED, en una copia de `945bfdc` con solo los tests del Anexo: `4 failed, 13 passed`, como el plan (el de la primera fila
+  pasa ya en RED, como el plan avisa). GREEN, en una copia de `4f6f558`: `17 passed`.
+- Mutantes, en la copia: orden por id descendente (2 fallan); sin `ORDER BY` (1); sin `LIMIT` (2); sin `FOR UPDATE` (2);
+  buscar por referencia y no por transacción (1); la búsqueda bloquea (1); sin `populate_existing` (1). Ninguno sobrevive.
+- Criterio de aceptación: `grep -rn holds_transaction app` da su definición y su mención en el docstring de
+  `lock_by_reference`; ninguna llamada. El repositorio no hace `commit()`.
+- Límite, ya declarado por el plan: el bloqueo y la lectura posterior a él no se ejercitan en SQLite; aquí solo se fija el
+  SQL que recibiría PostgreSQL. Lo concurrente es la ronda 1 de David.
+- Mensaje del commit: idéntico al del plan, salvo `Claude Opus 5.6` en lugar de `5.5` en `Co-Authored-By`, que el plan
+  permite ("la que dicte el sistema al ejecutar").
+- Compuerta re-ejecutada por el auditor (exit 0): 1531 passed (línea base 1517; +9 de B y +5 de C, como el plan);
+  cobertura 99.29% (`1953 10 298 6`), igual a la línea base; ruff format 121 archivos; ruff check 0; mypy 0 en 116;
+  import-linter 4 kept, 0 broken. `ruff` y `mypy` sobre los dos archivos de la fase, 0.
+- "Verificación final" del plan: no aplica, C no es la última fase.
