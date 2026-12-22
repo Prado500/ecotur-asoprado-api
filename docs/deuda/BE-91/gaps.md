@@ -114,3 +114,45 @@ Sin hallazgos. Evidencia de cada comprobación:
   plan); cobertura 99.29% (`1957 10 300 6`), igual a la línea base; `payment_service.py` al 100 %; ruff format 121
   archivos; ruff check 0; mypy 0 en 116; import-linter 4 kept, 0 broken. `ruff` y `mypy` sobre los tres archivos, 0.
 - "Verificación final" del plan: no aplica, D no es la última fase.
+
+## Auditoría Fase E — 2026-12-22
+**Veredicto Fase E: PASS (0 bloqueantes, 2 opcionales).**
+
+- [OPCIONAL] — Fase E — El número 15 de la "Verificación final" no sale vacío como dice el plan: lista `docs/CONTEXT.md`,
+  `docs/PLAN.md` y `docs/backlog.md` (7 líneas añadidas, 7 quitadas). No es deuda ni un archivo tocado por una fase: los
+  cinco commits de fase dan 0 archivos de esa lista, y los cambios vienen de `f0e042c`, `30158e8` y `173a374`, commits
+  documentales que ponen al día el estado de BE-91. El comando mide todo el rango desde `ea7cd02` y no descuenta esos
+  commits. Nada que corregir en el repositorio; código, configuración y `AGENTS.md`, sin cambios en ese rango — evidencia:
+  `git log --name-only ea7cd02..HEAD -- <lista del 15>` y `git diff --name-only <fase>~1 <fase> -- <lista del 15>`.
+- [OPCIONAL] — Fase E — El "atrás" que la ronda 2 no pudo reproducir sigue escrito en `docs/adr/0036-*.md:39-40`
+  ("volviendo atrás desde 'Pago rechazado'") y en el paso 3.2 del plan (`plan.md:950`), que David aún tiene que correr: en
+  Brave, "atrás" no devuelve el formulario, y el segundo pago se hizo abriendo otra vez la misma dirección. Seguido al pie
+  de la letra, 3.2 puede dejar la reserva `pending` y detener la ronda sin que falle el código. Los textos de la fase E no
+  dicen "atrás". Ya está anotado como decisión pendiente de David — evidencia: `docs/bitacora/2026-12-22.md`, ronda 2,
+  paso 2.5 y "Pendiente".
+
+Evidencia de cada comprobación:
+
+- Árbol: `git status --short` vacío antes de escribir este bloque; HEAD `915bc4e` (registro) sobre `44dc7c8` (fase E),
+  cuyo padre es `35f29c5`. `plan.md` no cambió desde la aprobación (`30158e8`).
+- `progress.json`: `Fase_E` `completed` con `commit` `44dc7c8`, que `git show --stat` confirma (3 archivos, 11+/8-);
+  `current_target` `null`, por ser la última; `last_handoff` presente; `edit_rules` y las otras cuatro fases, sin cambios.
+- Precondición: las rondas 1 y 2 están en `docs/bitacora/2026-12-22.md` (`35f29c5`, antes de la fase), y ninguna quedó
+  detenida. Las dos desviaciones de la ronda 2 están declaradas; se leyó la bitácora, no se repitieron las rondas.
+- Contenido: el Anexo E, extraído de `plan.md` y aplicado sobre una copia de `35f29c5` fuera del repositorio, da los mismos
+  blobs que `44dc7c8` (`5dc0343`, `bdd8e56` y `65e5351`). E1 no cambia el Anexo E.
+- Archivos: solo los tres de la fase; el registro toca solo `handoff-E.md` y `progress.json`. En `payment.py` solo cambian
+  docstrings: el AST sin ellos es el mismo.
+- RED/GREEN: los `grep -c` de la fase dan 1, 1 y 1 en `35f29c5`, y 0, 0 y 0 ahora. La fase no pide tests nuevos.
+- El docstring, contra el código: el adaptador falso rechaza firmado otro tipo de aviso
+  (`app/adapters/fake_payment_gateway.py:51`, `:144`) y el de Wompi, el de un pago cuya lista firmada no es la exacta
+  (`app/adapters/wompi_payment_gateway.py:198`). El documento OpenAPI trae `of another kind`, la frase que busca el paso 3.1.
+- Mensaje del commit: idéntico al del plan, salvo `Claude Opus 5.6` en lugar de `5.5` en `Co-Authored-By`, que el plan
+  permite ("la que dicte el sistema al ejecutar"). Sin `!`.
+- Compuerta re-ejecutada por el auditor, `Compuerta superada`: 1548 passed (línea base 1517, +31 como el plan); cobertura
+  99.29% (`1957 10 300 6`), igual a la línea base; import-linter 4 kept, 0 broken; ruff format, ruff check, mypy y docs en
+  verde. `ruff check` y `mypy` sobre `app/api/routers/payment.py`, 0.
+- "Verificación final", corrida por el auditor sobre `915bc4e`: 1 → 0; 2 → 3; 3 → 5; 4 → 8; 5 → 3 y 3; 6 → 0; 7 → 0;
+  8 → 2 y 1; 9 → 15; 10 → 27; 11 → `b91e4a7c2d68 (head)`; 12 → 0, 0 y 0; 13 → 0; 14 → 15; 15 → tres documentos (primer
+  opcional); 16 → vacío; compuerta en verde. Quince de los dieciséis números coinciden, y el 15 no señala deuda.
+- Límite: esta auditoría no tocó ninguna base real ni Wompi. Falta la ronda 3 de David, tras el merge y el CD.
