@@ -1,6 +1,8 @@
 # ADR-0035 — El adaptador de Wompi arma la página de pago sin llamar a nadie, y lee el aviso antes de poder darlo por bueno
 
-- **Estado:** aceptado (David, 21 dic 2026, al aprobar el plan de BE-27)
+- **Estado:** aceptado (David, 21 dic 2026, al aprobar el plan de BE-27). **Superado parcialmente por ADR-0036**
+  (22 dic 2026): la idempotencia de ADR-0034 que este ADR daba por vigente es la de ADR-0036, y su punto 7 alcanza también
+  a un intento que ya tiene resultado, cuyo aviso verdadero sigue contando. El resto sigue vigente.
 - **Propuesta:** Claude, `plan-redactor` (21 dic 2026), sobre las decisiones de David del 21 dic (B1 a B7 de la adenda de
   la verificación de BE-27), las propuestas P1 a P11 del plan y su enmienda E1 (21 dic, 09:37), donde David decidió
   sobre ellas y fijó la lista exacta del punto 5
