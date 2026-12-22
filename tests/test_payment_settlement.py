@@ -4,7 +4,8 @@ A tourist starts an attempt at noon in Bogotá, 15 Dec 2026, with the window end
 the gateway's notice arrives at NOW or, for B1, at LATER, after the window. The fake gateway
 signs each notice as the real fake does; only the notice that is not about a payment, which the
 fake never sends, comes from a double. Two notices at the same instant are PostgreSQL's to test
-(David's steps); here they arrive one after the other.
+(David's steps); here they arrive one after the other. A notice of another transaction on a
+reference that already has its result is ADR-0036's: its row is a new one, born with its result.
 """
 
 from datetime import UTC, date, datetime, timedelta
@@ -16,7 +17,7 @@ from sqlalchemy import inspect, select, text
 from sqlalchemy.exc import OperationalError
 
 from app.adapters.fake_payment_gateway import FakePaymentGateway
-from app.core.exceptions import InvalidPaymentEventError
+from app.core.exceptions import InvalidPaymentEventError, ReservationNotPayableError
 from app.models.audit import AuditAction, AuditLog
 from app.models.payment import PaymentAttempt, PaymentStatus
 from app.models.reservation import (
@@ -126,6 +127,25 @@ async def _audit(db_session) -> list[tuple[str, AuditAction, str, dict | None]]:
         select(AuditLog).where(AuditLog.action != AuditAction.CREATE).order_by(AuditLog.id)
     )
     return [(log.entity_name, log.action, log.performed_by, log.changes) for log in rows.scalars()]
+
+
+async def _rows(db_session) -> list[tuple[str, PaymentStatus, str | None, bool]]:
+    """Every stored row of an attempt, by id: reference, status, transaction and refund_due."""
+    rows = await db_session.execute(
+        select(PaymentAttempt).order_by(PaymentAttempt.id).execution_options(populate_existing=True)
+    )
+    return [
+        (row.reference, row.status, row.gateway_transaction_id, row.refund_due)
+        for row in rows.scalars()
+    ]
+
+
+async def _by_system(db_session) -> list[tuple[str, AuditAction, dict | None]]:
+    """Every audit row by the system, in order: entity, action and changes."""
+    rows = await db_session.execute(
+        select(AuditLog).where(AuditLog.performed_by == "system").order_by(AuditLog.id)
+    )
+    return [(log.entity_name, log.action, log.changes) for log in rows.scalars()]
 
 
 async def _expire_all(db_session) -> None:
@@ -532,3 +552,274 @@ async def test_every_reader_sees_a_revived_reservation_as_paid(
     assert counts._asdict() == {"pending": 0, "confirmed": 1, "cancelled": 0, "expired": 0}
     assert open_days == []
     assert unpaid == 0
+
+
+@pytest.mark.parametrize(
+    "first", [PaymentStatus.declined, PaymentStatus.voided, PaymentStatus.error]
+)
+async def test_an_approval_after_a_result_of_the_same_reference_confirms_the_reservation(
+    db_session, payment_service, gateway, booked, first
+):
+    """Happy path (B1, B2 of BE-91): Wompi takes another transaction on a refused reference;
+    it is kept in a row of its own and confirms the reservation, as any approved payment."""
+    _, tourist, reservation = booked
+    attempt = await _start(payment_service, reservation, tourist)
+    await _notify(payment_service, gateway, attempt, first, transaction_id="tx-refused")
+
+    await _notify(payment_service, gateway, attempt, transaction_id="tx-approved")
+
+    ref = attempt.reference
+    assert await _rows(db_session) == [
+        (ref, first, "tx-refused", False),
+        (ref, PaymentStatus.approved, "tx-approved", False),
+    ]
+    assert (await _state(db_session, reservation)).status is CONFIRMED
+    [*_, confirmation, created] = await _by_system(db_session)
+    assert confirmation == (
+        "Reservation",
+        AuditAction.UPDATE,
+        {"status": {"old": "pending", "new": "confirmed"}},
+    )
+    assert created[:2] == ("PaymentAttempt", AuditAction.CREATE)
+    assert created[2] is not None
+    assert {key: value for key, value in created[2].items() if key != "settled_at"} == {
+        "reservation_id": reservation.id,
+        "reference": ref,
+        "status": "approved",
+        "amount": "50000.00",
+        "gateway_transaction_id": "tx-approved",
+        "payment_method": "CARD",
+        "refund_due": False,
+    }
+    assert created[2]["settled_at"].startswith("2026-12-15T17:00:00")
+
+
+async def test_an_approval_after_a_refusal_whose_date_was_taken_waits_to_be_refunded(
+    db_session, payment_service, gateway, booked, clock, persist_user, persist_reservation
+):
+    """Unhappy path (B1 of BE-91, David's case): the tourist pays later on the refused page and
+    another reservation holds the date; the payment is kept and waits to be refunded."""
+    package, tourist, reservation = booked
+    attempt = await _start(payment_service, reservation, tourist)
+    await _notify(payment_service, gateway, attempt, PaymentStatus.declined, transaction_id="tx-1")
+    clock.now = LATER
+    await _expire_all(db_session)
+    taker = await persist_reservation(
+        package, await persist_user(), day=DAY, expires_at=LATER + timedelta(minutes=5)
+    )
+
+    await _notify(payment_service, gateway, attempt, transaction_id="tx-2")
+
+    assert [row[1:] for row in await _rows(db_session)] == [
+        (PaymentStatus.declined, "tx-1", False),
+        (PaymentStatus.approved, "tx-2", True),
+    ]
+    assert (await _state(db_session, reservation)).status is EXPIRED
+    assert (await _state(db_session, taker)).status is PENDING
+    [*_, (entity, action, changes)] = await _by_system(db_session)
+    assert (entity, action) == ("PaymentAttempt", AuditAction.CREATE)
+    assert changes is not None
+    assert (changes["status"], changes["refund_due"]) == ("approved", True)
+
+
+async def test_a_second_refusal_of_a_reference_is_kept_in_a_row_of_its_own(
+    db_session, payment_service, gateway, booked
+):
+    """Edge case (B2 of BE-91): two refused transactions, two rows; the reservation waits."""
+    _, tourist, reservation = booked
+    attempt = await _start(payment_service, reservation, tourist)
+    await _notify(payment_service, gateway, attempt, PaymentStatus.declined, transaction_id="tx-1")
+
+    await _notify(payment_service, gateway, attempt, PaymentStatus.declined, transaction_id="tx-2")
+
+    assert [row[1:] for row in await _rows(db_session)] == [
+        (PaymentStatus.declined, "tx-1", False),
+        (PaymentStatus.declined, "tx-2", False),
+    ]
+    assert (await _state(db_session, reservation)).status is PENDING
+    assert [(entity, action) for entity, action, _ in await _by_system(db_session)] == [
+        ("PaymentAttempt", AuditAction.UPDATE),
+        ("PaymentAttempt", AuditAction.CREATE),
+    ]
+
+
+async def test_a_refusal_after_an_approval_is_kept_and_the_reservation_stays_paid(
+    db_session, payment_service, gateway, booked
+):
+    """Edge case (case 4 of the probe; Wompi does not send it): the refusal gets its row and
+    changes nothing else."""
+    _, tourist, reservation = booked
+    attempt = await _start(payment_service, reservation, tourist)
+    await _notify(payment_service, gateway, attempt, transaction_id="tx-1")
+
+    await _notify(payment_service, gateway, attempt, PaymentStatus.declined, transaction_id="tx-2")
+
+    assert [row[1:] for row in await _rows(db_session)] == [
+        (PaymentStatus.approved, "tx-1", False),
+        (PaymentStatus.declined, "tx-2", False),
+    ]
+    assert (await _state(db_session, reservation)).status is CONFIRMED
+
+
+async def test_an_approval_after_an_approval_of_the_same_reference_waits_to_be_refunded(
+    db_session, payment_service, gateway, booked
+):
+    """Unhappy path (A5, point 8; Wompi does not send it): the reservation keeps one approved
+    payment, and the second waits to be refunded."""
+    _, tourist, reservation = booked
+    attempt = await _start(payment_service, reservation, tourist)
+    await _notify(payment_service, gateway, attempt, transaction_id="tx-1")
+
+    await _notify(payment_service, gateway, attempt, transaction_id="tx-2")
+
+    assert [row[1:] for row in await _rows(db_session)] == [
+        (PaymentStatus.approved, "tx-1", False),
+        (PaymentStatus.approved, "tx-2", True),
+    ]
+    assert (await _state(db_session, reservation)).status is CONFIRMED
+
+
+async def test_an_approval_of_another_amount_after_a_refusal_waits_to_be_refunded(
+    db_session, payment_service, gateway, booked
+):
+    """Unhappy path: the new row keeps the attempt's amount, and the one charged decides."""
+    _, tourist, reservation = booked
+    attempt = await _start(payment_service, reservation, tourist)
+    await _notify(payment_service, gateway, attempt, PaymentStatus.declined, transaction_id="tx-1")
+
+    await _notify(
+        payment_service, gateway, attempt, transaction_id="tx-2", amount=Decimal("49999.00")
+    )
+
+    [_, another] = (
+        await db_session.execute(
+            select(PaymentAttempt)
+            .order_by(PaymentAttempt.id)
+            .execution_options(populate_existing=True)
+        )
+    ).scalars()
+    assert (another.amount, another.refund_due) == (Decimal("50000.00"), True)
+    assert (await _state(db_session, reservation)).status is PENDING
+
+
+async def test_the_same_notice_of_another_transaction_twice_counts_once(
+    db_session, payment_service, gateway, booked
+):
+    """Unhappy path guarded (C2 of BE-91): the transaction is found, so nothing is written."""
+    _, tourist, reservation = booked
+    attempt = await _start(payment_service, reservation, tourist)
+    await _notify(payment_service, gateway, attempt, PaymentStatus.declined, transaction_id="tx-1")
+    await _notify(payment_service, gateway, attempt, transaction_id="tx-2")
+    before = (await _rows(db_session), await _by_system(db_session))
+
+    await _notify(payment_service, gateway, attempt, transaction_id="tx-2")
+
+    assert (await _rows(db_session), await _by_system(db_session)) == before
+
+
+async def test_a_transaction_already_stored_under_another_reference_changes_nothing(
+    db_session, payment_service, gateway, booked
+):
+    """Unhappy path (C2 of BE-91): a transaction counts once, whatever reference the notice
+    names; the attempt it names keeps waiting."""
+    _, tourist, reservation = booked
+    first = await _start(payment_service, reservation, tourist)
+    await _notify(payment_service, gateway, first)
+    second = await PaymentRepository(db_session).add(
+        PaymentAttempt(
+            reservation_id=reservation.id,
+            reference="e" * 32,
+            status=PaymentStatus.pending,
+            amount=Decimal("50000.00"),
+        )
+    )
+    await db_session.commit()
+    before = await _by_system(db_session)
+
+    await _notify(payment_service, gateway, second)
+
+    assert (await _state(db_session, second)).status is PaymentStatus.pending
+    assert await _by_system(db_session) == before
+
+
+async def test_an_approval_on_the_refused_reference_leaves_the_new_attempt_open(
+    db_session, payment_service, gateway, booked
+):
+    """Edge case (C4 of BE-91; reservation 31 of David's round): "Pagar" opened another
+    attempt after the refusal, and the old page is paid; the reservation is confirmed, and the
+    new attempt stays pending, since a paid reservation is not paid again."""
+    _, tourist, reservation = booked
+    refused = await _start(payment_service, reservation, tourist)
+    await _notify(payment_service, gateway, refused, PaymentStatus.declined, transaction_id="tx-1")
+    opened = await _start(payment_service, reservation, tourist)
+
+    await _notify(payment_service, gateway, refused, transaction_id="tx-2")
+
+    assert await _rows(db_session) == [
+        (refused.reference, PaymentStatus.declined, "tx-1", False),
+        (opened.reference, PaymentStatus.pending, None, False),
+        (refused.reference, PaymentStatus.approved, "tx-2", False),
+    ]
+    assert (await _state(db_session, reservation)).status is CONFIRMED
+    with pytest.raises(ReservationNotPayableError):
+        await payment_service.start_payment(reservation.id, tourist)
+
+
+async def test_paying_the_attempt_left_open_too_waits_to_be_refunded(
+    db_session, payment_service, gateway, booked
+):
+    """Unhappy path (C4 of BE-91): the tourist also pays the new attempt; that payment waits
+    to be refunded, and the one that confirmed is kept."""
+    _, tourist, reservation = booked
+    refused = await _start(payment_service, reservation, tourist)
+    await _notify(payment_service, gateway, refused, PaymentStatus.declined, transaction_id="tx-1")
+    opened = await _start(payment_service, reservation, tourist)
+    await _notify(payment_service, gateway, refused, transaction_id="tx-2")
+
+    await _notify(payment_service, gateway, opened, transaction_id="tx-3")
+
+    assert [row[1:] for row in await _rows(db_session)] == [
+        (PaymentStatus.declined, "tx-1", False),
+        (PaymentStatus.approved, "tx-3", True),
+        (PaymentStatus.approved, "tx-2", False),
+    ]
+    assert (await _state(db_session, reservation)).status is CONFIRMED
+
+
+async def test_an_approval_on_the_refused_reference_after_the_new_attempt_paid_is_refunded(
+    db_session, payment_service, gateway, booked
+):
+    """Unhappy path (C4 of BE-91): the new attempt confirmed first; the old page's payment is
+    kept in a row of its own and waits to be refunded."""
+    _, tourist, reservation = booked
+    refused = await _start(payment_service, reservation, tourist)
+    await _notify(payment_service, gateway, refused, PaymentStatus.declined, transaction_id="tx-1")
+    opened = await _start(payment_service, reservation, tourist)
+    await _notify(payment_service, gateway, opened, transaction_id="tx-2")
+
+    await _notify(payment_service, gateway, refused, transaction_id="tx-3")
+
+    assert await _rows(db_session) == [
+        (refused.reference, PaymentStatus.declined, "tx-1", False),
+        (opened.reference, PaymentStatus.approved, "tx-2", False),
+        (refused.reference, PaymentStatus.approved, "tx-3", True),
+    ]
+    assert (await _state(db_session, reservation)).status is CONFIRMED
+
+
+async def test_a_notice_looks_for_its_transaction_only_after_locking_its_attempt(
+    db_session, payment_service, gateway, booked, sent_to_postgresql
+):
+    """Edge case (C2 of BE-91): on PostgreSQL a second notice waits for the lock, and only a
+    read made after it sees what the first one stored; the reservation is locked after both."""
+    _, tourist, reservation = booked
+    attempt = await _start(payment_service, reservation, tourist)
+    sent_to_postgresql.clear()
+
+    await _notify(payment_service, gateway, attempt)
+
+    lock, lookup, *rest = sent_to_postgresql
+    assert lock.startswith("SELECT payment_attempts.id")
+    assert lock.endswith("FOR UPDATE")
+    assert lookup.startswith("SELECT EXISTS")
+    assert any(read.startswith("SELECT reservations.id") for read in rest)

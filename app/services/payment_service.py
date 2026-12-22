@@ -22,6 +22,14 @@ from app.services.payment_gateway import Checkout, PaymentEvent, PaymentGateway,
 
 # The columns the CREATE row of an attempt records: the attempt as stored (ADR-0021, point 6).
 _STARTED_COLUMNS = ("reservation_id", "reference", "status", "amount")
+# And those of a later transaction's row, born with its result (ADR-0036).
+_ANOTHER_TRANSACTION_COLUMNS = (
+    *_STARTED_COLUMNS,
+    "gateway_transaction_id",
+    "payment_method",
+    "settled_at",
+    "refund_due",
+)
 
 
 class StartedPayment(NamedTuple):
@@ -191,8 +199,9 @@ class PaymentService:
 
         The gateway reads the notice first: one it did not sign, or cannot read, raises before
         anything is read or written. A notice that is not about a payment (ADR-0035), whose
-        transaction has not ended, of an attempt nobody started, or of an attempt that already
-        has its result, changes nothing. When the index of live dates refuses a confirmation,
+        transaction has not ended, of an attempt nobody started, or of a transaction already
+        stored, changes nothing. Any other transaction counts, also one on a reference that
+        already has its result (ADR-0036). When the index of live dates refuses a confirmation,
         everything is undone and the notice is applied again, as a payment that waits to be
         refunded (ADR-0034).
 
@@ -212,13 +221,16 @@ class PaymentService:
             await self._settle(event, now, may_confirm=False)
 
     async def _settle(self, event: PaymentEvent, now: datetime, *, may_confirm: bool) -> bool:
-        """Records an ended transaction in its attempt and, if approved, decides the reservation.
+        """Records an ended transaction of an attempt and, if approved, decides the reservation.
 
-        In one transaction (ADR-0030): the attempt's row is locked; it takes the result, the
-        gateway's transaction, the means of payment and the instant. An approved payment then
-        locks the reservation's row and confirms it if _may_confirm allows it; otherwise the
-        attempt waits to be refunded, and the reservation does not change. Each change leaves
-        an UPDATE audit row by SYSTEM_ACTOR, with what changed (ADR-0021, ADR-0028 point 9).
+        In one transaction (ADR-0030): the attempt's first row is locked, and only then is the
+        transaction looked for, so a notice that waited for the lock finds it (ADR-0036). An
+        approved payment then locks the reservation's row and confirms it if _may_confirm
+        allows it; otherwise it waits to be refunded, and the reservation does not change. The
+        result, the gateway's transaction, the means of payment and the instant go to the
+        attempt's row while it is pending, with an UPDATE audit row of what changed; once it
+        has a result, to a new row of the same reference, amount and reservation, with a CREATE
+        audit row of it as stored. Both by SYSTEM_ACTOR (ADR-0021, ADR-0028 point 9).
 
         Args:
             event: The gateway's notice, already checked.
@@ -232,7 +244,7 @@ class PaymentService:
         if event.status is PaymentStatus.pending:
             return True
         attempt = await self.payment_repo.lock_by_reference(event.reference)
-        if attempt is None or attempt.status is not PaymentStatus.pending:
+        if attempt is None or await self.payment_repo.holds_transaction(event.transaction_id):
             return True
         refund_due = False
         if event.status is PaymentStatus.approved:
@@ -262,16 +274,36 @@ class PaymentService:
             "settled_at": now,
             "refund_due": refund_due,
         }
-        # Compared before writing: an UPDATE records only what changed (ADR-0021).
-        changes = changed_fields(attempt, settled)
-        for field in changes:
-            setattr(attempt, field, settled[field])
-        self.audit_service.stage_transaction(
-            entity_name="PaymentAttempt",
-            entity_id=str(attempt.id),
-            action=AuditAction.UPDATE,
-            performed_by=SYSTEM_ACTOR,
-            changes=changes,
-        )
+        if attempt.status is PaymentStatus.pending:
+            # Compared before writing: an UPDATE records only what changed (ADR-0021).
+            changes = changed_fields(attempt, settled)
+            for field in changes:
+                setattr(attempt, field, settled[field])
+            self.audit_service.stage_transaction(
+                entity_name="PaymentAttempt",
+                entity_id=str(attempt.id),
+                action=AuditAction.UPDATE,
+                performed_by=SYSTEM_ACTOR,
+                changes=changes,
+            )
+        else:
+            another = await self.payment_repo.add(
+                PaymentAttempt(
+                    reservation_id=attempt.reservation_id,
+                    reference=attempt.reference,
+                    amount=attempt.amount,
+                    **settled,
+                )
+            )
+            self.audit_service.stage_transaction(
+                entity_name="PaymentAttempt",
+                entity_id=str(another.id),
+                action=AuditAction.CREATE,
+                performed_by=SYSTEM_ACTOR,
+                changes={
+                    column: audit_value(getattr(another, column))
+                    for column in _ANOTHER_TRANSACTION_COLUMNS
+                },
+            )
         await self.unit_of_work.commit()
         return True
