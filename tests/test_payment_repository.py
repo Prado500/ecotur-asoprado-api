@@ -59,13 +59,33 @@ async def test_add_flushes_the_attempt_without_committing_it(db_session, reserva
     assert await _count(db_session) == 0
 
 
-async def test_add_lets_the_reference_index_refuse_a_repeated_reference(db_session, reservation):
+async def test_add_stores_another_transaction_of_a_reference_in_a_row_of_its_own(
+    db_session, reservation
+):
+    """Edge case (BE-91): a reference may have several rows, one per transaction."""
+    repository = PaymentRepository(db_session)
+    first = await repository.add(_attempt(reservation.id, "ref-1", PaymentStatus.declined))
+
+    second = await repository.add(_attempt(reservation.id, "ref-1", PaymentStatus.approved))
+
+    assert (first.reference, second.reference) == ("ref-1", "ref-1")
+    assert second.id != first.id
+    assert await _count(db_session) == 2
+
+
+async def test_add_lets_the_transaction_index_refuse_a_transaction_stored_twice(
+    db_session, reservation
+):
     """Unhappy path: the flush asks the index at once, so the error comes from add."""
     repository = PaymentRepository(db_session)
-    await repository.add(_attempt(reservation.id, "ref-1", PaymentStatus.declined))
+    first = _attempt(reservation.id, "ref-1", PaymentStatus.declined)
+    first.gateway_transaction_id = "tx-1"
+    await repository.add(first)
+    again = _attempt(reservation.id, "ref-2", PaymentStatus.declined)
+    again.gateway_transaction_id = "tx-1"
 
     with pytest.raises(IntegrityError):
-        await repository.add(_attempt(reservation.id, "ref-1"))
+        await repository.add(again)
 
 
 async def test_add_lets_the_key_refuse_an_attempt_of_no_reservation(db_session, reservation):

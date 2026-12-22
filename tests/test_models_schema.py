@@ -126,7 +126,7 @@ EXPECTED: dict[str, dict[str, FrozenColumn]] = {
     "payment_attempts": {
         "id": FrozenColumn("INTEGER", primary_key=True),
         "reservation_id": FrozenColumn("INTEGER", foreign_key=("reservations.id", "RESTRICT")),
-        "reference": FrozenColumn("VARCHAR(64)", indexed=True, unique=True),
+        "reference": FrozenColumn("VARCHAR(64)", indexed=True),
         "status": FrozenColumn("payment_status"),
         "amount": FrozenColumn("NUMERIC(10, 2)"),
         "gateway_transaction_id": FrozenColumn(
@@ -268,13 +268,13 @@ def test_one_pending_index_compiles_with_its_where(dialect: Any) -> None:
 
 
 def test_payment_attempts_have_exactly_their_four_indexes() -> None:
-    """The reference and the gateway's transaction, once each, one kept approval and one
-    attempt without a result (BE-16)."""
+    """The gateway's transaction once, one kept approval and one attempt without a result
+    (BE-16); the reference indexed, not unique: it may have several rows (BE-91)."""
     indexes = Base.metadata.tables["payment_attempts"].indexes
 
     assert sorted((str(index.name), bool(index.unique)) for index in indexes) == [
         ("ix_payment_attempts_gateway_transaction_id", True),
-        ("ix_payment_attempts_reference", True),
+        ("ix_payment_attempts_reference", False),
         ("uq_payment_attempt_one_kept_approval", True),
         ("uq_payment_attempt_one_pending", True),
     ]

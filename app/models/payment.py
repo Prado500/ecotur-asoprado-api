@@ -48,12 +48,15 @@ class PaymentStatus(str, enum.Enum):  # noqa: UP042 (backlog D2)
 
 
 class PaymentAttempt(Base):
-    """SQLAlchemy domain model for one attempt to pay one reservation (BE-16, ADR-0034).
+    """SQLAlchemy domain model for an attempt to pay a reservation, one row per transaction.
 
     Every attempt is kept, the refused ones too, with its time and its result: a tourist who
     says she was charged twice is answered from these rows. ``reference`` is the one the app
-    gives the gateway, unique, and ``gateway_transaction_id`` the one the gateway gives back
-    with the result. ``amount`` is the reservation's frozen price when the attempt started.
+    gives the gateway, and ``gateway_transaction_id`` the one the gateway gives back with the
+    result, stored once. An attempt starts as one pending row; the gateway may take another
+    transaction on its reference after a refusal, and each one after the first gets a row of
+    its own, born with its result: a reference may have several rows (BE-91, ADR-0036).
+    ``amount`` is the reservation's frozen price when the attempt started, in all its rows.
     A reservation has one pending attempt at most: the open one is given back, not doubled.
     ``refund_due`` marks an approved payment that did not confirm its reservation, because the
     reservation could no longer be paid or another payment had already confirmed it; nobody
@@ -86,7 +89,7 @@ class PaymentAttempt(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     reservation_id: Mapped[int] = mapped_column(ForeignKey("reservations.id", ondelete="RESTRICT"))
-    reference: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    reference: Mapped[str] = mapped_column(String(64), index=True)
     status: Mapped[PaymentStatus] = mapped_column(Enum(PaymentStatus, name="payment_status"))
     amount: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     gateway_transaction_id: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
