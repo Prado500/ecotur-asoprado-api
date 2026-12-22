@@ -2,7 +2,7 @@
 
 > Fuente: `docs/deuda/BE-91/verificacion.md` (confirmada; **rige su adenda del 21 dic**). Base: `ea7cd02`, rama
 > `item/be-91`, árbol limpio (de `d00dc57` a `ea7cd02` solo cambian archivos de `docs/`).
-> **Estado: pendiente de aprobación de David.** Qué fases están ejecutadas lo dirá `progress.json`.
+> **Estado: aprobado por David el 22 dic 2026 (08:19), con E1** (al final: P1 a P11 como las trae el plan, con la misma tabla en P1, y una frase del punto 8 de ADR-0036). Qué fases están ejecutadas lo dice `progress.json`.
 > **Medición completa** (B3): ver "Qué medí y qué no".
 > **Context7 no conectó** (`CONNECT_TIMEOUT`) y no tuve red: ninguna línea sale de Context7 ni de una página web.
 
@@ -2350,3 +2350,104 @@ index 0735558..65e5351 100644
      Args:
          request (Request): The gateway's request; its headers and its body.
 ````
+
+## Enmiendas aprobadas
+
+> Esta sección la escribe la sesión Mentor, al final del plan tal como lo entregó el planificador: de las 2352 líneas
+> de arriba solo cambió la línea de estado de la cabecera (commit `f0e042c`, el plan tal como llegó). E1 rige sobre el
+> cuerpo del plan y sobre la adenda de la verificación donde difieran.
+
+### E1 — Aprobación: las decisiones de David sobre P1 a P11 y una frase del punto 8 de ADR-0036 (22 dic 2026, 08:19)
+
+Escrita por la sesión Mentor con lo que David decidió el 22 dic entre las 08:15 y las 08:19. **No vuelve al
+planificador:** ningún Anexo de A a E cambia (extraídos de este archivo después de la enmienda, son idénticos a los
+que llegaron). Lo que añade es un parche de una frase sobre el texto de ADR-0036; lo midió la sesión en su copia, en
+Linux (CPython 3.14.6, con las dependencias de `constraints.txt`): aplicados el Anexo A, este parche y la fecha, los
+Anexos B a E siguen aplicándose en orden sin error.
+
+**Texto de David, literal:**
+
+~~~~
+(08:15) ok, sobre donde va la fila del segundo pago, me voy con misma tabla + guards en el código.
+
+sobre 2, no entiedo eso de que pasa con el intento 9 ,
+
+sobre 3, ok, decido aceptarlo y declarlo.
+
+ok al adr
+
+(08:18) mira, ese adr es muy largo y no tengot iempo, si tu me confirmas que no contradice nada de lo que yo ya he
+decidido, lo acepto. sobre misma tabla + guards lo que me importa es que si se va a dejar 2 veces un regisro de una
+misma referencia, pues el codigo debe encargarse de que no se haga mal, eso eso.
+
+(08:19) si
+~~~~
+
+La sesión le había llevado tres decisiones con número y con nombre, y no con las letras del plan. El "si" de las 08:19
+responde a su pregunta: "¿Aceptas el ADR con esas cuatro cosas, incluido que el intento 9 se quede `pending`, y
+apruebas el plan?". La correspondencia:
+
+| Lo que David dijo | Propuesta de este plan | Opción elegida |
+|---|---|---|
+| "me voy con misma tabla + guards en el código" | P1 | (a), otra fila en `payment_attempts` con la misma referencia |
+| "si" (incluido que el intento 9 se quede `pending`) | P4 | (a), se queda `pending` |
+| "sobre 3, ok, decido aceptarlo y declarlo" | P7 | la ampliación del límite de ADR-0035, punto 7, se acepta y se declara; cerrarlo sigue siendo la fila BE-89 |
+| "ok al adr" | Anexo A | la frase de la nota 3 |
+| "si" (las otras tres cosas que el ADR decide) | P2, P6 y el punto 5 del resumen | (i) en P2; (a) en P6; el aviso alterado responde 200, y el commit de la fase D va sin `!` |
+| "si" (apruebas el plan) | P3, P5 y P8 a P11 | como las trae el plan |
+
+**Las once propuestas quedan en la opción de los Anexos.**
+
+1. **Aprobación.** David aprueba el plan con esta enmienda a las 08:19. Con ella queda aceptado **ADR-0036**, que
+   escribe la fase A. `<fecha>` es **`22 dic 2026`** en los tres archivos de la fase A.
+
+2. **"Guards en el código" no pide código nuevo** (David, 08:18: "si se va a dejar 2 veces un regisro de una misma
+   referencia, pues el codigo debe encargarse de que no se haga mal"). [Lectura de la sesión Mentor, que se la dijo
+   antes de su "si": es lo que el plan ya trae. Un solo sitio crea la segunda fila, `_settle`, que copia la reserva,
+   la referencia y el monto de la primera; antes de crearla bloquea la primera fila y busca la transacción; el índice
+   único de la transacción y el de un solo pago aprobado por reserva siguen en la base; y lo fijan los tests de la
+   fase D.]
+
+3. **Una frase de ADR-0036, punto 8** (David, 08:15, "ok al adr", a la propuesta de la sesión Mentor). El Anexo A
+   decía que el aviso alterado de un pago aprobado queda por devolver "porque su monto no es el del intento". Eso vale
+   cuando el monto difiere; cuando al aviso solo se le cambió la referencia, el monto es el real, y si coincide con el
+   del otro intento, y su reserva todavía se puede pagar, la confirma. El propio punto ya lo acota ("un pago solo
+   confirma si su monto es el del intento"); la frase lo dice ahora sin darlo por excluido. **La fase A aplica el
+   Anexo A, después este parche, y después sustituye `<fecha>`:**
+
+~~~~diff
+diff --git a/docs/adr/0036-cada-transaccion-de-la-pasarela-queda-en-su-fila-y-cuenta-una-vez.md b/docs/adr/0036-cada-transaccion-de-la-pasarela-queda-en-su-fila-y-cuenta-una-vez.md
+index 7725e3a..b60f91a 100644
+--- a/docs/adr/0036-cada-transaccion-de-la-pasarela-queda-en-su-fila-y-cuenta-una-vez.md
++++ b/docs/adr/0036-cada-transaccion-de-la-pasarela-queda-en-su-fila-y-cuenta-una-vez.md
+@@ -82,8 +82,10 @@ contar dos veces un aviso repetido.
+    `refund_due`. Si confirma la reserva, deja además su `UPDATE`, como cualquier confirmación.
+ 8. **ADR-0035, punto 7, con esta regla.** Un aviso real y firmado al que se le cambia la referencia, o se le recorta el
+    id, podía cerrar solo un intento abierto; desde este ADR puede caer también sobre uno que ya tiene resultado, y deja
+-   en él una fila con una transacción que no existe: `approved` y por devolver si el aviso era de un pago aprobado,
+-   porque su monto no es el del intento, o con su mismo resultado si no lo era. Lo acota lo mismo que antes: el aviso
++   en él una fila con una transacción que no es de ese intento, o que no existe. Si el aviso era de un pago aprobado,
++   la fila queda `approved`: confirma la reserva de ese intento si su monto es el del intento y la reserva todavía
++   se puede pagar, y queda por devolver en cualquier otro caso; si no lo era, queda con su mismo resultado.
++   Lo acota lo mismo que antes: el aviso
+    viaja por HTTPS de Wompi a la aplicación, una transacción se guarda una vez (un aviso que conserva su id, con
+    cualquier referencia, no cuenta otra vez), y un pago solo confirma si su monto es el del intento. A cambio, el aviso
+    verdadero de ese intento ya no se pierde: es otra transacción, y cuenta. Quien devuelva a mano un pago por devolver,
+~~~~
+
+4. **ADR-0036, aceptado sin que David lo leyera entero** (08:18: "ese adr es muy largo y no tengot iempo, si tu me
+   confirmas que no contradice nada de lo que yo ya he decidido, lo acepto"). [La sesión Mentor se lo confirmó a las
+   08:18: lo leyó entero y lo comparó con sus decisiones B1 y B2, con ADR-0034 y ADR-0035, enteros, y con lo que cita
+   de ADR-0025 y de ADR-0033; no lo comparó con los otros 29 ADR. Le dijo además las cuatro cosas que el ADR decide y
+   que él no había dicho: P4, P2, P6 y el 200 del aviso alterado.]
+
+5. **Los residuales R1 a R6 no se decidieron uno a uno.** [Van con el destino que les da el plan; la sesión Mentor se
+   los lleva a David en el cierre del ítem, y el texto de R1, para `AGENTS.md`, después de la última auditoría.]
+
+6. **Contraste medido de la sesión Mentor, antes de esta aprobación** (22 dic, 07:54 a 08:07;
+   `docs/bitacora/2026-12-22.md`). [Los cinco Anexos, aplicados en orden; `pytest` por fase, con las cifras del plan
+   (1526, 1531 y 1548, contando doce tests que su copia no puede correr); la compuerta del estado final, paso a paso,
+   con la cobertura del plan (`1957 10 300 6 99.29%`); tres mutantes sobre `_settle`, ninguno vivo; y, contra un
+   PostgreSQL 16.2 en su contenedor, lo que este plan deja "de memoria": la migración con filas, el caso del ítem, dos
+   y ocho avisos iguales a la vez, y la bajada rechazada sin borrar filas. No sustituye la ronda 1 de David, que lo
+   mide en su base.]
