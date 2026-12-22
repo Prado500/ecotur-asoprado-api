@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-91/plan.md",
-  "current_target": "Fase_E",
+  "current_target": null,
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -23,12 +23,12 @@
       "description": "_settle deduplica por transacción tras el bloqueo y guarda en una fila nueva la transacción de una referencia con resultado (Anexo D)."
     },
     "Fase_E": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "44dc7c8",
       "description": "Los README y el docstring del webhook dicen qué avisos responden 400, tras las rondas 1 y 2 de David (Anexo E)."
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase D completada (37fcdd9): _settle busca la transacción tras bloquear la primera fila y guarda en una fila nueva la que llega sobre una referencia con resultado (Anexo D); compuerta en 0, 1548 passed, 99.29 %; los 9 mutantes mueren. Sigue la auditoría de D, después las rondas 1 y 2 de David, y solo entonces la fase E (Anexo E).",
+  "last_handoff": "Fase E completada (44dc7c8), la última: los README y el docstring del webhook dicen qué avisos responden 400 (Anexo E); compuerta en 0, 1548 passed, 99.29 %. Verificación final: todo coincide salvo el 15, que lista CONTEXT, PLAN y backlog por tres commits documentales ajenos a las fases. Sigue la auditoría de E; la ronda 3 de David, tras el merge y el CD.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
