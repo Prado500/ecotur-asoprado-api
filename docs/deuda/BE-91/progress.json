@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-91/plan.md",
-  "current_target": "Fase_D",
+  "current_target": "Fase_E",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -18,8 +18,8 @@
       "description": "lock_by_reference bloquea la primera fila de la referencia; holds_transaction busca una transacción sin bloqueo (Anexo C)."
     },
     "Fase_D": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "37fcdd9",
       "description": "_settle deduplica por transacción tras el bloqueo y guarda en una fila nueva la transacción de una referencia con resultado (Anexo D)."
     },
     "Fase_E": {
@@ -29,6 +29,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase C completada (4f6f558): lock_by_reference bloquea la primera fila de la referencia y holds_transaction busca una transacción sin bloqueo (Anexo C); compuerta en 0, 1531 passed, 99.29 %. Nadie llama todavía a holds_transaction. Sigue la fase D (Anexo D).",
+  "last_handoff": "Fase D completada (37fcdd9): _settle busca la transacción tras bloquear la primera fila y guarda en una fila nueva la que llega sobre una referencia con resultado (Anexo D); compuerta en 0, 1548 passed, 99.29 %; los 9 mutantes mueren. Sigue la auditoría de D, después las rondas 1 y 2 de David, y solo entonces la fase E (Anexo E).",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
