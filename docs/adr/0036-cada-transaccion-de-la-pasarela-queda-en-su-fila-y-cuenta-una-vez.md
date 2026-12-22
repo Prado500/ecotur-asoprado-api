@@ -144,3 +144,31 @@ contar dos veces un aviso repetido.
 - ADR-0034 y ADR-0035, leídos enteros el 21 dic 2026. Ninguna página de Wompi ni de PostgreSQL se leyó para este ADR:
   lo que dice de PostgreSQL es de memoria, y lo comprueba David.
 - Pasos de David contra PostgreSQL y contra el entorno de pruebas de Wompi, en la bitácora del día en que los corre.
+
+---
+
+## Addendum — 22 dic 2026 (David, sesión Mentor; bitácora `2026-12-22`)
+
+**Esto es un addendum (ADR-0009), no parte del texto original del ADR.** Lo decidió David el 22 dic 2026 (11:03), al
+terminar su ronda 2 de BE-91 contra el entorno de pruebas de Wompi; lo recoge también el segundo opcional de la
+auditoría de la fase E (`docs/deuda/BE-91/gaps.md`; enmienda E2 de su plan). Empieza en la línea horizontal de arriba
+y termina en la línea que dice "Fin del addendum". Nada de lo que hay por encima de esa línea horizontal cambia con
+él.
+
+Corrige una frase del Contexto (ADR-0009, punto 2): "Un turista llega a ese caso volviendo atrás desde "Pago
+rechazado" y pagando con otra tarjeta". No cambia la decisión ni ninguno de sus puntos. Si esa frase y este addendum
+difieren, rige el addendum.
+
+Ese camino era un supuesto: nadie lo había recorrido. Desde este addendum la frase se lee así:
+
+1. **Cómo llega un turista al caso:** abriendo otra vez la dirección de una página de pago cuya transacción se
+   rechazó, y pagando en ella con otra tarjeta. Así se hizo las cuatro veces que el caso se vio con Wompi: el 21 dic
+   (12:00 y 14:17) y el 22 dic (10:36 y 10:46).
+2. **"Atrás" no lleva a él, en lo visto:** el 22 dic (10:11), desde "Pago rechazado", ni la flecha de "atrás" ni
+   refrescar devolvieron el formulario de la tarjeta. Límite de lo visto: un navegador (Brave), un día.
+3. **Solo mientras dure el plazo:** pasado el plazo del intento, esa misma dirección responde "Ha terminado el plazo
+   para realizar este pago" y no deja pagar (22 dic, 10:20).
+
+El otro camino de esa frase, pulsar "Pagar" antes de que llegue el aviso del rechazo, sigue como está.
+
+*Fin del addendum del 22 dic 2026.*

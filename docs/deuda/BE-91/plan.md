@@ -2,7 +2,7 @@
 
 > Fuente: `docs/deuda/BE-91/verificacion.md` (confirmada; **rige su adenda del 21 dic**). Base: `ea7cd02`, rama
 > `item/be-91`, árbol limpio (de `d00dc57` a `ea7cd02` solo cambian archivos de `docs/`).
-> **Estado: aprobado por David el 22 dic 2026 (08:19), con E1** (al final: P1 a P11 como las trae el plan, con la misma tabla en P1, y una frase del punto 8 de ADR-0036). Qué fases están ejecutadas lo dice `progress.json`.
+> **Estado: aprobado por David el 22 dic 2026 (08:19), con E1** (al final: P1 a P11 como las trae el plan, con la misma tabla en P1, y una frase del punto 8 de ADR-0036) **y con E2** (22 dic, 11:18, tras la ronda 2 y la auditoría de la fase E: el "atrás" del paso 3.2, un addendum a ADR-0036 y cómo se lee el número 15 de la "Verificación final"). Qué fases están ejecutadas lo dice `progress.json`.
 > **Medición completa** (B3): ver "Qué medí y qué no".
 > **Context7 no conectó** (`CONNECT_TIMEOUT`) y no tuve red: ninguna línea sale de Context7 ni de una página web.
 
@@ -2451,3 +2451,96 @@ index 7725e3a..b60f91a 100644
    PostgreSQL 16.2 en su contenedor, lo que este plan deja "de memoria": la migración con filas, el caso del ítem, dos
    y ocho avisos iguales a la vez, y la bajada rechazada sin borrar filas. No sustituye la ronda 1 de David, que lo
    mide en su base.]
+
+### E2 — Tras la ronda 2 y la auditoría de la fase E: el "atrás" que no vuelve a la página de pago y el número 15 de la "Verificación final" (22 dic 2026, 11:18)
+
+Escrita por la sesión Mentor con lo que David decidió el 22 dic a las 11:03 y a las 11:18, sobre los dos opcionales
+de la auditoría de la fase E (`gaps.md`, "Auditoría Fase E"; veredicto PASS, 0 bloqueantes). **No vuelve al
+planificador:** ningún Anexo de A a E cambia, ni el código, ni un test. Añade una lectura de dos pasos de este plan y
+un addendum a ADR-0036, que la sesión coloca. Medido por la sesión en su copia, en Linux (CPython 3.14.6):
+`scripts/check_docs.py`, exit 0, con el addendum y esta enmienda puestos; los números 4, 5, 12 y 13 de la
+"Verificación final" dan lo mismo con el addendum que sin él.
+
+**Texto de David, literal:**
+
+~~~~
+(11:03) corrijelo, y si, traeme el texto despues de la auditoria de E
+
+(11:12) ok, estamos en la fase E ya hecha y auditada, regreso con 2 ocionales. ¿como los resolvemos?
+
+(11:18) SI a todo
+~~~~
+
+El "SI a todo" de las 11:18 responde a la pregunta de la sesión, que le había traído el addendum entero y la lectura
+del paso 3.2: "¿Me autorizas a colocar el addendum en ADR-0036 y la enmienda E2 en el plan?". El "corrijelo" de las
+11:03 responde a lo que la sesión le había dicho al cerrar la ronda 2: que ADR-0036 da "volviendo atrás" como el
+camino del turista y que el paso 3.2 trae la misma palabra, con dos opciones, corregirlo o dejarlo.
+
+1. **Lo visto en la ronda 2** (`docs/bitacora/2026-12-22.md`, ronda 2, paso 2.5). Desde "Pago rechazado", en el
+   navegador de David (Brave), ni "atrás" ni refrescar devuelven el formulario de la tarjeta. El segundo pago sobre
+   una referencia rechazada se hizo, el 21 dic (12:00 y 14:17) y el 22 dic (10:36 y 10:46), abriendo otra vez la
+   dirección de esa página. El "vuelve atrás" de este plan era el camino supuesto, nunca visto.
+
+2. **Los pasos 2.5, 2.7 y 2.8** (`:857`, `:885` y `:910`), ya corridos. Donde dicen "vuelve atrás", David corrió otra
+   vez el bloque que abre `p1.txt`. El 2.8 no se corrió como está escrito: quedó visto con la página de la reserva 33,
+   abierta otra vez con su plazo de 10 minutos vencido ("Ha terminado el plazo para realizar este pago"). Las dos
+   desviaciones están declaradas en la bitácora, y la auditoría de la fase E las leyó al comprobar su precondición.
+
+3. **El paso 3.2** (`:950`), que David corre en `develop`. Donde dice "la tarjeta que rechaza, atrás, la que
+   aprueba", se lee: **la tarjeta que rechaza; después, otra vez el bloque que abre la página
+   (`venv\Scripts\python.exe -c "%O%" "%TEMP%\p1.txt"`); y, en la página que se abre, la tarjeta que aprueba.** Lo
+   esperado y lo que detiene no cambian. El plazo de esa página es el de la reserva en `develop`.
+
+4. **ADR-0036 recibe un addendum, y su frase no se edita** (ADR-0009: un ADR aceptado no se edita). El addendum
+   corrige la frase del Contexto "Un turista llega a ese caso volviendo atrás desde "Pago rechazado"" con lo visto. No
+   cambia la decisión ni ninguno de sus puntos. **Lo coloca la sesión Mentor, con este parche:**
+
+~~~~diff
+diff --git a/docs/adr/0036-cada-transaccion-de-la-pasarela-queda-en-su-fila-y-cuenta-una-vez.md b/docs/adr/0036-cada-transaccion-de-la-pasarela-queda-en-su-fila-y-cuenta-una-vez.md
+--- a/docs/adr/0036-cada-transaccion-de-la-pasarela-queda-en-su-fila-y-cuenta-una-vez.md
++++ b/docs/adr/0036-cada-transaccion-de-la-pasarela-queda-en-su-fila-y-cuenta-una-vez.md
+@@ -144,3 +144,31 @@
+ - ADR-0034 y ADR-0035, leídos enteros el 21 dic 2026. Ninguna página de Wompi ni de PostgreSQL se leyó para este ADR:
+   lo que dice de PostgreSQL es de memoria, y lo comprueba David.
+ - Pasos de David contra PostgreSQL y contra el entorno de pruebas de Wompi, en la bitácora del día en que los corre.
++
++---
++
++## Addendum — 22 dic 2026 (David, sesión Mentor; bitácora `2026-12-22`)
++
++**Esto es un addendum (ADR-0009), no parte del texto original del ADR.** Lo decidió David el 22 dic 2026 (11:03), al
++terminar su ronda 2 de BE-91 contra el entorno de pruebas de Wompi; lo recoge también el segundo opcional de la
++auditoría de la fase E (`docs/deuda/BE-91/gaps.md`; enmienda E2 de su plan). Empieza en la línea horizontal de arriba
++y termina en la línea que dice "Fin del addendum". Nada de lo que hay por encima de esa línea horizontal cambia con
++él.
++
++Corrige una frase del Contexto (ADR-0009, punto 2): "Un turista llega a ese caso volviendo atrás desde "Pago
++rechazado" y pagando con otra tarjeta". No cambia la decisión ni ninguno de sus puntos. Si esa frase y este addendum
++difieren, rige el addendum.
++
++Ese camino era un supuesto: nadie lo había recorrido. Desde este addendum la frase se lee así:
++
++1. **Cómo llega un turista al caso:** abriendo otra vez la dirección de una página de pago cuya transacción se
++   rechazó, y pagando en ella con otra tarjeta. Así se hizo las cuatro veces que el caso se vio con Wompi: el 21 dic
++   (12:00 y 14:17) y el 22 dic (10:36 y 10:46).
++2. **"Atrás" no lleva a él, en lo visto:** el 22 dic (10:11), desde "Pago rechazado", ni la flecha de "atrás" ni
++   refrescar devolvieron el formulario de la tarjeta. Límite de lo visto: un navegador (Brave), un día.
++3. **Solo mientras dure el plazo:** pasado el plazo del intento, esa misma dirección responde "Ha terminado el plazo
++   para realizar este pago" y no deja pagar (22 dic, 10:20).
++
++El otro camino de esa frase, pulsar "Pagar" antes de que llegue el aviso del rechazo, sigue como está.
++
++*Fin del addendum del 22 dic 2026.*
+~~~~
+
+5. **El número 15 de la "Verificación final" no sale vacío, y no señala deuda** (primer opcional). Lista
+   `docs/CONTEXT.md`, `docs/PLAN.md` y `docs/backlog.md`, que la sesión Mentor pone al día en los commits de registro
+   del ítem (`f0e042c`, `30158e8` y `173a374`; el cierre añadirá otros). El comando mide todo el rango desde `ea7cd02`
+   y no los descuenta. **Se lee así: el 15 pasa si lista solo esos tres documentos.** Medido por la sesión en el
+   repositorio (22 dic, 11:15): `git diff --name-only <fase>~1 <fase>` sobre la lista del 15 da 0 archivos en los
+   cinco commits de fase (`abf1e7d`, `a5bb602`, `4f6f558`, `37fcdd9` y `44dc7c8`), y `git log ea7cd02..HEAD` sobre
+   esa lista da solo esos tres commits. Nada que corregir en el repositorio.
+
+6. **Lo que no cambia con E2.** [La fila BE-91 (`docs/backlog.md:149`) y la adenda de la verificación (A3) dicen
+   también "vuelve atrás": son el registro de lo que se creía el 21 dic. La verificación no se toca; la fila lo dice
+   en su nota del 22 dic. Los textos de la fase E (los README y el docstring del webhook) no dicen "atrás".]
