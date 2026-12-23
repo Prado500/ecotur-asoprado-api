@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-74/plan.md",
-  "current_target": "Fase_F",
+  "current_target": "Fase_G",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -28,8 +28,8 @@
       "description": "TermsVersionNotCurrentError (409) y los nombres de las dos aceptaciones en el 422 (Anexo E)."
     },
     "Fase_F": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "6b4b001",
       "description": "El registro exige accepted_terms_version, la guarda y la dice en su fila de auditoría; rompe el contrato, commit con ! (Anexo F)."
     },
     "Fase_G": {
@@ -39,6 +39,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase E completada (25e989a): TermsVersionNotCurrentError responde 409 y el 422 nombra por separado las dos aceptaciones; nadie lanza la excepción todavía; compuerta en 0, 1558 passed, 99.30 %. Sigue la fase F, la que rompe el contrato.",
+  "last_handoff": "Fase F completada (6b4b001): el registro exige accepted_terms_version (422 sin ella, 409 si no es la vigente), la guarda con su hora y la dice en su fila CREATE; rompe el contrato; compuerta en 0, 1570 passed, 99.39 %. Antes de la fase G: auditoría de F y ronda de David contra su PostgreSQL.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
