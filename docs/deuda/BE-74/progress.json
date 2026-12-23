@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-74/plan.md",
-  "current_target": "Fase_C",
+  "current_target": "Fase_D",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -13,8 +13,8 @@
       "description": "users guarda cuándo se aceptaron los términos y qué versión: migración b74c5e1d8a30, modelo, CHECK y tests (Anexo B)."
     },
     "Fase_C": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "8d87a29",
       "description": "El texto vigente y su versión en app/core/terms.py, servidos por GET /usuarios/terminos (Anexo C)."
     },
     "Fase_D": {
@@ -39,6 +39,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase B completada (59b8526): users tiene terms_accepted_at y accepted_terms_version con su CHECK (migración b74c5e1d8a30); compuerta en 0, 1552 passed, 99.29 %. Sigue la fase C.",
+  "last_handoff": "Fase C completada (8d87a29): GET /usuarios/terminos, pública, sirve el texto y la versión (borrador-1) de app/core/terms.py, con su huella en tests/test_terms.py; compuerta en 0, 1557 passed, 99.29 %. Sigue la fase D.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
