@@ -101,3 +101,32 @@ Evidencia de cada comprobación:
   mypy 0 en 120; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor.
 - **No comprobado:** la ruta contra un servidor real; es el paso 5 de la ronda de David, tras la auditoría de la fase F.
 - "Verificación final" del plan: no aplica, C no es la última fase.
+
+## Auditoría Fase D — 2026-12-23
+**Veredicto Fase D: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. El opcional de la fase A (`83b1865`, para el texto del PR) sigue igual.
+
+Evidencia de cada comprobación:
+
+- Árbol: `git status --short` vacío antes de escribir esta sección; HEAD `6ddd15b` (registro) sobre `8ad53c6` (fase D), cuyo
+  padre es `22532ed`. `plan.md` y `verificacion.md` no cambiaron desde la aprobación (`610343c`).
+- `progress.json`: `Fase_D` `completed` con `commit` `8ad53c6`, que `git show --stat` confirma (4 archivos, 8+);
+  `current_target` `Fase_E`; `last_handoff` presente; `edit_rules` y las otras seis fases, sin cambios. `handoff-D.md` existe.
+- Contenido: el Anexo D, extraído de `plan.md`, es idéntico a `git diff 22532ed 8ad53c6` (`diff` vacío). No hay otra edición.
+- Archivos: solo los cuatro de la fase, ninguno de `app/` ni de `alembic/`; el registro toca solo `handoff-D.md` y
+  `progress.json`.
+- Mensaje del commit: idéntico al del plan (`diff` vacío), con su `Co-Authored-By`. Sin `!`, como dice el plan.
+- RED: no hay, como dice el plan. Los cuatro archivos juntos dan `85 passed` con la fase y también sin ella (copia de
+  `22532ed`): la aplicación todavía descarta el campo.
+- La preparación hace falta y alcanza (copias `git archive` fuera del repositorio): con lo que E y F cambian en `app/` y los
+  cuatro archivos sin la fase D, `8 failed, 77 passed`; con la fase D, los Anexos E y F entran sin error y los cuatro
+  archivos, `tests/test_unit_of_work.py` y `tests/test_user_service.py` dan `133 passed`, la cifra del plan para F.
+- C10, respetado: una línea en cada uno de los cuatro cuerpos, sin cuerpo común en `tests/conftest.py` y sin casos nuevos.
+  La versión sale de `CURRENT_TERMS`, no de un literal: cambiarla no rompe estos cuerpos.
+- AGENTS §3 y §5: sin mocks, usuarios, aserciones, excepciones, rutas ni variables de entorno nuevas.
+- Por archivo, sobre los cuatro: `ruff check`, `ruff format --check` y `mypy`, sin errores.
+- Compuerta re-ejecutada por el auditor (exit 0, mypy sin bloqueo, al primer intento y sin `--soft`): 1557 passed (línea
+  base 1548; fase C 1557, los que pide el plan); cobertura 99.29% (`1969 10 300 6`; línea base 99.29%); ruff format 125
+  archivos; ruff check 0; mypy 0 en 120; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor.
+- "Verificación final" del plan: no aplica, D no es la última fase.
