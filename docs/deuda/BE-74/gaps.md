@@ -204,3 +204,47 @@ Evidencia de cada comprobación:
   0 broken; docs coherente. Igual a lo que pegó el ejecutor.
 - Nada de esto se ha ejecutado contra PostgreSQL: es la ronda de David, que el plan pone después de esta auditoría y antes
   de G.
+
+## Auditoría Fase G — 2026-12-23
+**Veredicto Fase G: PASS (0 bloqueantes, 2 opcionales).**
+
+- [OPCIONAL] — Fase G — El cuerpo de ejemplo de los dos README lleva la versión `"borrador-1"` escrita. Hoy da 201; cuando
+  llegue el texto definitivo dará 409, y ningún test ni comando lo avisará. R2 nombra el texto, la versión y la huella, no los
+  README. Es lo que dicta el Anexo G; destino: que la fila que nazca de R2 incluya los dos README — evidencia:
+  `README.md:258`, `README.es.md:255`; `plan.md`, R2.
+- [OPCIONAL] — Fase G — `README.es.md` dice, tras los dos rechazos, "En ningún caso se crea la cuenta", que suelto se lee como
+  "nunca se crea"; el inglés ("No account is created in either case") no tiene esa lectura. Es el texto literal del Anexo G.
+  Bastaría "En ninguno de los dos casos" — evidencia: `README.es.md:235`, `README.md:238`.
+
+El opcional de la fase A (`83b1865`) queda atendido por E2 (`a4a48dc`): el "Texto para el PR" lo nombra y el comando 15 lo
+muestra. Falta que ese párrafo llegue al PR.
+
+Evidencia de cada comprobación:
+
+- Árbol: `git status --short` vacío antes de escribir esta sección; HEAD `c542bec` (registro) sobre `56704d1` (fase G), cuyo
+  padre es `a4a48dc`. Desde la aprobación (`610343c`), `plan.md` solo gana las 30 líneas de E2, sin quitar ninguna;
+  `verificacion.md` no cambia.
+- Precondición: la ronda de David está en `docs/bitacora/2026-12-23.md:436-477`, en `a4a48dc`, anterior a la fase: siete pasos
+  como los espera el plan, sin detenerse. Es el registro de la sesión Mentor; el auditor no la repitió.
+- `progress.json`: `Fase_G` `completed` con `commit` `56704d1`, que `git show --stat` confirma (2 archivos, 8+ y 4-);
+  `current_target` `null`, porque no queda fase; `last_handoff` presente; `edit_rules` y las otras seis fases, sin cambios.
+  `handoff-G.md` existe.
+- Contenido: el Anexo G, extraído de `plan.md`, es idéntico a `git diff a4a48dc 56704d1` (`diff` vacío). C12, completo: la
+  ruta, la regla del campo y el campo en el cuerpo de ejemplo, en los dos.
+- Archivos: solo los dos de la fase; el registro toca solo `handoff-G.md` y `progress.json`. `AGENTS.md`, sin tocar (R1).
+- Mensaje del commit: idéntico al del plan, con su `Co-Authored-By`. Sin `!`, como dice el plan.
+- RED/GREEN: `grep -c "accepted_terms_version"` da 0 y 0 en `a4a48dc`, y 2 y 2 en `56704d1`. La fase no pide tests.
+- Lo que dicen los README, contra la aplicación (copia `git archive` de `56704d1` fuera del repositorio, con un test temporal
+  que extrae el cuerpo de ejemplo de cada uno): tal cual, 201 y una cuenta; sin el campo, 422 y ninguna; con `borrador-0`, 409
+  y ninguna; `GET /usuarios/terminos`, 200 con `version` y `text`. `6 passed`.
+- AGENTS §3 y §5: no aplican, la fase no toca ningún `.py`. `ruff` y `mypy` por archivo, igual.
+- Compuerta re-ejecutada por el auditor (exit 0, mypy sin bloqueo, al primer intento y sin `--soft`): 1570 passed (línea
+  base 1548; los que pide el plan); cobertura 99.39% (`1978 9 302 5`; línea base 99.29%); ruff format 125 archivos; ruff check
+  0; mypy 0 en 120; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor.
+- **"Verificación final" del plan, con el 15 de E2, ejecutada entera sobre `c542bec`:** 1 → 79; 2 → 0; 3 → 9; 4 → 6; 5 → 0;
+  6 → 2; 7 → 6; 8 → 4; 9 → 2 y 2; 10 → `b74c5e1d8a30 (head)`; 11 → 0; 12 → 22; 13 → vacío; 14 →
+  `feat(auth)!: require the accepted terms version to register`; 15 → `.claude/settings.json`. Todos, los esperados. En
+  `app/schemas/user.py` solo falta la línea 112: la 126 está cubierta, como pide el plan.
+- Fuera de `docs/deuda/` y `docs/bitacora/`, los únicos `.md` que describen el cuerpo del registro son los dos README y
+  ADR-0037: ninguno queda con el cuerpo viejo.
+- **No comprobado:** nada contra PostgreSQL por el auditor, ni el cliente, ni el envío real del correo.
