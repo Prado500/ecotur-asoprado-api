@@ -292,3 +292,91 @@ Nada de esta sección es decisión de David: donde la sesión Mentor lee o sugie
 - Mostrar la aceptación a un admin o a un superadmin: la consulta completa de una reserva, BE-77.
 - El texto definitivo de ASOPRADO y su comprobación legal.
 - El cliente (A7), `data_consent` (A3), las reservas, los pagos y las cancelaciones.
+
+## Segunda adenda — decisiones de David sobre las propuestas del plan (23 dic 2026, 10:04 y 10:09; escrita el 23 dic; sesión Mentor)
+
+David decidió sobre las propuestas C1 a C13 del plan entregado a las 09:53 (siete fases, 22 archivos; base `7a251ef`),
+que la sesión Mentor leyó y le llevó. **Esta adenda rige sobre la primera y sobre ese plan donde difieran.** El plan
+se rehace con ella: **cambia solo lo que esta adenda nombra;** lo demás (las fases, su orden, sus archivos, sus
+commits, los Anexos que no toca) se queda como está. El texto literal de sus mensajes está en
+`docs/bitacora/2026-12-23.md`.
+
+Contraste de la sesión Mentor sobre el plan de las 09:53 (de lectura: el cuerpo del plan, el ADR-0037 del Anexo A y
+el código de `app/` de las fases C y F, enteros): los siete Anexos, extraídos y aplicados en orden con `git apply`
+sobre una copia `git archive` de `7a251ef`, entran sin error, y tocan 22 archivos distintos. No repitió la compuerta
+ni leyó línea por línea los parches de `tests/` ni la migración.
+
+### E. Aprobado como lo propone el plan
+
+- **E1. C1, dos columnas en `users`,** con sus tres consecuencias, confirmadas por David (10:04: "de acuerdo"): las
+  cuentas que ya existen y las que no pasan por el registro quedan vacías; la fecha la pone el servidor; y la base
+  impide, con el `CHECK`, la una sin la otra. Lo que añade sobre la fecha, en F2.
+- **E2. C2, el texto y la versión en `app/core/terms.py`** (10:04: "va el archivo para el mvp"). Dicho por la sesión
+  y aceptado por él: cambiar el texto es un commit y un despliegue, y ASOPRADO no lo edita por su cuenta; una tabla
+  editable sería otro ítem.
+- **E3. C5, un solo campo, `accepted_terms_version`** (10:04: "un campo"); la casilla existe en la pantalla del
+  cliente y no viaja. **Y 409 para la versión que no es la vigente** (10:04: "409").
+- **E4. C4, C6, C7, C9, C10, C12 y C13,** como las propone el plan: la sesión se las listó una a una con "va con la
+  recomendación del plan, salvo que digas otra cosa", y David no dijo otra cosa de ninguna. C3, C8 y C11 cambian: F.
+
+### F. Lo que cambia
+
+- **F1. El texto de los términos (C3).** David (10:04): "quita lo de BORRADOR, eso en la demo no debe aparecer, junto
+  ocn lo del tramite interno"; y (10:09): "solo reglas, al cliente no le interesa leer si la app hoy puede o no hacer
+  algo". Salen el primer párrafo, el segundo y la última frase de la regla 3. **El texto, literal: cuatro párrafos,
+  con una línea en blanco entre ellos, y nada antes ni después:**
+
+  ```text
+  1. Si usted cancela una reserva que no ha pagado, no hay dinero que devolver ni penalización.
+
+  2. Si usted cancela una reserva que ya pagó, se le devuelve el 80 % de lo que pagó si cancela hasta 36 horas antes, y nada si cancela después. Las 36 horas se cuentan hacia atrás desde las 23:59 del día anterior al de la reserva. Por ejemplo: para una reserva del día 3 de un mes, el límite es el día 1 a las 11:59. El 80 % se devuelve por la pasarela de pagos.
+
+  3. Si ASOPRADO cancela una reserva que usted ya pagó, se le devuelve el 100 % de lo que pagó, por la pasarela de pagos, y se le avisa por correo electrónico.
+
+  4. Si usted borra su cuenta y tiene una reserva pagada, se trata como una cancelación suya: se aplica la regla 2.
+  ```
+
+  David lo leyó así, entero, antes de decidir (10:09). **Consecuencias, dichas por la sesión Mentor y aceptadas por
+  él:**
+  - **La versión se sigue llamando `borrador-1`.** El texto ya no dice que es provisional: lo dicen el nombre de su
+    versión, que va en la API y en la base y no en la pantalla, el ADR y el docstring del módulo. Así la base distingue
+    a quien aceptó este texto de quien acepte el de ASOPRADO.
+  - **Hasta que existan BE-72, BE-71 y BE-85, el texto describe cancelaciones que la aplicación todavía no hace.**
+    Aceptado por David; pasa solo en `develop`. El ADR lo declara en "Consecuencias".
+  - La huella de `tests/test_terms.py` es otra. El riesgo 4 del "Análisis del redactor" y la parte (b) del residual R3
+    desaparecen: ya no hay un párrafo que una cancelación desplegada vuelva falso.
+- **F2. La fecha, en hora de Bogotá (C1).** David (10:04): "la fecha y hora que sean utc -5 que es la hora de
+  bogota"; y (10:09), sobre la opción que la sesión le nombró: "se guarda el instante y s euestra en bogota va".
+  **El código del plan no cambia:** `terms_accepted_at` se escribe como hasta ahora, con el mismo `now` que
+  `verification_sent_at`; una columna con zona guarda un instante. **Lo que se añade:** una regla en el ADR-0037: toda
+  respuesta o consulta que muestre `terms_accepted_at` la muestra en hora de Colombia (UTC−5; `COLOMBIA_TZ`,
+  `app/services/availability_rules.py:15`). En este ítem ninguna respuesta la muestra (C7); la primera será la de
+  BE-77, que recibe una nota (residual). Y el paso 7 de David la consulta con `AT TIME ZONE 'America/Bogota'`, con su
+  esperado en hora de Bogotá.
+- **F3. La auditoría del registro (C8).** David (10:04): "nada de fila en el backlog, que ponga que se guardo
+  \"terminos confirmados\" y ya"; y (10:09), sobre la lectura de la sesión: "exacto, asi tal cual". **La fila `CREATE`
+  del registro de un turista pasa a decir que la cuenta aceptó los términos y qué versión, y no se le añade nada más:**
+  no se completa con los demás campos del alta, y no hay fila nueva en el backlog. Lleva la versión aceptada en
+  `changes` (`log_transaction` ya admite ese argumento), en la forma que usan las demás filas `CREATE` del
+  repositorio: di cuál usaste. El punto 8 del ADR-0037 y su alternativa correspondiente cambian con ello. Las filas
+  `CREATE` de las cuentas que crea un superadmin no cambian. `tests/test_user_service.py:128`, que hoy afirma esa fila
+  sin `changes`, cambia: dilo arriba del resumen, con los demás tests que cambian. Si cabe, va en la fase F, que ya
+  toca `app/services/user_service.py` y `tests/test_user_service.py`.
+- **F4. El test de la huella y AGENTS §5.** `tests/test_terms.py` afirma sobre un texto en español, que AGENTS §5
+  prohíbe, y lo hace a propósito: su fin es que el texto no cambie sin su versión. David (10:04): "adenda en el adr
+  ya: si el plan no para, s epuede quedar \"en el aire\"". **Una frase lo dice en el punto 3 del ADR-0037 y otra en el
+  docstring de ese test:** es una excepción deliberada a esa regla, y la única. El texto propuesto para `AGENTS.md`
+  (R1) la nombra también.
+- **F5. El bloque para el cliente (C11),** rehecho con el texto de F1, y con dos líneas más: la versión no se muestra
+  al turista, solo `text`; y la casilla está en la pantalla (David, 10:04: "el rontend si mostrara la casilla").
+
+### G. Avisos para rehacer el plan
+
+- **La misma medición ligera:** los Anexos, extraídos del `plan.md` nuevo, aplicados en orden sobre una copia
+  `git archive` del `HEAD`; y la compuerta completa del estado final, una vez. La huella nueva, calculada, no
+  tecleada.
+- **Arriba del resumen, una lista corta de lo que cambió respecto al plan de las 09:53,** con el Anexo y el archivo
+  de cada cambio. La sesión Mentor contrasta el plan nuevo contra el anterior, que queda commiteado.
+- Los pasos de David cambian donde citan el texto (el esperado del paso 5) y en el paso 7 (F2); añade, antes de
+  arrancar `uvicorn`, la comprobación de que el puerto está libre (`netstat`).
+- La cobertura no baja de 99,29 % y los tests no bajan.

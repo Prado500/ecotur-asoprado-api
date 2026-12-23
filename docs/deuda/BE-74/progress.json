@@ -1,0 +1,44 @@
+{
+  "plan_file": "docs/deuda/BE-74/plan.md",
+  "current_target": "Fase_A",
+  "phases": {
+    "Fase_A": {
+      "status": "pending",
+      "commit": null,
+      "description": "ADR-0037, con <fecha> por la de aprobación (Anexo A)."
+    },
+    "Fase_B": {
+      "status": "pending",
+      "commit": null,
+      "description": "users guarda cuándo se aceptaron los términos y qué versión: migración b74c5e1d8a30, modelo, CHECK y tests (Anexo B)."
+    },
+    "Fase_C": {
+      "status": "pending",
+      "commit": null,
+      "description": "El texto vigente y su versión en app/core/terms.py, servidos por GET /usuarios/terminos (Anexo C)."
+    },
+    "Fase_D": {
+      "status": "pending",
+      "commit": null,
+      "description": "Los cuerpos de registro de cuatro archivos de tests envían accepted_terms_version (Anexo D)."
+    },
+    "Fase_E": {
+      "status": "pending",
+      "commit": null,
+      "description": "TermsVersionNotCurrentError (409) y los nombres de las dos aceptaciones en el 422 (Anexo E)."
+    },
+    "Fase_F": {
+      "status": "pending",
+      "commit": null,
+      "description": "El registro exige accepted_terms_version y la guarda; rompe el contrato, commit con ! (Anexo F)."
+    },
+    "Fase_G": {
+      "status": "pending",
+      "commit": null,
+      "description": "Los README, tras la ronda de David: la ruta de los términos y el campo del registro (Anexo G)."
+    }
+  },
+  "allowed_statuses": ["pending", "partial", "completed"],
+  "last_handoff": "Estado inicial. Plan pendiente de aprobación de David.",
+  "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
+}
