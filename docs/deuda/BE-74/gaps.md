@@ -30,3 +30,38 @@ Evidencia de cada comprobación:
   (`1957 10 300 6`); ruff format 121 archivos; ruff check 0; mypy 0 en 116; import-linter 4 kept, 0 broken; docs coherente.
   Todo igual a la línea base de `verificacion.md` y a lo que pegó el ejecutor.
 - "Verificación final" del plan: no aplica, A no es la última fase.
+
+## Auditoría Fase B — 2026-12-23
+**Veredicto Fase B: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. El opcional de la fase A (`83b1865`, para el texto del PR) sigue igual.
+
+Evidencia de cada comprobación:
+
+- Árbol: `git status --short` vacío antes de escribir esta sección; HEAD `4234884` (registro) sobre `59b8526` (fase B), cuyo
+  padre es `fdb6944`. `plan.md` y `verificacion.md` no cambiaron desde la aprobación (`610343c`).
+- `progress.json`: `Fase_B` `completed` con `commit` `59b8526`, que `git show --stat` confirma (5 archivos, 195+ y 3-);
+  `current_target` `Fase_C`; `last_handoff` presente; `edit_rules` y las otras seis fases, sin cambios. `handoff-B.md` existe.
+- Contenido: el Anexo B, extraído de `plan.md` y aplicado a un índice temporal sobre `fdb6944`, da el mismo contenido que
+  `59b8526`: `git diff --cached` entre los dos, vacío. No hay otra edición.
+- Archivos: solo los cinco de la fase; el registro toca solo `handoff-B.md` y `progress.json`.
+- Mensaje del commit: idéntico al del plan (`diff` vacío), con su `Co-Authored-By`. Sin `!`, como dice el plan.
+- RED/GREEN, repetidos en copias `git archive` fuera del repositorio: con los tests de la fase sobre el código de `fdb6944`,
+  `2 failed, 40 passed, 4 errors`; en `59b8526`, `46 passed`. El plan dice 39 en el RED porque no cuenta el único test de
+  `tests/test_migration_chain.py`, que aquí también corrió.
+- Los tests detectan lo que prometen (tres mutantes, en la copia): un `CHECK` que siempre se cumple en la migración,
+  `2 failed`; una migración que rellena las filas, `3 failed`; el `CHECK` del modelo cambiado, `1 failed`.
+- La migración: `alembic heads` da `b74c5e1d8a30 (head)`, y cuelga de `b91e4a7c2d68`. En SQLite, sobre el esquema de los
+  modelos: `downgrade -1`, `upgrade head` y `check` (`No new upgrade operations detected`). El SQL para PostgreSQL (`--sql`)
+  son dos `ADD COLUMN` sin `NOT NULL` y el `ADD CONSTRAINT`, sin ningún `UPDATE` de `users`; la bajada, el inverso.
+- La invariante vive en la base (ADR-0002, ADR-0037): el `CHECK` está en la migración y en el modelo, con la misma condición.
+- Fuera de alcance, respetado: en `app/`, las dos columnas solo aparecen en `app/models/user.py`; nadie las escribe (fase F).
+- AGENTS §3 y §5: modelo en estilo 2.0 (nulabilidad por `Mapped[… | None]`, tipo SQL explícito); cuentas de `make_user`; sin
+  mocks ni aserciones sobre texto en español. No hay excepciones, rutas ni variables de entorno nuevas.
+- Por archivo (modelo y tres de `tests/`): `ruff check`, `ruff format --check` y `mypy`, sin errores. Nombrada por su ruta, la
+  migración da 5 avisos de `ruff`; `alembic/versions` está en `extend-exclude`, y las 17 anteriores dan 5 o más cada una.
+- Compuerta re-ejecutada por el auditor (exit 0, mypy sin bloqueo, al primer intento): 1552 passed (línea base 1548, +4);
+  cobertura 99.29% (`1959 10 300 6`; línea base 99.29%); ruff format 122 archivos; ruff check 0; mypy 0 en 117;
+  import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor.
+- **No comprobado:** la migración contra un PostgreSQL real; es el paso 3 de la ronda de David, tras la auditoría de la fase F.
+- "Verificación final" del plan: no aplica, B no es la última fase.
