@@ -68,7 +68,9 @@ def _migrate(connection: Connection, step: str) -> None:
 
 
 def _checks(connection: Connection) -> list[str | None]:
-    return [check["name"] for check in inspect(connection).get_check_constraints("users")]
+    """Lists the CHECK under test if users has it; those of later migrations stay out."""
+    checks = inspect(connection).get_check_constraints("users")
+    return [check["name"] for check in checks if check["name"] == CHECK_NAME]
 
 
 def _add(connection: Connection, user: User) -> None:
