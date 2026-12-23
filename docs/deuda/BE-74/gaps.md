@@ -130,3 +130,34 @@ Evidencia de cada comprobación:
   base 1548; fase C 1557, los que pide el plan); cobertura 99.29% (`1969 10 300 6`; línea base 99.29%); ruff format 125
   archivos; ruff check 0; mypy 0 en 120; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor.
 - "Verificación final" del plan: no aplica, D no es la última fase.
+
+## Auditoría Fase E — 2026-12-23
+**Veredicto Fase E: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. El opcional de la fase A (`83b1865`, para el texto del PR) sigue igual.
+
+Evidencia de cada comprobación:
+
+- Árbol: `git status --short` vacío antes de escribir esta sección; HEAD `9725f2f` (registro) sobre `25e989a` (fase E), cuyo
+  padre es `a14d6b1`. `plan.md` y `verificacion.md` no cambiaron desde la aprobación (`610343c`).
+- `progress.json`: `Fase_E` `completed` con `commit` `25e989a`, que `git show --stat` confirma (3 archivos, 26+ y 1-);
+  `current_target` `Fase_F`; `last_handoff` presente; `edit_rules` y las otras seis fases, sin cambios. `handoff-E.md` existe.
+- Contenido: el Anexo E, extraído de `plan.md`, es idéntico a `git diff a14d6b1 25e989a` (`diff` vacío). No hay otra edición.
+- Archivos: solo los tres de la fase; el registro toca solo `handoff-E.md` y `progress.json`.
+- Mensaje del commit: idéntico al del plan (`diff` vacío), con su `Co-Authored-By`. Sin `!`, como dice el plan.
+- RED/GREEN, repetidos en copias `git archive` fuera del repositorio: con el test de la fase sobre el código de `a14d6b1`,
+  `ImportError` de `TermsVersionNotCurrentError` (`1 error`); en `25e989a`, con `tests/test_main.py`, `37 passed`. Son los del
+  plan.
+- El test detecta lo que promete (un mutante, en la copia): sin la línea de `_DOMAIN_ERROR_STATUS`, `1 failed, 36 passed`.
+- C5 y ADR-0037, punto 6: la excepción es subclase de `DomainError` y está registrada con 409 en el mismo commit que la crea.
+- C6: el handler del 422, ejecutado en la copia con los dos campos ausentes, dice "tratamiento de datos personales" y
+  "términos y condiciones"; `raw_field` sigue siendo el nombre del campo. El número 2 de la "Verificación final" da 0 (era 1).
+- Fuera de alcance, respetado: nadie lanza la excepción (`TermsVersionNotCurrentError` solo aparece en su clase y en
+  `app/main.py`). El Anexo F entra sin error sobre este estado (`git apply --check`).
+- AGENTS §3, §4 y §5: excepción con docstring en inglés y sin nada de HTTP en su código; caso nuevo en la tabla que ya existía,
+  que afirma código y cuerpo; sin mocks, usuarios ni aserciones sobre texto en español. No hay rutas ni variables nuevas.
+- Por archivo, sobre los tres: `ruff check`, `ruff format --check` y `mypy`, sin errores.
+- Compuerta re-ejecutada por el auditor (exit 0, mypy sin bloqueo, al primer intento y sin `--soft`): 1558 passed (línea
+  base 1548; fase D 1557, +1); cobertura 99.30% (`1972 10 300 6`; línea base 99.29%); ruff format 125 archivos; ruff check
+  0; mypy 0 en 120; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor.
+- "Verificación final" del plan: no aplica, E no es la última fase.
