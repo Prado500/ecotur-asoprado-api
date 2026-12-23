@@ -1909,3 +1909,40 @@ de dónde sale el commit y siguió con la fase B, y la sesión le dijo que lo co
 
    Medido por la sesión el 23 dic, sobre `fdb6944`: da esa línea y ninguna otra; y `git diff --name-only
    1609492..HEAD`, sin los archivos de `docs/`, daba solo ese archivo antes de la fase B.
+
+### E3 — Los dos opcionales de la auditoría de la fase G, y los residuales R1, R2 y R4 (23 dic 2026, 15:31)
+
+Escrita por la sesión Mentor, después de la última auditoría. **No vuelve al planificador:** no mueve ningún Anexo ni
+ninguna cifra de la "Verificación final" (el número 9 sigue dando 2 y 2). David leyó los dos textos de abajo antes de
+autorizarlos, y la sesión los colocó.
+
+**Texto de David, literal:**
+
+~~~~
+(15:31) si, de acuerdo en todo contigo
+~~~~
+
+Respondía a tres preguntas de la sesión: si autorizaba la frase corregida de `README.es.md` y el texto de `AGENTS.md`;
+si el primer opcional se quedaba en "Anotarlo donde se cambia el texto"; y si iba la fila BE-93 como se la proponía.
+
+1. **Opcional 2, la frase de `README.es.md:235`.** "En ningún caso se crea la cuenta" pasa a "En ninguno de los dos
+   casos se crea la cuenta". Es la única línea de `app/`, `tests/`, `alembic/` o los README que cambia después de la
+   fase G. `README.md` no cambia.
+2. **Opcional 1, la versión escrita a mano en el ejemplo de los dos README** (`README.md:258`, `README.es.md:255`):
+   "Anotarlo donde se cambia el texto", sin test nuevo. Lo recogen el texto de `AGENTS.md` (punto 3) y la fila BE-93
+   (punto 4). La otra opción, un test que compare el ejemplo con la versión vigente, no se eligió: sería una fase
+   nueva después de la última auditoría.
+3. **R1, el texto de `AGENTS.md` §3,** colocado después de "Reenvío del enlace". Es el del residual R1, con dos
+   añadidos: la versión del cuerpo de ejemplo de los dos README entre lo que cambia con un texto nuevo; y que quien
+   muestre la fecha la muestra en hora de Colombia.
+4. **R2 y R4 van a una fila nueva, `(backlog BE-93)`,** en `B-FUTURO`, de severidad Media: el texto definitivo de
+   ASOPRADO en lugar del borrador, con su versión, su huella y los README; y, sin decidir, si se vuelve a pedir la
+   aceptación a quien aceptó una versión anterior.
+5. **R3 y R7, como notas** en las filas BE-71, BE-72, BE-85 y BE-77. **R5, como nota** en la fila BE-74, sin fila
+   propia. **R6,** hecho en este cierre.
+
+**Medido por la sesión,** sobre copias de los archivos de `3b20436`: la frase del punto 1 aparece una vez en
+`README.es.md` y, tras el cambio, el archivo difiere en esa sola línea; el texto del punto 3 entra después de la línea
+83 de `AGENTS.md` y no toca ninguna otra; `scripts/check_docs.py`, exit 0, antes y después; y los siete Anexos,
+extraídos de este archivo después de la enmienda, son idénticos a los que llegaron. **No medido:** la compuerta, que no
+lee ninguno de esos dos archivos salvo por `check_docs`; la corre el CI del PR.
