@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-74/plan.md",
-  "current_target": "Fase_G",
+  "current_target": null,
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -33,12 +33,12 @@
       "description": "El registro exige accepted_terms_version, la guarda y la dice en su fila de auditoría; rompe el contrato, commit con ! (Anexo F)."
     },
     "Fase_G": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "56704d1",
       "description": "Los README, tras la ronda de David: la ruta de los términos y el campo del registro (Anexo G)."
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase F completada (6b4b001): el registro exige accepted_terms_version (422 sin ella, 409 si no es la vigente), la guarda con su hora y la dice en su fila CREATE; rompe el contrato; compuerta en 0, 1570 passed, 99.39 %. Antes de la fase G: auditoría de F y ronda de David contra su PostgreSQL.",
+  "last_handoff": "Fase G completada (56704d1), la última: los README documentan GET /usuarios/terminos y accepted_terms_version, también en el cuerpo de ejemplo (Anexo G); compuerta en 0, 1570 passed, 99.39 %. Verificación final: los 15 números y la compuerta coinciden con el plan. Sigue la auditoría de G.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
