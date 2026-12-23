@@ -12,6 +12,7 @@ from app.core.security import (
     create_verification_token,
     get_password_hash,
 )
+from app.core.terms import CURRENT_TERMS
 from app.main import app
 from app.models.audit import AuditAction, AuditLog
 from app.models.user import User, UserRole
@@ -24,6 +25,7 @@ USER_PAYLOAD: dict[str, Any] = {
     "phone": "3001234567",
     "password": "passwordSegura123",
     "data_consent": True,
+    "accepted_terms_version": CURRENT_TERMS.version,
 }
 PASSWORD = USER_PAYLOAD["password"]
 
