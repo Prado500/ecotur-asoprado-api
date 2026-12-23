@@ -30,7 +30,7 @@
     "Fase_F": {
       "status": "pending",
       "commit": null,
-      "description": "El registro exige accepted_terms_version y la guarda; rompe el contrato, commit con ! (Anexo F)."
+      "description": "El registro exige accepted_terms_version, la guarda y la dice en su fila de auditoría; rompe el contrato, commit con ! (Anexo F)."
     },
     "Fase_G": {
       "status": "pending",
@@ -39,6 +39,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Estado inicial. Plan pendiente de aprobación de David.",
+  "last_handoff": "Estado inicial. Plan rehecho con la segunda adenda (23 dic, 10:04 y 10:09), pendiente de aprobación de David.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }

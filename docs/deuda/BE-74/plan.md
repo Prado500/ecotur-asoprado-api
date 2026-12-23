@@ -1,16 +1,36 @@
 # PLAN — BE-74: Servir los términos y condiciones y guardar qué versión acepta cada turista al registrarse
 
-> Fuente: `docs/deuda/BE-74/verificacion.md` (confirmada; **rige su adenda del 23 dic**). Base: `7a251ef`, rama
-> `item/be-74`, árbol limpio (desde `1609492`, la línea base, solo cambian archivos de `docs/`).
-> **Estado: PENDIENTE DE APROBACIÓN de David. No se ejecuta ninguna fase hasta que la dé.**
-> **Medición ligera** (adenda, D); ninguna fase pide la completa. Ver "Qué medí y qué no".
+> Fuente: `docs/deuda/BE-74/verificacion.md` (confirmada; **rigen sus dos adendas del 23 dic, y la segunda
+> donde difieran**). Base: `cce75cf`, rama `item/be-74`, árbol limpio (desde `1609492`, la línea base, solo cambian archivos
+> de `docs/`).
+> **Estado: aprobado por David el 23 dic 2026 (10:30), con E1** (al final: el plan como está, rehecho con la segunda adenda; con él acepta ADR-0037). Qué fases están ejecutadas lo dice `progress.json`.
+> **Medición ligera** (adendas, D y G); ninguna fase pide la completa. Ver "Qué medí y qué no".
 > **Context7 no conectó** (`CONNECT_TIMEOUT`): ninguna línea sale de Context7 ni de una página web.
+
+**Lo que cambió respecto al plan de las 09:53** (segunda adenda, F y G). Las siete fases, su orden, sus 22 archivos y los
+Anexos B, D, E y G son los mismos.
+
+- **F1, el texto:** quedan las cuatro reglas (C3; Anexo C, `app/core/terms.py`), con su huella nueva (Anexo C,
+  `tests/test_terms.py`). El docstring del módulo y el ADR (Anexo A, "Consecuencias") dicen que es provisional, y el ADR, que
+  describe cancelaciones que todavía no existen. Cambia el mensaje de commit de la fase C. Salen el riesgo 4 y la parte (b)
+  de R3.
+- **F2, la fecha:** el ADR gana la regla de mostrarla en hora de Colombia (Anexo A, punto 1). El código no cambia. Nota para
+  BE-77 (R7) y paso 7 de tu ronda.
+- **F3, la auditoría:** la fila `CREATE` del registro lleva la versión (C8; Anexo F, `app/services/user_service.py` y
+  `tests/test_user_service.py`; Anexo A, punto 8 y alternativa 7). Cambia el mensaje de commit de la fase F.
+- **F4, la excepción a AGENTS §5:** una frase en el ADR (Anexo A, punto 3), otra en el docstring de `tests/test_terms.py`
+  (Anexo C) y otra en R1.
+- **F5, el bloque para el cliente:** el texto nuevo y dos líneas más (C11).
+- **G:** tu ronda comprueba con `netstat` que el puerto está libre y espera el texto nuevo (paso 5). Rehechos: el resumen,
+  "Qué medí y qué no" y el número esperado del comando 1 de la "Verificación final" (79, era 78).
 
 **Tests que cambian (D).** Ninguno se borra y ninguna aserción se debilita. De 1548 pasan a 1570 (+22).
 
 - `tests/test_email_case.py::_checks` (un ayudante) devuelve solo el `CHECK` que ese archivo prueba. **La verificación no
   lo tenía en su mapa:** dos de sus tests exigen que `users` se quede sin ningún `CHECK`, y fallan en cuanto entra el nuevo
   (medido).
+- `tests/test_user_service.py::test_register_tourist_returns_registration_result` afirma hoy la fila `CREATE` sin `changes`
+  (`:122-127`); pasa a exigir la versión aceptada (F3).
 - Cuatro cuerpos de registro ganan una línea, y `tests/test_user_service.py::_tourist_payload` construye el DTO nuevo.
 - `tests/test_unit_of_work.py:77-87` **no cambia,** contra lo que preveían la verificación y la adenda: con C5, `UserCreate`
   no recibe el campo. De los nueve archivos con un cuerpo de alta cambian cinco; los otros cuatro son de cuentas
@@ -20,33 +40,36 @@
 
 1. **Qué se hará.** Siete fases, 22 archivos. Una ruta pública, `GET /usuarios/terminos`, da el texto vigente y su
    versión; `POST /usuarios/registro` exige la versión que el cliente mostró; y la cuenta guarda la fecha y la versión en
-   dos columnas nuevas de `users`. Una migración las añade vacías y no toca ninguna fila.
+   dos columnas nuevas de `users`. Una migración las añade vacías y no toca ninguna fila. La fila de auditoría del alta dice
+   qué versión aceptó.
 2. **Por qué.** Las cancelaciones con devolución (BE-71, BE-72) valen porque el turista aceptó sus reglas, y hoy no queda
    constancia de nada.
 3. **Riesgo principal: el contrato se rompe en la fase F,** la única con `!`. Desde que llegue a `develop`, el cliente
    desplegado ahí no registra cuentas hasta que envíe el campo (B4, ya aceptado por ti).
-4. **Lo que tienes que leer entero antes de aprobar: el borrador de los términos** (C3). Es texto que verá el turista.
-   Trae solo tus reglas de A6, y dice que hoy no se puede cancelar ni se devuelve dinero.
-5. **Lo que decides:** C1 a C13. Las tres con más consecuencia: un solo campo, la versión, sin casilla aparte (C5); 409
-   para una versión que no es la vigente (C5); y las dos columnas vacías en toda cuenta que no pase por el registro (C1).
+4. **El texto de los términos es, letra por letra, el que decidiste a las 10:09** (C3): cuatro reglas y nada más. Hasta que
+   existan BE-72, BE-71 y BE-85 describe cancelaciones que la aplicación no hace; ya aceptado por ti, solo en `develop`.
+5. **Lo que decides: si apruebas este plan rehecho.** C1 a C13 ya las decidiste (segunda adenda). Las tres con más
+   consecuencia: un solo campo, la versión, sin casilla aparte (C5); 409 para una versión que no es la vigente (C5); y las
+   dos columnas vacías en toda cuenta que no pase por el registro (C1). **Una consecuencia de F3 que la adenda no dice:** los
+   administradores leen `changes` en `GET /auditoria/`, así que ahí ven qué versión aceptó cada cuenta nueva (C7, C8).
 6. **ADR-0037 nuevo** (C9). No supersede ninguno.
 7. **Qué NO se toca:** el significado y la regla de `data_consent`, las cuentas que ya existen, `POST /usuarios/admin`,
    `bootstrap_superadmin`, las reservas, los pagos, `AGENTS.md` (R1) y `docs/CONTEXT.md`.
 
 ## Qué medí y qué no
 
-**Dónde:** copias de `git archive HEAD` en `C:\Users\dalde\AppData\Local\Temp\claude\s\134511156978\scratchpad\be74\`, con
-`C:\projects\ecotur-asoprado\venv\Scripts\python.exe` por ruta (Python 3.14.3). Las copias no tienen `.env`. Nada se
-ejecutó sobre el árbol del repositorio.
+**Dónde:** copias de `git archive HEAD` (`cce75cf`) en
+`C:\Users\dalde\AppData\Local\Temp\claude\s\134511156978\scratchpad\be74r2\`, con
+`C:\projects\ecotur-asoprado\venv\Scripts\python.exe` por ruta. Las copias no tienen `.env`. Nada se ejecutó sobre el árbol
+del repositorio.
 
-**Medido:**
+**Medido al rehacer el plan:**
 
-- **RED y GREEN de los tests de cada fase** (sus números, en cada fase), sin la suite entera. Después retoqué una frase del
-  borrador (su primer párrafo) y su huella; la compuerta final corrió con el texto definitivo de este plan.
-- **La migración en SQLite,** con `alembic`: subir, bajar, volver a subir y `check` ("No new upgrade operations
-  detected."); y su SQL para PostgreSQL, generado sin base (`--sql`): dos `ADD COLUMN`, un `ADD CONSTRAINT` y ningún
-  `UPDATE` de `users`.
-- **Las respuestas de C11,** pedidas por HTTP a la aplicación de una copia. En `7a251ef`, `GET /usuarios/terminos` da 405.
+- **RED y GREEN de las dos fases cuyos tests cambian, C y F** (sus números, en cada fase). El RED de
+  `tests/test_user_service.py` es un `ImportError`, que tapa el de la aserción de F3: esa la corrí aparte, contra el código
+  del plan de las 09:53, y falla ella sola (`1 failed, 32 passed`).
+- **El texto:** la huella está calculada sobre el bloque de la segunda adenda (F1), y coincide con la de lo que responde
+  `GET /usuarios/terminos` en la copia (200).
 - **Los Anexos,** extraídos de este `plan.md` y aplicados en orden con `git apply` sobre una copia limpia de `HEAD`: sin
   error, y el resultado es igual, archivo por archivo, al estado del que salieron. En esa copia corrió **la compuerta
   completa, una vez:**
@@ -59,7 +82,7 @@ Analyzed 82 files, 298 dependencies.
 Contracts: 4 kept, 0 broken.
 Documentación coherente (reglas: R1 comandos, R2 fechas de cronograma, R3 bloques, R4 decisiones, R5 deadline).
 TOTAL                                       1978      9    302      5  99.39%
-1570 passed, 68 warnings in 69.11s (0:01:09)
+1570 passed, 68 warnings in 76.39s (0:01:16)
 === RESUMEN ===
   ✔ ruff format --check
   ✔ ruff check
@@ -71,11 +94,15 @@ TOTAL                                       1978      9    302      5  99.39%
 Compuerta superada.
 ```
 
-- **Los comandos 1 a 10 de la "Verificación final",** en esa copia.
+- **Los comandos 1 a 11 de la "Verificación final",** en esa copia.
+
+**Medido para el plan de las 09:53 y no repetido,** porque sus Anexos no cambiaron: RED y GREEN de las fases B y E, y la
+suite de D; la migración en SQLite (subir, bajar, volver a subir y `check`) y su SQL para PostgreSQL, sin ningún `UPDATE` de
+`users`; las demás respuestas de C11; y el 405 de `GET /usuarios/terminos` antes de este ítem.
 
 **No medido:** nada contra PostgreSQL (es tu ronda, C13); la compuerta completa de las fases intermedias, que corre quien
-las ejecuta (medí su formato, `ruff`, y el número de tests que recogen); mutantes y alternativas, por la medición ligera;
-el cliente; el envío real del correo. La línea base (1548 passed, 99,29 %) es la de la verificación: no la repetí.
+las ejecuta; mutantes y alternativas, por la medición ligera; el cliente; el envío real del correo. La línea base (1548
+passed, 99,29 %) es la de la verificación: no la repetí.
 
 ## Objetivo y decisiones bloqueadas
 
@@ -87,20 +114,24 @@ los aceptó y qué versión.
 3. Las cuentas que no pasan por el registro quedan sin aceptación, declarado (B3); las que ya existen, igual (A5).
 4. Obligatorio desde este ítem: el contrato se rompe una sola vez, con `!` (B4).
 5. `data_consent` es otra cosa y no cambia (A3). El texto definitivo es de ASOPRADO (A4).
+6. El texto de `borrador-1` es el de C3, literal (F1). La fecha se guarda como instante y se muestra en hora de Colombia (F2).
+   La fila `CREATE` del registro lleva la versión aceptada y nada más (F3).
 
-## Propuestas (C1 a C13 de la adenda; las decide David al aprobar)
+## Propuestas (C1 a C13 de la adenda; decididas por David el 23 dic, 10:04 y 10:09)
 
-Ninguna alternativa está medida.
+Aprobadas como se proponían: C1, C2, C4 a C7, C9, C10, C12 y C13 (segunda adenda, E). C3, C8 y C11 son las de F. Ninguna
+alternativa está medida.
 
 ### C1 — Dónde se guarda. Recomiendo dos columnas en `users`
 
 `terms_accepted_at` (`DateTime(timezone=True)`) y `accepted_terms_version` (`String(40)`), las dos con nulo admitido. Se
 escriben en el mismo `INSERT` que la cuenta (rincón 5). Una tabla aparte solo gana si se guarda más de una aceptación por
-cuenta, que nadie ha decidido (R4). **Confirma tres consecuencias:**
+cuenta, que nadie ha decidido (R4). **Tres consecuencias, confirmadas por David (E1):**
 
 - **(a)** quedan vacías en las filas que ya existen y en las cuentas que no pasan por el registro: vacío significa "no
   consta aceptación";
-- **(b)** la fecha la pone el servidor, la misma que `verification_sent_at`;
+- **(b)** la fecha la pone el servidor, la misma que `verification_sent_at`. Es un instante; quien la muestre, la muestra en
+  hora de Colombia (F2; ADR-0037, punto 1);
 - **(c)** no hay fecha sin versión ni versión sin fecha, y **lo garantiza la base** con un `CHECK`,
   `ck_users_terms_accepted_with_version`.
 
@@ -114,30 +145,23 @@ texto merece un commit que se revise. Un borrador se llama `borrador-N`; el defi
 cada versión servida; tocar el texto sin cambiar la versión, o la versión sin el texto, deja la suite en rojo. Límite: quien
 edite a mano una huella vieja se lo salta, y se ve en el diff. El texto de una versión pasada se recupera de git.
 
-### C3 — El borrador. Léelo entero
+### C3 — El texto de los términos. El que decidió David (10:09)
 
-Versión `borrador-1`. El texto, literal (el mismo del Anexo C):
+Versión `borrador-1`. El texto, literal (el mismo del Anexo C), con una línea en blanco entre párrafos:
 
-> BORRADOR. Este texto no es definitivo: ASOPRADO todavía no ha entregado sus términos y condiciones. Cuando los entregue,
-> reemplazarán a este borrador y tendrán otra versión.
->
-> Hoy la aplicación todavía no permite cancelar una reserva ni devuelve dinero, tampoco al borrar la cuenta. Estas son las
-> reglas previstas para cuando lo permita:
->
-> 1\. Si usted cancela una reserva que no ha pagado, no hay dinero que devolver ni penalización.
->
-> 2\. Si usted cancela una reserva que ya pagó, se le devuelve el 80 % de lo que pagó si cancela hasta 36 horas antes, y nada
-> si cancela después. Las 36 horas se cuentan hacia atrás desde las 23:59 del día anterior al de la reserva. Por ejemplo:
-> para una reserva del día 3 de un mes, el límite es el día 1 a las 11:59. El 80 % se devuelve por la pasarela de pagos.
->
-> 3\. Si ASOPRADO cancela una reserva que usted ya pagó, se le devuelve el 100 % de lo que pagó, por la pasarela de pagos, y
-> se le avisa por correo electrónico. Esa cancelación la solicita un administrador y la aprueba un superadministrador.
->
-> 4\. Si usted borra su cuenta y tiene una reserva pagada, se trata como una cancelación suya: se aplica la regla 2.
+```text
+1. Si usted cancela una reserva que no ha pagado, no hay dinero que devolver ni penalización.
 
-- **Cancelaciones que no existen:** el segundo párrafo lo dice antes de cualquier regla y las llama "previstas".
-- **Una frase que puedes quitar:** "la solicita un administrador y la aprueba un superadministrador". Está en A6, pero es un
-  trámite interno.
+2. Si usted cancela una reserva que ya pagó, se le devuelve el 80 % de lo que pagó si cancela hasta 36 horas antes, y nada si cancela después. Las 36 horas se cuentan hacia atrás desde las 23:59 del día anterior al de la reserva. Por ejemplo: para una reserva del día 3 de un mes, el límite es el día 1 a las 11:59. El 80 % se devuelve por la pasarela de pagos.
+
+3. Si ASOPRADO cancela una reserva que usted ya pagó, se le devuelve el 100 % de lo que pagó, por la pasarela de pagos, y se le avisa por correo electrónico.
+
+4. Si usted borra su cuenta y tiene una reserva pagada, se trata como una cancelación suya: se aplica la regla 2.
+```
+
+- **Es provisional y el texto no lo dice:** lo dicen su versión, el ADR y el docstring de `app/core/terms.py`.
+- **Cancelaciones que no existen:** hasta BE-72, BE-71 y BE-85, el texto las describe y la aplicación no las hace. Aceptado
+  por David; el ADR lo declara.
 - **Lo que A6 no dice y no añadí:** la hora de qué país (la aplicación usa la de Colombia), qué pasa si ASOPRADO cancela una
   reserva sin pagar, y el derecho de retracto. Van en R2.
 - Si cambias una palabra, cambia también la huella de `tests/test_terms.py`: dímelo y enmiendo el Anexo C.
@@ -170,13 +194,14 @@ regla, así que no hay servicio en medio.
 
 ### C7 — Quién ve la aceptación. Recomiendo que nadie todavía
 
-`UserResponse` no cambia. Un test comprueba que el 201 no la lleva. Mostrarla a un admin es BE-77.
+`UserResponse` no cambia. Un test comprueba que el 201 no la lleva. Mostrarla a un admin es BE-77. Con F3, la versión
+(no la fecha guardada) se lee además en la fila de auditoría, que `GET /auditoria/` da a los administradores.
 
-### C8 — La auditoría. Recomiendo no cambiarla
+### C8 — La auditoría. La fila `CREATE` del registro dice qué versión aceptó (F3)
 
-Las dos columnas son el registro de la aceptación: ninguna ruta las vuelve a escribir. La fila `CREATE` del registro sigue
-sin `changes`, como hoy. ADR-0021 (punto 6) dice que un alta "registra lo guardado", y esa fila ya no lo hacía antes de este
-ítem; completarla sería para todos los campos, no solo para estos.
+`changes` pasa de vacío a `{"accepted_terms_version": "borrador-1"}`, y nada más del alta. Es la forma de la otra fila
+`CREATE` de una cuenta, la que escribe `create_administrative_account` (`{"role": …}`, `app/services/user_service.py:496-502`):
+campo y valor guardado, sin `old`/`new` (ADR-0021, punto 6). Esa fila y la de `bootstrap_superadmin` no cambian.
 
 ### C9 — El ADR. ADR-0037 nuevo
 
@@ -200,7 +225,7 @@ Para pasar tal cual a la otra sesión:
 BE-74: términos y condiciones en el registro. Rige cuando el PR de BE-74 esté en develop.
 
 1. Ruta nueva, pública, sin token: GET /usuarios/terminos
-   200 {"version": "borrador-1", "text": "BORRADOR. Este texto…\n\nHoy la aplicación…"}
+   200 {"version": "borrador-1", "text": "1. Si usted cancela una reserva que no ha pagado, …\n\n2. Si usted…"}
    "text" es texto plano (no Markdown ni HTML), con una línea en blanco entre párrafos.
    Antes de BE-74 esa dirección responde 405.
 
@@ -213,6 +238,8 @@ BE-74: términos y condiciones en el registro. Rige cuando el PR de BE-74 esté 
 3. Qué hace la pantalla: pide los términos, muestra "text", y al registrar envía la "version" del
    texto que mostró. La versión no se escribe fija en el cliente. Sin la casilla marcada, no se envía
    el registro: enviar el campo es aceptar.
+   La versión no se muestra al turista: en la pantalla va solo "text".
+   La casilla está en la pantalla del registro; no viaja en el cuerpo.
 
 4. Rechazos de POST /usuarios/registro:
    422 {"detalle": [{"raw_field": "accepted_terms_version", "message": "…"}]}
@@ -242,12 +269,11 @@ aditivo, y se puede parar entre fases sin romper `develop`.
 
 **Tests que congelan algo relacionado:** `tests/test_models_schema.py` (columnas y `CHECK` de `users`), `tests/test_email_case.py`
 (los `CHECK` de `users`), `tests/test_route_guards.py` (las rutas), `tests/test_user_response.py` (las claves de
-`UserResponse`), `tests/test_user_service.py:128` (la auditoría del alta, sin `changes`) y `tests/test_migration_chain.py` (una
-cabeza).
+`UserResponse`), `tests/test_user_service.py:122-127` (la auditoría del alta, sin `changes`: cambia en F)
+y `tests/test_migration_chain.py` (una cabeza).
 
 **Riesgos.** (1) El cliente de `develop`, ya aceptado. (2) El CD migra antes de desplegar: durante esos minutos el código
 viejo escribe con las columnas vacías, que el `CHECK` admite. (3) Quien se registre hoy acepta un borrador: su versión lo dice.
-(4) Cuando exista la primera cancelación, el segundo párrafo del borrador deja de ser cierto y pide otra versión (R3).
 
 ## Regla de alcance
 
@@ -322,7 +348,7 @@ reformatea la migración. La línea `Co-Authored-By` es la que dicte el sistema 
 - **Tests (RED primero):** la huella del texto; dos versiones no comparten texto; la versión cabe en su columna; la ruta, sin
   token, da 200 y exactamente las dos claves; y la ruta en el inventario. RED medido: `tests/test_terms.py` no se puede
   importar (`1 error`). GREEN: `92 passed`.
-- **Criterio de aceptación:** compuerta en 0, 1557 tests; el texto es, letra por letra, el que David aprobó en C3.
+- **Criterio de aceptación:** compuerta en 0, 1557 tests; el texto es, letra por letra, el de C3.
 - **Fuera de alcance:** el registro (F).
 - **Commit:**
   ```
@@ -334,7 +360,8 @@ reformatea la migración. La línea `Co-Authored-By` es la que dicte el sistema 
   (BE-74, ADR-0037).
 
   - app/core/terms.py: the text and its version, together. It is a
-    draft, and says so, until ASOPRADO delivers its own.
+    draft until ASOPRADO delivers its own; its version says so, not
+    the text.
   - app/schemas/terms.py and app/api/routers/user.py: the public route
     GET /usuarios/terminos.
   - tests: the fingerprint of each version, so the text cannot change
@@ -396,8 +423,9 @@ reformatea la migración. La línea `Co-Authored-By` es la que dicte el sistema 
 - **Tests (RED primero):** por la ruta: la versión que sirve la ruta pública se acepta y se guarda con su hora; ausente,
   `null` y `false`, 422 que nombra su campo, en las dos aceptaciones; vacía, 422; otra versión, 409 sin cuenta, sin auditoría y
   sin correo; `POST /usuarios/admin`, sin aceptación. Por el servicio: la versión que era la vigente cuando el cliente la
-  mostró, rechazada sin leer la base. RED medido: `6 failed, 41 passed` en `tests/test_auth.py`, e `ImportError` en
-  `tests/test_user_service.py`. GREEN: `133 passed`, con los otros archivos de registro. Los tres casos de `data_consent` y los
+  mostró, rechazada sin leer la base; y la fila `CREATE` del alta, con la versión y nada más. RED medido:
+  `6 failed, 41 passed` en `tests/test_auth.py`, e `ImportError` en `tests/test_user_service.py`. GREEN: `133 passed`, con los
+  otros archivos de registro y `tests/test_unit_of_work.py`. Los tres casos de `data_consent` y los
   dos de `POST /usuarios/admin` pasan ya en RED: protegen lo que no debe cambiar.
 - **Criterio de aceptación:** compuerta en 0, 1570 tests, cobertura ≥ 99,29 % (medido 99,39 %); `tests/test_config.py`,
   `tests/test_superadmin_bootstrap.py`, `tests/test_bootstrap_superadmin_command.py`, `tests/test_user_access_policy.py` y
@@ -416,10 +444,12 @@ reformatea la migración. La línea `Co-Authored-By` es la que dicte el sistema 
     accepts the terms for someone else.
   - app/services/user_service.py: refuses a version that is not the
     current one before reading the database, and stores the version and
-    the server's time in the same INSERT as the account.
+    the server's time in the same INSERT as the account. The CREATE
+    audit row, which had no changes, carries the version.
   - app/api/routers/user.py: takes the new body.
-  - tests: each refusal through the route, the stored row, and the
-    first test that refuses a registration without data_consent.
+  - tests: each refusal through the route, the stored row, its audit
+    row, and the first test that refuses a registration without
+    data_consent.
 
   BREAKING CHANGE: POST /usuarios/registro answers 422 without
   accepted_terms_version, and 409 when it is not the version that
@@ -456,7 +486,7 @@ reformatea la migración. La línea `Co-Authored-By` es la que dicte el sistema 
 
 **Cuándo:** tras la auditoría de la fase F y antes de la G. **Dónde:** dos ventanas en `C:\projects\ecotur-asoprado`. Un
 comando por bloque. **Detiene la ronda solo lo que va en negrita.** Medido: las líneas de `alembic` (en SQLite) y las respuestas
-de la aplicación. De memoria: las salidas de `docker` y `psql`, y el texto del error del paso 4. No corrí los
+de la aplicación. De memoria: las salidas de `docker`, `psql` y `netstat`, y el texto del error del paso 4. No corrí los
 bloques en `cmd`.
 
 **1. La base de la aplicación es la del contenedor** (ventana 1; los dos primeros no muestran nada útil):
@@ -507,7 +537,13 @@ Q "UPDATE users SET terms_accepted_at = now() WHERE id = (SELECT min(id) FROM us
 
 Esperado: `ERROR: … violates check constraint "ck_users_terms_accepted_with_version"`. **Si dice `UPDATE 1`, se detiene.**
 
-**5. La aplicación** (ventana 2; se queda abierta):
+**5. La aplicación** (ventana 2; se queda abierta). Antes, que el puerto esté libre:
+
+```cmd
+netstat -ano | findstr :8001
+```
+
+Esperado: ninguna línea. **Si sale una con `LISTENING`, se detiene:** las respuestas serían de otro programa.
 
 ```cmd
 venv\Scripts\python.exe -m uvicorn app.main:app --port 8001
@@ -519,7 +555,8 @@ En la ventana 1:
 curl -s http://127.0.0.1:8001/usuarios/terminos
 ```
 
-Esperado: `{"version":"borrador-1","text":"BORRADOR. Este texto no es definitivo…"}`, con las tildes bien.
+Esperado: `{"version":"borrador-1","text":"1. Si usted cancela una reserva que no ha pagado, no hay dinero que devolver ni
+penalización.\n\n2. …"}`: las cuatro reglas de C3, con las tildes bien.
 
 **6. Los registros.** Un correo tuyo sin cuenta (le llegará el enlace de verificación) y una cédula sin cuenta:
 
@@ -567,22 +604,22 @@ Esperado: `201` y la cuenta, sin ninguna de las dos columnas.
 **7. La fila guardada:**
 
 ```cmd
-Q "SELECT cedula, data_consent, terms_accepted_at, accepted_terms_version FROM users WHERE cedula = '%CEDULA%';"
+Q "SELECT cedula, data_consent, terms_accepted_at AT TIME ZONE 'America/Bogota' AS aceptados_en_bogota, accepted_terms_version FROM users WHERE cedula = '%CEDULA%';"
 ```
 
-Esperado: `t`, la hora de ahora (en la zona de la base) y `borrador-1`. **Si una de las dos está vacía, se detiene.** `Ctrl+C` en
-la ventana 2.
+Esperado: `t`, la hora de tu reloj en el paso 6 (hora de Bogotá, sin zona al final) y `borrador-1`. **Si una de las dos
+está vacía, se detiene.** `Ctrl+C` en la ventana 2.
 
 **Si vuelves a una rama sin esta migración,** antes: `venv\Scripts\python.exe -m alembic downgrade -1`, desde esta. Borra la
 aceptación de la cuenta de prueba, no la cuenta.
 
 ## Verificación final
 
-En la raíz, en Git Bash, tras la fase G. Del 1 al 10, medidos en la copia final; cuentan el texto que dictan los Anexos. Los
+En la raíz, en Git Bash, tras la fase G. Del 1 al 11, medidos en la copia final; cuentan el texto que dictan los Anexos. Los
 demás necesitan los commits.
 
 ```bash
-# 1. Rastro de términos en el código (patrón 1; era 1) → 78
+# 1. Rastro de términos en el código (patrón 1; era 1) → 79
 grep -rniE "terms_|_terms|tos_|t.{1,3}rminos|privacy|policy_version" app alembic/versions tests --include=*.py | wc -l
 # 2. La etiqueta equivocada de data_consent (era 1) → 0
 grep -rnE 'aceptaci.{1,3}n de t.{1,3}rminos' app --include=*.py | wc -l
@@ -622,19 +659,21 @@ demuestra que existe es que `app/schemas/user.py:126` sale cubierta.
 - **R1 — `AGENTS.md` §3** (lo lees y lo commiteas tras la última auditoría). Propongo, después de "Reenvío del enlace":
   "**Términos y condiciones (ADR-0037):** el texto vigente y su versión viven juntos en `app/core/terms.py` y los sirve
   `GET /usuarios/terminos`; un texto nuevo lleva una versión nueva y su huella en `tests/test_terms.py`, donde ninguna línea
-  se cambia ni se quita. El registro exige `accepted_terms_version`: sin ella, 422; si no es la vigente, 409.
+  se cambia ni se quita (ese test es la única excepción a la regla de §5 de no afirmar sobre texto en español).
+  El registro exige `accepted_terms_version`: sin ella, 422; si no es la vigente, 409.
   `users.terms_accepted_at` y `users.accepted_terms_version` las escribe solo el registro, juntas (lo exige un `CHECK`);
   vacías significan que no consta aceptación, como en las cuentas que crea un superadmin. No son `data_consent`."
 - **R2 — El texto definitivo de ASOPRADO,** con su comprobación legal: reemplaza el texto, la versión y añade su huella.
   Tiene que resolver lo que C3 dejó fuera (la hora de Colombia, la cancelación de una reserva sin pagar por ASOPRADO y el
   retracto). Destino: fila nueva (el siguiente libre es BE-93).
-- **R3 — Nota en las filas BE-71, BE-72 y BE-85:** (a) hay cuentas de turista sin aceptación (las que ya existen y las de B3), y
-  cada una decide qué hace con ellas; (b) la primera que se despliegue vuelve falso el segundo párrafo del borrador: pide
-  versión nueva.
+- **R3 — Nota en las filas BE-71, BE-72 y BE-85:** hay cuentas de turista sin aceptación (las que ya existen y las de B3), y
+  cada una decide qué hace con ellas.
 - **R4 — Volver a pedir la aceptación cuando cambie la versión.** Sin decidir. Destino: fila propia, si la quieres.
 - **R5 — El registro descarta sin aviso los campos que no conoce** (`UserCreate`, `app/schemas/user.py:85`). Destino: fila
   nueva o nota, cuando se sepa qué envía el cliente.
 - **R6 — `docs/CONTEXT.md`, `docs/PLAN.md` y el backlog** los pone al día la sesión Mentor en el cierre.
+- **R7 — Nota en la fila BE-77:** la primera respuesta que muestre `terms_accepted_at` la muestra en hora de Colombia
+  (ADR-0037, punto 1).
 
 ## Referencias
 
@@ -661,18 +700,18 @@ graves).
 ````diff
 diff --git a/docs/adr/0037-el-turista-acepta-una-version-de-los-terminos-al-crear-su-cuenta.md b/docs/adr/0037-el-turista-acepta-una-version-de-los-terminos-al-crear-su-cuenta.md
 new file mode 100644
-index 0000000..17480b5
+index 0000000..4dc9684
 --- /dev/null
 +++ b/docs/adr/0037-el-turista-acepta-una-version-de-los-terminos-al-crear-su-cuenta.md
-@@ -0,0 +1,88 @@
+@@ -0,0 +1,99 @@
 +# ADR-0037 — El turista acepta una versión concreta de los términos al crear su cuenta, y el backend sirve el texto
 +
 +- **Estado:** aceptado (David, <fecha>, al aprobar el plan de BE-74)
 +- **Propuesta:** Claude, `plan-redactor` (23 dic 2026), sobre las decisiones de David del 30 nov (qué contiene, cuándo
-+  se acepta, las cuentas que ya existen) y del 23 dic, 09:25 (B1 a B4 de la adenda de la verificación), y las
-+  propuestas C1 a C13 del plan, que David decide al aprobarlo
++  se acepta, las cuentas que ya existen) y del 23 dic: 09:25 (B1 a B4 de la adenda de la verificación) y 10:04 y 10:09
++  (la segunda adenda, sobre las propuestas C1 a C13 del plan)
 +- **Ubicación en el repo:** `docs/adr/0037-el-turista-acepta-una-version-de-los-terminos-al-crear-su-cuenta.md`
-+- **Origen:** backlog BE-74; `docs/deuda/BE-74/verificacion.md` (y su adenda); `docs/deuda/BE-74/plan.md`. No supersede
++- **Origen:** backlog BE-74; `docs/deuda/BE-74/verificacion.md` (y sus adendas); `docs/deuda/BE-74/plan.md`. No supersede
 +  ningún ADR. Relación: ADR-0002 (las reglas críticas viven también en la base), ADR-0012 (inventario de rutas),
 +  ADR-0013 (qué es configuración), ADR-0021 (auditoría), ADR-0022 (una fecha vacía significa "no ocurrió"), ADR-0024
 +  (quién arma la respuesta), ADR-0025 (el commit que rompe un contrato) y ADR-0029 (409 o 400).
@@ -689,7 +728,9 @@ index 0000000..17480b5
 +1. **De cada aceptación se guarda cuándo y qué versión** (David, B1), en dos columnas de `users`: `terms_accepted_at`
 +   (con zona, la hora del servidor) y `accepted_terms_version` (40 caracteres). Se escriben en el mismo `INSERT` que la
 +   cuenta, y solo en el registro. Un `CHECK`, `ck_users_terms_accepted_with_version`, impide que una fila tenga la una
-+   sin la otra.
++   sin la otra. **La columna guarda un instante, y toda respuesta o consulta que muestre `terms_accepted_at` la muestra
++   en hora de Colombia** (UTC−5; `COLOMBIA_TZ`, `app/services/availability_rules.py:15`; David, 23 dic). La primera será
++   la de `(backlog BE-77)`.
 +2. **Las dos vacías significan "no consta aceptación".** Así quedan las cuentas que ya existían (la migración
 +   `b74c5e1d8a30` no toca ninguna fila), y las que no pasan por el registro: `POST /usuarios/admin`, el cambio de rol y
 +   `bootstrap_superadmin` (David, B3: se deja declarado). Qué se hace con ellas lo deciden BE-71 y BE-72.
@@ -698,7 +739,8 @@ index 0000000..17480b5
 +   llama `borrador-N`; un texto definitivo, por el día en que empieza a regir (`2027-02-01`). `tests/test_terms.py`
 +   guarda la huella (SHA-256) del texto de cada versión que se ha servido: cambiar el texto sin la versión, o la versión
 +   sin el texto, rompe la suite. Una línea de esa tabla no se cambia ni se quita; el texto de una versión anterior se
-+   lee en la historia de git de `app/core/terms.py`.
++   lee en la historia de git de `app/core/terms.py`. Ese test afirma sobre un texto en español, que AGENTS §5 prohíbe:
++   es una excepción deliberada a esa regla, y la única, porque su fin es que el texto no cambie sin su versión.
 +4. **`GET /usuarios/terminos`, pública, devuelve `{"version", "text"}`** (David, B2), en texto plano con una línea en
 +   blanco entre párrafos. La ruta va junto a las demás del registro. El router devuelve `CURRENT_TERMS` bajo
 +   `response_model=TermsResponse`: es un dato, no una regla ni un texto de éxito, y no hay servicio que lo intermedie.
@@ -711,15 +753,20 @@ index 0000000..17480b5
 +   (ADR-0029, punto 1). El cliente vuelve a pedir el texto, lo muestra y registra con la versión nueva.
 +7. **`data_consent` no cambia,** ni su regla ni su significado. Cambia su nombre en los 422, que lo llamaba "aceptación
 +   de términos": ahora es "tratamiento de datos personales", y el campo nuevo, "términos y condiciones".
-+8. **La auditoría no cambia:** la fila `CREATE` del registro sigue sin `changes`, y las dos columnas son el registro de
-+   la aceptación. Ninguna ruta las modifica después, y ninguna respuesta las muestra.
++8. **La fila `CREATE` del registro dice que la cuenta aceptó los términos y qué versión** (David, 23 dic): su `changes`
++   es `{"accepted_terms_version": "borrador-1"}`, y nada más del alta. Es un valor guardado, sin `old`/`new` (ADR-0021,
++   punto 6), con la forma que ya usa la fila de una cuenta que crea un superadmin, `{"role": …}`, que no cambia.
++   Ninguna ruta modifica después las dos columnas, y ninguna respuesta de una cuenta las muestra; la versión se lee en
++   esa fila, en `GET /auditoria/`, que es de administradores.
 +
 +## Consecuencias
 +
 +- **Rompe el contrato de `POST /usuarios/registro`** (ADR-0025: el commit lleva `!`). El cliente desplegado no registra
 +  cuentas hasta que envíe el campo; David lo aceptó para `develop`.
-+- Lo que se sirve hoy es un borrador. Quien se registre con él queda con `borrador-1`, que se distingue del texto que
-+  dé ASOPRADO.
++- Lo que se sirve hoy es un borrador, y el texto no lo dice (David, 23 dic): lo dicen su versión, este ADR y el docstring
++  de `app/core/terms.py`. Quien se registre con él queda con `borrador-1`, que se distingue del texto que dé ASOPRADO.
++- **Hasta que existan `(backlog BE-72)`, `(backlog BE-71)` y `(backlog BE-85)`, el texto describe cancelaciones que la
++  aplicación todavía no hace.** Aceptado por David (23 dic); pasa solo en `develop`.
 +- Cambiar el texto pide tres líneas en un mismo commit (texto, versión y huella) y un despliegue. Quien tenga la
 +  pantalla abierta en ese momento recibe un 409 y vuelve a leer.
 +- **Sin decidir:** si se vuelve a pedir la aceptación a quien aceptó una versión anterior.
@@ -743,12 +790,15 @@ index 0000000..17480b5
 +   cambio no pasaría por una revisión.
 +6. **La versión calculada con la huella del texto.** No elegida: no podría cambiar el uno sin la otra, pero
 +   `3f9c2a…` no dice a nadie que lo que aceptó era un borrador.
++7. **La fila `CREATE` del registro sin `changes`, como estaba, o con todos los campos del alta.** No elegidas (David, 23
++   dic): sin `changes`, la auditoría no dice que la cuenta aceptó los términos; y lo que tiene que decir es eso, no el
++   alta entera.
 +
 +Ninguna alternativa se midió: la medición de este ítem es ligera.
 +
 +## Evidencia
 +
-+- La verificación de BE-74 (23 dic 2026) y su adenda, leídas enteras: no existía nada de los términos en `app/`,
++- La verificación de BE-74 (23 dic 2026) y sus adendas, leídas enteras: no existía nada de los términos en `app/`,
 +  `tests/` ni `alembic/`.
 +- El plan de BE-74, "Qué medí y qué no": la suite con los casos de este ADR y la migración en SQLite.
 +- ADR-0013, ADR-0021, ADR-0024 y ADR-0029, leídos el 23 dic 2026. Ninguna página externa se consultó.
@@ -1062,15 +1112,18 @@ index 6b3a194..05b8cec 100644
      usuario: UserCreate,
 diff --git a/app/core/terms.py b/app/core/terms.py
 new file mode 100644
-index 0000000..302fc03
+index 0000000..2106abb
 --- /dev/null
 +++ b/app/core/terms.py
-@@ -0,0 +1,48 @@
+@@ -0,0 +1,45 @@
 +"""The terms and conditions a tourist accepts when registering (BE-74, ADR-0037).
 +
 +The text and its version live together, in the code: the three environments serve the same one,
 +and changing it is a commit and a deployment, never a setting. A new text always takes a new
 +version: tests/test_terms.py keeps the fingerprint of every version ever served.
++
++The current text is a draft until ASOPRADO delivers its own. The text does not say so: its
++version does, and it tells the accounts that accepted the draft from those of the final text.
 +"""
 +
 +from typing import NamedTuple
@@ -1094,11 +1147,6 @@ index 0000000..302fc03
 +    version="borrador-1",
 +    text="\n\n".join(
 +        (
-+            "BORRADOR. Este texto no es definitivo: ASOPRADO todavía no ha entregado sus "
-+            "términos y condiciones. Cuando los entregue, reemplazarán a este borrador y tendrán "
-+            "otra versión.",
-+            "Hoy la aplicación todavía no permite cancelar una reserva ni devuelve dinero, "
-+            "tampoco al borrar la cuenta. Estas son las reglas previstas para cuando lo permita:",
 +            "1. Si usted cancela una reserva que no ha pagado, no hay dinero que devolver ni "
 +            "penalización.",
 +            "2. Si usted cancela una reserva que ya pagó, se le devuelve el 80 % de lo que pagó "
@@ -1107,8 +1155,7 @@ index 0000000..302fc03
 +            "una reserva del día 3 de un mes, el límite es el día 1 a las 11:59. El 80 % se "
 +            "devuelve por la pasarela de pagos.",
 +            "3. Si ASOPRADO cancela una reserva que usted ya pagó, se le devuelve el 100 % de lo "
-+            "que pagó, por la pasarela de pagos, y se le avisa por correo electrónico. Esa "
-+            "cancelación la solicita un administrador y la aprueba un superadministrador.",
++            "que pagó, por la pasarela de pagos, y se le avisa por correo electrónico.",
 +            "4. Si usted borra su cuenta y tiene una reserva pagada, se trata como una "
 +            "cancelación suya: se aplica la regla 2.",
 +        )
@@ -1158,14 +1205,18 @@ index 901e9a1..381eaee 100644
      ("POST", "/usuarios/login"): 422,
 diff --git a/tests/test_terms.py b/tests/test_terms.py
 new file mode 100644
-index 0000000..e157c2a
+index 0000000..9ad4913
 --- /dev/null
 +++ b/tests/test_terms.py
-@@ -0,0 +1,47 @@
+@@ -0,0 +1,51 @@
 +"""Tests for the current terms and conditions and the public route that serves them (BE-74).
 +
 +PUBLISHED_TERMS is the table that keeps text and version together (ADR-0037, point 3): a text
 +changed without its version, or a version changed without its text, fails here.
++
++The fingerprint asserts on a text in Spanish for the end user, which AGENTS §5 forbids. It is a
++deliberate exception to that rule, and the only one: its purpose is that the text never changes
++without its version.
 +"""
 +
 +from hashlib import sha256
@@ -1178,7 +1229,7 @@ index 0000000..e157c2a
 +# SHA-256 of the text of every version ever served, by version. A new text adds a line; a line
 +# already here never changes and never leaves: an account may have accepted that version.
 +PUBLISHED_TERMS = {
-+    "borrador-1": "6328c9b2eef2fe15411e136a4d997eef938061866e94c9f2e69eade49affda00",
++    "borrador-1": "0b0044bfb068ef4b4b1a5f23bdfcf4f8d4770275881d0880a66bf6972f74eb79",
 +}
 +
 +
@@ -1450,7 +1501,7 @@ index 7446c9a..7b1b1e8 100644
      role: UserRole
      is_active: bool = False
 diff --git a/app/services/user_service.py b/app/services/user_service.py
-index 6ebea76..746b6de 100644
+index 6ebea76..744d7dd 100644
 --- a/app/services/user_service.py
 +++ b/app/services/user_service.py
 @@ -10,6 +10,7 @@ from app.core.exceptions import (
@@ -1484,12 +1535,13 @@ index 6ebea76..746b6de 100644
          """Registers a new tourist account and produces its verification token.
  
          The email dispatch is deliberately excluded: scheduling work belongs
-@@ -79,23 +81,33 @@ class UserService:
+@@ -79,23 +81,34 @@ class UserService:
          service decides what to send (the token) and persists the account.
          Registration counts as the first link sent: it stamps verification_sent_at, so a
          resend waits the configured interval (ADR-0023).
 +        The accepted version of the terms has to be the current one, and it is stored with
-+        the server's time in the same INSERT as the account (ADR-0037).
++        the server's time in the same INSERT as the account. The CREATE audit row carries that
++        version and nothing else of the account (ADR-0037).
  
          Args:
 -            user_data (UserCreate): Validated payload describing the new account.
@@ -1519,7 +1571,7 @@ index 6ebea76..746b6de 100644
          new_user = User(
              cedula=user_data.cedula,
              email=user_data.email,
-@@ -106,7 +118,9 @@ class UserService:
+@@ -106,7 +119,9 @@ class UserService:
              role=UserRole.tourist,
              data_consent=user_data.data_consent,
              is_active=False,
@@ -1530,6 +1582,14 @@ index 6ebea76..746b6de 100644
          )
  
          # 1. Persist the inactive user
+@@ -118,6 +133,7 @@ class UserService:
+             entity_id=saved_user.cedula,
+             action=AuditAction.CREATE,
+             performed_by=saved_user.cedula,
++            changes={"accepted_terms_version": saved_user.accepted_terms_version},
+         )
+ 
+         # 3. Generate the verification token (the transport decides when it is emailed)
 diff --git a/tests/test_auth.py b/tests/test_auth.py
 index 6fb657d..8c388cf 100644
 --- a/tests/test_auth.py
@@ -1642,7 +1702,7 @@ index 6fb657d..8c388cf 100644
      """A valid verification token activates the account behind it."""
      user = await persist_user(is_active=False)
 diff --git a/tests/test_user_service.py b/tests/test_user_service.py
-index 75817ea..8b29bad 100644
+index 75817ea..9dfbda8 100644
 --- a/tests/test_user_service.py
 +++ b/tests/test_user_service.py
 @@ -15,6 +15,7 @@ from app.core.exceptions import (
@@ -1688,7 +1748,15 @@ index 75817ea..8b29bad 100644
  
  
  def _admin_payload(**overrides) -> UserCreateByAdmin:
-@@ -140,6 +143,23 @@ async def test_register_tourist_duplicate_raises_already_exists(user_repo, user_
+@@ -124,6 +127,7 @@ async def test_register_tourist_returns_registration_result(user_repo, audit_ser
+         entity_id="1005911792",
+         action=AuditAction.CREATE,
+         performed_by="1005911792",
++        changes={"accepted_terms_version": CURRENT_TERMS.version},
+     )
+ 
+ 
+@@ -140,6 +144,23 @@ async def test_register_tourist_duplicate_raises_already_exists(user_repo, user_
      user_repo.create_user.assert_not_called()
  
  
@@ -1766,3 +1834,48 @@ index 5dc0343..b20ee0f 100644
  
  ```
 ````
+
+## Enmiendas aprobadas
+
+> Esta sección la escribe la sesión Mentor, al final del plan tal como lo entregó el planificador (10:25, hora del
+> archivo; `md5` `19cec2d23812cb32cff5ab18428e6ceb`): de sus 1 836 líneas solo cambió la línea de estado de la cabecera.
+> E1 rige sobre el cuerpo del plan y sobre las adendas de la verificación donde difieran.
+
+### E1 — Aprobación: el plan como está, rehecho con la segunda adenda (23 dic 2026, 10:30)
+
+Escrita por la sesión Mentor. **No vuelve al planificador:** no cambia ningún Anexo ni ninguna cifra (extraídos de este
+archivo después de la enmienda, los siete Anexos son idénticos a los que llegaron).
+
+**Texto de David, literal:**
+
+~~~~
+(10:30) apruebo be 74 asi como esta. avancemos con lo que sigue.
+~~~~
+
+**Qué aprueba.** El plan de las 10:25, que el planificador rehízo con la segunda adenda de la verificación: las
+propuestas C1 a C13 como David las decidió a las 10:04 y a las 10:09 (secciones E y F de esa adenda); el texto de los
+términos, que leyó entero antes de decidir; y **ADR-0037,** que la fase A escribe con `23 dic 2026` en el lugar de
+`<fecha>`. De ese ADR, la sesión le llevó literales, antes de que aprobara, las cuatro frases que la segunda adenda
+añadió (la hora de Colombia, la excepción a AGENTS §5, el borrador que el texto no nombra y las cancelaciones que
+todavía no existen) y la línea de la auditoría; el resto lo había leído entero la sesión, que le dijo que coincide con
+sus decisiones.
+
+**Contraste de la sesión Mentor, de lectura** (regla de David del 17 dic; sin repetir la compuerta, que el planificador
+corrió una vez sobre el estado final: 1570 passed, 99,39 %):
+
+- El texto que arma `app/core/terms.py`, importado de una copia con los Anexos aplicados, es igual, carácter por
+  carácter, al bloque de la segunda adenda (F1): cuatro párrafos, versión `borrador-1`. Su SHA-256,
+  `0b0044bf…74eb79`, es la huella que lleva `tests/test_terms.py`.
+- Los siete Anexos, extraídos de este archivo y aplicados en orden con `git apply` sobre una copia `git archive` de
+  `cce75cf`, entran sin error y tocan 22 archivos distintos.
+- Los Anexos B, D, E y G son idénticos, byte por byte, a los del plan de las 09:53 (commit `cce75cf`). En A, C y F
+  cambia solo lo que nombra la segunda adenda: en A, las frases de F1, F2, F3 y F4; en C, el texto, su huella y dos
+  docstrings; en F, la línea `changes={"accepted_terms_version": saved_user.accepted_terms_version}` de
+  `register_tourist`, su docstring y la aserción de `tests/test_user_service.py`.
+- El precedente que cita el punto 8 del ADR existe: `app/services/user_service.py:501`,
+  `changes={"role": user_data.role.value}`.
+- **No hecho:** la compuerta; la lectura línea por línea de los parches de `tests/` y de la migración; y los pasos de
+  David, que no ejecutó nadie.
+
+**Para quien ejecuta.** La fase A sustituye `<fecha>` por `23 dic 2026`. La aprobación se da también en la sesión de
+Claude Code, remitiendo a la línea de estado de la cabecera y a esta enmienda.
