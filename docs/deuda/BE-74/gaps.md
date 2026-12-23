@@ -65,3 +65,39 @@ Evidencia de cada comprobación:
   import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor.
 - **No comprobado:** la migración contra un PostgreSQL real; es el paso 3 de la ronda de David, tras la auditoría de la fase F.
 - "Verificación final" del plan: no aplica, B no es la última fase.
+
+## Auditoría Fase C — 2026-12-23
+**Veredicto Fase C: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. El opcional de la fase A (`83b1865`, para el texto del PR) sigue igual.
+
+Evidencia de cada comprobación:
+
+- Árbol: `git status --short` vacío antes de escribir esta sección; HEAD `2c7a52a` (registro) sobre `8d87a29` (fase C), cuyo
+  padre es `16cb8c5`. `plan.md` y `verificacion.md` no cambiaron desde la aprobación (`610343c`).
+- `progress.json`: `Fase_C` `completed` con `commit` `8d87a29`, que `git show --stat` confirma (5 archivos, 130+ y 1-);
+  `current_target` `Fase_D`; `last_handoff` presente; `edit_rules` y las otras seis fases, sin cambios. `handoff-C.md` existe.
+- Contenido: el Anexo C, extraído de `plan.md` y aplicado a un índice temporal sobre `16cb8c5`, da el mismo contenido que
+  `8d87a29`: `git diff --cached` entre los dos, vacío. No hay otra edición.
+- Archivos: solo los cinco de la fase; el registro toca solo `handoff-C.md` y `progress.json`.
+- Mensaje del commit: idéntico al del plan, con su `Co-Authored-By`. Sin `!`, como dice el plan.
+- El texto: `CURRENT_TERMS.text`, comparado con el bloque de C3 extraído de `plan.md`, es igual carácter por carácter;
+  versión `borrador-1`; SHA-256 `0b0044bf…74eb79`, la de `tests/test_terms.py` y la que nombra E1.
+- RED/GREEN, repetidos en copias `git archive` fuera del repositorio: con los tests de la fase sobre el código de `16cb8c5`,
+  `tests/test_terms.py` no se importa (`1 error`) y `tests/test_route_guards.py` da `2 failed, 86 passed`; en `8d87a29`, los
+  dos juntos, `92 passed`. El plan solo nombra el error de importación; los dos fallos del inventario son la ruta que falta.
+- Los tests detectan lo que prometen (cuatro mutantes, en la copia): el texto cambiado sin la versión, `1 failed`; la versión
+  cambiada sin su huella, `1 failed`; la versión nueva con la huella del mismo texto, `1 failed`; la ruta movida al router
+  que exige sesión, `2 failed`.
+- ADR-0037, puntos 3 y 4, y C4: la ruta está en `public_router`, junto al registro; devuelve la constante bajo
+  `response_model=TermsResponse`, sin servicio en medio; el test exige exactamente las dos claves.
+- Fuera de alcance, respetado: el registro no cambia y nada en `app/` escribe `accepted_terms_version` (fase F).
+- AGENTS §3 y §5: DTO de salida sin validadores ni herencia de uno de entrada; ruta en `PUBLIC_ROUTES` y en
+  `_ANONYMOUS_ON_PUBLIC_ROUTE` (200); docstrings en inglés; sin mocks ni usuarios a mano. La huella afirma sobre un texto en
+  español: es la excepción que declara ADR-0037, punto 3. No hay excepciones de dominio ni variables de entorno nuevas.
+- Por archivo, sobre los cinco: `ruff check`, `ruff format --check` y `mypy`, sin errores.
+- Compuerta re-ejecutada por el auditor (exit 0, mypy sin bloqueo, al primer intento y sin `--soft`): 1557 passed (línea
+  base 1548; fase B 1552, +5); cobertura 99.29% (`1969 10 300 6`; línea base 99.29%); ruff format 125 archivos; ruff check 0;
+  mypy 0 en 120; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor.
+- **No comprobado:** la ruta contra un servidor real; es el paso 5 de la ronda de David, tras la auditoría de la fase F.
+- "Verificación final" del plan: no aplica, C no es la última fase.
