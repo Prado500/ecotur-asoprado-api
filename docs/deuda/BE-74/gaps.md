@@ -161,3 +161,46 @@ Evidencia de cada comprobación:
   base 1548; fase D 1557, +1); cobertura 99.30% (`1972 10 300 6`; línea base 99.29%); ruff format 125 archivos; ruff check
   0; mypy 0 en 120; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor.
 - "Verificación final" del plan: no aplica, E no es la última fase.
+
+## Auditoría Fase F — 2026-12-23
+**Veredicto Fase F: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. El opcional de la fase A (`83b1865`, para el texto del PR) sigue igual.
+
+Evidencia de cada comprobación:
+
+- Árbol: `git status --short` vacío antes de escribir esta sección; HEAD `d221585` (registro) sobre `6b4b001` (fase F), cuyo
+  padre es `7662ee6`. `plan.md` y `verificacion.md` no cambiaron desde la aprobación (`610343c`).
+- `progress.json`: `Fase_F` `completed` con `commit` `6b4b001`, que `git show --stat` confirma (5 archivos, 169+ y 10-);
+  `current_target` `Fase_G`; `last_handoff` presente; `edit_rules` y las otras seis fases, sin cambios. `handoff-F.md` existe.
+- Contenido: el Anexo F, extraído de `plan.md`, es idéntico a `git diff 7662ee6 6b4b001` (`diff` vacío). No hay otra edición.
+- Archivos: solo los cinco de la fase; el registro toca solo `handoff-F.md` y `progress.json`.
+- Mensaje del commit: idéntico al del plan (`diff` vacío), con su `!`, su `BREAKING CHANGE` y su `Co-Authored-By`.
+- RED/GREEN, repetidos en copias `git archive` fuera del repositorio: con los dos tests de la fase sobre el código de
+  `7662ee6`, `6 failed, 41 passed` en `tests/test_auth.py` e `ImportError` de `TouristRegistration` en
+  `tests/test_user_service.py`; en `6b4b001`, con los otros archivos de registro y `tests/test_unit_of_work.py`,
+  `133 passed`. Son los del plan. Los cinco archivos que pide sin tocar y en verde: `194 passed`, y ninguno está en el diff.
+- Los tests detectan lo que prometen (ocho mutantes, en la copia, sobre `tests/test_auth.py` y `tests/test_user_service.py`;
+  todos caen): sin comprobar la versión, 2 fallos; comprobarla después de leer la base, 1; sin guardar fecha ni versión, 2;
+  con otra fecha, 1; sin `changes` en la fila `CREATE`, 1; sin `min_length`, 1; sin la regla de `data_consent`, 1; con el campo
+  en `UserCreate`, 7.
+- C5 y ADR-0037, puntos 5 y 6: un solo campo, en `TouristRegistration(UserCreate)`; `UserCreate` y `UserCreateByAdmin`, sin
+  cambios; ausente, `null`, `false`, vacío o solo espacios, 422; otra versión, 409, antes de leer la base y sin cuenta, fila
+  de auditoría ni correo. `TermsVersionNotCurrentError` está en `_DOMAIN_ERROR_STATUS` (`app/main.py:160`, fase E).
+- C7 y ADR-0037, punto 8: `UserResponse` no cambia, y un test afirma que el 201 no lleva ninguno de los dos campos.
+- C8: la fila `CREATE` del registro lleva `{"accepted_terms_version": …}` y nada más; `create_administrative_account` y
+  `bootstrap_superadmin`, sin cambios. Fecha y versión van en el mismo `INSERT` que la cuenta, con la hora de
+  `verification_sent_at` (C1, b).
+- "Verificación final" del plan: no aplica entera, F no es la última fase. Los números que ya se pueden medir dan lo
+  esperado: 1 → 79; 2 → 0; 3 → 9; 4 → 6; 5 → 0; 6 → 2; 7 → 6; 8 → 4; 13 → vacío; 14 → solo `6b4b001`. El 12 da 20: faltan los
+  dos README, que son de G.
+- AGENTS §3, §4 y §5: el servicio lanza una excepción de dominio y no importa nada de HTTP; el router solo cambia el tipo del
+  cuerpo; código y docstrings en inglés; los tests usan las fábricas y los mocks que ya existían y afirman código, claves del
+  JSON, estado de la base y llamadas, sin afirmar sobre texto en español. No hay rutas ni variables de entorno nuevas.
+- Por archivo, sobre los cinco: `ruff check`, `ruff format --check` y `mypy`, sin errores.
+- Compuerta re-ejecutada por el auditor (exit 0, mypy sin bloqueo, al primer intento y sin `--soft`): 1570 passed (línea
+  base 1548; fase E 1558; los que pide el plan); cobertura 99.39% (`1978 9 302 5`; línea base 99.29%), con
+  `app/schemas/user.py` en 97.14% (era 94.12%); ruff format 125 archivos; ruff check 0; mypy 0 en 120; import-linter 4 kept,
+  0 broken; docs coherente. Igual a lo que pegó el ejecutor.
+- Nada de esto se ha ejecutado contra PostgreSQL: es la ronda de David, que el plan pone después de esta auditoría y antes
+  de G.
