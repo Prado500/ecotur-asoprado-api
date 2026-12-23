@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-74/plan.md",
-  "current_target": "Fase_D",
+  "current_target": "Fase_E",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -18,8 +18,8 @@
       "description": "El texto vigente y su versión en app/core/terms.py, servidos por GET /usuarios/terminos (Anexo C)."
     },
     "Fase_D": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "8ad53c6",
       "description": "Los cuerpos de registro de cuatro archivos de tests envían accepted_terms_version (Anexo D)."
     },
     "Fase_E": {
@@ -39,6 +39,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase C completada (8d87a29): GET /usuarios/terminos, pública, sirve el texto y la versión (borrador-1) de app/core/terms.py, con su huella en tests/test_terms.py; compuerta en 0, 1557 passed, 99.29 %. Sigue la fase D.",
+  "last_handoff": "Fase D completada (8ad53c6): los cuerpos de registro de cuatro archivos de tests envían accepted_terms_version; app/ no cambia y todavía descarta el campo; compuerta en 0, 1557 passed, 99.29 %. Sigue la fase E.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
