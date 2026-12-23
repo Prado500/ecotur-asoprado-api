@@ -11,7 +11,9 @@ from app.api.dependencies import (
 )
 from app.core.config import Settings, get_settings
 from app.core.email import send_verification_email
+from app.core.terms import CURRENT_TERMS, Terms
 from app.schemas.message import MessageResponse
+from app.schemas.terms import TermsResponse
 from app.schemas.token import TokenResponse
 from app.schemas.user import (
     UserCreate,
@@ -27,7 +29,7 @@ from app.services.user_service import UserService
 # -------------------------------------------------------------------
 # ROUTER SEGMENTATION (RBAC at the transport boundary, ADR-0012)
 # Each router's guard decides the role, once:
-#   - public_router: no auth dependency (registration, login, verification).
+#   - public_router: no auth dependency (terms, registration, login, verification).
 #   - self_service_router: requires an authenticated session; handlers inject
 #     the user only when the service needs the identity (audit, ABAC).
 #   - admin_router: requires admin/superadmin privileges; handlers inject the
@@ -62,6 +64,19 @@ superadmin_router = APIRouter(dependencies=[Depends(get_current_superadmin_user)
 # -------------------------------------------------------------------
 # PUBLIC ENDPOINTS
 # -------------------------------------------------------------------
+
+
+@public_router.get("/terminos", response_model=TermsResponse, status_code=status.HTTP_200_OK)
+async def get_current_terms() -> Terms:
+    """Public endpoint: the current terms and conditions, with their version.
+
+    The client shows the text and sends the version back when registering (ADR-0037). It
+    reads no database: the text is part of the code, the same in every environment.
+
+    Returns:
+        Terms: The version and the text; TermsResponse, the response_model, documents them.
+    """
+    return CURRENT_TERMS
 
 
 @public_router.post("/registro", response_model=UserResponse, status_code=status.HTTP_201_CREATED)

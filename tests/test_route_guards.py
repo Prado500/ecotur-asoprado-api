@@ -98,6 +98,7 @@ _TOURIST_PAST_TOURIST_GUARD: dict[tuple[str, str], int] = {
 PUBLIC_ROUTES: frozenset[tuple[str, str]] = frozenset(
     {
         ("POST", "/usuarios/registro"),
+        ("GET", "/usuarios/terminos"),
         ("GET", "/usuarios/verificar-email"),
         ("POST", "/usuarios/reenviar-verificacion"),
         ("POST", "/usuarios/login"),
@@ -117,6 +118,7 @@ PUBLIC_ROUTES: frozenset[tuple[str, str]] = frozenset(
 # everywhere else. A guard would answer 401 first.
 _ANONYMOUS_ON_PUBLIC_ROUTE: dict[tuple[str, str], int] = {
     ("POST", "/usuarios/registro"): 422,
+    ("GET", "/usuarios/terminos"): 200,
     ("GET", "/usuarios/verificar-email"): 422,
     ("POST", "/usuarios/reenviar-verificacion"): 422,
     ("POST", "/usuarios/login"): 422,
