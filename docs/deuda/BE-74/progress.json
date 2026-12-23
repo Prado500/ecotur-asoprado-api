@@ -1,10 +1,10 @@
 {
   "plan_file": "docs/deuda/BE-74/plan.md",
-  "current_target": "Fase_A",
+  "current_target": "Fase_B",
   "phases": {
     "Fase_A": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "e56ddfb",
       "description": "ADR-0037, con <fecha> por la de aprobación (Anexo A)."
     },
     "Fase_B": {
@@ -39,6 +39,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Estado inicial. Plan rehecho con la segunda adenda (23 dic, 10:04 y 10:09), pendiente de aprobación de David.",
+  "last_handoff": "Fase A completada (e56ddfb): ADR-0037 escrito con el Anexo A y la fecha de aprobación, 23 dic 2026; compuerta en 0, 1548 passed, 99.29 %. Sigue la fase B.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
