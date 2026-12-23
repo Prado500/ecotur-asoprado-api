@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-74/plan.md",
-  "current_target": "Fase_E",
+  "current_target": "Fase_F",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -23,8 +23,8 @@
       "description": "Los cuerpos de registro de cuatro archivos de tests envían accepted_terms_version (Anexo D)."
     },
     "Fase_E": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "25e989a",
       "description": "TermsVersionNotCurrentError (409) y los nombres de las dos aceptaciones en el 422 (Anexo E)."
     },
     "Fase_F": {
@@ -39,6 +39,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase D completada (8ad53c6): los cuerpos de registro de cuatro archivos de tests envían accepted_terms_version; app/ no cambia y todavía descarta el campo; compuerta en 0, 1557 passed, 99.29 %. Sigue la fase E.",
+  "last_handoff": "Fase E completada (25e989a): TermsVersionNotCurrentError responde 409 y el 422 nombra por separado las dos aceptaciones; nadie lanza la excepción todavía; compuerta en 0, 1558 passed, 99.30 %. Sigue la fase F, la que rompe el contrato.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
