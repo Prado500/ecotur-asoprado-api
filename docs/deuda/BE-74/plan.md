@@ -1879,3 +1879,33 @@ corrió una vez sobre el estado final: 1570 passed, 99,39 %):
 
 **Para quien ejecuta.** La fase A sustituye `<fecha>` por `23 dic 2026`. La aprobación se da también en la sesión de
 Claude Code, remitiendo a la línea de estado de la cabecera y a esta enmienda.
+
+### E2 — Opcional de la auditoría de la fase A: el commit `83b1865`, que no es del ítem, se nombra en el PR (23 dic 2026, 14:20)
+
+Escrita por la sesión Mentor. **No vuelve al planificador:** no mueve ningún Anexo ni ninguna cifra. Cierra el único
+opcional de las seis auditorías (`gaps.md`, fase A). David leyó este texto a las 11:26 y no lo objetó; a las 11:31 dijo
+de dónde sale el commit y siguió con la fase B, y la sesión le dijo que lo colocaría en la pausa anterior a la fase G.
+
+**Texto de David, literal:**
+
+~~~~
+(11:31) AHHH JAJAJA YA SE QUE PASO. ELOPCIONAL ES OTRA CONVERSACION QUE CORRIJIO UN DEFECTO CON EL SONIDO QUE HACE CLAUDE CODE CUANDO termina de hacer algo. por eso esta en español el commit. dicho eso, puedo seguir sin mas con la fase B?
+~~~~
+
+1. **"Texto para el PR" gana este párrafo,** después del que ya tiene:
+
+   > **Lleva un commit que no es de BE-74:** `83b1865`, `fix(claude)`, tres líneas de `.claude/settings.json`. Los tres
+   > hooks del flujo se llaman por `$CLAUDE_PROJECT_DIR` y no por una ruta relativa, que fallaba cuando la sesión
+   > trabajaba fuera de la raíz. Lo hizo otra conversación de Claude Code, a pedido de David, para corregir el sonido
+   > que avisa cuando Claude Code termina; quedó en esta rama porque era la que estaba abierta. No toca `app/`,
+   > `tests/` ni `alembic/`. Su mensaje está en español, contra AGENTS §4; no se reescribe la historia para corregirlo.
+
+2. **Los números 12 y 13 de la "Verificación final" no miran `.claude/`** y siguen dando 22 y vacío. Se añade:
+
+   ```bash
+   # 15. Lo que la rama lleva fuera del ítem → .claude/settings.json (83b1865, E2)
+   git diff --name-only 1609492..HEAD -- .claude
+   ```
+
+   Medido por la sesión el 23 dic, sobre `fdb6944`: da esa línea y ninguna otra; y `git diff --name-only
+   1609492..HEAD`, sin los archivos de `docs/`, daba solo ese archivo antes de la fase B.
