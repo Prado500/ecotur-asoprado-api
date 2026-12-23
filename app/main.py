@@ -22,6 +22,7 @@ from app.core.exceptions import (
     PendingReservationExistsError,
     ReservationNotPayableError,
     StorageUnavailableError,
+    TermsVersionNotCurrentError,
     UnpaidReservationsCooldownError,
     UnsupportedMediaTypeError,
 )
@@ -49,7 +50,8 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         "phone": "teléfono",
         "email": "correo electrónico",
         "password": "contraseña",
-        "data_consent": "aceptación de términos",
+        "data_consent": "tratamiento de datos personales",
+        "accepted_terms_version": "términos y condiciones",
         "name": "nombre del paquete",
         "base_price": "precio base",
         "party_size": "tamaño del grupo",
@@ -155,6 +157,7 @@ _DOMAIN_ERROR_STATUS: dict[type[DomainError], int] = {
     PendingReservationExistsError: status.HTTP_409_CONFLICT,
     UnpaidReservationsCooldownError: status.HTTP_409_CONFLICT,
     ReservationNotPayableError: status.HTTP_409_CONFLICT,
+    TermsVersionNotCurrentError: status.HTTP_409_CONFLICT,
 }
 
 

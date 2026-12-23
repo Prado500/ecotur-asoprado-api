@@ -81,6 +81,13 @@ sobreingeniería. Explicas el trade-off de cada decisión no trivial. Dices las 
 - **Reenvío del enlace (ADR-0023):** solo lo recibe un turista no borrado con `email_verified_at` vacía, activo o no;
   entre dos enlaces pasan `VERIFICATION_RESEND_INTERVAL_SECONDS` (`users.verification_sent_at`, que escriben el
   registro y el reenvío, sin fila de auditoría); `POST /usuarios/reenviar-verificacion` responde siempre lo mismo.
+- **Términos y condiciones (ADR-0037):** el texto vigente y su versión viven juntos en `app/core/terms.py` y los
+  sirve `GET /usuarios/terminos`; un texto nuevo lleva una versión nueva, su huella en `tests/test_terms.py`, donde
+  ninguna línea se cambia ni se quita (ese test es la única excepción a la regla de §5 de no afirmar sobre texto en
+  español), y la versión del cuerpo de ejemplo de los dos README. El registro exige `accepted_terms_version`: sin
+  ella, 422; si no es la vigente, 409. `users.terms_accepted_at` y `users.accepted_terms_version` las escribe solo
+  el registro, juntas (lo exige un `CHECK`); vacías significan que no consta aceptación, como en las cuentas que
+  crea un superadmin; quien muestre la fecha la muestra en hora de Colombia. No son `data_consent`.
 - **Reservas (ADR-0002, su addendum y ADR-0026):** el índice único parcial lleva `postgresql_where` y
   `sqlite_where` con la misma condición; las claves de `reservations` son `ON DELETE RESTRICT`; la suite corre
   con `PRAGMA foreign_keys=ON`.

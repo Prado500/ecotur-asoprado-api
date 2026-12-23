@@ -21,6 +21,7 @@ from app.core.exceptions import (
     PendingReservationExistsError,
     ReservationNotPayableError,
     StorageUnavailableError,
+    TermsVersionNotCurrentError,
     UnpaidReservationsCooldownError,
     UnsupportedMediaTypeError,
 )
@@ -53,6 +54,7 @@ class UnknownDomainError(DomainError):
         (UnpaidReservationsCooldownError("cooldown"), 409),
         (ReservationNotPayableError("not payable"), 409),
         (InvalidPaymentEventError("event"), 400),
+        (TermsVersionNotCurrentError("terms"), 409),
     ],
 )
 async def test_known_domain_errors_map_to_documented_status(exc, expected_status):

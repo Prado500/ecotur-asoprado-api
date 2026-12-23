@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.exceptions import AlreadyExistsError
 from app.core.security import create_verification_token, get_password_hash
+from app.core.terms import CURRENT_TERMS
 from app.db.database import Base
 from app.models.audit import AuditLog
 from app.models.user import User, UserRole
@@ -46,6 +47,7 @@ REGISTRATION = {
     "last_name": "Perez",
     "password": PASSWORD,
     "data_consent": True,
+    "accepted_terms_version": CURRENT_TERMS.version,
 }
 
 MIGRATION = (
@@ -68,7 +70,9 @@ def _migrate(connection: Connection, step: str) -> None:
 
 
 def _checks(connection: Connection) -> list[str | None]:
-    return [check["name"] for check in inspect(connection).get_check_constraints("users")]
+    """Lists the CHECK under test if users has it; those of later migrations stay out."""
+    checks = inspect(connection).get_check_constraints("users")
+    return [check["name"] for check in checks if check["name"] == CHECK_NAME]
 
 
 def _add(connection: Connection, user: User) -> None:

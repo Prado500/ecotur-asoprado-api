@@ -84,6 +84,8 @@ EXPECTED: dict[str, dict[str, FrozenColumn]] = {
         "deleted_at": FrozenColumn(TZ, nullable=True),
         "email_verified_at": FrozenColumn(TZ, nullable=True),
         "verification_sent_at": FrozenColumn(TZ, nullable=True),
+        "terms_accepted_at": FrozenColumn(TZ, nullable=True),
+        "accepted_terms_version": FrozenColumn("VARCHAR(40)", nullable=True),
     },
     "tourist_services": {
         "id": FrozenColumn("INTEGER", primary_key=True),
@@ -160,7 +162,12 @@ EXPECTED_ENUMS: dict[str, list[str]] = {
 # The CHECK constraints, by table: alembic check does not compare them (ADR-0016), so this test
 # and pg_constraint on PostgreSQL are what notice one that goes missing.
 EXPECTED_CHECKS: dict[str, dict[str, str]] = {
-    "users": {"ck_users_email_lowercase": "email = lower(email)"},
+    "users": {
+        "ck_users_email_lowercase": "email = lower(email)",
+        "ck_users_terms_accepted_with_version": (
+            "(terms_accepted_at IS NULL) = (accepted_terms_version IS NULL)"
+        ),
+    },
     "tourist_services": {"ck_tourist_services_min_lead_days_at_least_one": "min_lead_days >= 1"},
     "service_availability_windows": {
         "ck_service_availability_windows_end_not_before_start": "end_date >= start_date"

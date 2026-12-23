@@ -332,6 +332,26 @@ class InvalidPaymentEventError(DomainError):
         super().__init__(detail)
 
 
+class TermsVersionNotCurrentError(DomainError):
+    """Signals that a registration accepts terms that are not the current ones (BE-74).
+
+    The same request is valid while its version is the current one, so the answer depends on
+    the state and not on what was sent: the global handler maps it to an HTTP 409 Conflict
+    response (ADR-0029, ADR-0037), and no account is created.
+
+    Attributes:
+        detail (str): Human-readable explanation of the refused version.
+    """
+
+    def __init__(self, detail: str):
+        """Initializes the error with a human-readable failure explanation.
+
+        Args:
+            detail (str): Reason exposed to the API consumer.
+        """
+        super().__init__(detail)
+
+
 class InvalidImageUrlError(DomainError):
     """Signals that an image URL is not an acceptable blob of the own storage account.
 

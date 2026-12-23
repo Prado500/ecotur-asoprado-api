@@ -15,6 +15,7 @@ from sqlalchemy import select
 
 from app.core.config import get_settings
 from app.core.security import EMAIL_VERIFICATION_SCOPE
+from app.core.terms import CURRENT_TERMS
 from app.main import app
 from app.models.audit import AuditLog
 from app.models.user import UserRole
@@ -150,6 +151,7 @@ async def test_registration_counts_as_the_first_link(client, mock_send_email):
         "phone": "3001234567",
         "password": "passwordSegura123",
         "data_consent": True,
+        "accepted_terms_version": CURRENT_TERMS.version,
     }
     registered = await client.post("/usuarios/registro", json=payload)
 

@@ -22,7 +22,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python .claude/hooks/ruff_on_edit.py",
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/ruff_on_edit.py\"",
             "timeout": 60
           }
         ]
@@ -33,7 +33,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python .claude/hooks/notify_sound.py stop",
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/notify_sound.py\" stop",
             "async": true
           }
         ]
@@ -44,7 +44,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python .claude/hooks/notify_sound.py permission",
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/notify_sound.py\" permission",
             "async": true
           }
         ]

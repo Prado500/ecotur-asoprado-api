@@ -1,0 +1,44 @@
+{
+  "plan_file": "docs/deuda/BE-74/plan.md",
+  "current_target": null,
+  "phases": {
+    "Fase_A": {
+      "status": "completed",
+      "commit": "e56ddfb",
+      "description": "ADR-0037, con <fecha> por la de aprobación (Anexo A)."
+    },
+    "Fase_B": {
+      "status": "completed",
+      "commit": "59b8526",
+      "description": "users guarda cuándo se aceptaron los términos y qué versión: migración b74c5e1d8a30, modelo, CHECK y tests (Anexo B)."
+    },
+    "Fase_C": {
+      "status": "completed",
+      "commit": "8d87a29",
+      "description": "El texto vigente y su versión en app/core/terms.py, servidos por GET /usuarios/terminos (Anexo C)."
+    },
+    "Fase_D": {
+      "status": "completed",
+      "commit": "8ad53c6",
+      "description": "Los cuerpos de registro de cuatro archivos de tests envían accepted_terms_version (Anexo D)."
+    },
+    "Fase_E": {
+      "status": "completed",
+      "commit": "25e989a",
+      "description": "TermsVersionNotCurrentError (409) y los nombres de las dos aceptaciones en el 422 (Anexo E)."
+    },
+    "Fase_F": {
+      "status": "completed",
+      "commit": "6b4b001",
+      "description": "El registro exige accepted_terms_version, la guarda y la dice en su fila de auditoría; rompe el contrato, commit con ! (Anexo F)."
+    },
+    "Fase_G": {
+      "status": "completed",
+      "commit": "56704d1",
+      "description": "Los README, tras la ronda de David: la ruta de los términos y el campo del registro (Anexo G)."
+    }
+  },
+  "allowed_statuses": ["pending", "partial", "completed"],
+  "last_handoff": "Fase G completada (56704d1), la última: los README documentan GET /usuarios/terminos y accepted_terms_version, también en el cuerpo de ejemplo (Anexo G); compuerta en 0, 1570 passed, 99.39 %. Verificación final: los 15 números y la compuerta coinciden con el plan. Sigue la auditoría de G.",
+  "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
+}

@@ -12,6 +12,7 @@ from app.core.security import (
     create_verification_token,
     get_password_hash,
 )
+from app.core.terms import CURRENT_TERMS
 from app.main import app
 from app.models.audit import AuditAction, AuditLog
 from app.models.user import User, UserRole
@@ -24,6 +25,7 @@ USER_PAYLOAD: dict[str, Any] = {
     "phone": "3001234567",
     "password": "passwordSegura123",
     "data_consent": True,
+    "accepted_terms_version": CURRENT_TERMS.version,
 }
 PASSWORD = USER_PAYLOAD["password"]
 
@@ -89,6 +91,106 @@ async def test_register_builds_the_verification_link_from_frontend_url(client, m
         token=ANY,
         base_url="https://front.example",
     )
+
+
+# ==========================================
+# BE-74: REGISTERING ACCEPTS THE CURRENT TERMS (ADR-0037)
+# ==========================================
+
+
+async def test_be74_registering_with_the_served_version_stores_its_time_and_version(
+    client, db_session
+):
+    """Happy path: the version the public route serves is accepted, and stored with the time."""
+    terms = (await client.get("/usuarios/terminos")).json()
+    before = datetime.now(UTC)
+
+    response = await client.post(
+        "/usuarios/registro", json={**USER_PAYLOAD, "accepted_terms_version": terms["version"]}
+    )
+
+    assert response.status_code == 201
+    assert not {"terms_accepted_at", "accepted_terms_version"} & set(response.json())
+    user = (await db_session.execute(select(User))).scalar_one()
+    assert user.accepted_terms_version == terms["version"]
+    # SQLite gives the time back without its zone; the app wrote it in UTC.
+    assert before <= user.terms_accepted_at.replace(tzinfo=UTC) <= datetime.now(UTC)
+
+
+@pytest.mark.parametrize("field", ["accepted_terms_version", "data_consent"])
+@pytest.mark.parametrize(
+    "sent", [{}, {"value": None}, {"value": False}], ids=["absent", "null", "false"]
+)
+async def test_be74_registering_without_an_acceptance_returns_422_and_names_it(
+    client, db_session, mock_send_email, field, sent
+):
+    """Unhappy path: each acceptance is required on its own, and the 422 names the missing one."""
+    payload = {key: value for key, value in USER_PAYLOAD.items() if key != field}
+    if sent:
+        payload[field] = sent["value"]
+
+    response = await client.post("/usuarios/registro", json=payload)
+
+    assert response.status_code == 422
+    [error] = response.json()["detalle"]
+    assert error["raw_field"] == field
+    assert field not in error["message"]
+    assert (await db_session.execute(select(User))).scalars().all() == []
+    mock_send_email.assert_not_called()
+
+
+async def test_be74_an_empty_version_returns_422(client, db_session):
+    """Edge case: an empty version, or one of blanks only, is no acceptance."""
+    for blank in ("", "  "):
+        response = await client.post(
+            "/usuarios/registro", json={**USER_PAYLOAD, "accepted_terms_version": blank}
+        )
+
+        assert response.status_code == 422
+        assert [e["raw_field"] for e in response.json()["detalle"]] == ["accepted_terms_version"]
+    assert (await db_session.execute(select(User))).scalars().all() == []
+
+
+async def test_be74_a_version_that_is_not_the_current_one_returns_409_without_account(
+    client, db_session, mock_send_email
+):
+    """Unhappy path: 409 with the domain error's body; no account, no audit row and no email."""
+    response = await client.post(
+        "/usuarios/registro", json={**USER_PAYLOAD, "accepted_terms_version": "otra-version"}
+    )
+
+    assert response.status_code == 409
+    body = response.json()
+    assert set(body) == {"detail"}
+    assert isinstance(body["detail"], str)
+    assert (await db_session.execute(select(User))).scalars().all() == []
+    assert (await db_session.execute(select(AuditLog))).scalars().all() == []
+    mock_send_email.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [{}, {"accepted_terms_version": CURRENT_TERMS.version}],
+    ids=["not-sent", "sent-anyway"],
+)
+async def test_be74_a_tourist_a_superadmin_creates_has_no_acceptance(
+    client, db_session, persist_user, make_auth_headers, extra
+):
+    """Edge case: POST /usuarios/admin does not ask for the terms, nor accepts them for another."""
+    superadmin = await persist_user(role=UserRole.superadmin)
+    payload = {k: v for k, v in USER_PAYLOAD.items() if k != "accepted_terms_version"}
+
+    response = await client.post(
+        "/usuarios/admin",
+        json={**payload, "role": "tourist", "is_active": True, **extra},
+        headers=make_auth_headers(superadmin),
+    )
+
+    assert response.status_code == 201
+    stmt = select(User).where(User.cedula == USER_PAYLOAD["cedula"])
+    created = (await db_session.execute(stmt)).scalar_one()
+    assert created.role == UserRole.tourist
+    assert (created.terms_accepted_at, created.accepted_terms_version) == (None, None)
 
 
 async def test_verify_email_endpoint_activates_account(client, db_session, persist_user):

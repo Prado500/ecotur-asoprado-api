@@ -15,6 +15,7 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.terms import CURRENT_TERMS
 from app.models.user import User, UserRole
 
 USER_RESPONSE_KEYS = {
@@ -37,6 +38,7 @@ REGISTRATION_PAYLOAD = {
     "phone": "3001234567",
     "password": "passwordSegura123",
     "data_consent": True,
+    "accepted_terms_version": CURRENT_TERMS.version,
 }
 
 
