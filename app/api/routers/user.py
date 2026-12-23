@@ -16,7 +16,7 @@ from app.schemas.message import MessageResponse
 from app.schemas.terms import TermsResponse
 from app.schemas.token import TokenResponse
 from app.schemas.user import (
-    UserCreate,
+    TouristRegistration,
     UserCreateByAdmin,
     UserLogin,
     UserRecoveryResponse,
@@ -81,7 +81,7 @@ async def get_current_terms() -> Terms:
 
 @public_router.post("/registro", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 async def registrar_turista(
-    usuario: UserCreate,
+    usuario: TouristRegistration,
     background_tasks: BackgroundTasks,
     user_service: UserService = Depends(get_user_service),
     settings: Settings = Depends(get_settings),
@@ -94,7 +94,8 @@ async def registrar_turista(
     the email is dispatched, the service decides WHAT it carries.
 
     Args:
-        usuario (UserCreate): Validated payload describing the new tourist account.
+        usuario (TouristRegistration): Validated payload describing the new tourist account,
+            with the version of the terms its owner accepted.
         background_tasks (BackgroundTasks): Starlette task queue for email dispatch.
         user_service (UserService): Injected business-logic service.
         settings (Settings): Injected configuration; frontend_url is the base of the emailed link.

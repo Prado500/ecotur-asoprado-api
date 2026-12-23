@@ -15,6 +15,7 @@ from app.core.exceptions import (
     InvalidCredentialsError,
     InvalidVerificationTokenError,
     NotFoundError,
+    TermsVersionNotCurrentError,
 )
 from app.core.security import (
     EMAIL_VERIFICATION_SCOPE,
@@ -22,11 +23,12 @@ from app.core.security import (
     create_verification_token,
     get_password_hash,
 )
+from app.core.terms import CURRENT_TERMS, Terms
 from app.models.audit import AuditAction
 from app.models.user import UserRole
 from app.repositories.user_repository import UserRepository
 from app.schemas.user import (
-    UserCreate,
+    TouristRegistration,
     UserCreateByAdmin,
     UserLogin,
     UserUpdate,
@@ -37,7 +39,7 @@ from app.services.user_access_policy import UserAccessPolicy
 from app.services.user_service import RegistrationResult, UserService
 
 
-def _tourist_payload(**overrides) -> UserCreate:
+def _tourist_payload(**overrides) -> TouristRegistration:
     defaults = dict(
         cedula="1005911792",
         email="turista@example.com",
@@ -46,9 +48,10 @@ def _tourist_payload(**overrides) -> UserCreate:
         phone="3001234567",
         password="passwordSegura123",
         data_consent=True,
+        accepted_terms_version=CURRENT_TERMS.version,
     )
     defaults.update(overrides)
-    return UserCreate(**defaults)
+    return TouristRegistration(**defaults)
 
 
 def _admin_payload(**overrides) -> UserCreateByAdmin:
@@ -124,6 +127,7 @@ async def test_register_tourist_returns_registration_result(user_repo, audit_ser
         entity_id="1005911792",
         action=AuditAction.CREATE,
         performed_by="1005911792",
+        changes={"accepted_terms_version": CURRENT_TERMS.version},
     )
 
 
@@ -138,6 +142,23 @@ async def test_register_tourist_duplicate_raises_already_exists(user_repo, user_
         email="turista@example.com", cedula="1005911792"
     )
     user_repo.create_user.assert_not_called()
+
+
+async def test_register_tourist_refuses_the_version_that_was_current_before(
+    monkeypatch, user_repo, audit_service, user_service
+):
+    """Edge case: the text changed after the client showed it; nothing is read or written."""
+    registration = _tourist_payload()
+    monkeypatch.setattr(
+        "app.services.user_service.CURRENT_TERMS", Terms(version="next", text="Another text.")
+    )
+
+    with pytest.raises(TermsVersionNotCurrentError):
+        await user_service.register_tourist(registration)
+
+    user_repo.get_user_by_email_or_cedula.assert_not_called()
+    user_repo.create_user.assert_not_called()
+    audit_service.log_transaction.assert_not_called()
 
 
 async def test_register_tourist_counts_as_the_first_link_sent(user_repo, user_service):

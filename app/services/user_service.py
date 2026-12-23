@@ -10,6 +10,7 @@ from app.core.exceptions import (
     InvalidCredentialsError,
     InvalidVerificationTokenError,
     NotFoundError,
+    TermsVersionNotCurrentError,
 )
 from app.core.security import (
     EMAIL_VERIFICATION_SCOPE,
@@ -18,11 +19,12 @@ from app.core.security import (
     get_password_hash,
     verify_password,
 )
+from app.core.terms import CURRENT_TERMS
 from app.models.audit import AuditAction
 from app.models.user import User, UserRole
 from app.repositories.user_repository import UserRepository
 from app.schemas.token import TokenResponse
-from app.schemas.user import UserCreate, UserCreateByAdmin, UserLogin, UserUpdate
+from app.schemas.user import TouristRegistration, UserCreateByAdmin, UserLogin, UserUpdate
 from app.services.audit_service import AuditService, changed_fields
 from app.services.user_access_policy import UserAccessPolicy
 
@@ -71,7 +73,7 @@ class UserService:
         self.audit_service = audit_service
         self.user_access_policy = user_access_policy
 
-    async def register_tourist(self, user_data: UserCreate) -> RegistrationResult:
+    async def register_tourist(self, user_data: TouristRegistration) -> RegistrationResult:
         """Registers a new tourist account and produces its verification token.
 
         The email dispatch is deliberately excluded: scheduling work belongs
@@ -79,23 +81,34 @@ class UserService:
         service decides what to send (the token) and persists the account.
         Registration counts as the first link sent: it stamps verification_sent_at, so a
         resend waits the configured interval (ADR-0023).
+        The accepted version of the terms has to be the current one, and it is stored with
+        the server's time in the same INSERT as the account. The CREATE audit row carries that
+        version and nothing else of the account (ADR-0037).
 
         Args:
-            user_data (UserCreate): Validated payload describing the new account.
+            user_data (TouristRegistration): Validated payload describing the new account.
 
         Returns:
             RegistrationResult: The persisted inactive account plus its
                 email-verification token.
 
         Raises:
+            TermsVersionNotCurrentError: When the accepted version is not the current one.
             AlreadyExistsError: When the email or cedula is already registered.
         """
+        if user_data.accepted_terms_version != CURRENT_TERMS.version:
+            raise TermsVersionNotCurrentError(
+                "Los términos y condiciones que aceptó no son los vigentes. "
+                "Léalos de nuevo y acéptelos para crear su cuenta."
+            )
+
         existing_user = await self.user_repo.get_user_by_email_or_cedula(
             email=user_data.email, cedula=user_data.cedula
         )
         if existing_user:
             raise AlreadyExistsError("Este usuario ya se encuentra registrado.")
 
+        now = datetime.now(UTC)
         new_user = User(
             cedula=user_data.cedula,
             email=user_data.email,
@@ -106,7 +119,9 @@ class UserService:
             role=UserRole.tourist,
             data_consent=user_data.data_consent,
             is_active=False,
-            verification_sent_at=datetime.now(UTC),
+            verification_sent_at=now,
+            terms_accepted_at=now,
+            accepted_terms_version=user_data.accepted_terms_version,
         )
 
         # 1. Persist the inactive user
@@ -118,6 +133,7 @@ class UserService:
             entity_id=saved_user.cedula,
             action=AuditAction.CREATE,
             performed_by=saved_user.cedula,
+            changes={"accepted_terms_version": saved_user.accepted_terms_version},
         )
 
         # 3. Generate the verification token (the transport decides when it is emailed)

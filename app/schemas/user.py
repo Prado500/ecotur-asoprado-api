@@ -127,6 +127,27 @@ class UserCreate(UserBase):
         return v
 
 
+class TouristRegistration(UserCreate):
+    """Body of POST /usuarios/registro: an account whose owner accepts the terms (BE-74).
+
+    The acceptance is here and not in UserCreate, so UserCreateByAdmin does not inherit it:
+    nobody accepts the terms for someone else (ADR-0037).
+
+    Attributes:
+        accepted_terms_version: The version the client showed and the tourist accepted. The
+            service refuses one that is not the current one.
+    """
+
+    accepted_terms_version: str = Field(
+        ...,
+        min_length=1,
+        description=(
+            "Versión de los términos y condiciones que el turista leyó y aceptó, tal como la "
+            "entrega GET /usuarios/terminos"
+        ),
+    )
+
+
 class UserCreateByAdmin(UserCreate):
     role: UserRole
     is_active: bool = False
