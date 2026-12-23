@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-74/plan.md",
-  "current_target": "Fase_B",
+  "current_target": "Fase_C",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -8,8 +8,8 @@
       "description": "ADR-0037, con <fecha> por la de aprobación (Anexo A)."
     },
     "Fase_B": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "59b8526",
       "description": "users guarda cuándo se aceptaron los términos y qué versión: migración b74c5e1d8a30, modelo, CHECK y tests (Anexo B)."
     },
     "Fase_C": {
@@ -39,6 +39,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase A completada (e56ddfb): ADR-0037 escrito con el Anexo A y la fecha de aprobación, 23 dic 2026; compuerta en 0, 1548 passed, 99.29 %. Sigue la fase B.",
+  "last_handoff": "Fase B completada (59b8526): users tiene terms_accepted_at y accepted_terms_version con su CHECK (migración b74c5e1d8a30); compuerta en 0, 1552 passed, 99.29 %. Sigue la fase C.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
