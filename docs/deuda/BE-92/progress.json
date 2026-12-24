@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-92/plan.md",
-  "current_target": "Fase_C",
+  "current_target": "Fase_D",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -13,8 +13,8 @@
       "description": "NoBookableDayLeftError, registrada como 409, y su caso en el test del handler."
     },
     "Fase_C": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "e11748e",
       "description": "check_lead_time: 409 al alta que envía, o a la edición que cambia, una antelación que deja el paquete sin días reservables."
     },
     "Fase_D": {
@@ -24,6 +24,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase B: NoBookableDayLeftError existe y responde 409 (73c64b1); nadie la lanza todavía. Compuerta en verde: 1586 passed, 99.39 %. Sigue la C.",
+  "last_handoff": "Fase C: check_lead_time rechaza con 409 el alta que envía, o la edición que cambia, una antelación sin días reservables (e11748e). Compuerta en verde: 1600 passed, 99.39 %. Sigue la D.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
