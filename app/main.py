@@ -17,6 +17,7 @@ from app.core.exceptions import (
     InvalidImageUrlError,
     InvalidPaymentEventError,
     InvalidVerificationTokenError,
+    NoBookableDayLeftError,
     NotFoundError,
     PackageNotBookableError,
     PendingReservationExistsError,
@@ -159,6 +160,7 @@ _DOMAIN_ERROR_STATUS: dict[type[DomainError], int] = {
     UnpaidReservationsCooldownError: status.HTTP_409_CONFLICT,
     ReservationNotPayableError: status.HTTP_409_CONFLICT,
     TermsVersionNotCurrentError: status.HTTP_409_CONFLICT,
+    NoBookableDayLeftError: status.HTTP_409_CONFLICT,
 }
 
 
