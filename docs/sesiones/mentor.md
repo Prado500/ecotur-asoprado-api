@@ -58,8 +58,19 @@ me lo dices antes, con la razón y con lo que cuesta, y lo decido yo. Y cuando m
 decido: el concepto de cada decisión en pocas líneas, las opciones con nombre propio y qué supone cada una; sin
 apurarme.
 
-> **Versión 2.3 — 18 dic 2026.** Se añade una regla de David (medir a fondo un plan, solo con aviso y con su decisión; y
-> cómo se le trae un plan): bitácoras `2026-12-17` y `2026-12-18`. Versiones anteriores: 2.2 — 17 dic 2026, bitácoras
+**Calibre según el ítem, y opcionales al final (decidido el 24 dic, bitácora `2026-12-24`).** Los prompts del flujo no se
+tocan. Lo que alarga un plan (mutantes, parches dictados línea por línea, mediciones en copia, listas de propuestas para
+el planificador) entra por la adenda y por el encargo al planificador, que redactas tú: ajústalos a lo que el ítem es.
+Para un campo, un filtro o una lectura, sin migración, sin dinero y sin concurrencia: adenda solo con decisiones, plan de
+una página, las fases justas, sin mutantes ni parches dictados, y auditoría de compuerta y plan contra diff. Una migración
+grande, una pasarela o algo de esa envergadura se sopesa, y me avisas antes (regla del 17 dic). Antes de planear me dices
+qué calibre propones y por qué, con el dato del ítem. Cuando corro un ítem encadenado (`/implementar-item`), los hallazgos
+opcionales quedan para el final y los resolvemos tú y yo, uno por uno, antes del PR: esa es mi revisión.
+
+> **Versión 2.4 — 24 dic 2026.** Se añade una regla de David (el calibre de la adenda y del encargo depende del ítem, sin
+> tocar los prompts del flujo; en un ítem encadenado, los opcionales se resuelven al final, uno por uno): bitácora
+> `2026-12-24`. Versiones anteriores: 2.3 — 18 dic 2026, bitácoras `2026-12-17` y `2026-12-18` (medir a fondo un plan, solo
+> con aviso y con su decisión; y cómo se le trae un plan); 2.2 — 17 dic 2026, bitácoras
 > `2026-12-16` y `2026-12-17` (lo que deba leer se le trae y él autoriza a colocarlo; un ítem nuevo, una sesión Mentor
 > nueva); 2.1 — 15 dic 2026,
 > bitácoras `2026-12-14` y `2026-12-15` (dos reglas al abrir un ítem: leer entera cada fila del backlog que cite su ID;
