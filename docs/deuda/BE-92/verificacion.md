@@ -202,3 +202,57 @@ Un campo y una regla, sin migración, sin dinero y sin concurrencia. Para el pla
 ### Fuera de este ítem
 Migración o tope en la base; pasar el rechazo a 409; avisar de las reservas vivas al subir la antelación; mostrar en
 las respuestas la primera fecha reservable de un paquete; contar en horas.
+
+---
+
+## Adenda 2 — decisiones de David sobre el plan (24 dic 2026, 15:10; escrita por la sesión Mentor a las 15:11)
+
+Rige sobre la primera adenda y sobre el plan entregado a las 14:41 (`md5` `51689846230dc0d5de1dd78311f03da0`), que se
+commitea tal como llegó antes de rehacerlo. Lo anterior no se toca.
+
+### E. Se queda como lo propone el plan
+1. Las decisiones B1 a B4 de la primera adenda, la fase A con sus tests, la estructura de la fase de documentos, las
+   frases de los README salvo el código que nombran, y que ADR-0028 no necesita addendum.
+2. **El addendum de ADR-0029, con su texto:** reservar una fecha que no cumple la antelación sigue respondiendo 400
+   (B1). Es una regla anterior, no un rechazo nuevo.
+3. Los residuales: la nota de `(backlog BE-83)`, el tope solo en el DTO y la línea de `AGENTS.md` §3, que es de David.
+
+### F. Lo que cambia, con la frase literal de David
+1. **En la edición, la regla nueva se juzga solo si la antelación cambia.** Literal: "pues sobre 1: nos vamos con solo
+   si cambia." En el alta se juzga si la petición envía `min_lead_days`; en la edición, si lo envía con un valor
+   distinto del guardado. Un formulario que reenvía el paquete entero no tropieza con ella. Test nuevo: una edición que
+   reenvía la misma antelación y cambia otra cosa, sobre un paquete que ya no tiene ningún día reservable, responde 200.
+   Fuera del bloque para el cliente la frase "enviarlo solo si el admin lo cambió": puede reenviarlo siempre.
+2. **El rechazo nuevo responde 409, no 400.** Literal: "sobre 2: vamos con el 409. fin." Es lo que pide ADR-0029,
+   punto 2 ("para todo rechazo nuevo de una ruta existente"). Con una **excepción de dominio nueva** (no
+   `BusinessRuleViolationError`, que es 400; ni `PackageNotBookableError`, que habla de reservar una fecha), con su
+   docstring y registrada en `_DOMAIN_ERROR_STATUS` en la misma fase que la crea (`AGENTS.md` §3). El nombre lo propones
+   tú. Consecuencias en el plan: ADR-0038 **ya no supera** a ADR-0029 (fuera su línea "Supersede parcialmente", y la
+   línea Estado de ADR-0029 no se toca: de ese archivo solo cambia el addendum, sin su paréntesis sobre la línea
+   Estado); su punto 4 dice 409 y nombra la excepción; entre sus consecuencias, que `POST /servicios/` y
+   `PUT /servicios/{id}` responden 400 a sus reglas anteriores (ADR-0027, punto 6) y 409 a esta, hasta
+   `(backlog BE-83)`; y su alternativa 3 pasa a ser "400, como las demás reglas de esas rutas", no elegida por David.
+   Los README, el bloque para el cliente y el mensaje de commit dicen 409.
+3. **Un test que ata los dos 365.** Literal: "sobre 3: ok con el test." `MAX_LEAD_DAYS` (el tope del DTO) y
+   `OFFER_HORIZON_DAYS` (`app/services/availability_rules.py:18`) valen lo mismo, y un test lo afirma: los schemas no
+   pueden importar de los servicios (`pyproject.toml:133-138`), así que nada más los mantiene iguales.
+4. **Los textos de ADR-0038 y del addendum, aceptados con esos cambios.** Literal: "sobre 4, ok con los textos del adr,
+   pero ten en cuenta el 409". El punto 4 de ADR-0038 y su viñeta "Límites declarados" quedan así, con 409 y la
+   excepción nueva donde hoy dicen 400 y `BusinessRuleViolationError`:
+   - Punto 4: "**La petición que fija la antelación se rechaza si deja el paquete sin ningún día reservable:** ninguno
+     de los que ofrece, con el modo y las franjas con que quedaría, entre hoy más la antelación y hoy más 365. En el
+     alta se juzga si la petición envía `min_lead_days`; en la edición, si lo envía con un valor distinto del guardado.
+     Responde 409 (la excepción nueva), antes de cualquier cambio o llamada al CDN. No cuenta si un día ya está
+     reservado. La petición que no la fija no se juzga: hoy se puede seguir abriendo (ADR-0027, punto 4)."
+   - Límites declarados: "Reenviar el mismo valor no se juzga: un formulario que reenvía el paquete entero no tropieza
+     con esta regla. Recortar las franjas sin cambiar la antelación, o el paso de los días, pueden dejar un paquete
+     sin días reservables, como antes. Por SQL se puede superar el tope."
+
+### G. Para rehacerlo
+- Cambia solo lo que nombra esta adenda. Calibre chico, como antes: sin Anexos, sin mediciones y sin mutantes.
+- Cada fase, de cinco archivos como mucho: si la excepción y su registro no caben en la fase de la regla, van en una
+  fase propia, antes. Ninguna fase lleva `Parada de David: sí`.
+- La "Verificación final" se recalcula: su comando 8 ya no puede excluir `app/core`, y un comando comprueba que la
+  excepción nueva está registrada con 409.
+- Los dos textos de ADR van literales y enteros. En "Lo que confirmas al aprobar", solo lo que sea nuevo.
+- Arriba del resumen, la lista de lo que cambió respecto al plan anterior.

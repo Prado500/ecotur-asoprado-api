@@ -1,0 +1,24 @@
+{
+  "plan_file": "docs/deuda/BE-92/plan.md",
+  "current_target": "Fase_A",
+  "phases": {
+    "Fase_A": {
+      "status": "pending",
+      "commit": null,
+      "description": "min_lead_days en los DTO de entrada y de salida de un paquete, su etiqueta en el 422 y sus tests."
+    },
+    "Fase_B": {
+      "status": "pending",
+      "commit": null,
+      "description": "check_lead_time: 400 a la petición que envía una antelación que deja el paquete sin días reservables."
+    },
+    "Fase_C": {
+      "status": "pending",
+      "commit": null,
+      "description": "ADR-0038, addendum de ADR-0029 y los dos README."
+    }
+  },
+  "allowed_statuses": ["pending", "partial", "completed"],
+  "last_handoff": "Estado inicial.",
+  "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
+}
