@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-92/plan.md",
-  "current_target": "Fase_D",
+  "current_target": null,
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -18,12 +18,12 @@
       "description": "check_lead_time: 409 al alta que envía, o a la edición que cambia, una antelación que deja el paquete sin días reservables."
     },
     "Fase_D": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "0cb840a",
       "description": "ADR-0038, addendum de ADR-0029 y los dos README."
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase C: check_lead_time rechaza con 409 el alta que envía, o la edición que cambia, una antelación sin días reservables (e11748e). Compuerta en verde: 1600 passed, 99.39 %. Sigue la D.",
+  "last_handoff": "Fase D (0cb840a), la última: ADR-0038, el addendum de ADR-0029 y los dos README. Compuerta en verde: 1600 passed, 99.39 %. Verificación final: los 10 comandos dan los valores del plan. Sigue la auditoría de la D.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
