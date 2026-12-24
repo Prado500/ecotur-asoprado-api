@@ -15,7 +15,12 @@ from app.models.user import User
 from app.repositories.service_repository import ServiceRepository
 from app.schemas.service import AvailabilityWindow, ServiceCreate, ServiceUpdate
 from app.services.audit_service import AuditService, audit_value, changed_fields
-from app.services.availability_rules import Span, check_availability, colombia_today
+from app.services.availability_rules import (
+    Span,
+    check_availability,
+    check_lead_time,
+    colombia_today,
+)
 
 
 def _spans(windows: Iterable[AvailabilityWindow | ServiceAvailabilityWindow]) -> list[Span]:
@@ -54,9 +59,10 @@ class TouristServicesService:
         A new package only accepts blobs of the temporal container (uploaded first through
         the staging endpoint); any other URL is rejected before touching the CDN. It is born
         in the mode its creator chose, with its windows, which open no day before today in
-        Colombia nor after the offer horizon (ADR-0027). The CREATE row records the package as
-        stored: its saved columns, its promoted image URLs, in order, and its windows, by
-        first day (ADR-0021).
+        Colombia nor after the offer horizon (ADR-0027). A request that sends the minimum lead
+        time must leave some day to book; one that does not send it is not judged (ADR-0038).
+        The CREATE row records the package as stored: its saved columns, its promoted image
+        URLs, in order, and its windows, by first day (ADR-0021).
 
         Args:
             package_data: Validated creation payload, including the image URLs and windows.
@@ -68,6 +74,8 @@ class TouristServicesService:
         Raises:
             BusinessRuleViolationError: If more than 10 images are supplied, or the mode and
                 the windows break a rule of ADR-0027; checked before any image moves.
+            NoBookableDayLeftError: If the request sends a minimum lead time that leaves the
+                package no day to book; checked before any image moves.
             InvalidImageUrlError: If any image is not a temporal blob (checked for all of them
                 before promoting any), or a temporal blob no longer exists.
             StorageUnavailableError: If the CDN fails while promoting an image.
@@ -78,7 +86,12 @@ class TouristServicesService:
             )
 
         windows = _spans(package_data.availability_windows)
-        check_availability(package_data.availability_mode, [], windows, colombia_today())
+        today = colombia_today()
+        check_availability(package_data.availability_mode, [], windows, today)
+        if "min_lead_days" in package_data.model_fields_set:
+            check_lead_time(
+                package_data.availability_mode, windows, today, package_data.min_lead_days
+            )
 
         tourist_service_data = package_data.model_dump(
             exclude={"image_urls", "availability_windows"}
@@ -291,6 +304,8 @@ class TouristServicesService:
         stored ones, so a package in always with windows (only SQL leaves one) takes no update
         that does not remove them or switch it to date_ranges. They are audited whole, old and
         new, by first day, and the same windows in another order are no change.
+        A request that changes the minimum lead time must leave some day to book, with the mode
+        and windows the package will keep; resending the stored value is not judged (ADR-0038).
 
         Args:
             service_id (int): The target package ID.
@@ -304,6 +319,8 @@ class TouristServicesService:
             NotFoundError: If the target package is unavailable.
             BusinessRuleViolationError: If more than 10 images are supplied, or the mode and
                 the windows break a rule of ADR-0027.
+            NoBookableDayLeftError: If the request changes the minimum lead time to one that
+                leaves the package no day to book; raised before any change or CDN call.
             InvalidImageUrlError: If an image is neither a temporal nor a permanent CDN blob;
                 raised before any blob is deleted or copied.
             StorageUnavailableError: If the CDN fails while deleting or promoting images.
@@ -315,7 +332,7 @@ class TouristServicesService:
                 detail="Paquete no encontrado. Está deshabilitado (deleted_at != None) o no exíste."
             )
 
-        # 0. Availability: the mode and the windows the package will keep, checked first
+        # 0. Availability: the mode, windows and lead time the package will keep, checked first
         stored_windows = _spans(service.availability_windows)
         windows = stored_windows
         mode = (
@@ -327,7 +344,11 @@ class TouristServicesService:
             windows = _spans(update_data.availability_windows)
         elif update_data.availability_mode is AvailabilityMode.always:
             windows = []
-        check_availability(mode, stored_windows, windows, colombia_today())
+        today = colombia_today()
+        check_availability(mode, stored_windows, windows, today)
+        new_lead_days = update_data.min_lead_days
+        if new_lead_days is not None and new_lead_days != service.min_lead_days:
+            check_lead_time(mode, windows, today, new_lead_days)
 
         # 1. Update primitive fields (Scalar Mutation), once what changes is read
         update_dict = update_data.model_dump(

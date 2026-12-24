@@ -9,7 +9,7 @@ needs no time zone database, which Windows lacks without the tzdata package.
 from collections.abc import Collection, Sequence
 from datetime import UTC, date, datetime, timedelta, timezone
 
-from app.core.exceptions import BusinessRuleViolationError
+from app.core.exceptions import BusinessRuleViolationError, NoBookableDayLeftError
 from app.models.service import AvailabilityMode
 
 COLOMBIA_TZ = timezone(timedelta(hours=-5), "America/Bogota")
@@ -104,8 +104,8 @@ def offers_day(mode: AvailabilityMode, windows: Sequence[Span], day: date) -> bo
 def check_reservation_day(day: date, today: date, min_lead_days: int) -> None:
     """Checks that a day may be booked today: past the lead time and within the horizon.
 
-    The lead time is the package's own (ADR-0002); no route writes it, so it is 1 in every
-    package (ADR-0029). The horizon is the one of ADR-0027, so no reservation freezes today's
+    The lead time is the package's own (ADR-0002): an admin sets it, and it is 1 if nobody
+    does (ADR-0038). The horizon is the one of ADR-0027, so no reservation freezes today's
     price on a day more than a year away (ADR-0028).
 
     Args:
@@ -173,6 +173,35 @@ def open_days(
     last_day = min(requested[1], bookable[1])
     days = (first_day + timedelta(days=n) for n in range((last_day - first_day).days + 1))
     return [day for day in days if offers_day(mode, windows, day) and day not in held]
+
+
+def check_lead_time(
+    mode: AvailabilityMode, windows: Sequence[Span], today: date, min_lead_days: int
+) -> None:
+    """Checks that a lead time leaves the package at least one day to book (ADR-0038).
+
+    It asks bookable_span and open_days, the functions of the public calendar, so the refusal
+    and the calendar cannot disagree. Reservations do not count: the rule looks at what the
+    package offers, not at what is already taken.
+
+    Args:
+        mode: The mode the package will have.
+        windows: The windows the package will have.
+        today: Today's date in Colombia.
+        min_lead_days: The minimum lead time the package will have, in days; at least 1.
+
+    Raises:
+        NoBookableDayLeftError: If the package offers no day between today plus min_lead_days
+            and today plus OFFER_HORIZON_DAYS.
+    """
+    bookable = bookable_span(today, min_lead_days)
+    if not open_days(mode, windows, bookable, bookable, ()):
+        raise NoBookableDayLeftError(
+            detail=(
+                "Con esa antelación mínima el paquete se queda sin fechas para reservar. "
+                "Amplíe sus fechas o baje la antelación."
+            )
+        )
 
 
 def _merged(spans: Sequence[Span]) -> list[Span]:

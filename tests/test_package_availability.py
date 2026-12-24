@@ -3,9 +3,10 @@
 POST /servicios/ requires the mode, and in date_ranges at least one window; the answer and the
 CREATE row show both. PUT /servicios/{id} replaces the list with the one sent and opens no past
 day, and PATCH /servicios/{id}/activar refuses a package whose mode and windows do not go
-together. POST and PUT also take the minimum lead time, and every answer shows it (BE-92). Today
-is fixed at 15 Dec 2026, noon in Bogotá: the day of the table David decided on
-(docs/deuda/BE-73/verificacion.md, addendum, decision 11).
+together. POST and PUT also take the minimum lead time, every answer shows it, and one that
+leaves the package no day to book is refused (BE-92). Today is fixed at 15 Dec 2026, noon in
+Bogotá: the day of the table David decided on (docs/deuda/BE-73/verificacion.md, addendum,
+decision 11).
 """
 
 from datetime import UTC, date, datetime, timedelta
@@ -1051,3 +1052,117 @@ async def test_raising_the_lead_time_keeps_the_live_reservations(
 def test_the_longest_lead_time_is_the_booking_horizon():
     """Edge case: schemas cannot import from services, so only this test keeps both equal."""
     assert service_schemas.MAX_LEAD_DAYS == availability_rules.OFFER_HORIZON_DAYS
+
+
+@pytest.mark.parametrize(
+    ("window", "min_lead_days"),
+    [
+        pytest.param(_window(date(2027, 1, 1), JAN_5), 30, id="all-within-the-lead-time"),
+        pytest.param(_window(DEC_15, DEC_15), 1, id="only-today-with-an-explicit-one"),
+    ],
+)
+async def test_create_with_a_lead_time_that_leaves_no_bookable_day_is_409(
+    client, db_session, admin_headers, storage, window, min_lead_days
+):
+    """Unhappy path: the package would be on sale and impossible to book; nothing is stored and
+    no image is promoted (ADR-0038)."""
+    body = {**_create_body("date_ranges", [window]), "min_lead_days": min_lead_days}
+
+    response = await client.post("/servicios/", json=body, headers=admin_headers)
+
+    assert response.status_code == 409
+    assert set(response.json()) == {"detail"}
+    await _assert_nothing_stored(db_session, storage)
+
+
+@pytest.mark.parametrize(
+    ("mode", "spans", "body"),
+    [
+        pytest.param(
+            AvailabilityMode.date_ranges,
+            [(JAN_5, JAN_10)],
+            {"min_lead_days": 30},
+            id="over-the-stored-window",
+        ),
+        pytest.param(
+            AvailabilityMode.always,
+            [],
+            {
+                "min_lead_days": 30,
+                "availability_mode": "date_ranges",
+                "availability_windows": [_window(JAN_5, JAN_10)],
+            },
+            id="over-the-mode-and-window-sent",
+        ),
+    ],
+)
+async def test_update_to_a_lead_time_that_leaves_no_bookable_day_is_409(
+    client, db_session, admin_headers, storage, mode, spans, body
+):
+    """Unhappy path: judged with the mode and windows the package would keep, before any change
+    or CDN call, even with new images in the body (ADR-0038)."""
+    package = await _stored_package(db_session, mode, spans)
+
+    response = await _put(client, admin_headers, package.id, {**body, "image_urls": [TEMP_URL]})
+
+    assert response.status_code == 409
+    assert set(response.json()) == {"detail"}
+    await db_session.refresh(package)
+    assert (package.min_lead_days, package.availability_mode) == (1, mode)
+    assert await _stored_windows(db_session) == [(package.id, s, e) for s, e in spans]
+    assert await _audit_rows(db_session) == []
+    storage.promote_to_permanent.assert_not_awaited()
+    storage.delete_image.assert_not_awaited()
+
+
+async def test_update_of_the_lead_time_and_a_longer_window_is_accepted(
+    client, db_session, admin_headers
+):
+    """Happy path: the window sent with the lead time is the one that counts, not the stored."""
+    package = await _stored_package(db_session, AvailabilityMode.date_ranges, [(JAN_5, JAN_10)])
+    jan_20 = date(2027, 1, 20)
+    body = {"min_lead_days": 30, "availability_windows": [_window(JAN_5, jan_20)]}
+
+    response = await _put(client, admin_headers, package.id, body)
+
+    assert response.status_code == 200
+    assert response.json()["min_lead_days"] == 30
+    await db_session.refresh(package)
+    assert package.min_lead_days == 30
+    assert await _stored_windows(db_session) == [(package.id, JAN_5, jan_20)]
+    assert [row.changes for row in await _audit_rows(db_session)] == [
+        {
+            "min_lead_days": {"old": 1, "new": 30},
+            "availability_windows": {
+                "old": [_window(JAN_5, JAN_10)],
+                "new": [_window(JAN_5, jan_20)],
+            },
+        }
+    ]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        pytest.param({"party_size": 6}, id="absent"),
+        pytest.param({"min_lead_days": 30, "party_size": 6}, id="resent-unchanged"),
+    ],
+)
+async def test_update_that_keeps_the_lead_time_is_not_judged_by_it(
+    client, db_session, admin_headers, body
+):
+    """Edge case: a package already left with no bookable day takes any other change, also from
+    a form that resends the stored lead time (ADR-0038)."""
+    package = await _stored_package(
+        db_session, AvailabilityMode.date_ranges, [(JAN_5, JAN_10)], min_lead_days=30
+    )
+
+    response = await _put(client, admin_headers, package.id, body)
+
+    assert response.status_code == 200
+    assert (response.json()["min_lead_days"], response.json()["party_size"]) == (30, 6)
+    await db_session.refresh(package)
+    assert (package.min_lead_days, package.party_size) == (30, 6)
+    assert [row.changes for row in await _audit_rows(db_session)] == [
+        {"party_size": {"old": 4, "new": 6}}
+    ]

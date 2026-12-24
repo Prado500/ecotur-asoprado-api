@@ -8,13 +8,14 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
-from app.core.exceptions import BusinessRuleViolationError
+from app.core.exceptions import BusinessRuleViolationError, NoBookableDayLeftError
 from app.models.service import AvailabilityMode
 from app.services import availability_rules
 from app.services.availability_rules import (
     Span,
     bookable_span,
     check_availability,
+    check_lead_time,
     check_reservation_day,
     colombia_today,
     offers_day,
@@ -289,3 +290,54 @@ def test_a_lead_time_past_the_horizon_leaves_no_open_day() -> None:
     bookable = bookable_span(TODAY, 400)
 
     assert open_days(ALWAYS, [], (TODAY, date(2028, 12, 31)), bookable, set()) == []
+
+
+# === A lead time leaves the package some day to book (BE-92, ADR-0038) ===
+
+
+@pytest.mark.parametrize(
+    ("mode", "windows", "min_lead_days"),
+    [
+        pytest.param(ALWAYS, [], 365, id="always-with-the-longest"),
+        pytest.param(
+            DATE_RANGES,
+            [(date(2027, 1, 5), date(2027, 1, 14))],
+            30,
+            id="a-window-that-ends-on-the-first-bookable-day",
+        ),
+        pytest.param(
+            DATE_RANGES,
+            [(HORIZON, HORIZON + timedelta(days=5))],
+            365,
+            id="a-window-that-starts-on-the-horizon",
+        ),
+    ],
+)
+def test_a_lead_time_that_leaves_a_bookable_day_is_accepted(
+    mode: AvailabilityMode, windows: list[Span], min_lead_days: int
+) -> None:
+    """Happy path and edge cases: one bookable day is enough, at either end of the span."""
+    check_lead_time(mode, windows, TODAY, min_lead_days)
+
+
+@pytest.mark.parametrize(
+    ("windows", "min_lead_days"),
+    [
+        pytest.param([(date(2027, 1, 1), date(2027, 1, 5))], 30, id="all-within-the-lead-time"),
+        pytest.param(
+            [(date(2027, 1, 5), date(2027, 1, 13))], 30, id="ends-a-day-before-the-first-bookable"
+        ),
+        pytest.param(
+            [(HORIZON + timedelta(days=1), HORIZON + timedelta(days=5))],
+            1,
+            id="all-past-the-horizon",
+        ),
+        pytest.param([(TODAY, TODAY)], 1, id="only-today"),
+    ],
+)
+def test_a_lead_time_that_leaves_no_bookable_day_is_rejected(
+    windows: list[Span], min_lead_days: int
+) -> None:
+    """Unhappy path: no day the package offers lies between the lead time and the horizon."""
+    with pytest.raises(NoBookableDayLeftError):
+        check_lead_time(DATE_RANGES, windows, TODAY, min_lead_days)
