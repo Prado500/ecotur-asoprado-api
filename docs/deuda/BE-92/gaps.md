@@ -68,3 +68,29 @@ Qué se comprobó, sobre `f15d5a2` con el árbol limpio:
   ejecutor. `ruff check` y `mypy` sobre los cuatro archivos, sin errores.
 - **No comprobado:** el RED (`ImportError`; `4 failed, 75 passed`) lo afirma el handoff; no se repitió, porque este ítem no pide
   copias (E1). La "Verificación final" del plan corresponde a la fase D.
+
+## Auditoría Fase D — 2026-12-24
+**Veredicto Fase D: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos nuevos. Sigue abierto el opcional de la fase C (`tests/test_availability_rules.py:175`), que esta fase no podía tocar.
+Qué se comprobó, sobre `2489d59` con el árbol limpio:
+
+- `progress.json`: `Fase_D` `completed` con `commit` `0cb840a`, que `git show --stat` confirma; `current_target` `null`, por ser la
+  última; `last_handoff` presente; `edit_rules` y las otras tres fases, sin cambios. `plan.md` y `verificacion.md` no cambian desde
+  `31d1571`.
+- Archivos: solo los cuatro de la fase; el registro (`2489d59`) toca solo `handoff-D.md` y `progress.json`.
+- Mensaje del commit: título y cuerpo idénticos a los del plan (comparados con un script), más su `Co-Authored-By`. Sin `!`.
+- Cambios exactos: ADR-0038 es idéntico al Texto 1, y lo añadido a ADR-0029, al Texto 2, con `<fecha>` como `24 dic 2026` (E1); por
+  encima del addendum, ADR-0029 no cambia. Los dos README llevan el campo en el cuerpo de ejemplo (`README.md:284`,
+  `README.es.md:281`), la frase nueva con "sets it" y "lo fija" (E1) y `min_lead_days` en el párrafo de `POST /reservas/`.
+- Tests: el plan no pide ninguno en esta fase.
+- Compuerta re-ejecutada por el auditor (exit 0): 1600 passed (línea base 1570); cobertura 99.39% (igual a la línea base); ruff
+  format 125 archivos; ruff check 0; mypy 0 en 120; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el
+  ejecutor. La fase no toca ningún `.py`.
+- "Verificación final" del plan, ejecutada por el auditor, con los diez valores esperados: (1) 4; (2) sin salida; (3) sin salida;
+  (4) 1; (5) 1 en cada README; (6) 3 líneas, `availability_rules.py:178` y `tourist_services_service.py:92` y `:351`; (7) el
+  archivo, 1, sin salida y `18 0`; (8) sin salida; (9) exit 0 y 99.39%; (10) 1.
+- La deuda en el resto del repo (`grep` de `min_lead_days`, "lead time" y "antelación" en los `.py`, `.md` y `.toml`, fuera de
+  `docs/deuda/`): en el código, los tests y los README, la única frase que quedó falsa es la del opcional de la fase C.
+  `docs/CONTEXT.md:497` y la fila BE-92 de `docs/backlog.md` (`:150`) todavía dicen que la antelación no se puede configurar: no es
+  un hallazgo, porque el plan los deja a la sesión Mentor, al cerrar ("Regla de alcance").
