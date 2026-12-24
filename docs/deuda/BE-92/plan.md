@@ -348,3 +348,16 @@ grep -c "NoBookableDayLeftError: status.HTTP_409_CONFLICT" app/main.py
 - **Contraste de la sesión Mentor, de lectura:** el plan entero y su diferencia contra el de las 14:41 (`50fa5d9`):
   cambia solo lo que nombra la Adenda 2. Comprobado contra el repositorio que el test donde entra la excepción existe
   (`tests/test_domain_error_handler.py:60`). No ejecutó nada.
+
+### E2 — El opcional de la fase C (24 dic 2026, 16:52; escrita por la sesión Mentor a las 16:53)
+
+- **El hallazgo** (`gaps.md`, auditoría de la fase C): el docstring de `tests/test_availability_rules.py:175` decía "with
+  the lead time of 1 day every package has", y desde la fase A un admin puede cambiar la antelación. El test no cambia
+  lo que comprueba. El ejecutor lo declaró y no lo tocó, porque el plan pedía no tocar los tests de
+  `check_reservation_day`.
+- **Frase literal de David (16:52):** "ok, corregirlo". La otra opción que se le nombró: "Dejarlo".
+- **El cambio, una línea:** ese docstring pasa a decir "with a lead time of 1 day, the default, tomorrow is open." (89
+  columnas). Lo colocó la sesión Mentor con esa autorización, y va en un commit propio de David.
+- **Es posterior a la última auditoría:** nadie repitió la compuerta después de él; la corre el CI del PR. Ningún
+  comando de la "Verificación final" lo mira.
+- Fue el único opcional de las cuatro auditorías. La corrida encadenada no resolvió ninguno, como pide su comando.
