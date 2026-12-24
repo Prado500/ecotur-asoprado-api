@@ -493,6 +493,7 @@ async def test_create_package_promotes_temporal_url(
                 "availability_mode": "always",
                 "image_urls": [PERMANENT_URL],
                 "availability_windows": [],
+                "min_lead_days": 1,
             },
         )
     ]
@@ -619,6 +620,7 @@ LIST_RESPONSE_KEYS = {
     "is_available",
     "availability_mode",
     "availability_windows",
+    "min_lead_days",
     "id",
     "images",
 }

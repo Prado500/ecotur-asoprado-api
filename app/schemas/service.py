@@ -17,6 +17,10 @@ _CENTS = Decimal("0.01")
 # the next 365 (ADR-0027).
 MAX_AVAILABILITY_WINDOWS = 366
 
+# Longest minimum lead time of a package, in days: the booking horizon of ADR-0027, and so the
+# last value that leaves a day to book.
+MAX_LEAD_DAYS = 365
+
 
 class ServiceImageResponse(BaseModel):
     id: int
@@ -139,6 +143,12 @@ class ServiceCreate(ServiceBase):
             "de un día. Al menos una con 'date_ranges' y ninguna con 'always'."
         ),
     )
+    min_lead_days: int = Field(
+        default=1,
+        ge=1,
+        le=MAX_LEAD_DAYS,
+        description="Antelación mínima: con cuántos días de anticipación hay que reservar",
+    )
 
     @field_validator("availability_windows")
     @classmethod
@@ -165,6 +175,7 @@ class ServiceListResponse(BaseModel):
     is_available: bool = False
     availability_mode: AvailabilityMode
     availability_windows: list[AvailabilityWindow] = []
+    min_lead_days: int
     id: int
     images: list[ServiceImageResponse] = []
     model_config = ConfigDict(from_attributes=True)
@@ -185,6 +196,7 @@ class ServiceDetailResponse(BaseModel):
     is_available: bool = False
     availability_mode: AvailabilityMode
     availability_windows: list[AvailabilityWindow] = []
+    min_lead_days: int
     id: int
     created_at: datetime
     deleted_at: datetime | None = None
@@ -251,6 +263,7 @@ class ServiceUpdate(BaseModel):
     availability_windows: Annotated[list[AvailabilityWindow] | None, NoExplicitNull] = Field(
         None, max_length=MAX_AVAILABILITY_WINDOWS
     )
+    min_lead_days: Annotated[int | None, NoExplicitNull] = Field(None, ge=1, le=MAX_LEAD_DAYS)
 
     @field_validator("name")
     @classmethod

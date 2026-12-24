@@ -57,6 +57,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         "party_size": "tamaño del grupo",
         "availability_mode": "modo de disponibilidad",
         "availability_windows": "franjas de fechas",
+        "min_lead_days": "antelación mínima",
         "start_date": "fecha de inicio",
         "end_date": "fecha final",
         "service_id": "paquete",

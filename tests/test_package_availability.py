@@ -3,7 +3,8 @@
 POST /servicios/ requires the mode, and in date_ranges at least one window; the answer and the
 CREATE row show both. PUT /servicios/{id} replaces the list with the one sent and opens no past
 day, and PATCH /servicios/{id}/activar refuses a package whose mode and windows do not go
-together. Today is fixed at 15 Dec 2026, noon in Bogotá: the day of the table David decided on
+together. POST and PUT also take the minimum lead time, and every answer shows it (BE-92). Today
+is fixed at 15 Dec 2026, noon in Bogotá: the day of the table David decided on
 (docs/deuda/BE-73/verificacion.md, addendum, decision 11).
 """
 
@@ -22,6 +23,7 @@ from app.models.audit import AuditAction, AuditLog
 from app.models.reservation import Reservation, ReservationStatus
 from app.models.service import AvailabilityMode, ServiceAvailabilityWindow, TouristService
 from app.models.user import User, UserRole
+from app.schemas import service as service_schemas
 from app.services import availability_rules
 
 TEMP_URL = "https://ecoturasopradocdn2026.blob.core.windows.net/temp-ecotur-images/cover.jpg"
@@ -44,6 +46,7 @@ DETAIL_KEYS = {
     "is_available",
     "availability_mode",
     "availability_windows",
+    "min_lead_days",
     "id",
     "created_at",
     "deleted_at",
@@ -335,6 +338,7 @@ async def _stored_package(
     spans: list[tuple[date, date]],
     *,
     is_available: bool = True,
+    min_lead_days: int = 1,
 ) -> TouristService:
     """Seeds a package through the ORM in the given mode and windows, bypassing DTOs and rules."""
     package = TouristService(
@@ -343,6 +347,7 @@ async def _stored_package(
         party_size=4,
         is_available=is_available,
         availability_mode=mode,
+        min_lead_days=min_lead_days,
     )
     package.availability_windows = [
         ServiceAvailabilityWindow(start_date=start, end_date=end) for start, end in spans
@@ -911,3 +916,138 @@ async def test_a_malformed_package_can_be_deactivated_deleted_and_recovered(
         AuditAction.SOFT_DELETE,
         AuditAction.RECOVER,
     ]
+
+
+# === The minimum lead time: how many days ahead a tourist must book (BE-92) ===
+
+
+@pytest.mark.parametrize(
+    ("sent", "kept"),
+    [
+        pytest.param({"min_lead_days": 5}, 5, id="sent"),
+        pytest.param({}, 1, id="absent-is-one"),
+        pytest.param({"min_lead_days": 365}, 365, id="the-longest"),
+    ],
+)
+async def test_create_stores_answers_and_audits_the_lead_time(
+    client, db_session, admin_headers, storage, sent, kept
+):
+    """Happy path and edge cases: the value sent, or 1, is stored, answered and audited."""
+    body = {**_create_body("always"), **sent}
+
+    response = await client.post("/servicios/", json=body, headers=admin_headers)
+
+    assert response.status_code == 201
+    created = response.json()
+    assert set(created) == DETAIL_KEYS
+    assert created["min_lead_days"] == kept
+    stored = await db_session.get(TouristService, created["id"])
+    assert stored is not None
+    assert stored.min_lead_days == kept
+    audits = await _audit_rows(db_session)
+    assert [row.action for row in audits] == [AuditAction.CREATE]
+    changes = audits[0].changes
+    assert changes is not None
+    assert changes["min_lead_days"] == kept
+
+
+@pytest.mark.parametrize("value", [0, 366, None, "x"])
+async def test_create_with_an_invalid_lead_time_is_422_and_stores_nothing(
+    client, db_session, admin_headers, storage, value
+):
+    """Unhappy path: out of 1 to 365, null or not a number; the answer names the field."""
+    body = {**_create_body("always"), "min_lead_days": value}
+
+    response = await client.post("/servicios/", json=body, headers=admin_headers)
+
+    assert response.status_code == 422
+    assert [error["raw_field"] for error in response.json()["detalle"]] == ["min_lead_days"]
+    await _assert_nothing_stored(db_session, storage)
+
+
+async def test_update_changes_the_lead_time_once_and_the_calendar_follows(
+    client, db_session, admin_headers
+):
+    """Happy path: 1 to 7 is answered and audited; resending 7 writes no other row, and the
+    public calendar starts seven days from today."""
+    package = await _stored_package(db_session, AvailabilityMode.always, [])
+
+    response = await _put(client, admin_headers, package.id, {"min_lead_days": 7})
+    repeated = await _put(client, admin_headers, package.id, {"min_lead_days": 7})
+    calendar = await client.get(
+        f"/servicios/{package.id}/disponibilidad",
+        params={"date_from": DEC_15.isoformat(), "date_to": DEC_31.isoformat()},
+    )
+
+    assert (response.status_code, repeated.status_code, calendar.status_code) == (200, 200, 200)
+    assert set(response.json()) == UPDATE_KEYS
+    assert (response.json()["min_lead_days"], repeated.json()["min_lead_days"]) == (7, 7)
+    await db_session.refresh(package)
+    assert package.min_lead_days == 7
+    assert [(row.action, row.changes) for row in await _audit_rows(db_session)] == [
+        (AuditAction.UPDATE, {"min_lead_days": {"old": 1, "new": 7}})
+    ]
+    assert calendar.json()[0] == (DEC_15 + timedelta(days=7)).isoformat()
+
+
+@pytest.mark.parametrize("value", [0, 366, None])
+async def test_update_with_an_invalid_lead_time_is_422_and_changes_nothing(
+    client, db_session, admin_headers, value
+):
+    """Unhappy path: out of 1 to 365, or an explicit null (ADR-0020)."""
+    package = await _stored_package(db_session, AvailabilityMode.always, [], min_lead_days=7)
+
+    response = await _put(client, admin_headers, package.id, {"min_lead_days": value})
+
+    assert response.status_code == 422
+    assert [error["raw_field"] for error in response.json()["detalle"]] == ["min_lead_days"]
+    await db_session.refresh(package)
+    assert package.min_lead_days == 7
+    assert await _audit_rows(db_session) == []
+
+
+async def test_update_without_the_lead_time_keeps_it(client, db_session, admin_headers):
+    """Edge case: an absent field means it does not change (ADR-0020)."""
+    package = await _stored_package(db_session, AvailabilityMode.always, [], min_lead_days=7)
+
+    response = await _put(client, admin_headers, package.id, {"party_size": 6})
+
+    assert response.status_code == 200
+    assert response.json()["min_lead_days"] == 7
+    await db_session.refresh(package)
+    assert (package.min_lead_days, package.party_size) == (7, 6)
+    assert [row.changes for row in await _audit_rows(db_session)] == [
+        {"party_size": {"old": 4, "new": 6}}
+    ]
+
+
+async def test_the_catalog_reads_a_stored_lead_time_above_the_limit(client, db_session):
+    """Edge case: the answers carry no input rule, so an off-rule row is still read (A9)."""
+    package = await _stored_package(db_session, AvailabilityMode.always, [], min_lead_days=400)
+
+    response = await client.get("/servicios/")
+
+    assert response.status_code == 200
+    assert [(item["id"], item["min_lead_days"]) for item in response.json()] == [(package.id, 400)]
+
+
+async def test_raising_the_lead_time_keeps_the_live_reservations(
+    client, db_session, admin_headers, persist_user
+):
+    """Edge case: whoever booked with the earlier lead time keeps the reservation, and the
+    answer does not list it: the package still offers its date."""
+    package = await _stored_package(db_session, AvailabilityMode.always, [])
+    tourist = await persist_user()
+    held = await _hold(db_session, package, tourist, DEC_20)
+
+    response = await _put(client, admin_headers, package.id, {"min_lead_days": 10})
+
+    assert response.status_code == 200
+    answer = response.json()
+    assert (answer["min_lead_days"], answer["reservations_left_outside"]) == (10, [])
+    assert await _reservation_rows(db_session) == [(held, DEC_20, ReservationStatus.pending)]
+
+
+def test_the_longest_lead_time_is_the_booking_horizon():
+    """Edge case: schemas cannot import from services, so only this test keeps both equal."""
+    assert service_schemas.MAX_LEAD_DAYS == availability_rules.OFFER_HORIZON_DAYS
