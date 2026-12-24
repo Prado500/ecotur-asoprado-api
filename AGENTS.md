@@ -196,7 +196,9 @@ el fallo que AF-05 corrigió.
      compuerta, commitea con el mensaje exacto del plan y escribe el handoff con la salida literal de la compuerta.
   4. `/auditar <ID> [Fase]` → `handoff-auditor` (contexto fresco) contrasta plan ↔ diff ↔ compuerta y
      escribe `gaps.md` (BLOQUEANTE / OPCIONAL). Los bloqueantes vuelven a `/implementar`.
-- El humano aprueba el plan, revisa el diff de cada fase y decide cuándo se abre el PR.
+- El humano aprueba el plan, revisa el diff de cada fase y decide cuándo se abre el PR. Si corre el ítem encadenado
+  (`/implementar-item <ID>`: las fases pendientes una tras otra, cada una con su auditoría, hasta un bloqueante o una
+  parada suya), revisa al final el diff completo y resuelve uno por uno los hallazgos opcionales acumulados, antes del PR.
 
 ## 9. Protocolo Git
 - Commits atómicos, Conventional Commits 1.0.0, en inglés, cuerpo que explica el porqué (skill `commit-author`).

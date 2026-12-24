@@ -1,8 +1,9 @@
 # Sesiones de IA: cómo arrancar cualquiera sin depender de ninguna conversación anterior
 
-> **Versión 1.6 — 9 nov 2026.** Cambios de esta versión: bitácora `2026-11-09` (paso 3: qué se hace ante un falso positivo de
-> `check_docs.py`: esquivar en el documento, declarar, fila `AF-xx`; el prompt de la batería pide la salida completa). Versiones
-> anteriores: `2026-11-07` (1.5, bitácora `2026-11-07` (paso 3: la batería de `check_docs.py` la ejecuta
+> **Versión 1.7 — 24 dic 2026.** Cambios de esta versión: bitácora `2026-12-24` (comando nuevo `/implementar-item`: las fases
+> pendientes de un plan aprobado corren encadenadas, y los opcionales se resuelven al final, uno por uno). Versiones
+> anteriores: `2026-11-09` (1.6, bitácora `2026-11-09` (paso 3: qué se hace ante un falso positivo de
+> `check_docs.py`: esquivar en el documento, declarar, fila `AF-xx`; el prompt de la batería pide la salida completa)); `2026-11-07` (1.5, bitácora `2026-11-07` (paso 3: la batería de `check_docs.py` la ejecuta
 > Claude Code con un prompt fijo y la sesión que cierra revisa la salida, AF-10; `mentor.md` 2.0: modo ejemplo obligatorio y tres
 > líneas fijas tras cada auditoría)); `2026-11-06` (1.4, bitácora `2026-11-06` ("modo ejemplo" al final de `estudio.md` y
 > `mentor.md`: cómo pide David una explicación con dato real, acciones en orden, punto de ruptura y regla al final). Versiones
@@ -87,11 +88,16 @@ E1–E3 de BE-15 (4 nov).
 | `/revisar BE-01 plan` | Cuando algo del artefacto no te convence o el redactor te dejó un trade-off para decidir | Segunda opinión senior que lee `AGENTS.md`, los ADR y el código antes de opinar; te dice qué aprobaría y qué cambiaría                                                    | No edita nada: la decisión es tuya y el cambio lo ejecuta el flujo |
 | `/implementar BE-01 A` | Con el plan aprobado y `current_target` en esa fase (o con `gaps.md` con bloqueantes de esa fase) | `fase-ejecutor`, en contexto fresco: TDD, compuerta completa, commit con el mensaje exacto del plan, `progress.json`, `handoff-A.md`                                      | No toca otras fases; no hace push |
 | `/auditar BE-01 A` | Justo después de cada `/implementar` | `handoff-auditor` re-ejecuta la compuerta, contrasta plan ↔ diff ↔ `progress.json` y escribe `gaps.md` con `PASS` o `GAPS`                                                | No corrige nada; si hay bloqueantes, vuelves a `/implementar` |
+| `/implementar-item BE-01` | Con el plan aprobado y el árbol limpio, cuando decides correr el ítem encadenado | Lanza `fase-ejecutor` y `handoff-auditor` de cada fase pendiente, una tras otra, y commitea `gaps.md` tras cada auditoría; se detiene en un bloqueante, en una fase con `Parada de David: sí` o al terminar, y lista los opcionales acumulados | No relanza una fase con bloqueantes ni resuelve opcionales: esos los resuelven David y la sesión Mentor, uno por uno, antes del PR |
 | `/duda <pregunta>` | Una pregunta de concepto suelta, en medio del trabajo | Modo profesor en el contexto de tu código; al final te ofrece anotarla en `docs/aprendizaje/preguntas.md`                                                                 | No edita código ni otros documentos |
 | `/pr` | Cuando la rama está lista para ir a `develop` | Con las skills `commit-author`/`pr-author`: título, descripción (por qué, commits, cómo se probó, residuales, referencias) y mensaje de merge                             | No hace push, no abre ni mezcla el PR |
 
 **Ciclo típico de un ítem:** `/deuda-verificar` → `/deuda-planear` → (`/revisar` si dudas) → apruebas →
 `/implementar A` → `/auditar A` → … última fase → `/pr` → abres el PR en GitHub → CI verde → merge commit.
+
+**Ciclo encadenado (desde el 24 dic):** `/deuda-verificar` → `/deuda-planear` → apruebas → `/implementar-item` (todas las
+fases, cada una con su auditoría; se detiene en un bloqueante o en una parada tuya) → los opcionales acumulados, uno
+por uno, con la sesión Mentor → lees el diff completo → `/pr`. Fase a fase o encadenado lo decides tú por ítem.
 
 **Argumentos:** el ID tal como aparece en `docs/backlog.md` (`BE-01`, `FE-03`, `A3`, `SEC2`); la fase es la
 letra del plan (`A`, `B`, …); el artefacto de `/revisar` es `verificacion`, `plan`, `handoff-A` o `gaps`.
