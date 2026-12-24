@@ -40,3 +40,31 @@ Sin hallazgos. Qué se comprobó, sobre `79f7edc` con el árbol limpio:
   ejecutor. `ruff check` y `mypy` sobre los tres archivos, sin errores.
 - **No comprobado:** el RED en dos pasos (`ImportError`; `500 == 409`) lo afirma el handoff; no se repitió, porque este ítem
   no pide copias (E1). La "Verificación final" del plan corresponde a la fase D.
+
+## Auditoría Fase C — 2026-12-24
+**Veredicto Fase C: PASS (0 bloqueantes, 1 opcionales).**
+
+[OPCIONAL] — Fase C — un docstring de test quedó falso: dice "the lead time of 1 day every package has", y desde la fase A un admin
+la puede cambiar. No afecta a lo que el test comprueba. El ejecutor lo declaró y no lo tocó, porque el plan pide que ningún test de
+`check_reservation_day` cambie — evidencia: `tests/test_availability_rules.py:175` (línea anterior a este ítem, `74d355f`).
+
+Qué se comprobó, sobre `f15d5a2` con el árbol limpio:
+
+- `progress.json`: `Fase_C` `completed` con `commit` `e11748e`, que `git show --stat` confirma; `current_target` `Fase_D`;
+  `last_handoff` presente; `edit_rules` y las otras tres fases, sin cambios. `plan.md` y `verificacion.md` no cambian desde `31d1571`.
+- Archivos: solo los cuatro de la fase; el registro (`f15d5a2`) toca solo `handoff-C.md` y `progress.json`.
+- Mensaje del commit: título y cuerpo idénticos a los del plan (`diff` del cuerpo, vacío), más su `Co-Authored-By`. Sin `!`.
+- Cambios exactos: `check_lead_time` con la firma y el mensaje del plan, sobre `bookable_span` y `open_days`, sin días ocupados
+  (`app/services/availability_rules.py:178-204`); el alta la llama si el campo está en `model_fields_set`, antes de las imágenes
+  (`app/services/tourist_services_service.py:91-94`); la edición, si el valor no es `None` y difiere del guardado, con el modo y las
+  franjas resultantes y antes de cualquier cambio (`:349-351`); un solo `today` en cada una; los docstrings pedidos.
+- Tests: están todos los casos del plan, 14 en 6 funciones, y pasan (`-k lead_time` en los dos archivos: `33 passed`, con los de la
+  fase A). Los rechazos por HTTP afirman 409, nada guardado, ninguna fila y ninguna llamada al CDN. Ninguna aserción existente
+  cambia: de los tests solo se reemplazan un `import` y el docstring de un módulo.
+- AGENTS §3 y §5: el servicio lanza una excepción de dominio ya registrada (409); ninguna aserción sobre texto en español; `storage`
+  va con autospec.
+- Compuerta re-ejecutada por el auditor (exit 0): 1600 passed (línea base 1570); cobertura 99.39% (igual a la línea base); ruff
+  format 125 archivos; ruff check 0; mypy 0 en 120; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el
+  ejecutor. `ruff check` y `mypy` sobre los cuatro archivos, sin errores.
+- **No comprobado:** el RED (`ImportError`; `4 failed, 75 passed`) lo afirma el handoff; no se repitió, porque este ítem no pide
+  copias (E1). La "Verificación final" del plan corresponde a la fase D.
