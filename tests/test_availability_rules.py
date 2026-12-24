@@ -172,7 +172,7 @@ def test_a_package_offers_the_days_of_its_mode_and_windows(
     ],
 )
 def test_a_day_from_tomorrow_to_the_horizon_may_be_booked(day: date) -> None:
-    """Happy path and edges: with the lead time of 1 day every package has, tomorrow is open."""
+    """Happy path and edges: with a lead time of 1 day, the default, tomorrow is open."""
     check_reservation_day(day, TODAY, 1)
 
 
