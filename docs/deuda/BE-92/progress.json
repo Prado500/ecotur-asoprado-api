@@ -10,9 +10,14 @@
     "Fase_B": {
       "status": "pending",
       "commit": null,
-      "description": "check_lead_time: 400 a la petición que envía una antelación que deja el paquete sin días reservables."
+      "description": "NoBookableDayLeftError, registrada como 409, y su caso en el test del handler."
     },
     "Fase_C": {
+      "status": "pending",
+      "commit": null,
+      "description": "check_lead_time: 409 al alta que envía, o a la edición que cambia, una antelación que deja el paquete sin días reservables."
+    },
+    "Fase_D": {
       "status": "pending",
       "commit": null,
       "description": "ADR-0038, addendum de ADR-0029 y los dos README."
