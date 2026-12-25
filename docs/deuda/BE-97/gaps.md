@@ -29,3 +29,36 @@ Qué se comprobó, sobre `6454344` con el árbol limpio:
   "Verificación final" del plan corresponde a la fase E.
 - Previsto en el plan, no es hallazgo: los docstrings citan ADR-0039, que se escribe en la E, y `README.md:341` y su par en
   español todavía nombran solo a los superadmins.
+
+## Auditoría Fase B — 2026-12-25
+**Veredicto Fase B: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. **Queda abierto un criterio de aceptación que no es de esta auditoría:** la ronda de David contra PostgreSQL
+("Pasos de David" del plan), que va antes de la C.
+
+Qué se comprobó, sobre `6cb1e0f` con el árbol limpio:
+
+- `progress.json`: `Fase_B` `completed` con `commit` `cfd8d03`, que `git show` confirma; `current_target` `Fase_C`;
+  `last_handoff` presente; `edit_rules` y las otras cuatro fases, sin cambios. `plan.md` y `verificacion.md` no cambian desde `e04c197`.
+- Archivos: solo los cinco de la fase; el registro (`6cb1e0f`) toca solo `handoff-B.md` y `progress.json`.
+- Mensaje del commit: título y cuerpo idénticos a los del plan (`diff`), más su `Co-Authored-By`.
+- Modelo: `normalize_search_text` con la firma y los cuatro pasos del plan; `search_text` es `Mapped[str]` con `Text` (E1), sin
+  índice ni valor por defecto; el evento la llena en `before_insert` y `before_update` con nombre, apellido y correo
+  (`app/models/user.py:29-45`, `:94-114`). En `app/` solo la nombra ese archivo.
+- Migración: cuelga de `b74c5e1d8a30`; columna vacía, relleno fila por fila sin filtrar las borradas, `NOT NULL`; copia propia de
+  la regla, igual hoy a la del modelo; `downgrade` quita solo la columna; la primera línea del docstring es la del plan. Una sola
+  cabeza (`tests/test_migration_chain.py`, en verde).
+- Tests: están todos los que pide el plan, con los textos esperados como literales, y la fila `FrozenColumn("TEXT")`. El handoff
+  declara un añadido (`test_be97_refused_update_leaves_the_search_text`), dentro de un archivo de la fase. Los de los cuatro
+  archivos de test implicados, ejecutados aparte: `45 passed`.
+- Criterio "ningún archivo de `app/services/` cambia": cumplido. Los tres sitios que crean cuentas usan `User(...)`, y ningún
+  `insert` o `update` por SQL sobre `User` en `app/` ni en `scripts/` se salta el evento.
+- La columna no sale en respuestas ni en auditoría: `UserResponse` no la declara, y ninguna escritura de auditoría de cuentas
+  vuelca la entidad entera. Los tests lo afirman en la edición.
+- AGENTS §3 y §5: sin excepciones, rutas ni variables nuevas; ninguna aserción sobre texto humano en español.
+- Compuerta re-ejecutada por el auditor (exit 0): 1620 passed (línea base 1600); cobertura 99.40% (línea base 99.39%); ruff format
+  127 archivos; ruff check 0; mypy 0 en 122; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor.
+  `ruff check` y `mypy` sobre los cinco archivos, sin errores (la migración incluida, que la compuerta no revisa).
+- **No comprobado:** la migración contra PostgreSQL (solo corrió en SQLite) y el RED, que lo afirma el handoff; no se repitió,
+  porque este ítem no pide copias (E1). La "Verificación final" del plan corresponde a la fase E.
+- Previsto en el plan, no es hallazgo: los docstrings citan ADR-0039, que se escribe en la E.
