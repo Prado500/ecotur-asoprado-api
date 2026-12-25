@@ -62,3 +62,39 @@ Qué se comprobó, sobre `6cb1e0f` con el árbol limpio:
 - **No comprobado:** la migración contra PostgreSQL (solo corrió en SQLite) y el RED, que lo afirma el handoff; no se repitió,
   porque este ítem no pide copias (E1). La "Verificación final" del plan corresponde a la fase E.
 - Previsto en el plan, no es hallazgo: los docstrings citan ADR-0039, que se escribe en la E.
+
+## Auditoría Fase C — 2026-12-25
+**Veredicto Fase C: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos nuevos. El opcional de la fase A (docstrings de las dos rutas) sigue abierto; la C no toca ese archivo.
+
+**Criterio que la auditoría de la B dejó abierto:** David informó el 25 dic 2026, antes de lanzar la C, de que su ronda contra
+PostgreSQL salió como está escrita (38 cuentas, 8 borradas, `alembic check` sin operaciones nuevas). Es su informe: el auditor no
+lo comprobó.
+
+Qué se comprobó, sobre `c9e49b3` con el árbol limpio:
+
+- `progress.json`: `Fase_C` `completed` con `commit` `1a49bc5`, que `git show` confirma; `current_target` `Fase_D`;
+  `last_handoff` presente; `edit_rules` y las otras cuatro fases, sin cambios. `plan.md` y `verificacion.md` no cambian desde `e04c197`.
+- Archivos: solo los tres de la fase; el registro (`c9e49b3`) toca solo `handoff-C.md` y `progress.json`.
+- Mensaje del commit: título y cuerpo idénticos a los del plan (`diff` vacío), más su `Co-Authored-By`.
+- Repositorio: `list_users` con la firma del plan (`app/repositories/user_repository.py:105-140`). Roles, estado borrado, búsqueda,
+  orden y página van en una sola consulta; `search` pasa por `normalize_search_text` y, si queda algo, por
+  `contains(..., autoescape=True)`.
+- Servicio: los dos listados le pasan `visible_roles(...)` y `deleted`, y ya no filtran en memoria
+  (`app/services/user_service.py:326-328`, `:406-408`). `get_all_users` no aparece en `app/`, `tests/`, `scripts/`, los README ni
+  `docs/` (fuera de `docs/deuda/`).
+- Fuera de alcance respetado: ni el router ni los schemas cambian; ninguna ruta pasa todavía `search`, `limit` ni `offset`.
+- Tests: están todos los que pide el plan; los 13 casos `be97` del archivo, ejecutados aparte: `13 passed`. Comparan cuentas
+  exactas y en orden, salvo el de roles, que compara cantidad y conjunto de roles. El añadido que declara el handoff (búsqueda en
+  blanco) está dentro de un archivo de la fase y cubre la decisión bloqueada 3.
+- Criterio "los tests HTTP pasan sin cambiarlos": cumplido. Entre `6458412` y `c9e49b3` el único archivo de `tests/` que cambia es
+  `test_user_repository.py`.
+- AGENTS §3 y §5: el repositorio recibe los roles y no decide la regla; sin `commit()` nuevo, excepciones, rutas ni variables
+  nuevas; ninguna aserción sobre texto humano en español.
+- Compuerta re-ejecutada por el auditor (exit 0): 1633 passed (línea base 1600); cobertura 99.40% (línea base 99.39%); ruff format
+  127 archivos; ruff check 0; mypy 0 en 122; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor.
+  `ruff check` y `mypy` sobre los tres archivos, sin errores.
+- **No comprobado:** la consulta ejecutada contra PostgreSQL (la suite corre en SQLite) y el RED (`13 failed, 15 passed`), que lo
+  afirma el handoff; no se repitió, porque este ítem no pide copias (E1). La "Verificación final" del plan corresponde a la fase E.
+- Previsto en el plan, no es hallazgo: el docstring de `list_users` cita ADR-0039, que se escribe en la E.
