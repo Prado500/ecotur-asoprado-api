@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-97/plan.md",
-  "current_target": "Fase_E",
+  "current_target": null,
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -23,12 +23,12 @@
       "description": "search, role, limit y offset en GET /usuarios/ y en GET /usuarios/admin/eliminados."
     },
     "Fase_E": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "0ba4c5b",
       "description": "ADR-0039 y los dos README."
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase D (e686d2f): las dos rutas reciben search, role, limit y offset; sin limit llegan 20 cuentas. Compuerta en verde: 1697 passed, 99.48 %. Una duda sin probar en el handoff: search con un carácter nulo. Sigue la auditoría de la D y, después, la E.",
+  "last_handoff": "Fase E (0ba4c5b): ADR-0039 y los dos README, con los textos del plan. Compuerta en verde: 1697 passed, 99.48 %; los diez comandos de la Verificación final dan lo esperado. Era la última fase: sigue su auditoría y, después, los opcionales de gaps.md con David.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
