@@ -603,34 +603,50 @@ async def test_admin_patching_superadmin_returns_403_without_mutation(
     assert superadmin.first_name == original_first_name
 
 
-async def test_admin_directory_hides_superadmins(client, persist_user, make_auth_headers):
-    """An admin's user directory lists tourists and admins, never superadmins."""
-    tourist = await persist_user(role=UserRole.tourist)
+async def test_be97_admin_directory_lists_only_tourists(client, persist_user, make_auth_headers):
+    """An admin's directory lists tourists: no other admin, no superadmin, not the admin itself."""
     admin = await persist_user(role=UserRole.admin)
+    tourist = await persist_user(role=UserRole.tourist)
+    await persist_user(role=UserRole.admin)
     await persist_user(role=UserRole.superadmin)
 
     response = await client.get("/usuarios/", headers=make_auth_headers(admin))
 
     assert response.status_code == 200
-    body = response.json()
-    assert {u["cedula"] for u in body} == {tourist.cedula, admin.cedula}
+    assert [u["cedula"] for u in response.json()] == [tourist.cedula]
 
 
-async def test_admin_deleted_directory_hides_deleted_superadmins(
+async def test_be97_superadmin_directory_lists_every_role(client, persist_user, make_auth_headers):
+    """A superadmin's directory lists the three roles, their own account included."""
+    viewer = await persist_user(role=UserRole.superadmin)
+    tourist = await persist_user(role=UserRole.tourist)
+    admin = await persist_user(role=UserRole.admin)
+    peer = await persist_user(role=UserRole.superadmin)
+
+    response = await client.get("/usuarios/", headers=make_auth_headers(viewer))
+
+    assert response.status_code == 200
+    assert sorted(u["cedula"] for u in response.json()) == sorted(
+        [viewer.cedula, tourist.cedula, admin.cedula, peer.cedula]
+    )
+
+
+async def test_be97_admin_deleted_directory_lists_only_tourists(
     client, persist_user, make_auth_headers
 ):
-    """An admin's recycle bin lists deleted tourists, never deleted superadmins."""
+    """An admin's recycle bin lists deleted tourists: no deleted admin and no superadmin."""
     admin = await persist_user(role=UserRole.admin)
+    deleted_at = datetime.now(UTC)
     deleted_tourist = await persist_user(
-        role=UserRole.tourist, is_active=False, deleted_at=datetime.now(UTC)
+        role=UserRole.tourist, is_active=False, deleted_at=deleted_at
     )
-    await persist_user(role=UserRole.superadmin, is_active=False, deleted_at=datetime.now(UTC))
+    await persist_user(role=UserRole.admin, is_active=False, deleted_at=deleted_at)
+    await persist_user(role=UserRole.superadmin, is_active=False, deleted_at=deleted_at)
 
     response = await client.get("/usuarios/admin/eliminados", headers=make_auth_headers(admin))
 
     assert response.status_code == 200
-    body = response.json()
-    assert [u["cedula"] for u in body] == [deleted_tourist.cedula]
+    assert [u["cedula"] for u in response.json()] == [deleted_tourist.cedula]
 
 
 async def test_admin_recovers_tourist_as_inactive(

@@ -313,22 +313,22 @@ class UserService:
 
         Authorization is enforced at the routing boundary (admin-tier
         dependency); this method only applies data-scoping rules: superadmins
-        retrieve the entire user base while standard admins receive the
-        directory without superadmin entities.
+        retrieve every account that is not deleted, while standard admins
+        receive tourist accounts only, without their own (ADR-0039).
 
         Args:
             current_user (User): The authenticated administrator executing the
                 query. Used to derive visibility scoping, not for authorization.
 
         Returns:
-            list[User]: The scoped list of active User ORM entities.
+            list[User]: The scoped list of non-deleted User ORM entities.
         """
         users = await self.user_repo.get_all_users()
 
-        # RBAC Visibility Filter: Admins cannot see Superadmins
-        users = [u for u in users if self.user_access_policy.can_see(current_user.role, u.role)]
+        # RBAC Visibility Filter
+        visible_roles = self.user_access_policy.visible_roles(current_user.role)
 
-        return users
+        return [u for u in users if u.role in visible_roles]
 
     async def update_user_account(
         self, target_cedula: str, update_data: UserUpdate, current_user: User
@@ -396,8 +396,8 @@ class UserService:
 
         Authorization is enforced at the routing boundary (admin-tier
         dependency); this method only applies data-scoping rules: standard
-        admins cannot query deleted superadmin accounts while superadmins
-        have unrestricted visibility.
+        admins receive deleted tourist accounts only, while superadmins
+        have unrestricted visibility (ADR-0039).
 
         Args:
             current_user (User): The authenticated administrator executing the
@@ -413,11 +413,9 @@ class UserService:
         deleted_users = [u for u in users if u.deleted_at is not None]
 
         # RBAC Visibility Filter
-        deleted_users = [
-            u for u in deleted_users if self.user_access_policy.can_see(current_user.role, u.role)
-        ]
+        visible_roles = self.user_access_policy.visible_roles(current_user.role)
 
-        return deleted_users
+        return [u for u in deleted_users if u.role in visible_roles]
 
     async def recover_user_account(self, target_cedula: str, current_user: User) -> User:
         """Restores a soft-deleted user account enforcing RBAC precedence.
