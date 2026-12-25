@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-97/plan.md",
-  "current_target": "Fase_C",
+  "current_target": "Fase_D",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -13,8 +13,8 @@
       "description": "users.search_text, que llena el modelo, con su migración b97e2c5a1d40. Lleva parada de David."
     },
     "Fase_C": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "1a49bc5",
       "description": "list_users: una sola consulta para los dos listados, con la visibilidad y el estado borrado en SQL (salda A8)."
     },
     "Fase_D": {
@@ -29,6 +29,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase B (cfd8d03): users.search_text, que llena el modelo, y su migración b97e2c5a1d40. Compuerta en verde: 1620 passed, 99.40 %. Sigue la auditoría de la B y, antes de la C, la ronda de David contra PostgreSQL.",
+  "last_handoff": "Fase C (1a49bc5): list_users sustituye a get_all_users; los dos listados filtran en SQL (salda A8). Parada de la B cumplida por David el 25 dic. Compuerta en verde: 1633 passed, 99.40 %. Sigue la auditoría de la C y, después, la D.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
