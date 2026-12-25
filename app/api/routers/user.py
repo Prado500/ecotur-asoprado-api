@@ -1,4 +1,6 @@
-from fastapi import APIRouter, BackgroundTasks, Depends, status
+from typing import Annotated
+
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, status
 
 from app.api.dependencies import (
     AdminDep,
@@ -18,6 +20,7 @@ from app.schemas.token import TokenResponse
 from app.schemas.user import (
     TouristRegistration,
     UserCreateByAdmin,
+    UserDirectoryQuery,
     UserLogin,
     UserRecoveryResponse,
     UserResponse,
@@ -273,7 +276,9 @@ async def actualizar_usuario(
 
 @admin_router.get("/", response_model=list[UserResponse])
 async def listar_usuarios(
-    usuario_actual: AdminDep, user_service: UserService = Depends(get_user_service)
+    usuario_actual: AdminDep,
+    query: Annotated[UserDirectoryQuery, Query()],
+    user_service: UserService = Depends(get_user_service),
 ):
     """Protected endpoint: Retrieves the user directory.
 
@@ -282,17 +287,20 @@ async def listar_usuarios(
 
     Args:
         usuario_actual (User): Authenticated administrator executing the query.
+        query (UserDirectoryQuery): The search, the role and the page.
         user_service (UserService): Injected business-logic service.
 
     Returns:
         list[UserResponse]: Scoped JSON list of the registered user directory.
     """
-    return await user_service.get_all_registered_users(usuario_actual)
+    return await user_service.get_all_registered_users(usuario_actual, query)
 
 
 @admin_router.get("/admin/eliminados", response_model=list[UserResponse])
 async def listar_usuarios_eliminados(
-    usuario_actual: AdminDep, user_service: UserService = Depends(get_user_service)
+    usuario_actual: AdminDep,
+    query: Annotated[UserDirectoryQuery, Query()],
+    user_service: UserService = Depends(get_user_service),
 ):
     """Protected endpoint: Retrieves the collection of logically deleted users.
 
@@ -301,12 +309,13 @@ async def listar_usuarios_eliminados(
 
     Args:
         usuario_actual (User): Authenticated administrator executing the query.
+        query (UserDirectoryQuery): The search, the role and the page.
         user_service (UserService): Injected business-logic service.
 
     Returns:
         list[UserResponse]: Scoped JSON list of the recycle-bin directory.
     """
-    return await user_service.get_deleted_users(usuario_actual)
+    return await user_service.get_deleted_users(usuario_actual, query)
 
 
 @admin_router.patch("/{cedula}/recuperar", response_model=UserRecoveryResponse)

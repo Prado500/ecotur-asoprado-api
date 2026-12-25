@@ -5,6 +5,7 @@ from typing import Annotated
 from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from app.schemas.partial_update import NoExplicitNull
+from app.schemas.reservation import PageQuery
 
 
 class UserRole(str, Enum):  # noqa: UP042 (backlog D2)
@@ -222,6 +223,22 @@ class UserUpdate(BaseModel):
         """Silently applies title casing if the field is present in the payload."""
         clean = " ".join(v.split())
         return clean.title()
+
+
+class UserDirectoryQuery(PageQuery):
+    """What an admin sends to read an account listing: a search, a role and a page (BE-97).
+
+    The directory and its recycle bin take the same parameters, all optional (ADR-0039).
+
+    Attributes:
+        search: A fragment of the full name or the email, whatever its case and accents;
+            blank filters nothing. Its length counts as sent; 150 is that of the longest
+            column searched, the email.
+        role: The only role to bring; every role the viewer sees when it is not sent.
+    """
+
+    search: str | None = Field(None, max_length=150)
+    role: UserRole | None = None
 
 
 class UserRecoveryResponse(BaseModel):

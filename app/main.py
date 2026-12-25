@@ -69,6 +69,8 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         "status": "estado",
         "created_from": "creada desde",
         "created_to": "creada hasta",
+        "search": "búsqueda",
+        "role": "rol",
     }
 
     for error in exc.errors():
