@@ -98,3 +98,43 @@ Qué se comprobó, sobre `c9e49b3` con el árbol limpio:
 - **No comprobado:** la consulta ejecutada contra PostgreSQL (la suite corre en SQLite) y el RED (`13 failed, 15 passed`), que lo
   afirma el handoff; no se repitió, porque este ítem no pide copias (E1). La "Verificación final" del plan corresponde a la fase E.
 - Previsto en el plan, no es hallazgo: el docstring de `list_users` cita ADR-0039, que se escribe en la E.
+
+## Auditoría Fase D — 2026-12-25
+**Veredicto Fase D: PASS (0 bloqueantes, 2 opcionales).**
+
+[OPCIONAL] — Fase D — Un carácter nulo en `search` (`?search=%00`) llega hasta la consulta: el DTO lo admite y la normalización no
+lo quita. PostgreSQL no admite ese carácter en un texto, así que se espera un 500 y no un 422. El handoff lo declara como duda, y
+el plan no lo contempla. No reproducido contra PostgreSQL — evidencia: `app/schemas/user.py`, `UserDirectoryQuery.search` solo
+lleva `max_length`; ejecutado, `normalize_search_text(UserDirectoryQuery(search="\x00").search)` devuelve `'\x00'`; `app/main.py`
+no tiene manejador para ese error de la base (`:39`, `:124`, `:169`).
+[OPCIONAL] — Fase D — `offset` no tiene máximo: un número que no cabe en un entero de la base también llega a la consulta, y se
+espera un 500. Viene de `PageQuery`, que el plan manda reutilizar y no tocar, así que ya pasaba en los listados de reservas que la
+usan. No reproducido por HTTP — evidencia: `app/schemas/reservation.py:103`, `Field(0, ge=0)`; ejecutado,
+`UserDirectoryQuery(offset=10**30)` se acepta.
+
+El opcional de la fase A (docstrings de las dos rutas) sigue abierto: la D toca esos docstrings solo para añadir `query`, y el
+handoff lo dice. Por E1, los opcionales los resuelven David y la sesión Mentor al final.
+
+Qué se comprobó, sobre `85433b9` con el árbol limpio:
+
+- `progress.json`: `Fase_D` `completed` con `commit` `e686d2f`, que `git show` confirma; `current_target` `Fase_E`;
+  `last_handoff` presente; `edit_rules` y las otras cuatro fases, sin cambios. `plan.md` y `verificacion.md` no cambian desde `e04c197`.
+- Archivos: solo los cinco de la fase; el registro (`85433b9`) toca solo `handoff-D.md` y `progress.json`.
+- Mensaje del commit: título (con `!`) y cuerpo idénticos a los del plan, más su `Co-Authored-By`.
+- Cambios exactos: `UserDirectoryQuery(PageQuery)` con los dos campos del plan; las dos rutas la reciben con la forma pedida y la
+  pasan a su método; la intersección con `visible_roles` y la conversión del rol por su valor están en `_list_accounts`
+  (`app/services/user_service.py`); las dos etiquetas, en `field_dict`.
+- Tests: están todos los que pide el plan, cada uno sobre las dos rutas, incluidas todas las filas de la tabla D de la adenda. El
+  archivo, ejecutado aparte: `64 passed`. Cada 200 compara el código y las cédulas exactas, en orden; cada 422, el código y
+  `raw_field`. El añadido que declara el handoff (`test_be97_admin_filters_by_tourist`) está dentro de un archivo de la fase.
+- Criterio "`tests/test_route_guards.py` no cambia": cumplido, respecto de `5879fa0`.
+- Fuera de alcance respetado: sin total en la respuesta; ni la auditoría ni `app/schemas/reservation.py` cambian.
+- Comandos 1 a 7 de la "Verificación final", adelantados: todos dan lo esperado. Los demás corresponden a la fase E.
+- AGENTS §3 y §5: el router solo delega y conserva su `response_model`; la regla de roles sigue en la política; sin excepciones,
+  rutas ni variables nuevas; ninguna aserción sobre texto humano en español.
+- Compuerta re-ejecutada por el auditor (exit 0): 1697 passed (línea base 1600); cobertura 99.48% (línea base 99.39%); ruff format
+  128 archivos; ruff check 0; mypy 0 en 123; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor.
+  `ruff check` y `mypy` sobre los cinco archivos, sin errores.
+- **No comprobado:** las dos rutas contra PostgreSQL (la suite corre en SQLite) y el RED (`54 failed, 10 passed`), que lo afirma el
+  handoff; no se repitió, porque este ítem no pide copias (E1).
+- Previsto en el plan, no es hallazgo: los docstrings citan ADR-0039, que se escribe en la E.
