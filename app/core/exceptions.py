@@ -231,6 +231,27 @@ class PackageNotBookableError(DomainError):
         super().__init__(detail)
 
 
+class NoBookableDayLeftError(DomainError):
+    """Signals that a lead time would leave a package with no bookable day (BE-92).
+
+    Raised when creating or updating a package sets a lead time with which it offers no day
+    that can be booked. The answer depends on today and on the dates of the package, so the
+    global handler maps it to an HTTP 409 Conflict response (ADR-0029, ADR-0038). It is not
+    PackageNotBookableError, which refuses to book one date.
+
+    Attributes:
+        detail (str): Human-readable explanation of the refused lead time.
+    """
+
+    def __init__(self, detail: str):
+        """Initializes the error with a human-readable failure explanation.
+
+        Args:
+            detail (str): Reason exposed to the API consumer.
+        """
+        super().__init__(detail)
+
+
 class DateAlreadyReservedError(DomainError):
     """Signals that a live reservation already holds the package on the requested date.
 

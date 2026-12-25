@@ -98,3 +98,21 @@ resource", usado "in situations where the user might be able to resolve the conf
   BE-70 (7 y 9 líneas: las dos nuevas son la antelación y el horizonte, 400).
 - RFC 9110, §15.5.1, §15.5.5 y §15.5.10 (https://www.rfc-editor.org/rfc/rfc9110), y RFC 6585, §4
   (https://www.rfc-editor.org/rfc/rfc6585), leídos enteros el 11 dic 2026.
+
+---
+
+## Addendum — 24 dic 2026 (David, al aprobar el plan de BE-92; bitácora `2026-12-24`)
+
+**Esto es un addendum (ADR-0009), no parte del texto original del ADR.** Lo decidió David el 24 dic 2026, en la adenda de la
+verificación de BE-92, y lo confirmó al aprobar su plan. Empieza en la línea horizontal de arriba y termina en la línea
+que dice "Fin del addendum". Nada de lo que hay por encima de esa línea horizontal cambia con él.
+
+Hace la revisión que pide el punto 6 ("Si una ruta llega a escribirla, este punto se revisa"). No cambia la decisión: los
+puntos 3 y 6 siguen respondiendo 400.
+
+1. **Ya hay rutas que escriben `min_lead_days`:** el alta y la edición de un paquete (ADR-0038). La razón del punto 6,
+   "ninguna ruta escribe esa columna y vale 1 en todos los paquetes", deja de ser cierta.
+2. **La fecha que no cumple la antelación sigue respondiendo 400,** a sabiendas de que puede depender del paquete y no solo
+   de lo enviado. Es la excepción que el punto 6 ya declaraba. Si pasa a 409 lo decide `(backlog BE-83)`, con su ADR.
+
+*Fin del addendum del 24 dic 2026.*

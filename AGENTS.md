@@ -96,6 +96,11 @@ sobreingeniería. Explicas el trade-off de cada decisión no trivial. Dices las 
   día anterior a hoy (Colombia) ni a más de 365 días, y solo se juzgan los días que añade; `activar` no publica un
   paquete que no cumple estas reglas. La base rechaza una fila sin modo: `availability_mode` no tiene valor por
   defecto (ADR-0033).
+- **Antelación mínima (ADR-0038):** `min_lead_days` la reciben el alta de un paquete (opcional; sin ella, 1) y su
+  edición, de 1 a 365 (`MAX_LEAD_DAYS`, que vale lo que `OFFER_HORIZON_DAYS`: un test lo comprueba), y sale en todas
+  sus respuestas. Subirla no toca las reservas vivas. El alta que la envía, o la edición que la cambia, responde 409
+  (`NoBookableDayLeftError`) si deja el paquete sin ningún día reservable. Reservar una fecha que no la cumple sigue
+  respondiendo 400 (addendum de ADR-0029).
 - **Reservas que crea un turista (ADR-0028, ADR-0029, ADR-0030):** solo una cuenta de turista reserva; una reserva
   viva es `confirmed`, o `pending` con `expires_at` posterior a ahora, y todo lector decide con esa definición
   (`app/repositories/reservation_repository.py`); cada creación vence antes, en su transacción, las `pending`

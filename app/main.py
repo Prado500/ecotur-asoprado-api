@@ -17,6 +17,7 @@ from app.core.exceptions import (
     InvalidImageUrlError,
     InvalidPaymentEventError,
     InvalidVerificationTokenError,
+    NoBookableDayLeftError,
     NotFoundError,
     PackageNotBookableError,
     PendingReservationExistsError,
@@ -57,6 +58,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         "party_size": "tamaño del grupo",
         "availability_mode": "modo de disponibilidad",
         "availability_windows": "franjas de fechas",
+        "min_lead_days": "antelación mínima",
         "start_date": "fecha de inicio",
         "end_date": "fecha final",
         "service_id": "paquete",
@@ -158,6 +160,7 @@ _DOMAIN_ERROR_STATUS: dict[type[DomainError], int] = {
     UnpaidReservationsCooldownError: status.HTTP_409_CONFLICT,
     ReservationNotPayableError: status.HTTP_409_CONFLICT,
     TermsVersionNotCurrentError: status.HTTP_409_CONFLICT,
+    NoBookableDayLeftError: status.HTTP_409_CONFLICT,
 }
 
 
