@@ -1,7 +1,7 @@
 # PLAN — BE-97: Buscar, filtrar y paginar los dos listados de cuentas
 
 > Fuente: `docs/deuda/BE-97/verificacion.md` (confirmada; **rige su adenda del 25 dic**, y sobre la conclusión de arriba).
-> Base: `5879fa0`, rama `item/be97`. **Estado: aprobado por David el 25 dic 2026 (10:32), con la enmienda E1** (al final). Se ejecuta encadenado.
+> Base: `5879fa0`, rama `item/be97`. **Estado: aprobado por David el 25 dic 2026 (10:32), con la enmienda E1** (al final). Se ejecuta encadenado. **Las fases A a E están ejecutadas; E2 (25 dic) añade una fase, que el planificador escribe y David aprueba.**
 > Calibre medio (adenda, E). Lo medido aquí es una sonda del mecanismo, fuera del repositorio; el plan no se ha corrido.
 
 ## Aviso: el encargo de este plan contradecía a la adenda
@@ -441,3 +441,53 @@ Context7 no estuvo disponible en esta sesión (no conectó): no hay enlaces cons
   migración cuelga de la última (`b74c5e1d8a30`); los nombres de la ronda son los de `docker-compose.yml:23-28`; las dos
   frases de los README están en las líneas que el plan cita; y ningún sitio de `app/` escribe cuentas por SQL directo.
   No ejecutó nada del repositorio.
+
+### E2 — Los tres opcionales, resueltos por David; añade una fase (25 dic 2026, 15:37; escrita por la sesión Mentor a las 15:47)
+
+- **Frase literal de David (15:37):** "ok, O1 vamos con lo que recomiendas, O2 y O3 los resolvemos aqui de una, y haz tu
+  la ronda que me propones". Responde a los tres opcionales de `gaps.md` (uno de la fase A y dos de la D), que la sesión
+  Mentor le llevó a las 15:16, cada uno con su caso y sus opciones.
+- **Antes, la ronda contra PostgreSQL** (`docs/deuda/BE-97/ronda-postgres.md`; David la corrió a las 15:45): las 81
+  comprobaciones de búsqueda, rol, visibilidad y páginas pasan en su base. Y reproduce los dos opcionales de la D, que
+  hasta entonces eran una lectura del código.
+- **O1 — Los docstrings de las dos rutas** (`app/api/routers/user.py`, las dos frases que empiezan por "Delegates
+  hierarchical visibility rules"). David aprobó este texto, que la fase coloca tal cual. En `listar_usuarios`:
+  ```
+      Delegates hierarchical visibility rules to UserService: a standard admin
+      retrieves tourist accounts only, and a superadmin every role (ADR-0039).
+  ```
+  En `listar_usuarios_eliminados`:
+  ```
+      Delegates hierarchical visibility rules to UserService: a standard admin
+      retrieves soft-deleted tourist accounts only, and a superadmin every role
+      (ADR-0039).
+  ```
+- **O2 — Un carácter nulo en un texto de consulta responde 422, no 500.** Medido en PostgreSQL: `?search=%00` y
+  `?search=a%00b` dan 500 (`CharacterNotInRepertoireError`) en las dos rutas de cuentas, y `?cedula=%00` da el mismo 500
+  en `GET /reservas/`, donde ya pasaba. Se arregla en los tres sitios: `UserDirectoryQuery.search` y
+  `ReservationFilters.cedula`. Un salto de línea, una "ñ" o cualquier otro carácter siguen pasando.
+- **O3 — `offset` tiene máximo: 9223372036854775807** (2**63 - 1, el mayor entero que la base recibe). Medido en
+  PostgreSQL: ese valor responde 200 y el siguiente, 500 (`DataError`), en `GET /usuarios/` y en `GET /reservas/`; en
+  SQLite el corte es el mismo. El tope va en `PageQuery` (`app/schemas/reservation.py:103`), así que vale para las
+  cuatro rutas que la usan: `GET /usuarios/`, `GET /usuarios/admin/eliminados`, `GET /reservas/` y `GET /reservas/mias`.
+  Más que eso, 422. **Rige sobre la "Regla de alcance" y sobre el comando 7 de la "Verificación final":**
+  `app/schemas/reservation.py` sí se toca, en esas dos líneas y nada más.
+- **Medido por la sesión Mentor, fuera del repositorio,** con las versiones del repositorio y sobre SQLite:
+  `Field(0, ge=0, le=2**63 - 1)` en `offset` y `pattern=r"^[^\x00]*$"` en `search` y en `cedula`. Con eso: el carácter
+  nulo da 422, con `raw_field` igual a `search` o a `cedula` y el mensaje de formato inválido del manejador
+  (`app/main.py`); `offset` de 2**63 y de 10**30 dan 422, con `raw_field` igual a `offset`, en las cuatro rutas; y
+  `offset` de 2**63 - 1, una búsqueda con salto de línea y una cédula normal dan 200. Es una forma medida, no un parche
+  dictado: si el planificador ve otra mejor, la propone en una línea.
+- **Contrato:** una petición que respondía 500 responde 422. No rompe nada: el commit no lleva `!`.
+- **Fuera de esta enmienda:** los parámetros de `GET /auditoria/` (`app/api/routers/audit.py:12-21`: su `offset` no
+  tiene máximo y sus dos textos no descartan el carácter nulo), que van con `(backlog BE-94)`, el ítem que rehace esa
+  consulta; el carácter nulo en los cuerpos JSON; y mover `PageQuery` de módulo.
+- **Para el planificador** (calibre chico para este añadido): escribe la fase nueva con tu plantilla, después de la E, sin
+  tocar el texto de las fases A a E, que están ejecutadas. Una fase si cabe en 5 archivos; si no, dos. Tests RED
+  primero, por caso: el carácter nulo, solo y en medio de un texto, en `search` de las dos rutas de cuentas y en `cedula`
+  de `GET /reservas/`, 422 con su `raw_field`; un salto de línea en `search`, 200; `offset` de 9223372036854775807, 200, y
+  de 9223372036854775808, 422, en las cuatro rutas. `Parada de David: no`. Ajusta la "Verificación final" (el comando
+  7 deja de nombrar `app/schemas/reservation.py`; añade lo que compruebe esta fase) y `progress.json` (la fase nueva,
+  `pending`, y `current_target`). Di en una línea si ADR-0039, ya escrito, necesita un addendum por el 422 del carácter
+  nulo; si lo necesita, su texto va literal en el plan. Los README no cambian.
+- **Cómo se ejecuta:** David aprueba la fase nueva y lanza `/implementar-item BE-97`, que la corre con su auditoría.
