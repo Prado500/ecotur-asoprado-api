@@ -86,6 +86,7 @@ EXPECTED: dict[str, dict[str, FrozenColumn]] = {
         "verification_sent_at": FrozenColumn(TZ, nullable=True),
         "terms_accepted_at": FrozenColumn(TZ, nullable=True),
         "accepted_terms_version": FrozenColumn("VARCHAR(40)", nullable=True),
+        "search_text": FrozenColumn("TEXT"),
     },
     "tourist_services": {
         "id": FrozenColumn("INTEGER", primary_key=True),
