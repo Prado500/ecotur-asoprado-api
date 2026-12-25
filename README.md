@@ -270,7 +270,8 @@ Run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once per clone, so 
 
 
 * **`GET /auditoria/`**: Retrieves paginated JSONB administrative mutation logs (Admins/Superadmins Only).
-* **`GET /usuarios/admin/eliminados`**: Retrieves the directory of soft-deleted accounts (Admins/Superadmins Only).
+* **`GET /usuarios/?search=nunez&role=tourist&limit=20&offset=0`**: The accounts, newest first (Admins/Superadmins Only). Four optional parameters that combine: `search` finds a fragment of the full name or the email, whatever the case and the accents; `role`; and the page, `limit` (20 by default, 1 to 100) and `offset`. An admin sees only tourists, so any other role answers `[]` (ADR-0039).
+* **`GET /usuarios/admin/eliminados`**: Retrieves the directory of soft-deleted accounts, with the same four parameters and the same visibility (Admins/Superadmins Only).
 
 **Payload Example (`/servicios/`):**
 
@@ -338,5 +339,5 @@ Every listing and count shows the real status: a `pending` reservation whose pay
 ##  Security & Critical Notes
 
 * **Data Serialization Warning:** When interacting with the `AuditLog` JSONB implementation, ensure that complex Pydantic types (like `Decimal` or `HttpUrl`) are strictly sanitized to standard Python primitives via `.model_dump(mode='json')` before persistence to prevent `StatementError` crashes.
-* **RBAC Hierarchy:** Superadmin identities are dynamically obscured from standard admin queries. Standard admins are hard-blocked (HTTP 403) from soft-deleting or recovering equal or higher-tier accounts.
+* **RBAC Hierarchy:** The account listings show a standard admin only tourists: no superadmin, no other admin and not their own account (ADR-0039). Standard admins are hard-blocked (HTTP 403) from soft-deleting or recovering equal or higher-tier accounts.
 * **CDN I/O Mutability:** The backend handles physical Azure file promotions via an internal `resolve_url` wrapper concurrently. The frontend must only submit valid HTTP URLs to avoid transaction validation failures (HTTP 422).
