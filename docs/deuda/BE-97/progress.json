@@ -1,10 +1,10 @@
 {
   "plan_file": "docs/deuda/BE-97/plan.md",
-  "current_target": "Fase_A",
+  "current_target": "Fase_B",
   "phases": {
     "Fase_A": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "facee76",
       "description": "visible_roles sustituye a can_see: un admin ve solo turistas en el listado y en la papelera."
     },
     "Fase_B": {
@@ -29,6 +29,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Estado inicial. El plan está pendiente de aprobación de David: ninguna fase se ejecuta antes.",
+  "last_handoff": "Fase A (facee76): visible_roles sustituye a can_see; un admin ve solo turistas en los dos listados. Compuerta en verde: 1600 passed, 99.39 %. Sigue la auditoría de la A.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
