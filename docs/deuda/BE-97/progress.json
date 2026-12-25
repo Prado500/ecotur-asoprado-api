@@ -1,0 +1,34 @@
+{
+  "plan_file": "docs/deuda/BE-97/plan.md",
+  "current_target": "Fase_A",
+  "phases": {
+    "Fase_A": {
+      "status": "pending",
+      "commit": null,
+      "description": "visible_roles sustituye a can_see: un admin ve solo turistas en el listado y en la papelera."
+    },
+    "Fase_B": {
+      "status": "pending",
+      "commit": null,
+      "description": "users.search_text, que llena el modelo, con su migración b97e2c5a1d40. Lleva parada de David."
+    },
+    "Fase_C": {
+      "status": "pending",
+      "commit": null,
+      "description": "list_users: una sola consulta para los dos listados, con la visibilidad y el estado borrado en SQL (salda A8)."
+    },
+    "Fase_D": {
+      "status": "pending",
+      "commit": null,
+      "description": "search, role, limit y offset en GET /usuarios/ y en GET /usuarios/admin/eliminados."
+    },
+    "Fase_E": {
+      "status": "pending",
+      "commit": null,
+      "description": "ADR-0039 y los dos README."
+    }
+  },
+  "allowed_statuses": ["pending", "partial", "completed"],
+  "last_handoff": "Estado inicial. El plan está pendiente de aprobación de David: ninguna fase se ejecuta antes.",
+  "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
+}
