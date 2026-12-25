@@ -138,3 +138,48 @@ Qué se comprobó, sobre `85433b9` con el árbol limpio:
 - **No comprobado:** las dos rutas contra PostgreSQL (la suite corre en SQLite) y el RED (`54 failed, 10 passed`), que lo afirma el
   handoff; no se repitió, porque este ítem no pide copias (E1).
 - Previsto en el plan, no es hallazgo: los docstrings citan ADR-0039, que se escribe en la E.
+
+## Auditoría Fase E — 2026-12-25
+**Veredicto Fase E: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos nuevos. **Del ítem quedan abiertos tres opcionales,** que resuelven David y la sesión Mentor antes del PR (E1): los
+docstrings de las dos rutas (fase A), el carácter nulo en `search` y el `offset` sin máximo (fase D).
+
+Qué se comprobó, sobre `ad727ce` con el árbol limpio:
+
+- `progress.json`: `Fase_E` `completed` con `commit` `0ba4c5b`, que `git show` confirma; `current_target` `null`, porque era la
+  última; `last_handoff` presente; `edit_rules` y las otras cuatro fases, sin cambios. Los cinco hashes están en la rama. `plan.md`
+  y `verificacion.md` no cambian desde `e04c197`.
+- Archivos: solo los tres de la fase; el registro (`ad727ce`) toca solo `handoff-E.md` y `progress.json`.
+- Mensaje del commit: título y cuerpo idénticos a los del plan (`diff` vacío), más su `Co-Authored-By`.
+- ADR-0039: idéntico al texto del plan (`diff` vacío), con `<fecha>` escrita como `25 dic 2026` (E1).
+- README: en cada uno, las tres líneas del plan y ninguna otra. La nueva de `GET /usuarios/` coincide carácter por carácter; la de
+  la papelera y la de la jerarquía se compararon leyendo el diff.
+- Lo que dicen los documentos, contra el código: los cuatro parámetros y sus límites, el orden, los roles que ve un admin, la lista
+  vacía ante un rol que no ve y la consulta única coinciden con `app/schemas/user.py:228-241`,
+  `app/repositories/user_repository.py:105-140` y `app/services/user_service.py:416-443`.
+- Compuerta re-ejecutada por el auditor (exit 0): 1697 passed (línea base 1600); cobertura 99.48% (línea base 99.39%); ruff format
+  128 archivos; ruff check 0; mypy 0 en 123; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor. La
+  fase no toca ningún `.py`.
+
+"Verificación final" del plan, ejecutada por el auditor sobre `ad727ce`; los diez comandos dan lo esperado:
+
+| # | Salida |
+|---|---|
+| 1 | vacía |
+| 2 | `app/models/user.py`, `app/repositories/user_repository.py` |
+| 3 | una línea, `app/repositories/user_repository.py:135` |
+| 4 | `2` |
+| 5 | `2` |
+| 6 | `alembic/versions/b97e2c5a1d40_users_search_text.py` |
+| 7 | vacía |
+| 8 | el archivo de ADR-0039; ningún `<fecha>` |
+| 9 | `README.md:2`, `README.es.md:2`; ninguna frase vieja |
+| 10 | exit 0, 99.48% |
+
+- **No comprobado:** la búsqueda y las dos rutas contra PostgreSQL; la suite corre en SQLite, y la ronda de David cubrió la
+  migración, no las consultas.
+- Para el cierre (sesión Mentor), previsto en el plan, no es hallazgo: `docs/backlog.md:155` (BE-97) y `:173` (A8),
+  `docs/PLAN.md:97`, y si `AGENTS.md` §3 lleva una línea para ADR-0039. El plan no nombra otros dos sitios que también quedan
+  viejos: `docs/PLAN.md:110` (A8 en `B-FUTURO`) y `docs/CONTEXT.md:475-477` (dice que la política oculta a un admin solo los
+  superadmins). Los tres documentos están fuera del alcance de las cinco fases.
