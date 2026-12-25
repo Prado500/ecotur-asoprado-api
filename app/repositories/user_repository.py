@@ -1,3 +1,4 @@
+from collections.abc import Collection
 from datetime import UTC, datetime
 
 from sqlalchemy import func
@@ -5,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy.sql.operators import or_
 
-from app.models.user import User, UserRole
+from app.models.user import User, UserRole, normalize_search_text
 
 
 class UserRepository:
@@ -101,17 +102,39 @@ class UserRepository:
         await self.db.commit()
         return user
 
-    async def get_all_users(self, include_deleted: bool = False) -> list[User]:
-        """Retrieves the complete collection of users.
+    async def list_users(
+        self,
+        *,
+        roles: Collection[UserRole],
+        deleted: bool,
+        search: str | None = None,
+        limit: int | None = None,
+        offset: int = 0,
+    ) -> list[User]:
+        """Returns the accounts of a listing, the newest first, with every filter in the query.
 
-        Filters out logically deleted users by default unless specified,
-        ordering the results by ID descending to surface newest records first.
+        A page is cut after the filters, so it comes out complete. Which roles a viewer may see
+        is a rule of the access policy; here they are only a filter (ADR-0012, ADR-0039).
+
+        Args:
+            roles (Collection[UserRole]): The roles to bring; none brings no account.
+            deleted (bool): True for the recycle bin only, False for the other accounts only.
+            search (str | None): A fragment of the full name or the email, whatever its case
+                and accents; % and _ are plain characters. None or blank filters nothing.
+            limit (int | None): The most accounts to return; None returns them all.
+            offset (int): How many to skip.
+
+        Returns:
+            list[User]: The matching accounts, by id descending.
         """
-        stmt = select(User)
-        if not include_deleted:
-            stmt = stmt.where(User.deleted_at.is_(None))
+        deleted_state = User.deleted_at.is_not(None) if deleted else User.deleted_at.is_(None)
+        stmt = select(User).where(User.role.in_(roles), deleted_state)
 
-        stmt = stmt.order_by(User.id.desc())
+        fragment = normalize_search_text(search or "")
+        if fragment:
+            stmt = stmt.where(User.search_text.contains(fragment, autoescape=True))
+
+        stmt = stmt.order_by(User.id.desc()).limit(limit).offset(offset)
         result = await self.db.execute(stmt)
         return list(result.scalars().all())
 

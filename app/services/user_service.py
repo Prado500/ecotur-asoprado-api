@@ -323,12 +323,9 @@ class UserService:
         Returns:
             list[User]: The scoped list of non-deleted User ORM entities.
         """
-        users = await self.user_repo.get_all_users()
-
-        # RBAC Visibility Filter
-        visible_roles = self.user_access_policy.visible_roles(current_user.role)
-
-        return [u for u in users if u.role in visible_roles]
+        return await self.user_repo.list_users(
+            roles=self.user_access_policy.visible_roles(current_user.role), deleted=False
+        )
 
     async def update_user_account(
         self, target_cedula: str, update_data: UserUpdate, current_user: User
@@ -406,16 +403,9 @@ class UserService:
         Returns:
             list[User]: The scoped list of logically deleted User ORM entities.
         """
-        # Query all users bypassing the default active-only filter
-        users = await self.user_repo.get_all_users(include_deleted=True)
-
-        # Isolate strictly deleted entities
-        deleted_users = [u for u in users if u.deleted_at is not None]
-
-        # RBAC Visibility Filter
-        visible_roles = self.user_access_policy.visible_roles(current_user.role)
-
-        return [u for u in deleted_users if u.role in visible_roles]
+        return await self.user_repo.list_users(
+            roles=self.user_access_policy.visible_roles(current_user.role), deleted=True
+        )
 
     async def recover_user_account(self, target_cedula: str, current_user: User) -> User:
         """Restores a soft-deleted user account enforcing RBAC precedence.
