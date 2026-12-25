@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-97/plan.md",
-  "current_target": "Fase_D",
+  "current_target": "Fase_E",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -18,8 +18,8 @@
       "description": "list_users: una sola consulta para los dos listados, con la visibilidad y el estado borrado en SQL (salda A8)."
     },
     "Fase_D": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "e686d2f",
       "description": "search, role, limit y offset en GET /usuarios/ y en GET /usuarios/admin/eliminados."
     },
     "Fase_E": {
@@ -29,6 +29,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase C (1a49bc5): list_users sustituye a get_all_users; los dos listados filtran en SQL (salda A8). Parada de la B cumplida por David el 25 dic. Compuerta en verde: 1633 passed, 99.40 %. Sigue la auditoría de la C y, después, la D.",
+  "last_handoff": "Fase D (e686d2f): las dos rutas reciben search, role, limit y offset; sin limit llegan 20 cuentas. Compuerta en verde: 1697 passed, 99.48 %. Una duda sin probar en el handoff: search con un carácter nulo. Sigue la auditoría de la D y, después, la E.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
