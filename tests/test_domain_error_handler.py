@@ -20,6 +20,7 @@ from app.core.exceptions import (
     NotFoundError,
     PackageNotBookableError,
     PendingReservationExistsError,
+    PrivacyPolicyVersionNotCurrentError,
     ReservationNotPayableError,
     StorageUnavailableError,
     TermsVersionNotCurrentError,
@@ -56,6 +57,7 @@ class UnknownDomainError(DomainError):
         (ReservationNotPayableError("not payable"), 409),
         (InvalidPaymentEventError("event"), 400),
         (TermsVersionNotCurrentError("terms"), 409),
+        (PrivacyPolicyVersionNotCurrentError("privacy policy"), 409),
         (NoBookableDayLeftError("no day left"), 409),
     ],
 )
