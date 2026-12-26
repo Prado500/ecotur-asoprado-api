@@ -88,6 +88,14 @@ sobreingeniería. Explicas el trade-off de cada decisión no trivial. Dices las 
   ella, 422; si no es la vigente, 409. `users.terms_accepted_at` y `users.accepted_terms_version` las escribe solo
   el registro, juntas (lo exige un `CHECK`); vacías significan que no consta aceptación, como en las cuentas que
   crea un superadmin; quien muestre la fecha la muestra en hora de Colombia. No son `data_consent`.
+- **Listados de cuentas (ADR-0039):** `GET /usuarios/` y `GET /usuarios/admin/eliminados` reciben `search`, `role`,
+  `limit` (20 por defecto, de 1 a 100) y `offset`, y responden una lista sin total, por `id` descendente. La búsqueda
+  lee `users.search_text` (nombre, apellido y correo, sin mayúsculas ni acentos), que llena el modelo `User` al
+  guardar: ningún servicio la nombra, no sale en ningún DTO ni en la auditoría, y cambiar su regla
+  (`normalize_search_text`) exige una migración que la vuelva a llenar. Un admin ve solo cuentas de turista: los roles
+  que ve cada quien los dice `UserAccessPolicy.visible_roles`, el repositorio los recibe, y todo filtro va en la
+  consulta, antes de cortar la página. Un texto de consulta no admite el carácter nulo y `offset` no pasa de
+  2**63 - 1: 422.
 - **Reservas (ADR-0002, su addendum y ADR-0026):** el índice único parcial lleva `postgresql_where` y
   `sqlite_where` con la misma condición; las claves de `reservations` son `ON DELETE RESTRICT`; la suite corre
   con `PRAGMA foreign_keys=ON`.

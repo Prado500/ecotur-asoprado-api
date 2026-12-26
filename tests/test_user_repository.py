@@ -1,5 +1,6 @@
-"""Tests for the UserRepository queries that decide who counts: which superadmins can sign in
-and which account may receive a new verification link (ADR-0023)."""
+"""Tests for the UserRepository queries that decide who counts: which superadmins can sign in,
+which account may receive a new verification link (ADR-0023) and which accounts a listing
+brings (BE-97, ADR-0039)."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -105,3 +106,122 @@ async def test_due_verification_link_lookup_matches_only_its_email(db_session, p
     )
 
     assert found is None
+
+
+# === THE ACCOUNT LISTINGS (BE-97) ===
+
+DELETED_AT = datetime(2026, 12, 1, tzinfo=UTC)
+EVERY_ROLE = frozenset(UserRole)
+
+
+@pytest.mark.parametrize("deleted", [False, True], ids=["listing", "recycle-bin"])
+async def test_be97_list_users_brings_only_the_deleted_state_asked_for(
+    db_session, persist_user, deleted
+):
+    """Happy path: the accounts in the recycle bin or the others, never both; the newest first.
+
+    An inactive account that is not deleted belongs to the listing.
+    """
+    older = await persist_user()
+    older_deleted = await persist_user(is_active=False, deleted_at=DELETED_AT)
+    newer = await persist_user(is_active=False)
+    newer_deleted = await persist_user(is_active=False, deleted_at=DELETED_AT)
+
+    found = await UserRepository(db_session).list_users(roles=EVERY_ROLE, deleted=deleted)
+
+    assert found == ([newer_deleted, older_deleted] if deleted else [newer, older])
+
+
+@pytest.mark.parametrize(
+    "roles",
+    [
+        {UserRole.tourist},
+        {UserRole.admin, UserRole.superadmin},
+        EVERY_ROLE,
+    ],
+    ids=["one-role", "two-roles", "every-role"],
+)
+async def test_be97_list_users_brings_only_the_roles_asked_for(db_session, persist_user, roles):
+    """Happy path: one account of each role, and only those of the given roles come back."""
+    for role in UserRole:
+        await persist_user(role=role)
+
+    found = await UserRepository(db_session).list_users(roles=roles, deleted=False)
+
+    assert len(found) == len(roles)
+    assert {user.role for user in found} == roles
+
+
+async def test_be97_list_users_without_roles_is_empty(db_session, persist_user):
+    """Edge case: no role to ask for means no account, not every account."""
+    for role in UserRole:
+        await persist_user(role=role)
+
+    assert await UserRepository(db_session).list_users(roles=frozenset(), deleted=False) == []
+
+
+async def test_be97_list_users_reads_an_underscore_as_a_letter(db_session, persist_user):
+    """Edge case: LIKE takes _ for any letter; here ana_p finds itself and not anaxp."""
+    underscore = await persist_user(email="ana_p@test.com")
+    await persist_user(email="anaxp@test.com")
+
+    found = await UserRepository(db_session).list_users(
+        roles=EVERY_ROLE, deleted=False, search="ana_p"
+    )
+
+    assert found == [underscore]
+
+
+async def test_be97_list_users_reads_a_percent_sign_as_a_letter(db_session, persist_user):
+    """Unhappy path: LIKE takes % for any text; here no account has one, so none is found."""
+    await persist_user()
+
+    found = await UserRepository(db_session).list_users(roles=EVERY_ROLE, deleted=False, search="%")
+
+    assert found == []
+
+
+@pytest.mark.parametrize("search", [None, "", "   "], ids=["none", "empty", "only-spaces"])
+async def test_be97_list_users_ignores_a_blank_search(db_session, persist_user, search):
+    """Edge case: a search with nothing left after the rule filters nothing."""
+    older, newer = await persist_user(), await persist_user()
+
+    found = await UserRepository(db_session).list_users(
+        roles=EVERY_ROLE, deleted=False, search=search
+    )
+
+    assert found == [newer, older]
+
+
+async def test_be97_list_users_combines_the_search_and_the_roles(db_session, persist_user):
+    """Happy path: an account has to match both; the search goes through the model's rule."""
+    match = await persist_user(first_name="José", last_name="Núñez")
+    await persist_user(first_name="José", last_name="Núñez", role=UserRole.admin)
+    await persist_user(first_name="Ana", last_name="Pérez")
+
+    found = await UserRepository(db_session).list_users(
+        roles={UserRole.tourist}, deleted=False, search="  JOSE   nuñez "
+    )
+
+    assert found == [match]
+
+
+async def test_be97_list_users_pages_cover_the_list_once(db_session, persist_user):
+    """Happy path: consecutive pages give every account, the newest first, none twice.
+
+    The last page is short, and the one after it is empty.
+    """
+    accounts = [await persist_user() for _ in range(5)]
+    repository = UserRepository(db_session)
+
+    pages = [
+        await repository.list_users(roles=EVERY_ROLE, deleted=False, limit=2, offset=offset)
+        for offset in (0, 2, 4, 6)
+    ]
+
+    assert pages == [
+        [accounts[4], accounts[3]],
+        [accounts[2], accounts[1]],
+        [accounts[0]],
+        [],
+    ]

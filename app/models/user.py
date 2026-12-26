@@ -1,8 +1,9 @@
 import enum
+import unicodedata
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, Enum, String
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import CheckConstraint, Connection, DateTime, Enum, String, Text, event
+from sqlalchemy.orm import Mapped, Mapper, mapped_column
 from sqlalchemy.sql import func
 
 from app.db.database import Base
@@ -23,6 +24,25 @@ class UserRole(str, enum.Enum):  # noqa: UP042 (backlog D2)
     superadmin = "superadmin"
     admin = "admin"
     tourist = "tourist"
+
+
+def normalize_search_text(text: str) -> str:
+    """Reduces a text to what the account search compares: no case, no accents, single spaces.
+
+    What an account stores and what somebody looks for go through this same rule, so SQLite and
+    PostgreSQL compare two plain texts and neither needs an extension (ADR-0039). NFD splits a
+    letter from its accent, and the accent (category Mn) is dropped: "ñ" becomes "n". Changing
+    the rule requires a migration that fills users.search_text again.
+
+    Args:
+        text (str): Any text, as a person writes it.
+
+    Returns:
+        str: The normalized text; empty when there is nothing but spaces.
+    """
+    decomposed = unicodedata.normalize("NFD", text.casefold())
+    without_accents = "".join(char for char in decomposed if unicodedata.category(char) != "Mn")
+    return " ".join(without_accents.split())
 
 
 class User(Base):
@@ -71,3 +91,24 @@ class User(Base):
     # acceptance on record, as in older accounts and in those a superadmin creates.
     terms_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     accepted_terms_version: Mapped[str | None] = mapped_column(String(40))
+    # The name, the surname and the email as the account search compares them. fill_search_text
+    # writes it on every insert and update: no service names it, and it goes in no response and
+    # no audit row (BE-97, ADR-0039). Text, because the rule can lengthen what it receives.
+    search_text: Mapped[str] = mapped_column(Text)
+
+
+@event.listens_for(User, "before_insert")
+@event.listens_for(User, "before_update")
+def fill_search_text(_mapper: Mapper[User], _connection: Connection, user: User) -> None:
+    """Writes the search text of an account just before SQLAlchemy saves it (ADR-0039).
+
+    An event sees the whole account; an onupdate default would see only the columns that change.
+    When the text comes out the same, SQLAlchemy leaves the column out of the UPDATE. A write
+    in SQL, outside the model, does not pass through here.
+
+    Args:
+        _mapper (Mapper[User]): SQLAlchemy's mapper of the class; unused.
+        _connection (Connection): The connection of the flush; unused.
+        user (User): The account about to be saved.
+    """
+    user.search_text = normalize_search_text(f"{user.first_name} {user.last_name} {user.email}")

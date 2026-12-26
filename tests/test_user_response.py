@@ -99,7 +99,6 @@ async def test_user_directory_survives_one_off_rule_record(client, persist_user,
     assert response.status_code == 200
     body = response.json()
     assert {item["cedula"] for item in body} == {
-        admin.cedula,
         valid_one.cedula,
         valid_two.cedula,
         off_rule.cedula,

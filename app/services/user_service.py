@@ -24,7 +24,13 @@ from app.models.audit import AuditAction
 from app.models.user import User, UserRole
 from app.repositories.user_repository import UserRepository
 from app.schemas.token import TokenResponse
-from app.schemas.user import TouristRegistration, UserCreateByAdmin, UserLogin, UserUpdate
+from app.schemas.user import (
+    TouristRegistration,
+    UserCreateByAdmin,
+    UserDirectoryQuery,
+    UserLogin,
+    UserUpdate,
+)
 from app.services.audit_service import AuditService, changed_fields
 from app.services.user_access_policy import UserAccessPolicy
 
@@ -308,27 +314,25 @@ class UserService:
 
         return soft_deleted_user
 
-    async def get_all_registered_users(self, current_user: User) -> list[User]:
-        """Retrieves the user directory enforcing hierarchical visibility rules.
+    async def get_all_registered_users(
+        self, current_user: User, query: UserDirectoryQuery
+    ) -> list[User]:
+        """Retrieves a page of the user directory enforcing hierarchical visibility rules.
 
         Authorization is enforced at the routing boundary (admin-tier
         dependency); this method only applies data-scoping rules: superadmins
-        retrieve the entire user base while standard admins receive the
-        directory without superadmin entities.
+        retrieve every account that is not deleted, while standard admins
+        receive tourist accounts only, without their own (ADR-0039).
 
         Args:
             current_user (User): The authenticated administrator executing the
                 query. Used to derive visibility scoping, not for authorization.
+            query (UserDirectoryQuery): The search, the role and the page.
 
         Returns:
-            list[User]: The scoped list of active User ORM entities.
+            list[User]: The page of non-deleted User ORM entities, newest first.
         """
-        users = await self.user_repo.get_all_users()
-
-        # RBAC Visibility Filter: Admins cannot see Superadmins
-        users = [u for u in users if self.user_access_policy.can_see(current_user.role, u.role)]
-
-        return users
+        return await self._list_accounts(current_user, query, deleted=False)
 
     async def update_user_account(
         self, target_cedula: str, update_data: UserUpdate, current_user: User
@@ -391,33 +395,52 @@ class UserService:
 
         return await self.user_repo.save_user(target_user)
 
-    async def get_deleted_users(self, current_user: User) -> list[User]:
-        """Retrieves the collection of logically deleted users (Recycle Bin).
+    async def get_deleted_users(self, current_user: User, query: UserDirectoryQuery) -> list[User]:
+        """Retrieves a page of the logically deleted users (Recycle Bin).
 
         Authorization is enforced at the routing boundary (admin-tier
         dependency); this method only applies data-scoping rules: standard
-        admins cannot query deleted superadmin accounts while superadmins
-        have unrestricted visibility.
+        admins receive deleted tourist accounts only, while superadmins
+        have unrestricted visibility (ADR-0039).
 
         Args:
             current_user (User): The authenticated administrator executing the
                 query. Used to derive visibility scoping, not for authorization.
+            query (UserDirectoryQuery): The search, the role and the page.
 
         Returns:
-            list[User]: The scoped list of logically deleted User ORM entities.
+            list[User]: The page of logically deleted User ORM entities, newest first.
         """
-        # Query all users bypassing the default active-only filter
-        users = await self.user_repo.get_all_users(include_deleted=True)
+        return await self._list_accounts(current_user, query, deleted=True)
 
-        # Isolate strictly deleted entities
-        deleted_users = [u for u in users if u.deleted_at is not None]
+    async def _list_accounts(
+        self, viewer: User, query: UserDirectoryQuery, *, deleted: bool
+    ) -> list[User]:
+        """Reads a page of either listing, with only the roles the viewer may see.
 
-        # RBAC Visibility Filter
-        deleted_users = [
-            u for u in deleted_users if self.user_access_policy.can_see(current_user.role, u.role)
-        ]
+        A role the viewer may not see leaves no role to ask for, so the answer is an empty
+        list and not an error (ADR-0039).
 
-        return deleted_users
+        Args:
+            viewer (User): The administrator who reads the listing.
+            query (UserDirectoryQuery): The search, the role and the page.
+            deleted (bool): True for the recycle bin, False for the directory.
+
+        Returns:
+            list[User]: The matching accounts, newest first.
+        """
+        roles = self.user_access_policy.visible_roles(viewer.role)
+        if query.role is not None:
+            # The schema has its own UserRole; the two match by value (backlog D2).
+            roles &= {UserRole(query.role.value)}
+
+        return await self.user_repo.list_users(
+            roles=roles,
+            deleted=deleted,
+            search=query.search,
+            limit=query.limit,
+            offset=query.offset,
+        )
 
     async def recover_user_account(self, target_cedula: str, current_user: User) -> User:
         """Restores a soft-deleted user account enforcing RBAC precedence.

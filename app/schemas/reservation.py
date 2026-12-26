@@ -100,7 +100,7 @@ class PageQuery(BaseModel):
     """
 
     limit: int = Field(20, ge=1, le=100)
-    offset: int = Field(0, ge=0)
+    offset: int = Field(0, ge=0, le=2**63 - 1)  # the largest integer PostgreSQL takes
 
 
 class OwnReservationsQuery(PageQuery):
@@ -164,7 +164,7 @@ class ReservationFilters(PageQuery):
         created_to: The last day of creation, a day in Colombia.
     """
 
-    cedula: str | None = None
+    cedula: str | None = Field(None, pattern=r"^[^\x00]*$")  # no NUL, which PostgreSQL refuses
     service_id: int | None = Field(None, gt=0)
     status: ReservationStatusFilter | None = None
     date_from: date | None = None

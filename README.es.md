@@ -267,7 +267,8 @@ docker-compose exec web alembic upgrade head
 
 
 * **`GET /auditoria/`**: Recupera el historial JSONB paginado de mutaciones administrativas (Solo Admins/Superadmins).
-* **`GET /usuarios/admin/eliminados`**: Recupera el directorio de la Papelera de Reciclaje de cuentas borradas (Solo Admins/Superadmins).
+* **`GET /usuarios/?search=nunez&role=tourist&limit=20&offset=0`**: Las cuentas, de la más nueva a la más antigua (Solo Admins/Superadmins). Cuatro parámetros opcionales que se combinan: `search` encuentra un fragmento del nombre completo o del correo, sin mirar mayúsculas ni acentos; `role`; y la página, `limit` (20 por defecto, de 1 a 100) y `offset`. Un admin ve solo turistas: cualquier otro rol responde `[]` (ADR-0039).
+* **`GET /usuarios/admin/eliminados`**: Recupera el directorio de la Papelera de Reciclaje de cuentas borradas, con los mismos cuatro parámetros y la misma visibilidad (Solo Admins/Superadmins).
 
 **Ejemplo de Payload (`/servicios/`):**
 
@@ -335,5 +336,5 @@ Todo listado y todo conteo muestra el estado real: una reserva `pending` cuyo pl
 ## Seguridad y Notas Críticas
 
 * **Advertencia de Serialización de Datos:** Al interactuar con la implementación JSONB del `AuditLog`, asegúrese de que los tipos complejos de Pydantic (como `Decimal` o `HttpUrl`) sean estrictamente sanitizados a primitivas estándar de Python mediante `.model_dump(mode='json')` antes de la persistencia para prevenir caídas fatales por `StatementError`.
-* **Jerarquía RBAC:** Las identidades de la capa Superadmin están dinámicamente ofuscadas de las consultas de los administradores estándar. Los administradores estándar están bloqueados a nivel de backend (HTTP 403) para aplicar borrado lógico o recuperar cuentas de un nivel igual o superior.
+* **Jerarquía RBAC:** Los listados de cuentas muestran a un administrador estándar solo turistas: ni superadmins, ni otros admins, ni su propia cuenta (ADR-0039). Los administradores estándar están bloqueados a nivel de backend (HTTP 403) para aplicar borrado lógico o recuperar cuentas de un nivel igual o superior.
 * **Mutabilidad I/O del CDN:** El backend maneja las promociones físicas de archivos en Azure de forma concurrente mediante el *wrapper* interno `resolve_url`. El frontend debe enviar únicamente URLs HTTP válidas para evitar fallos de validación transaccional (HTTP 422).

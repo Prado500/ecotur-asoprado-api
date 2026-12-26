@@ -356,20 +356,20 @@ class TestAssertCanRecover:
             policy.assert_can_recover(actor, target)
 
 
-class TestCanSee:
-    """Freezes the visibility denylist: only (admin, superadmin) is obscured."""
+class TestVisibleRoles:
+    """Freezes which roles each viewer lists: a superadmin all, the rest only lower ranks."""
 
-    def test_admin_cannot_see_superadmin(self, policy):
-        assert policy.can_see(UserRole.admin, UserRole.superadmin) is False
-
-    def test_admin_can_see_tourist(self, policy):
-        assert policy.can_see(UserRole.admin, UserRole.tourist) is True
-
-    def test_superadmin_can_see_superadmin(self, policy):
-        assert policy.can_see(UserRole.superadmin, UserRole.superadmin) is True
-
-    def test_tourist_can_see_superadmin(self, policy):
-        assert policy.can_see(UserRole.tourist, UserRole.superadmin) is True
+    @pytest.mark.parametrize(
+        ("viewer_role", "expected_roles"),
+        [
+            (UserRole.superadmin, {UserRole.tourist, UserRole.admin, UserRole.superadmin}),
+            (UserRole.admin, {UserRole.tourist}),
+            (UserRole.tourist, set()),
+        ],
+        ids=["superadmin", "admin", "tourist"],
+    )
+    def test_be97_visible_roles_per_viewer(self, policy, viewer_role, expected_roles):
+        assert policy.visible_roles(viewer_role) == expected_roles
 
 
 # ==========================================

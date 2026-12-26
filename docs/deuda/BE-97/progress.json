@@ -1,0 +1,39 @@
+{
+  "plan_file": "docs/deuda/BE-97/plan.md",
+  "current_target": null,
+  "phases": {
+    "Fase_A": {
+      "status": "completed",
+      "commit": "facee76",
+      "description": "visible_roles sustituye a can_see: un admin ve solo turistas en el listado y en la papelera."
+    },
+    "Fase_B": {
+      "status": "completed",
+      "commit": "cfd8d03",
+      "description": "users.search_text, que llena el modelo, con su migración b97e2c5a1d40. Lleva parada de David."
+    },
+    "Fase_C": {
+      "status": "completed",
+      "commit": "1a49bc5",
+      "description": "list_users: una sola consulta para los dos listados, con la visibilidad y el estado borrado en SQL (salda A8)."
+    },
+    "Fase_D": {
+      "status": "completed",
+      "commit": "e686d2f",
+      "description": "search, role, limit y offset en GET /usuarios/ y en GET /usuarios/admin/eliminados."
+    },
+    "Fase_E": {
+      "status": "completed",
+      "commit": "0ba4c5b",
+      "description": "ADR-0039 y los dos README."
+    },
+    "Fase_F": {
+      "status": "completed",
+      "commit": "e1d18d7",
+      "description": "Un carácter nulo en search o en cedula, y un offset mayor que 2**63 - 1, responden 422 y no 500; docstrings de las dos rutas de cuentas (E2)."
+    }
+  },
+  "allowed_statuses": ["pending", "partial", "completed"],
+  "last_handoff": "Fase F (e1d18d7): un carácter nulo en search o en cedula, y un offset mayor que 2**63 - 1, responden 422; docstrings de las dos rutas al día. Compuerta en verde: 1713 passed, 99.48 %; los 14 comandos de la Verificación final dan lo esperado. Era la última fase: sigue su auditoría.",
+  "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
+}

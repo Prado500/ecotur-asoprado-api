@@ -136,16 +136,23 @@ class UserAccessPolicy:
                 "Violación de jerarquía: No tiene autorización para recuperar esta cuenta."
             )
 
-    def can_see(self, viewer_role: UserRole, subject_role: UserRole) -> bool:
-        """Determines whether a viewer role may see a subject role in directory listings.
+    def visible_roles(self, viewer_role: UserRole) -> frozenset[UserRole]:
+        """Says which roles a viewer finds in the account listings.
+
+        A superadmin lists every role. Anyone else lists only the roles they strictly
+        outrank, so an admin finds tourists: no other admin, and not their own account
+        (ADR-0039).
 
         Args:
             viewer_role (UserRole): Role of the authenticated actor requesting
                 the listing.
-            subject_role (UserRole): Role of the entity being listed.
 
         Returns:
-            bool: True when the subject is visible to the viewer; False when
-                obscured (standard admins cannot see superadmins).
+            frozenset[UserRole]: The visible roles; empty for a tourist, whom the
+                HTTP guard rejects before any listing.
         """
-        return not (viewer_role == UserRole.admin and subject_role == UserRole.superadmin)
+        if viewer_role == UserRole.superadmin:
+            return frozenset(UserRole)
+
+        viewer_rank = self._ROLE_RANK[viewer_role]
+        return frozenset(role for role, rank in self._ROLE_RANK.items() if rank < viewer_rank)
