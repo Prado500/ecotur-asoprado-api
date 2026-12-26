@@ -99,6 +99,7 @@ PUBLIC_ROUTES: frozenset[tuple[str, str]] = frozenset(
     {
         ("POST", "/usuarios/registro"),
         ("GET", "/usuarios/terminos"),
+        ("GET", "/usuarios/politica-de-datos"),
         ("GET", "/usuarios/verificar-email"),
         ("POST", "/usuarios/reenviar-verificacion"),
         ("POST", "/usuarios/login"),
@@ -119,6 +120,7 @@ PUBLIC_ROUTES: frozenset[tuple[str, str]] = frozenset(
 _ANONYMOUS_ON_PUBLIC_ROUTE: dict[tuple[str, str], int] = {
     ("POST", "/usuarios/registro"): 422,
     ("GET", "/usuarios/terminos"): 200,
+    ("GET", "/usuarios/politica-de-datos"): 200,
     ("GET", "/usuarios/verificar-email"): 422,
     ("POST", "/usuarios/reenviar-verificacion"): 422,
     ("POST", "/usuarios/login"): 422,

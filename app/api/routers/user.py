@@ -13,8 +13,10 @@ from app.api.dependencies import (
 )
 from app.core.config import Settings, get_settings
 from app.core.email import send_verification_email
+from app.core.privacy_policy import CURRENT_PRIVACY_POLICY, PrivacyPolicy
 from app.core.terms import CURRENT_TERMS, Terms
 from app.schemas.message import MessageResponse
+from app.schemas.privacy_policy import PrivacyPolicyResponse
 from app.schemas.terms import TermsResponse
 from app.schemas.token import TokenResponse
 from app.schemas.user import (
@@ -32,7 +34,8 @@ from app.services.user_service import UserService
 # -------------------------------------------------------------------
 # ROUTER SEGMENTATION (RBAC at the transport boundary, ADR-0012)
 # Each router's guard decides the role, once:
-#   - public_router: no auth dependency (terms, registration, login, verification).
+#   - public_router: no auth dependency (terms, data policy, registration, login,
+#     verification).
 #   - self_service_router: requires an authenticated session; handlers inject
 #     the user only when the service needs the identity (audit, ABAC).
 #   - admin_router: requires admin/superadmin privileges; handlers inject the
@@ -80,6 +83,22 @@ async def get_current_terms() -> Terms:
         Terms: The version and the text; TermsResponse, the response_model, documents them.
     """
     return CURRENT_TERMS
+
+
+@public_router.get(
+    "/politica-de-datos", response_model=PrivacyPolicyResponse, status_code=status.HTTP_200_OK
+)
+async def get_current_privacy_policy() -> PrivacyPolicy:
+    """Public endpoint: the current personal data policy, with its version.
+
+    A route of its own, so this text can change without the terms (ADR-0040). It reads no
+    database: the text is part of the code, the same in every environment.
+
+    Returns:
+        PrivacyPolicy: The version and the text; PrivacyPolicyResponse, the response_model,
+            documents them.
+    """
+    return CURRENT_PRIVACY_POLICY
 
 
 @public_router.post("/registro", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
