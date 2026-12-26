@@ -8,6 +8,7 @@ accounts: registration, provisioning, the bootstrap of the first superadmin and 
 import pytest
 from sqlalchemy import select
 
+from app.core.privacy_policy import CURRENT_PRIVACY_POLICY
 from app.core.terms import CURRENT_TERMS
 from app.models.audit import AuditAction, AuditLog
 from app.models.user import User, UserRole, normalize_search_text
@@ -65,7 +66,11 @@ async def test_be97_registration_fills_the_search_text(client, db_session):
     """Happy path: a new tourist gets its text, and the response does not carry it."""
     response = await client.post(
         "/usuarios/registro",
-        json={**ACCOUNT, "accepted_terms_version": CURRENT_TERMS.version},
+        json={
+            **ACCOUNT,
+            "accepted_terms_version": CURRENT_TERMS.version,
+            "accepted_privacy_policy_version": CURRENT_PRIVACY_POLICY.version,
+        },
     )
 
     assert response.status_code == 201
