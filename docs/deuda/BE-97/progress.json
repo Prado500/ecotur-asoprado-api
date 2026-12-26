@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-97/plan.md",
-  "current_target": null,
+  "current_target": "Fase_F",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -26,6 +26,11 @@
       "status": "completed",
       "commit": "0ba4c5b",
       "description": "ADR-0039 y los dos README."
+    },
+    "Fase_F": {
+      "status": "pending",
+      "commit": null,
+      "description": "Un carácter nulo en search o en cedula, y un offset mayor que 2**63 - 1, responden 422 y no 500; docstrings de las dos rutas de cuentas (E2)."
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],

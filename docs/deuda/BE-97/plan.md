@@ -1,7 +1,7 @@
 # PLAN — BE-97: Buscar, filtrar y paginar los dos listados de cuentas
 
 > Fuente: `docs/deuda/BE-97/verificacion.md` (confirmada; **rige su adenda del 25 dic**, y sobre la conclusión de arriba).
-> Base: `5879fa0`, rama `item/be97`. **Estado: aprobado por David el 25 dic 2026 (10:32), con la enmienda E1** (al final). Se ejecuta encadenado. **Las fases A a E están ejecutadas; E2 (25 dic) añade una fase, que el planificador escribe y David aprueba.**
+> Base: `5879fa0`, rama `item/be97`. **Estado: aprobado por David el 25 dic 2026 (10:32), con la enmienda E1** (al final). Se ejecuta encadenado. **Las fases A a E están ejecutadas; la fase F, que añade E2, la aprobó David el 26 dic 2026 (09:03), con E3.**
 > Calibre medio (adenda, E). Lo medido aquí es una sonda del mecanismo, fuera del repositorio; el plan no se ha corrido.
 
 ## Aviso: el encargo de este plan contradecía a la adenda
@@ -229,6 +229,52 @@ Que un admin o un superadmin encuentre una cuenta por nombre, correo o rol, en e
   that only superadmins are hidden from an admin.
   ```
 
+### Fase F — Un valor que PostgreSQL rechaza responde 422, y dos docstrings al día (E2)
+- **Parada de David: no**
+- **Archivos (4):** `app/schemas/reservation.py`, `app/schemas/user.py`, `app/api/routers/user.py`,
+  `tests/test_query_parameter_limits.py` (nuevo)
+- **Cambios exactos:**
+  - `app/schemas/reservation.py`, dos líneas y nada más:
+    ```python
+        offset: int = Field(0, ge=0, le=2**63 - 1)  # the largest integer PostgreSQL takes
+        cedula: str | None = Field(None, pattern=r"^[^\x00]*$")  # no NUL, which PostgreSQL refuses
+    ```
+    La primera, en `PageQuery`, vale para las cuatro rutas que la usan; la segunda, en `ReservationFilters`.
+  - `UserDirectoryQuery.search`, en `app/schemas/user.py`: `Field(None, max_length=150, pattern=r"^[^\x00]*$")`. Su docstring
+    añade, tras "the email.": "It takes no null character, which PostgreSQL refuses."
+  - `app/api/routers/user.py`: las dos frases que empiezan por "Delegates hierarchical visibility rules to UserService so" pasan
+    a los dos textos de E2 (O1), tal cual. Nada más en ese archivo.
+- **Tests (RED primero),** los 16 casos en el archivo nuevo, porque tocan rutas de dos routers y repartirlos en los tres archivos de test
+  que ya existen pasaría de cinco:
+  - Carácter nulo, solo (`"\x00"`) y en medio (`"a\x00b"`), en `search` de las dos rutas de cuentas y en `cedula` de
+    `GET /reservas/`: 422, y `raw_field` es el parámetro (6 casos).
+  - `offset=9223372036854775808` en las cuatro rutas: 422, y `raw_field` es `offset` (4).
+  - `offset=9223372036854775807` en las cuatro, cada una con una fila que sin `offset` sí sale: 200 y `[]` (4).
+  - `search="jose\nnunez"` en las dos de cuentas, con "José Núñez" y otra cuenta: 200 y solo la cédula de José (2).
+  - **Sonda** (copia de `c2a2591` fuera del repositorio, SQLite): sin el código, `10 failed, 6 passed`; los seis que pasan son los de
+    200, que fijan lo que no debe cambiar. En SQLite el carácter nulo da 200 y no 500, y el `offset` de más sale como
+    `OverflowError`, no como respuesta. Con el código, los 16 pasan y la suite entera da `1713 passed`, 99,48 %.
+- **Criterio de aceptación:** los diez casos de 422 fallaron antes y pasan después; ningún test existente cambia; compuerta en
+  verde y cobertura de 99,48 % o más; los comandos 1 a 14 de la "Verificación final" dan lo esperado.
+- **Fuera de alcance de esta fase:** `GET /auditoria/` `(backlog BE-94)`; el carácter nulo en los cuerpos JSON; mover `PageQuery` de
+  módulo; los README.
+- **ADR-0039 no necesita addendum:** su punto 4 ya da 422 a "una página fuera de rango", y rechazar el carácter nulo no cambia ni
+  contradice ninguna de sus decisiones.
+- **Commit:** `fix(schemas): answer 422 to a query value PostgreSQL refuses`
+  ```text
+  A null character in a search or in a cedula, and an offset over
+  2**63 - 1, reached the query, and PostgreSQL refused them: the API
+  answered 500. Both were reproduced on 25 Dec.
+
+  - schemas/reservation: PageQuery caps offset, so the four listings that
+    use it answer 422; the cedula filter takes no null character.
+  - schemas/user: neither does the search of the account listings.
+  - routers/user: the docstrings of those two listings say what an admin
+    retrieves since ADR-0039, tourist accounts only.
+
+  GET /auditoria/ has the same two gaps, which stay in backlog BE-94.
+  ```
+
 ## Pasos de David (`cmd`, después de la auditoría de la fase B y antes de la C)
 
 En `C:\projects\ecotur-asoprado`, con el contenedor `ecotur_postgres` encendido. Un comando por bloque. No corrí estos pasos.
@@ -373,7 +419,7 @@ grep -cE '"(search|role)": "(búsqueda|rol)"' app/main.py
 # 6. Una sola migración nueva → 1 línea, b97e2c5a1d40
 git diff --name-only --diff-filter=A 5879fa0 HEAD -- alembic
 # 7. Lo que no se toca → sin salida
-git diff --name-only 5879fa0 HEAD -- app/api/dependencies.py app/schemas/reservation.py app/services/superadmin_bootstrap.py app/services/audit_service.py tests/conftest.py tests/test_route_guards.py pyproject.toml constraints.txt
+git diff --name-only 5879fa0 HEAD -- app/api/dependencies.py app/services/superadmin_bootstrap.py app/services/audit_service.py tests/conftest.py tests/test_route_guards.py pyproject.toml constraints.txt
 # 8. El ADR, y ninguna <fecha> sin poner → el archivo; sin salida
 ls docs/adr/0039-*.md
 grep -n "<fecha>" docs/adr/0039-*.md
@@ -382,6 +428,15 @@ grep -c "ADR-0039" README.md README.es.md
 grep -nE "dynamically obscured|dinámicamente ofuscadas" README.md README.es.md
 # 10. Compuerta → código 0 y cobertura de 99,39 % o más
 ./venv/Scripts/python.exe scripts/check.py
+# 11. El carácter nulo se rechaza en los dos campos (E2) → 2 líneas: cedula, en reservation.py, y search, en user.py
+grep -rnF '[^\x00]*$' app --include=*.py
+# 12. El tope de offset (E2) → 1 línea, en app/schemas/reservation.py
+grep -rnF 'le=2**63 - 1' app --include=*.py
+# 13. De reservation.py solo cambian esas dos líneas (E2) → 2 añadidas y 2 quitadas
+git diff --numstat 5879fa0 HEAD -- app/schemas/reservation.py
+# 14. Los docstrings de las dos rutas (E2) → 2; y sin salida (la frase vieja)
+grep -c "tourist accounts only, and a superadmin every role" app/api/routers/user.py
+grep -rnE "cannot retrieve (soft-deleted )?superadmin" app --include=*.py
 ```
 
 ## Residuales
@@ -491,3 +546,21 @@ Context7 no estuvo disponible en esta sesión (no conectó): no hay enlaces cons
   `pending`, y `current_target`). Di en una línea si ADR-0039, ya escrito, necesita un addendum por el 422 del carácter
   nulo; si lo necesita, su texto va literal en el plan. Los README no cambian.
 - **Cómo se ejecuta:** David aprueba la fase nueva y lanza `/implementar-item BE-97`, que la corre con su auditoría.
+
+### E3 — Aprobación de la fase F (26 dic 2026, 09:03; escrita por la sesión Mentor a las 09:03)
+
+- **Frase literal de David (09:03):** "apruebo". Responde a la pregunta de la sesión Mentor: "¿Apruebas la fase F así?"
+- **Qué aprueba:** la fase F como la escribió el planificador el 25 dic a las 16:20 (`md5` de `plan.md` con ella y antes
+  de esta enmienda: `6a74d23aa23546c3c0fdcbf58fb1a56d`), con sus cuatro archivos y sus 16 casos de test; los comandos 11 a 14
+  y el comando 7 nuevo de la "Verificación final"; y `progress.json` con `Fase_F` pendiente.
+- **Confirmado por David al aprobar:** ADR-0039 no recibe addendum; y `app/schemas/reservation.py` se toca en dos líneas
+  y nada más (el máximo de `offset` y el filtro `cedula`). Los parámetros de `GET /auditoria/` quedan para
+  `(backlog BE-94)`.
+- **Único cambio al texto que entregó el planificador:** la línea de estado de la cabecera.
+- **Cómo se ejecuta:** `/implementar-item BE-97`, que corre la fase F con su auditoría. Sin parada de David.
+- **Para el auditor de la fase F (calibre chico):** tu protocolo tal cual, que es la compuerta, el plan contra el diff y
+  la "Verificación final" entera, con sus 14 comandos, porque vuelve a ser la última fase. Sin mutantes ni mediciones
+  en una copia.
+- **Contraste de la sesión Mentor, de lectura:** la fase F contra E2: los mismos tres arreglos, con la forma que la
+  sesión midió el 25 dic. Comprobado leyendo que los comandos 13 y 14 dan lo que dicen con los textos de E2. No ejecutó
+  nada del repositorio.
