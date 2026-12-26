@@ -183,3 +183,61 @@ Qué se comprobó, sobre `ad727ce` con el árbol limpio:
   `docs/PLAN.md:97`, y si `AGENTS.md` §3 lleva una línea para ADR-0039. El plan no nombra otros dos sitios que también quedan
   viejos: `docs/PLAN.md:110` (A8 en `B-FUTURO`) y `docs/CONTEXT.md:475-477` (dice que la política oculta a un admin solo los
   superadmins). Los tres documentos están fuera del alcance de las cinco fases.
+
+## Auditoría Fase F — 2026-12-26
+**Veredicto Fase F: PASS (0 bloqueantes, 2 opcionales).**
+
+[OPCIONAL] — Fase F — `service_id`, en los filtros de `GET /reservas/`, no tiene máximo: un número que no cabe en la columna (un
+`INTEGER`) llega a la consulta, y se espera un 500, como pasaba con `offset`. Ya era así antes de este ítem, y E2 no lo nombra ni
+lo mide. No reproducido por HTTP ni contra PostgreSQL — evidencia: `app/schemas/reservation.py:168`, `Field(None, gt=0)`;
+ejecutado, `ReservationFilters(service_id=2**31)` y `(service_id=10**30)` se aceptan; `app/repositories/reservation_repository.py`,
+`list_matching`, lo compara tal cual.
+[OPCIONAL] — Fase F — `created_to=9999-12-31` rompe el cálculo del día siguiente antes de llegar a la base, en el listado de
+reservas y en sus conteos: se espera un 500. También es anterior a este ítem y E2 no lo nombra. No reproducido por HTTP —
+evidencia: `app/services/reservation_service.py:75`; ejecutado, `_creation_bounds(None, date(9999, 12, 31))` lanza
+`OverflowError: date value out of range`; `app/main.py` no tiene manejador para ese error (`:39`, `:124`, `:169`).
+
+Corregirlos aquí chocaría con E2 y E3, que limitan `app/schemas/reservation.py` a dos líneas: si David los quiere, van al backlog.
+
+**Los tres opcionales que quedaban abiertos están RESUELTOS (`e1d18d7`):** los docstrings de las dos rutas (fase A), el carácter
+nulo en `search` y el `offset` sin máximo (fase D).
+
+Qué se comprobó, sobre `e3d485b` con el árbol limpio:
+
+- `progress.json`: `Fase_F` `completed` con `commit` `e1d18d7`, que `git show` confirma; `current_target` `null`, porque era la
+  última; `last_handoff` presente; `edit_rules` y las otras cinco fases, sin cambios. Los seis hashes están en la rama. `plan.md`
+  no cambia desde `aecad25`, el commit que registra E3.
+- Archivos: solo los cuatro de la fase; el registro (`e3d485b`) toca solo `handoff-F.md` y `progress.json`.
+- Mensaje del commit: título y cuerpo idénticos a los del plan (`diff` vacío), más su `Co-Authored-By`.
+- Cambios exactos: las dos líneas de `reservation.py`, el `pattern` y la frase del docstring de `search`, y los dos textos de E2
+  (O1), todos como los escribe el plan. En `app/api/routers/user.py` no cambia ningún código.
+- Tests: están los 16 casos del plan (6, 4, 4 y 2); el archivo, ejecutado aparte: `16 passed`. Cada 422 compara el código y
+  `raw_field`; los de `offset` máximo comprueban antes que la primera página trae una fila. Ningún test existente cambia.
+- AGENTS §3 y §5: la regla vive en los DTO de parámetros; sin excepciones, rutas ni variables nuevas; usuarios y tokens salen de
+  las fábricas; ninguna aserción sobre texto humano en español.
+- Compuerta re-ejecutada por el auditor (exit 0): 1713 passed (línea base 1600); cobertura 99.48% (línea base 99.39%); ruff format
+  129 archivos; ruff check 0; mypy 0 en 124; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor.
+  `ruff check` y `mypy` sobre los cuatro archivos, sin errores.
+
+"Verificación final" del plan, ejecutada por el auditor sobre `e3d485b`; los 14 comandos dan lo esperado:
+
+| # | Salida |
+|---|---|
+| 1 | vacía |
+| 2 | `app/models/user.py`, `app/repositories/user_repository.py` |
+| 3 | una línea, `app/repositories/user_repository.py:135` |
+| 4 | `2` |
+| 5 | `2` |
+| 6 | `alembic/versions/b97e2c5a1d40_users_search_text.py` |
+| 7 | vacía |
+| 8 | el archivo de ADR-0039; ningún `<fecha>` |
+| 9 | `README.md:2`, `README.es.md:2`; ninguna frase vieja |
+| 10 | exit 0, 99.48% |
+| 11 | dos líneas: `app/schemas/reservation.py:167` (`cedula`) y `app/schemas/user.py:241` (`search`) |
+| 12 | una línea, `app/schemas/reservation.py:103` |
+| 13 | `2	2	app/schemas/reservation.py` |
+| 14 | `2`; ninguna frase vieja |
+
+- **No comprobado:** estas peticiones contra PostgreSQL con el código nuevo (la suite corre en SQLite), y el RED (`10 failed, 6
+  passed`), que lo afirma el handoff; no se repitió, porque E3 no pide copias.
+- Para el cierre (sesión Mentor), sigue en pie la lista del bloque de la fase E: ninguno de esos documentos es de esta fase.
