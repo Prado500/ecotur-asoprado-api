@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-94/plan.md",
-  "current_target": "Fase_C",
+  "current_target": "Fase_D",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -13,8 +13,8 @@
       "description": "GET /auditoria/ filtra por autor, acción y días de Colombia, con un DTO de consulta, y su orden termina en id."
     },
     "Fase_C": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "a384b59",
       "description": "Un admin no ve los cambios a cuentas administrativas y entity_name es lista cerrada; rompe el contrato, commit con !. Lleva parada de David."
     },
     "Fase_D": {
@@ -24,6 +24,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase B completada (b0ef8d4): GET /auditoria/ filtra por autor, acción y días de Colombia con AuditHistoryQuery, y su orden termina en id; 1766 passed, 99.50 %, 4 KEPT. Sigue C, que lleva parada de David.",
+  "last_handoff": "Fase C completada (a384b59, con !): un admin no ve los cambios a cuentas administrativas, entity_name es lista cerrada y la política llega inyectada (E1); 1780 passed, 99.50 %, 4 KEPT. Parada de David: tras la auditoría, la ronda contra su PostgreSQL; su constancia se commitea antes de D.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
