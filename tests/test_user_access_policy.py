@@ -372,6 +372,23 @@ class TestVisibleRoles:
         assert policy.visible_roles(viewer_role) == expected_roles
 
 
+class TestRolesVisibleInAudit:
+    """Freezes whose account changes each role reads in the audit trail (ADR-0041)."""
+
+    @pytest.mark.parametrize(
+        ("viewer_role", "expected_roles"),
+        [
+            (UserRole.superadmin, None),
+            (UserRole.admin, frozenset({UserRole.tourist})),
+            (UserRole.tourist, frozenset()),
+        ],
+        ids=["superadmin", "admin", "tourist"],
+    )
+    def test_be94_roles_visible_in_audit_per_viewer(self, policy, viewer_role, expected_roles):
+        """None is no limit, unlike every role: it also covers a cedula with no account."""
+        assert policy.roles_visible_in_audit(viewer_role) == expected_roles
+
+
 # ==========================================
 # B. INTEGRATION TESTS (real HTTP stack, real tokens)
 # ==========================================

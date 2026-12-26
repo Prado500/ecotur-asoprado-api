@@ -1,10 +1,12 @@
+import ast
+from pathlib import Path
 from typing import Any
 from unittest.mock import create_autospec
 
 import pytest
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.models.audit import AuditAction, AuditLog
+from app.models.audit import AuditAction, AuditedEntity, AuditLog
 from app.models.user import UserRole
 from app.repositories.audit_repository import AuditRepository
 from app.services.audit_service import AuditService
@@ -45,6 +47,40 @@ async def test_audit_trail_creation_and_retrieval(client, persist_user, make_aut
     assert len(logs) > 0
     assert logs[0]["entity_name"] == "TouristService"
     assert logs[0]["action"] == "CREATE"
+
+
+# ==========================================
+# CLOSED LIST OF AUDITED TYPES
+# ==========================================
+
+APP_DIR = Path(__file__).resolve().parent.parent / "app"
+AUDIT_WRITERS = {"log_transaction", "stage_transaction"}
+
+
+def test_be94_audited_entities_are_the_types_the_code_writes():
+    """A type the code writes and the list lacks could not be filtered (ADR-0041).
+
+    Every call that writes a row names its type with a literal: anything else would hide a
+    type from this comparison, so it fails too.
+    """
+    written = set()
+    not_literal = []
+    for path in sorted(APP_DIR.rglob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr in AUDIT_WRITERS
+            ):
+                continue
+            name = next((k.value for k in node.keywords if k.arg == "entity_name"), None)
+            if isinstance(name, ast.Constant):
+                written.add(name.value)
+            else:
+                not_literal.append(f"{path.relative_to(APP_DIR)}:{node.lineno}")
+
+    assert not_literal == []
+    assert written == {entity.value for entity in AuditedEntity}
 
 
 # ==========================================
