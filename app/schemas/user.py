@@ -233,11 +233,12 @@ class UserDirectoryQuery(PageQuery):
     Attributes:
         search: A fragment of the full name or the email, whatever its case and accents;
             blank filters nothing. Its length counts as sent; 150 is that of the longest
-            column searched, the email.
+            column searched, the email. It takes no null character, which PostgreSQL
+            refuses.
         role: The only role to bring; every role the viewer sees when it is not sent.
     """
 
-    search: str | None = Field(None, max_length=150)
+    search: str | None = Field(None, max_length=150, pattern=r"^[^\x00]*$")
     role: UserRole | None = None
 
 

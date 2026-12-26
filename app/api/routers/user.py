@@ -282,8 +282,8 @@ async def listar_usuarios(
 ):
     """Protected endpoint: Retrieves the user directory.
 
-    Delegates hierarchical visibility rules to UserService so standard admins
-    cannot retrieve superadmin entities.
+    Delegates hierarchical visibility rules to UserService: a standard admin
+    retrieves tourist accounts only, and a superadmin every role (ADR-0039).
 
     Args:
         usuario_actual (User): Authenticated administrator executing the query.
@@ -304,8 +304,9 @@ async def listar_usuarios_eliminados(
 ):
     """Protected endpoint: Retrieves the collection of logically deleted users.
 
-    Delegates hierarchical visibility rules to UserService so standard admins
-    cannot retrieve soft-deleted superadmin entities.
+    Delegates hierarchical visibility rules to UserService: a standard admin
+    retrieves soft-deleted tourist accounts only, and a superadmin every role
+    (ADR-0039).
 
     Args:
         usuario_actual (User): Authenticated administrator executing the query.
