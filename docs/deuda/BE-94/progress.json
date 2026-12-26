@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-94/plan.md",
-  "current_target": "Fase_D",
+  "current_target": null,
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -18,12 +18,12 @@
       "description": "Un admin no ve los cambios a cuentas administrativas y entity_name es lista cerrada; rompe el contrato, commit con !. Lleva parada de David."
     },
     "Fase_D": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "13b6ffb",
       "description": "ADR-0041 y la línea de GET /auditoria/ en los dos README."
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase C completada (a384b59, con !): un admin no ve los cambios a cuentas administrativas, entity_name es lista cerrada y la política llega inyectada (E1); 1780 passed, 99.50 %, 4 KEPT. Parada de David: tras la auditoría, la ronda contra su PostgreSQL; su constancia se commitea antes de D.",
+  "last_handoff": "Fase D completada (13b6ffb): ADR-0041 y la línea de GET /auditoria/ en los dos README; Verificación final completa; 1780 passed, 99.50 %, 4 KEPT. Era la última fase: sigue su auditoría.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
