@@ -232,7 +232,8 @@ docker-compose exec web alembic upgrade head
 ### Rutas Públicas (No requieren token)
 
 * **`GET /usuarios/terminos`**: Los términos y condiciones vigentes: `version` y `text` (texto plano). El cliente muestra el texto y devuelve la versión al registrar.
-* **`POST /usuarios/registro`**: Registro de usuarios exigiendo documento de identidad (`cedula`) y desencadenando el correo electrónico asíncrono de verificación. `accepted_terms_version` es la versión de los términos que el cliente mostró y el turista aceptó, aparte de `data_consent`, la autorización de datos personales: sin ella, 422; con una que no es la vigente, 409. En ninguno de los dos casos se crea la cuenta (ADR-0037).
+* **`GET /usuarios/politica-de-datos`**: La política de tratamiento de datos personales vigente: `version` y `text` (texto plano). Se usa como los términos (ADR-0040).
+* **`POST /usuarios/registro`**: Registro de usuarios exigiendo documento de identidad (`cedula`) y desencadenando el correo electrónico asíncrono de verificación. `accepted_terms_version` y `accepted_privacy_policy_version` son las versiones de los dos textos que el cliente mostró y el turista aceptó: si falta una, 422; si una no es la vigente, 409. En ninguno de los dos casos se crea la cuenta (ADR-0037, ADR-0040).
 
 
 * **`POST /usuarios/login`**: Retorna HTTP 403 si el usuario está inactivo, o HTTP 401 si las credenciales son inválidas.
@@ -251,8 +252,8 @@ docker-compose exec web alembic upgrade head
   "phone": "3111111111",
   "cedula": "1002345678",
   "password": "Ciscocisco123",
-  "data_consent": true,
-  "accepted_terms_version": "borrador-1"
+  "accepted_terms_version": "borrador-1",
+  "accepted_privacy_policy_version": "borrador-1"
 }
 
 ```
