@@ -1,14 +1,19 @@
 import ast
+from collections.abc import Awaitable, Callable
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 from unittest.mock import create_autospec
 
 import pytest
+import pytest_asyncio
+from httpx import Response
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.models.audit import AuditAction, AuditedEntity, AuditLog
 from app.models.user import UserRole
 from app.repositories.audit_repository import AuditRepository
+from app.schemas.audit import AuditHistoryQuery
 from app.services.audit_service import AuditService
 
 
@@ -89,7 +94,7 @@ def test_be94_audited_entities_are_the_types_the_code_writes():
 
 
 class TestAuditServiceHistory:
-    """Freezes the history read: a pure delegation to the repository, with no role rule."""
+    """Freezes the history read: it turns days into instants and delegates, with no role rule."""
 
     @pytest.fixture
     def audit_repo(self) -> Any:
@@ -104,10 +109,16 @@ class TestAuditServiceHistory:
         service = AuditService(audit_repo)
 
         result = await service.retrieve_audit_history(
-            limit=5,
-            offset=10,
-            entity_name="User",
-            entity_id="1",
+            AuditHistoryQuery(
+                limit=5,
+                offset=10,
+                entity_name="User",
+                entity_id="1",
+                performed_by="1",
+                action=AuditAction.CREATE,
+                date_from=date(2026, 12, 5),
+                date_to=date(2026, 12, 6),
+            )
         )
 
         audit_repo.get_all_audit_logs.assert_called_once_with(
@@ -115,6 +126,10 @@ class TestAuditServiceHistory:
             offset=10,
             entity_name="User",
             entity_id="1",
+            performed_by="1",
+            action=AuditAction.CREATE,
+            since=datetime(2026, 12, 5, 5, 0, tzinfo=UTC),
+            before=datetime(2026, 12, 7, 5, 0, tzinfo=UTC),
         )
         assert result == expected_logs
 
@@ -122,21 +137,35 @@ class TestAuditServiceHistory:
         audit_repo.get_all_audit_logs.return_value = []
         service = AuditService(audit_repo)
 
-        await service.retrieve_audit_history()
+        await service.retrieve_audit_history(AuditHistoryQuery())
 
         audit_repo.get_all_audit_logs.assert_called_once_with(
-            limit=20, offset=0, entity_name=None, entity_id=None
+            limit=20,
+            offset=0,
+            entity_name=None,
+            entity_id=None,
+            performed_by=None,
+            action=None,
+            since=None,
+            before=None,
         )
 
     async def test_returns_empty_list_when_repository_has_no_rows(self, audit_repo):
         audit_repo.get_all_audit_logs.return_value = []
         service = AuditService(audit_repo)
 
-        result = await service.retrieve_audit_history(entity_name="Ghost")
+        result = await service.retrieve_audit_history(AuditHistoryQuery(entity_name="Ghost"))
 
         assert result == []
         audit_repo.get_all_audit_logs.assert_called_once_with(
-            limit=20, offset=0, entity_name="Ghost", entity_id=None
+            limit=20,
+            offset=0,
+            entity_name="Ghost",
+            entity_id=None,
+            performed_by=None,
+            action=None,
+            since=None,
+            before=None,
         )
 
     async def test_propagates_repository_failure(self, audit_repo):
@@ -144,10 +173,17 @@ class TestAuditServiceHistory:
         service = AuditService(audit_repo)
 
         with pytest.raises(SQLAlchemyError):
-            await service.retrieve_audit_history()
+            await service.retrieve_audit_history(AuditHistoryQuery())
 
         audit_repo.get_all_audit_logs.assert_called_once_with(
-            limit=20, offset=0, entity_name=None, entity_id=None
+            limit=20,
+            offset=0,
+            entity_name=None,
+            entity_id=None,
+            performed_by=None,
+            action=None,
+            since=None,
+            before=None,
         )
 
 
@@ -204,3 +240,220 @@ async def test_audit_history_filters_by_entity_name_and_id(
     assert len(logs) == 1
     assert logs[0]["entity_name"] == "User"
     assert logs[0]["entity_id"] == "2"
+
+
+# ==========================================
+# FILTERS, PAGE AND ORDER (BE-94, ADR-0041)
+# Every case reads as a superadmin, who sees every row.
+# ==========================================
+
+LARGEST_OFFSET = 2**63 - 1
+
+type ReadTrail = Callable[..., Awaitable[Response]]
+type StoreRows = Callable[..., Awaitable[list[int]]]
+
+
+def _row(**overrides: Any) -> AuditLog:
+    """Builds an audit row with a fixed instant, in UTC.
+
+    SQLite compares instants as text, and the column's default is stored without
+    microseconds: at the exact edge of a day it would give a false result.
+    """
+    values: dict[str, Any] = {
+        "entity_name": "User",
+        "entity_id": "10",
+        "action": AuditAction.UPDATE,
+        "performed_by": "30",
+        "timestamp": datetime(2026, 12, 10, 17, 0, tzinfo=UTC),
+    }
+    return AuditLog(**(values | overrides))
+
+
+@pytest_asyncio.fixture
+async def store_rows(db_session) -> StoreRows:
+    """Factory that commits audit rows and returns their ids, in the order given."""
+
+    async def _store(*rows: AuditLog) -> list[int]:
+        ids = []
+        for row in rows:
+            db_session.add(row)
+            await db_session.flush()
+            ids.append(row.id)
+        await db_session.commit()
+        return ids
+
+    return _store
+
+
+@pytest_asyncio.fixture
+async def read_trail(client, persist_user, make_auth_headers) -> ReadTrail:
+    """Asks for the audit trail as a superadmin, with the given query parameters."""
+    headers = make_auth_headers(await persist_user(role=UserRole.superadmin))
+
+    async def _read(**params: Any) -> Response:
+        response: Response = await client.get("/auditoria/", params=params, headers=headers)
+        return response
+
+    return _read
+
+
+def _assert_brings(response: Response, ids: list[int]) -> None:
+    """Checks a 200 with exactly these rows, in this order."""
+    assert response.status_code == 200
+    assert [row["id"] for row in response.json()] == ids
+
+
+@pytest.mark.parametrize(
+    ("params", "expected"),
+    [
+        pytest.param({}, [3, 2, 1, 0], id="none"),
+        pytest.param({"performed_by": "10"}, [1, 0], id="author"),
+        pytest.param({"performed_by": "system"}, [3], id="system-author"),
+        pytest.param({"performed_by": "1"}, [], id="part-of-an-author"),
+        pytest.param({"action": "UPDATE"}, [3, 2, 1], id="action"),
+        pytest.param({"entity_name": "User"}, [1, 0], id="entity-name"),
+        pytest.param({"entity_id": "10"}, [2, 0], id="entity-id"),
+        pytest.param({"date_from": "2026-12-03"}, [3, 2], id="date-from"),
+        pytest.param({"date_to": "2026-12-02"}, [1, 0], id="date-to"),
+        pytest.param({"entity_id": ""}, [3, 2, 1, 0], id="empty-entity-id"),
+        pytest.param({"performed_by": ""}, [3, 2, 1, 0], id="empty-author"),
+    ],
+)
+async def test_be94_each_filter_alone(
+    read_trail, store_rows, params: dict[str, str], expected: list[int]
+):
+    """Happy path: each filter brings its rows, the newest first; an empty text filters nothing."""
+    ids = await store_rows(
+        _row(
+            action=AuditAction.CREATE,
+            performed_by="10",
+            timestamp=datetime(2026, 12, 1, 17, 0, tzinfo=UTC),
+        ),
+        _row(
+            entity_id="20",
+            performed_by="10",
+            timestamp=datetime(2026, 12, 2, 17, 0, tzinfo=UTC),
+        ),
+        _row(
+            entity_name="TouristService",
+            timestamp=datetime(2026, 12, 3, 17, 0, tzinfo=UTC),
+        ),
+        _row(
+            entity_name="Reservation",
+            entity_id="7",
+            performed_by="system",
+            timestamp=datetime(2026, 12, 4, 17, 0, tzinfo=UTC),
+        ),
+    )
+
+    response = await read_trail(**params)
+
+    _assert_brings(response, [ids[position] for position in expected])
+
+
+async def test_be94_the_filters_combine(read_trail, store_rows):
+    """Happy path: with every filter, only the row that meets them all; the rest miss one."""
+    target, *_ = await store_rows(
+        _row(),
+        _row(entity_name="TouristService"),
+        _row(entity_id="20"),
+        _row(action=AuditAction.CREATE),
+        _row(performed_by="system"),
+        _row(timestamp=datetime(2026, 12, 9, 17, 0, tzinfo=UTC)),
+        _row(timestamp=datetime(2026, 12, 11, 17, 0, tzinfo=UTC)),
+    )
+
+    response = await read_trail(
+        entity_name="User",
+        entity_id="10",
+        action="UPDATE",
+        performed_by="30",
+        date_from="2026-12-10",
+        date_to="2026-12-10",
+    )
+
+    _assert_brings(response, [target])
+
+
+@pytest.mark.parametrize(
+    ("params", "raw_field"),
+    [
+        pytest.param({"action": "NOPE"}, "action", id="unknown-action"),
+        pytest.param({"entity_name": "Us\x00er"}, "entity_name", id="null-in-entity-name"),
+        pytest.param({"entity_id": "1\x000"}, "entity_id", id="null-in-entity-id"),
+        pytest.param({"performed_by": "3\x000"}, "performed_by", id="null-in-author"),
+        pytest.param({"performed_by": "3" * 51}, "performed_by", id="long-author"),
+        pytest.param({"offset": LARGEST_OFFSET + 1}, "offset", id="offset-over-the-largest"),
+        pytest.param({"date_from": "x"}, "date_from", id="date-from-not-a-date"),
+        pytest.param({"date_to": "2026-02-30"}, "date_to", id="date-to-not-a-date"),
+        pytest.param(
+            {"date_from": "2026-12-11", "date_to": "2026-12-10"}, "query", id="backwards-range"
+        ),
+    ],
+)
+async def test_be94_malformed_parameter_is_a_422_that_names_it(
+    read_trail, params: dict[str, Any], raw_field: str
+):
+    """Unhappy path: what the DTO refuses never reaches the query."""
+    response = await read_trail(**params)
+
+    assert response.status_code == 422
+    assert [error["raw_field"] for error in response.json()["detalle"]] == [raw_field]
+
+
+async def test_be94_author_as_long_as_its_column_is_searched(read_trail, store_rows):
+    """Edge case: 50 characters, the length of the column, are not too many."""
+    author = "3" * 50
+    _, wanted = await store_rows(_row(), _row(performed_by=author))
+
+    _assert_brings(await read_trail(performed_by=author), [wanted])
+
+
+async def test_be94_largest_offset_is_an_empty_page(read_trail, store_rows):
+    """Edge case: the largest offset skips the row that the first page brings."""
+    ids = await store_rows(_row())
+    _assert_brings(await read_trail(), ids)
+
+    _assert_brings(await read_trail(offset=LARGEST_OFFSET), [])
+
+
+@pytest.mark.parametrize(
+    ("params", "expected"),
+    [
+        pytest.param({"date_from": "2026-12-05", "date_to": "2026-12-05"}, [2, 1], id="one-day"),
+        pytest.param({"date_from": "2026-12-05"}, [3, 2, 1], id="from-alone"),
+        pytest.param({"date_to": "2026-12-05"}, [2, 1, 0], id="to-alone"),
+    ],
+)
+async def test_be94_a_day_is_a_day_in_colombia(
+    read_trail, store_rows, params: dict[str, str], expected: list[int]
+):
+    """Edge case: the 5th in Bogotá runs from 05:00:00 UTC to 04:59:59 UTC of the 6th."""
+    ids = await store_rows(
+        _row(timestamp=datetime(2026, 12, 5, 4, 59, 59, tzinfo=UTC)),
+        _row(timestamp=datetime(2026, 12, 5, 5, 0, 0, tzinfo=UTC)),
+        _row(timestamp=datetime(2026, 12, 6, 4, 59, 59, tzinfo=UTC)),
+        _row(timestamp=datetime(2026, 12, 6, 5, 0, 0, tzinfo=UTC)),
+    )
+
+    _assert_brings(await read_trail(**params), [ids[position] for position in expected])
+
+
+async def test_be94_the_last_date_overflows_at_neither_end(read_trail, store_rows):
+    """Edge case: no day follows 9999-12-31, so as the last day it sets no upper bound."""
+    ids = await store_rows(_row())
+
+    _assert_brings(await read_trail(date_from="9999-12-31"), [])
+    _assert_brings(await read_trail(date_to="9999-12-31"), ids)
+
+
+@pytest.mark.parametrize("params", [{}, {"entity_name": "User"}], ids=["all", "filtered"])
+async def test_be94_rows_of_the_same_instant_go_by_id_across_pages(
+    read_trail, store_rows, params: dict[str, str]
+):
+    """Edge case: rows of one transaction share their instant; no page repeats or skips one."""
+    older, newer = await store_rows(_row(), _row())
+
+    _assert_brings(await read_trail(**params), [newer, older])
+    _assert_brings(await read_trail(**params, limit=1), [newer])
+    _assert_brings(await read_trail(**params, limit=1, offset=1), [older])
