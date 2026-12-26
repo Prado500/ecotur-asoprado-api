@@ -100,3 +100,39 @@ Qué se comprobó, sobre `85cbdbb` con el árbol limpio:
 - Sin medir aquí, previsto en el plan: el comportamiento en PostgreSQL, que mide la ronda. Los docstrings citan ADR-0041 y los README no
   dicen aún la visibilidad: los dos son de la D.
 - La "Verificación final" del plan corresponde a la fase D. De ella se corrieron los comandos 1 a 6 y la compuerta (9), y dan lo esperado.
+
+## Auditoría Fase D — 2026-12-26
+**Veredicto Fase D: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos en esta fase. Era la última. Los dos opcionales de la fase B siguen abiertos: los decide David antes del PR.
+
+Qué se comprobó, sobre `0dce59c` con el árbol limpio:
+
+- `progress.json`: `Fase_D` `completed` con `commit` `13b6ffb`, que `git show` confirma; `current_target` `null`, porque no quedan fases;
+  `last_handoff` presente; `edit_rules` y las otras tres fases, sin cambios. `plan.md` no cambia desde `115a4eb`.
+- La parada de la fase C está cumplida antes de la D: `ronda-postgres.md` se commiteó en `0a6b000`, con 76 comprobaciones que pasan.
+- Archivos: solo los tres de la fase; el registro (`0dce59c`) toca solo `handoff-D.md` y `progress.json`.
+- Mensaje del commit: título y cuerpo idénticos a los del plan (`diff`), más su `Co-Authored-By`.
+- Cambios exactos: ADR-0041 difiere del texto del plan en una sola línea, la de `<fecha>`, que es `26 dic 2026` (E1); `README.md:273` y
+  `README.es.md:270` son letra por letra las del plan (`diff`, sin diferencias).
+- Los documentos dicen lo que el código hace: leídos contra `app/schemas/audit.py`, `app/repositories/audit_repository.py`,
+  `app/services/audit_service.py`, `app/services/user_access_policy.py:160` y `app/models/audit.py:24`, las ocho decisiones del ADR y los
+  parámetros de los README coinciden. Los siete ADR que cita existen.
+- Tests: la fase no lleva ninguno, como dice el plan. Los tres archivos de tests del ítem o de su guard: 249 pasan.
+- "Verificación final", ejecutada por el auditor; los nueve comandos dan lo esperado:
+  1. 4 líneas: `app/repositories/audit_repository.py:90`, `:92`, `:94` y `:96`.
+  2. Sin salida, en los dos.
+  3. 2 líneas: `app/services/audit_service.py:192` y `app/services/user_access_policy.py:160`; y 3: `app/api/dependencies.py:47`, `:53`
+     y `:61`.
+  4. 3 `PaymentAttempt`, 3 `Reservation`, 5 `TouristService`, 7 `User`; y 5.
+  5. Sin salida.
+  6. `feat(audit)!: show an admin no changes to administrative accounts`, y ninguno más.
+  7. 1 y 1; el archivo de ADR-0041; y sin salida.
+  8. 13.
+  9. La compuerta, abajo.
+- Compuerta re-ejecutada por el auditor (exit 0): 1780 passed (línea base 1733); cobertura 99.50% (línea base 99.49%); ruff format
+  133 archivos; ruff check 0; mypy 0 en 128; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor. La fase no
+  toca ningún `.py`.
+- Previsto en el plan, no es hallazgo: la viñeta de `AGENTS.md` §3 (residual 1) no está puesta; la lee David y la coloca la sesión Mentor.
+  `docs/CONTEXT.md:483-487` todavía dice que un admin ve todo el historial: ese archivo está fuera del alcance del ítem y se actualiza en
+  el cierre.
