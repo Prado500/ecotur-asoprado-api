@@ -86,6 +86,8 @@ EXPECTED: dict[str, dict[str, FrozenColumn]] = {
         "verification_sent_at": FrozenColumn(TZ, nullable=True),
         "terms_accepted_at": FrozenColumn(TZ, nullable=True),
         "accepted_terms_version": FrozenColumn("VARCHAR(40)", nullable=True),
+        "privacy_policy_accepted_at": FrozenColumn(TZ, nullable=True),
+        "accepted_privacy_policy_version": FrozenColumn("VARCHAR(40)", nullable=True),
         "search_text": FrozenColumn("TEXT"),
     },
     "tourist_services": {
@@ -167,6 +169,9 @@ EXPECTED_CHECKS: dict[str, dict[str, str]] = {
         "ck_users_email_lowercase": "email = lower(email)",
         "ck_users_terms_accepted_with_version": (
             "(terms_accepted_at IS NULL) = (accepted_terms_version IS NULL)"
+        ),
+        "ck_users_privacy_policy_accepted_with_version": (
+            "(privacy_policy_accepted_at IS NULL) = (accepted_privacy_policy_version IS NULL)"
         ),
     },
     "tourist_services": {"ck_tourist_services_min_lead_days_at_least_one": "min_lead_days >= 1"},

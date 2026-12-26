@@ -55,12 +55,17 @@ class User(Base):
     __tablename__ = "users"
     # Every stored email is lowercase (BE-51, ADR-0016): the schemas lower what comes in, and
     # the database refuses any other spelling, whatever path writes it.
-    # An acceptance of the terms has its time and its version, or neither (BE-74, ADR-0037).
+    # An acceptance of the terms has its time and its version, or neither (BE-74, ADR-0037),
+    # and so does one of the personal data policy (BE-98, ADR-0040).
     __table_args__ = (
         CheckConstraint("email = lower(email)", name="ck_users_email_lowercase"),
         CheckConstraint(
             "(terms_accepted_at IS NULL) = (accepted_terms_version IS NULL)",
             name="ck_users_terms_accepted_with_version",
+        ),
+        CheckConstraint(
+            "(privacy_policy_accepted_at IS NULL) = (accepted_privacy_policy_version IS NULL)",
+            name="ck_users_privacy_policy_accepted_with_version",
         ),
     )
 
@@ -91,6 +96,11 @@ class User(Base):
     # acceptance on record, as in older accounts and in those a superadmin creates.
     terms_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     accepted_terms_version: Mapped[str | None] = mapped_column(String(40))
+    # When the account accepted the personal data policy, and which version: only registration
+    # writes them (BE-98, ADR-0040). Empty: no acceptance on record, as in older accounts and in
+    # those a superadmin or the bootstrap command creates; data_consent says neither thing.
+    privacy_policy_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    accepted_privacy_policy_version: Mapped[str | None] = mapped_column(String(40))
     # The name, the surname and the email as the account search compares them. fill_search_text
     # writes it on every insert and update: no service names it, and it goes in no response and
     # no audit row (BE-97, ADR-0039). Text, because the rule can lengthen what it receives.

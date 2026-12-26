@@ -115,10 +115,11 @@ def test_migration_downgrade_drops_only_its_columns_and_keeps_the_rows(
             "accepted_terms_version = 'borrador-1'"
         )
     )
+    checks_before = _checks(pre_migration_db)
 
     _migrate(pre_migration_db, "downgrade")
 
     assert not COLUMNS & set(_columns(pre_migration_db))
-    assert _checks(pre_migration_db) == {"ck_users_email_lowercase"}
+    assert checks_before - _checks(pre_migration_db) == {CHECK_NAME}
     assert "verification_sent_at" in _columns(pre_migration_db)
     assert pre_migration_db.execute(text("SELECT count(*) FROM users")).scalar_one() == 3
