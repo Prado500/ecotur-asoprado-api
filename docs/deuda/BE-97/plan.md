@@ -1,7 +1,7 @@
 # PLAN — BE-97: Buscar, filtrar y paginar los dos listados de cuentas
 
 > Fuente: `docs/deuda/BE-97/verificacion.md` (confirmada; **rige su adenda del 25 dic**, y sobre la conclusión de arriba).
-> Base: `5879fa0`, rama `item/be97`. **Estado: aprobado por David el 25 dic 2026 (10:32), con la enmienda E1** (al final). Se ejecuta encadenado. **Las fases A a E están ejecutadas; la fase F, que añade E2, la aprobó David el 26 dic 2026 (09:03), con E3.**
+> Base: `5879fa0`, rama `item/be97`. **Estado: aprobado por David el 25 dic 2026 (10:32), con la enmienda E1** (al final). Se ejecuta encadenado. **Las fases A a E están ejecutadas; la fase F, que añade E2, la aprobó David el 26 dic 2026 (09:03), con E3, y está ejecutada. Las seis fases, en PASS; E4 cierra los opcionales.**
 > Calibre medio (adenda, E). Lo medido aquí es una sonda del mecanismo, fuera del repositorio; el plan no se ha corrido.
 
 ## Aviso: el encargo de este plan contradecía a la adenda
@@ -564,3 +564,19 @@ Context7 no estuvo disponible en esta sesión (no conectó): no hay enlaces cons
 - **Contraste de la sesión Mentor, de lectura:** la fase F contra E2: los mismos tres arreglos, con la forma que la
   sesión midió el 25 dic. Comprobado leyendo que los comandos 13 y 14 dan lo que dicen con los textos de E2. No ejecutó
   nada del repositorio.
+
+### E4 — Los dos opcionales de la fase F van a una fila nueva; el ítem queda sin opcionales abiertos (26 dic 2026, 09:24; escrita por la sesión Mentor a las 09:31)
+
+- **Frase literal de David (09:24):** "FILA EN EL BACKLOG, SE HACE DE ULTIMAS, COMO RONDA DE "ASEGURAMIENTO FINAL DE LA
+  CALIDAD", ANOTALO ASI." Responde a los dos opcionales de la auditoría de la fase F (`gaps.md`): `service_id` sin
+  máximo en los filtros de `GET /reservas/`, y `created_to=9999-12-31`, que rompe el cálculo del día siguiente. Los dos
+  son anteriores a este ítem y de reservas.
+- **Qué decide:** no se arreglan aquí. Van a `(backlog BE-99)`, un barrido de todas las entradas que un DTO admite y que
+  fallan más adentro, que se hace al final del bloque. No cambia ninguna fase ni ningún archivo de `app/` o de `tests/`.
+- **Los tres opcionales de las fases A y D:** resueltos por la fase F (`e1d18d7`), como dice su auditoría.
+- **Lo que la auditoría de la fase F dejó "no comprobado", comprobado después:** David corrió otra vez el guion de la
+  ronda contra su PostgreSQL (26 dic, 09:24), sobre `7bb49e1`: las 81 comprobaciones pasan, y las seis peticiones que el
+  25 dic respondían 500 responden 422 (`docs/deuda/BE-97/ronda-postgres.md`, segunda corrida).
+- **Fuera del plan, autorizado por David (09:24):** la viñeta de `AGENTS.md` §3 para ADR-0039, que coloca la sesión
+  Mentor con el cierre del ítem.
+- **Estado del ítem:** las seis fases, ejecutadas y auditadas en PASS; ningún opcional abierto. Sigue el PR.

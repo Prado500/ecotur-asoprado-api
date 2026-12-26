@@ -133,6 +133,29 @@ Quien consulta como admin: id 46
 RESULTADO: TODO PASA
 ```
 
+## Segunda corrida — 26 dic 2026, con la fase F
+
+David corrió el mismo guion a las 09:24, sobre `7bb49e1` (la fase F, `e1d18d7`, ya ejecutada y auditada). Los apartados
+1 a 4 salen idénticos, línea por línea, a los de la primera corrida (comparados por la sesión Mentor con un
+programa, sin contar los finales de línea). El apartado 5 cambia: lo que respondía 500 responde 422.
+
+```text
+5. Los dos opcionales de la fase D (no cuentan como fallo: se anota lo que pasa)
+  O2 listado  search=%00: HTTP 422
+  O2 papelera search=%00: HTTP 422
+  O2 listado  search='a%00b': HTTP 422
+  O3 listado  offset=2147483647: HTTP 200
+  O3 listado  offset=2147483648: HTTP 200
+  O3 listado  offset=9223372036854775807: HTTP 200
+  O3 listado  offset=9223372036854775808: HTTP 422
+  O3 listado  offset=10**30: HTTP 422
+  O3 reservas offset=2147483648 (ya pasaba): HTTP 200
+  O3 reservas offset=10**30 (ya pasaba): HTTP 422
+  O2 reservas cedula=%00 (ya pasaba): HTTP 422
+
+RESULTADO: TODO PASA
+```
+
 ## El guion
 
 Vive fuera de git (`build/` está ignorada); se copia aquí para que la ronda se pueda repetir.
