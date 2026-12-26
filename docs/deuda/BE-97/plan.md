@@ -580,3 +580,7 @@ Context7 no estuvo disponible en esta sesión (no conectó): no hay enlaces cons
 - **Fuera del plan, autorizado por David (09:24):** la viñeta de `AGENTS.md` §3 para ADR-0039, que coloca la sesión
   Mentor con el cierre del ítem.
 - **Estado del ítem:** las seis fases, ejecutadas y auditadas en PASS; ningún opcional abierto. Sigue el PR.
+- **Fe de erratas (26 dic 2026, 10:38; sesión Mentor):** arriba dice "las seis peticiones"; **son siete.** Contadas en
+  `ronda-postgres.md`: tres con el carácter nulo en `search`, dos con `offset` en las cuentas, una con `offset` en
+  `GET /reservas/` y una con el carácter nulo en `cedula`. Las siete respondían 500 el 25 dic y responden 422 el 26.
+  El mismo error está en el cuerpo del commit `d551f2f`, que no se reescribe.
