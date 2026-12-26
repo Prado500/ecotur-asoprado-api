@@ -83,11 +83,20 @@ sobreingeniería. Explicas el trade-off de cada decisión no trivial. Dices las 
   registro y el reenvío, sin fila de auditoría); `POST /usuarios/reenviar-verificacion` responde siempre lo mismo.
 - **Términos y condiciones (ADR-0037):** el texto vigente y su versión viven juntos en `app/core/terms.py` y los
   sirve `GET /usuarios/terminos`; un texto nuevo lleva una versión nueva, su huella en `tests/test_terms.py`, donde
-  ninguna línea se cambia ni se quita (ese test es la única excepción a la regla de §5 de no afirmar sobre texto en
-  español), y la versión del cuerpo de ejemplo de los dos README. El registro exige `accepted_terms_version`: sin
-  ella, 422; si no es la vigente, 409. `users.terms_accepted_at` y `users.accepted_terms_version` las escribe solo
-  el registro, juntas (lo exige un `CHECK`); vacías significan que no consta aceptación, como en las cuentas que
-  crea un superadmin; quien muestre la fecha la muestra en hora de Colombia. No son `data_consent`.
+  ninguna línea se cambia ni se quita (ese test y `tests/test_privacy_policy.py` son las dos únicas excepciones a la
+  regla de §5 de no afirmar sobre texto en español), y la versión del cuerpo de ejemplo de los dos README. El
+  registro exige `accepted_terms_version`: sin ella, 422; si no es la vigente, 409. `users.terms_accepted_at` y
+  `users.accepted_terms_version` las escribe solo el registro, juntas (lo exige un `CHECK`); vacías significan que
+  no consta aceptación, como en las cuentas que crea un superadmin; quien muestre la fecha la muestra en hora de
+  Colombia. No son `data_consent`.
+- **Política de tratamiento de datos (ADR-0040):** el texto vigente y su versión viven juntos en
+  `app/core/privacy_policy.py` y los sirve `GET /usuarios/politica-de-datos`; un texto nuevo lleva una versión nueva,
+  su huella en `tests/test_privacy_policy.py`, donde ninguna línea se cambia ni se quita, y la versión del cuerpo de
+  ejemplo de los dos README. El registro exige `accepted_privacy_policy_version` y no recibe `data_consent`: sin
+  ella, 422; si no es la vigente, 409. `users.privacy_policy_accepted_at` y `users.accepted_privacy_policy_version`
+  las escribe solo el registro, juntas (lo exige un `CHECK`); vacías significan que no consta aceptación; quien
+  muestre la fecha la muestra en hora de Colombia. `data_consent` lo siguen exigiendo `POST /usuarios/admin` y
+  `bootstrap_superadmin`; el registro lo deja en `true`.
 - **Listados de cuentas (ADR-0039):** `GET /usuarios/` y `GET /usuarios/admin/eliminados` reciben `search`, `role`,
   `limit` (20 por defecto, de 1 a 100) y `offset`, y responden una lista sin total, por `id` descendente. La búsqueda
   lee `users.search_text` (nombre, apellido y correo, sin mayúsculas ni acentos), que llena el modelo `User` al

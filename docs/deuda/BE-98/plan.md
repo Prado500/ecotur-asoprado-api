@@ -2,7 +2,7 @@
 
 > Fuente: `docs/deuda/BE-98/verificacion.md` (confirmada; **rige su adenda del 26 dic** sobre las preguntas y la conclusión).
 > Base: `d82cf3d`, rama `item/be98` (el código es el de `1e51669`, la línea base).
-> **Estado: aprobado por David el 26 dic 2026 (11:57; lo confirma a las 12:00), con las enmiendas E1 y E2** (al final: sus retoques al texto de la política, sus decisiones sobre el plan y la aprobación; con él acepta ADR-0040). Qué fases están ejecutadas lo dice `progress.json`.
+> **Estado: aprobado por David el 26 dic 2026 (11:57; lo confirma a las 12:00), con las enmiendas E1 y E2** (al final: sus retoques al texto de la política, sus decisiones sobre el plan y la aprobación; con él acepta ADR-0040). Qué fases están ejecutadas lo dice `progress.json`. **Las seis fases, en PASS; E3 cierra el único opcional.**
 > Calibre medio, medición ligera (adenda, E): el plan sale de leer el código; no se corrió nada de él.
 
 ## Donde la adenda y el código no coinciden
@@ -640,3 +640,37 @@ del plan" quedó escrita en ese minuto y esta enmienda la corrige.
 **Para quien ejecuta.** La aprobación se da también en la sesión de Claude Code, remitiendo a la línea de estado de la cabecera
 y a esta enmienda. El orquestador relee `plan.md` del disco: la sesión Mentor lo editó después de que el planificador lo
 entregara (E1: los párrafos 4 y 7 del texto, la huella y el comando 4).
+
+### E3 — El único opcional, cerrado: la ronda de David consta en el repositorio; y el destino de los residuales (26 dic 2026, 14:07; escrita por la sesión Mentor a las 14:14)
+
+**No vuelve al planificador:** del cuerpo cambia solo la línea de estado de la cabecera. Las seis auditorías están en PASS
+(`gaps.md`), con un solo opcional, el de la auditoría de la fase C.
+
+**Texto de David, literal:**
+
+~~~~
+(12:22) a ver, create el ejecutable para que yo coi´pie y pegue y tu vesas el resultado
+(12:24) lsito
+(14:07) ok, acabo.
+~~~~
+
+1. **El opcional (auditoría de la fase C): la ronda de David no constaba en el repositorio.** David la corrió a las 12:24, entre
+   la auditoría de la fase B (12:20) y la fase C (12:30), con un guion de la sesión Mentor, y pasó entera. La sesión no escribió
+   entonces en el repositorio, para que el ejecutor de la fase C no hallara el árbol sucio; por eso el auditor no la encontró.
+   **`docs/deuda/BE-98/ronda-postgres.md` trae la salida literal,** y cubre lo que el auditor dejó "sin comprobar": los tres
+   números del paso 2 no cambiaron al migrar (38, 38 y 2), la base rechaza una fecha sin versión nombrando el `CHECK` (paso 5), y
+   `alembic check` no halla diferencias (paso 6). El ítem queda sin opcionales abiertos.
+2. **Residual 1, el texto de `AGENTS.md` §3:** la sesión se lo lleva a David, que lo lee; lo coloca la sesión cuando él lo
+   autorice. Al escribir esto, sin autorizar.
+3. **Residual 2** (un superadmin acepta la política por otra persona): nota en la fila BE-98 del backlog. **Residuales 3 y 4**
+   (las cuentas sin versión; el texto definitivo, con los manuales físicos, el domicilio y su revisión legal): nota en
+   `(backlog BE-93)`. **Residual 5** (`staging` y `main` recibirán juntos este cambio y el de BE-74): va en el texto del PR.
+   **Residual 6** (el log del servidor): nota en `(backlog A5)`.
+4. **Un desliz del plan, sin efecto, que halló el auditor de la fase D:** son cuatro, y no dos (`plan.md:79`), los cuerpos de tests
+   que siguen enviando `data_consent` al registro después de la fase E.
+5. **Lo que le falta al bloque para el cliente** ("Lo que este ítem le pide al cliente"): nada; vale como está, y lo lleva David
+   a la sesión del cliente.
+
+**Nota de la sesión Mentor (26 dic 2026, 14:15), sobre el punto 2:** David leyó el texto del residual 1 y lo autorizó a las 14:14
+(literal: "si, autorizo. ve a ello"). La sesión lo colocó en `AGENTS.md` §3: la viñeta de los términos nombra las dos excepciones
+a la regla de §5, y después de ella va la viñeta de ADR-0040. Medido antes en una copia: `scripts/check_docs.py`, exit 0.
