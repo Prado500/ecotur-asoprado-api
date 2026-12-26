@@ -267,7 +267,7 @@ docker-compose exec web alembic upgrade head
 * **`POST /servicios/`**: Crea un paquete turístico consumiendo las URLs temporales retornadas por el endpoint anterior (Solo Administradores).
 
 
-* **`GET /auditoria/`**: Recupera el historial JSONB paginado de mutaciones administrativas (Solo Admins/Superadmins).
+* **`GET /auditoria/?entity_name=User&action=UPDATE&date_from=2026-12-01&date_to=2026-12-31`**: El historial de cambios, del más nuevo al más antiguo (Solo Admins/Superadmins). Parámetros opcionales que se combinan: `performed_by` (la cédula de quien hizo el cambio, o `system`), `entity_name` (`User`, `TouristService`, `Reservation` o `PaymentAttempt`), `entity_id`, `action`, `date_from` y `date_to` (días de Colombia, los dos incluidos), `limit` (20 por defecto, de 1 a 100) y `offset`. Un admin no ve los cambios a cuentas de admin ni de superadmin, tampoco los de la suya (ADR-0041).
 * **`GET /usuarios/?search=nunez&role=tourist&limit=20&offset=0`**: Las cuentas, de la más nueva a la más antigua (Solo Admins/Superadmins). Cuatro parámetros opcionales que se combinan: `search` encuentra un fragmento del nombre completo o del correo, sin mirar mayúsculas ni acentos; `role`; y la página, `limit` (20 por defecto, de 1 a 100) y `offset`. Un admin ve solo turistas: cualquier otro rol responde `[]` (ADR-0039).
 * **`GET /usuarios/admin/eliminados`**: Recupera el directorio de la Papelera de Reciclaje de cuentas borradas, con los mismos cuatro parámetros y la misma visibilidad (Solo Admins/Superadmins).
 
