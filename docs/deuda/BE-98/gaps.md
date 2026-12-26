@@ -129,3 +129,39 @@ Qué se comprobó, sobre `bd2fdb7` con el árbol limpio:
   coherente. Igual a lo que pegó el ejecutor. `ruff check` y `mypy` sobre los cinco archivos, sin errores.
 - Previsto en el plan, no es hallazgo: la fase no tiene RED.
 - La "Verificación final" del plan corresponde a la fase F; no se corrió.
+
+## Auditoría Fase E — 2026-12-26
+**Veredicto Fase E: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos nuevos. **Sigue abierto el opcional de la auditoría de la fase C:** la ronda de David contra su PostgreSQL no consta entera
+en el repositorio. No es de esta fase y no se cuenta otra vez; lo cierra David, antes del PR.
+
+Qué se comprobó, sobre `c5669af` con el árbol limpio:
+
+- `progress.json`: `Fase_E` `completed` con `commit` `2d28f01`, que `git show` confirma; `current_target` `Fase_F`; `last_handoff`
+  presente; `edit_rules` y las otras cinco fases, sin cambios. `plan.md` no cambia desde `136ff4a`.
+- Archivos: solo los cinco de la fase; el registro (`c5669af`) toca solo `handoff-E.md` y `progress.json`.
+- Mensaje del commit: título, cuerpo y `BREAKING CHANGE` idénticos a los del plan; el `diff` solo da su `Co-Authored-By`.
+- Schemas: `TouristRegistration` exige `accepted_privacy_policy_version` con la forma de la de los términos (`app/schemas/user.py:138`);
+  `data_consent` y `check_consent` pasan sin cambios a `UserCreateByAdmin` (`:151-164`), que no recibe la versión.
+- Servicio: la política se compara después de los términos y antes de leer la base, con el `detail` del plan, letra por letra
+  (`app/services/user_service.py:117-121`); las dos columnas van en el mismo `INSERT`, con el `now` de los términos (`:143-144`), y
+  `data_consent=True` (`:138`); la fila `CREATE` lleva las dos versiones y nada más (`:156-159`). En el router cambia solo el docstring.
+- Tests: están todos los que pide el plan. Los que eran solo de los términos corren ahora para los dos campos; ninguno se borra y ninguna
+  aserción se debilita. Los tres casos de `data_consent` del registro tienen su equivalente en `POST /usuarios/admin`.
+- RED, repetido en una copia fuera del repositorio, sobre los dos archivos de tests: con `app/` de `65a12c3`, `23 failed, 68 passed`; con
+  el schema y sin el servicio, `11 failed, 80 passed`; con todo, `91 passed`. Igual a lo que dice el handoff.
+- Mutaciones, en otra copia; cada una hace fallar el test que debe: otra hora para la política (3 fallos); `data_consent=False` (3); la
+  fila `CREATE` sin la versión de la política (4); la política antes que los términos (1); la política después de leer la base (1); el
+  booleano opcional en `POST /usuarios/admin` (1).
+- Los cinco archivos de tests que el criterio pide en verde: `193 passed`. Cuatro no cambian desde `d82cf3d`;
+  `tests/test_superadmin_bootstrap.py` cambió en la D, como manda el plan, y no en esta fase.
+- Comandos 2, 3 y 8 de la "Verificación final", adelantados: dos líneas, las dos en `app/services/user_service.py`; sin salida; y sin
+  salida (el 8, solo sobre sus rutas de `app/` y `tests/`). La sección completa corresponde a la fase F.
+- AGENTS §3, §4 y §5: el servicio no importa FastAPI y lanza una excepción ya registrada (409); ninguna respuesta lleva las columnas;
+  código en inglés con docstrings; ninguna aserción sobre texto en español; el commit lleva `!` y `BREAKING CHANGE` (ADR-0025).
+- Compuerta re-ejecutada por el auditor (exit 0): 1733 passed (línea base 1713; la fase D dejó 1723); cobertura 99.49% (línea base
+  99.48%); ruff format 133 archivos; ruff check 0; mypy 0 en 128; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó
+  el ejecutor. `ruff check` y `mypy` sobre los cinco archivos, sin errores.
+- Previsto en el plan, no es hallazgo: hasta la F, el cuerpo de ejemplo de los dos README responde 422, y los docstrings citan ADR-0040,
+  que se escribe en ella.
