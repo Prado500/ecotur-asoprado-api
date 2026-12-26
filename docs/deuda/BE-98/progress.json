@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-98/plan.md",
-  "current_target": "Fase_F",
+  "current_target": null,
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -28,12 +28,12 @@
       "description": "El registro exige accepted_privacy_policy_version en lugar de data_consent, la guarda y la audita; rompe el contrato, commit con !."
     },
     "Fase_F": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "a2da635",
       "description": "ADR-0040, la línea de estado de ADR-0037, los dos README y el docstring de tests/test_terms.py."
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase E completada (2d28f01): el registro exige accepted_privacy_policy_version en lugar de data_consent, la guarda con la hora de los términos y la audita; el booleano queda solo en UserCreateByAdmin; rompe el contrato; 1733 passed, 99.49 %, 4 KEPT.",
+  "last_handoff": "Fase F completada (a2da635): ADR-0040, la línea de estado de ADR-0037, los dos README y el docstring de tests/test_terms.py; Verificación final completa; 1733 passed, 99.49 %, 4 KEPT. No quedan fases.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
