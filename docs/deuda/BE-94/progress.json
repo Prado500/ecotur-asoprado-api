@@ -1,0 +1,29 @@
+{
+  "plan_file": "docs/deuda/BE-94/plan.md",
+  "current_target": "Fase_A",
+  "phases": {
+    "Fase_A": {
+      "status": "pending",
+      "commit": null,
+      "description": "La regla roles_visible_in_audit en la política, la lista cerrada AuditedEntity y las etiquetas de los 422."
+    },
+    "Fase_B": {
+      "status": "pending",
+      "commit": null,
+      "description": "GET /auditoria/ filtra por autor, acción y días de Colombia, con un DTO de consulta, y su orden termina en id."
+    },
+    "Fase_C": {
+      "status": "pending",
+      "commit": null,
+      "description": "Un admin no ve los cambios a cuentas administrativas y entity_name es lista cerrada; rompe el contrato, commit con !. Lleva parada de David."
+    },
+    "Fase_D": {
+      "status": "pending",
+      "commit": null,
+      "description": "ADR-0041 y la línea de GET /auditoria/ en los dos README."
+    }
+  },
+  "allowed_statuses": ["pending", "partial", "completed"],
+  "last_handoff": "Estado inicial.",
+  "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
+}
