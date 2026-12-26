@@ -59,3 +59,41 @@ Qué se comprobó, sobre `cffced3` con el árbol limpio:
   El total de la suite cuadra (1714 + 4).
 - Previsto en el plan, no es hallazgo: los comentarios y docstrings citan ADR-0040, que se escribe en la F.
 - La "Verificación final" del plan corresponde a la fase F; no se corrió.
+
+## Auditoría Fase C — 2026-12-26
+**Veredicto Fase C: PASS (0 bloqueantes, 1 opcionales).**
+
+[OPCIONAL] — Fase B — El resultado de la ronda de David contra su PostgreSQL no consta en el repositorio, y el plan la pone antes de la
+fase C (`plan.md:321`). No es un defecto del código de la C: falta la constancia de un criterio de la B. — evidencia: `handoff-C.md:5-7`;
+consultas de solo lectura del auditor sobre `ecotur_postgres`: `alembic_version` = `b98d4f1a7c63`, las dos columnas con el tipo del paso 4 y
+con `YES`, el `CHECK` creado, y 38 cuentas con `0` y `0` en las columnas nuevas. **Sin comprobar:** que los tres números del paso 2 no
+cambiaran al migrar, el rechazo del paso 5 y el `alembic check` del paso 6. Lo cierra David, antes del PR.
+
+Qué se comprobó, sobre `ae1ed0a` con el árbol limpio:
+
+- `progress.json`: `Fase_C` `completed` con `commit` `aa16c64`, que `git show` confirma; `current_target` `Fase_D`; `last_handoff`
+  presente; `edit_rules` y las otras cinco fases, sin cambios. `plan.md` no cambia desde `136ff4a`.
+- Archivos: solo los cinco de la fase; el registro (`ae1ed0a`) toca solo `handoff-C.md` y `progress.json`.
+- Mensaje del commit: título y cuerpo idénticos a los del plan; el `diff` solo da su `Co-Authored-By`.
+- Texto: `CURRENT_PRIVACY_POLICY.text` es igual, carácter por carácter, al bloque de `plan.md` (diez párrafos, versión `borrador-1`), y
+  su SHA-256 es `a0a2200f3c3a00a98481cea74f14fc7f6790f214b108318c5f6bb6a49ce35480`, el de E1. El docstring del módulo dice que es un
+  borrador y que el texto no lo dice (`app/core/privacy_policy.py:9-10`).
+- Ruta: en `public_router`, junto a `/terminos`, devuelve la constante bajo su `response_model` (`app/api/routers/user.py:88-101`). El
+  DTO hereda de `BaseModel`, sin validadores. En `PUBLIC_ROUTES` y, con 200, en `_ANONYMOUS_ON_PUBLIC_ROUTE`.
+- Fuera de alcance respetado: `app/core/terms.py`, `app/schemas/terms.py` y `tests/test_terms.py`, sin cambios desde `136ff4a`; el
+  registro no usa todavía la política.
+- RED, repetido en una copia fuera del repositorio con el código de `2ed1b78` y los tests de la fase: `ModuleNotFoundError` en
+  `tests/test_privacy_policy.py`, y `2 failed, 87 passed` en `tests/test_route_guards.py`. Con la fase, 93 pasan.
+- El handoff declara que no vio fallar cada aserción por separado. Tres de las cuatro, probadas en esa copia, fallan solas cuando deben:
+  un texto cambiado sin su versión y una versión cambiada sin su texto (la huella); dos versiones con la misma huella; y una versión de
+  41 caracteres. La de la ruta no se probó aparte.
+- Párrafo 5 del texto, que E1 dejó sin comprobar: es cierto para una cuenta de turista, que un admin puede modificar
+  (`app/services/user_access_policy.py`, `assert_can_update`); el historial, `GET /auditoria/`, lleva guard de admin.
+- AGENTS §3, §4 y §5: el router arma la respuesta con su `response_model`; ruta en el inventario; código en inglés con docstrings; la
+  única aserción sobre texto en español es la huella, declarada en el docstring del archivo y pedida por el plan.
+- Compuerta re-ejecutada por el auditor (exit 0): 1723 passed (línea base 1713; la fase B dejó 1718); cobertura 99.49% (línea base
+  99.48%); ruff format 133 archivos; ruff check 0; mypy 0 en 128; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó
+  el ejecutor. `ruff check` y `mypy` sobre los cinco archivos, sin errores.
+- Previsto en el plan, no es hallazgo: los docstrings citan ADR-0040, y el de `tests/test_terms.py` dice "the only one" hasta la F; el
+  de `PrivacyPolicyResponse` nombra el campo del registro que llega en la E.
+- La "Verificación final" del plan corresponde a la fase F; no se corrió.
