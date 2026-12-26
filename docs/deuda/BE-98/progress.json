@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-98/plan.md",
-  "current_target": "Fase_E",
+  "current_target": "Fase_F",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -23,8 +23,8 @@
       "description": "Los cuerpos de registro de cuatro archivos de tests envían la versión de la política; el bootstrap comprueba las columnas vacías."
     },
     "Fase_E": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "2d28f01",
       "description": "El registro exige accepted_privacy_policy_version en lugar de data_consent, la guarda y la audita; rompe el contrato, commit con !."
     },
     "Fase_F": {
@@ -34,6 +34,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase D completada (edf215d): cuatro cuerpos de registro envían accepted_privacy_policy_version, que la aplicación todavía descarta, y el bootstrap comprueba las dos columnas vacías; nada en app/ cambia; 1723 passed, 99.49 %, 4 KEPT.",
+  "last_handoff": "Fase E completada (2d28f01): el registro exige accepted_privacy_policy_version en lugar de data_consent, la guarda con la hora de los términos y la audita; el booleano queda solo en UserCreateByAdmin; rompe el contrato; 1733 passed, 99.49 %, 4 KEPT.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
