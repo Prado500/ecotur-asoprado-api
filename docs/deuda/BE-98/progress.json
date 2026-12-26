@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-98/plan.md",
-  "current_target": "Fase_B",
+  "current_target": "Fase_C",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -8,8 +8,8 @@
       "description": "PrivacyPolicyVersionNotCurrentError (409) y el nombre del campo nuevo en el 422."
     },
     "Fase_B": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "1f4de5d",
       "description": "users guarda cuándo se aceptó la política y qué versión: migración b98d4f1a7c63, modelo, CHECK y tests. Lleva parada de David."
     },
     "Fase_C": {
@@ -34,6 +34,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase A completada (7c23e70): PrivacyPolicyVersionNotCurrentError da 409 y el campo nuevo tiene nombre en el 422; 1714 passed, 99.49 %, 4 KEPT. Sigue la fase B, que lleva parada de David al terminar.",
+  "last_handoff": "Fase B completada (1f4de5d): migración b98d4f1a7c63 y modelo con las dos columnas y su CHECK; 1718 passed, 99.49 %, 4 KEPT. Antes de la fase C: auditoría de la B y los pasos de David contra su PostgreSQL (plan, «Pasos de David»).",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
