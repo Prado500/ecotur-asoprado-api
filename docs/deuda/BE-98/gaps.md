@@ -97,3 +97,35 @@ Qué se comprobó, sobre `ae1ed0a` con el árbol limpio:
 - Previsto en el plan, no es hallazgo: los docstrings citan ADR-0040, y el de `tests/test_terms.py` dice "the only one" hasta la F; el
   de `PrivacyPolicyResponse` nombra el campo del registro que llega en la E.
 - La "Verificación final" del plan corresponde a la fase F; no se corrió.
+
+## Auditoría Fase D — 2026-12-26
+**Veredicto Fase D: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos nuevos. **Sigue abierto el opcional de la auditoría de la fase C:** la ronda de David contra su PostgreSQL no consta entera
+en el repositorio. No es de esta fase y no se cuenta otra vez; lo cierra David, antes del PR.
+
+Qué se comprobó, sobre `bd2fdb7` con el árbol limpio:
+
+- `progress.json`: `Fase_D` `completed` con `commit` `edf215d`, que `git show` confirma; `current_target` `Fase_E`; `last_handoff`
+  presente; `edit_rules` y las otras cinco fases, sin cambios. `plan.md` no cambia desde `136ff4a`.
+- Archivos: solo los cinco de la fase, todos de `tests/`; nada en `app/` ni en `alembic/`. El registro (`bd2fdb7`) toca solo
+  `handoff-D.md` y `progress.json`.
+- Mensaje del commit: título y cuerpo idénticos a los del plan; el `diff` solo da su `Co-Authored-By`.
+- Cambios exactos: los cuatro cuerpos de registro llevan `accepted_privacy_policy_version`, leída de `CURRENT_PRIVACY_POLICY`
+  (`tests/test_email_case.py:52`, `tests/test_user_response.py:43`, `tests/test_user_search_text.py:72`,
+  `tests/test_verification_resend.py:156`); el caso feliz del bootstrap comprueba las dos columnas vacías
+  (`tests/test_superadmin_bootstrap.py:70`). Ninguna aserción se quita ni se debilita.
+- **Los cuerpos sirven para la fase E.** Hoy ninguna aserción lo comprueba, porque la aplicación descarta el campo. En una copia fuera
+  del repositorio, con el cambio de la E simulado en `app/` (el campo obligatorio y comparado con la versión vigente, y el booleano solo en
+  `UserCreateByAdmin`), los cinco archivos de antes de la fase dan `6 failed, 71 passed`; los de la fase, `77 passed`. Es una simulación
+  del auditor, no el código de la E.
+- La aserción del bootstrap falla cuando debe: en esa copia, con el servicio llenando las dos columnas, `1 failed, 11 passed`, en ella.
+- Ningún otro archivo registra turistas, salvo `tests/test_auth.py` y `tests/test_user_service.py`, que el plan deja para la E.
+- Residual del handoff, cierto y sin efecto: son cuatro, y no dos como dice el plan (`plan.md:79`), los cuerpos de estos archivos que
+  seguirán enviando `data_consent` al registro después de la E. La simulación pasa con los cuatro.
+- AGENTS §4 y §5: código en inglés; ninguna aserción sobre texto en español; las versiones se leen de la constante, no se escriben fijas.
+- Compuerta re-ejecutada por el auditor (exit 0): 1723 passed (línea base 1713; la fase C dejó 1723, el número que pide el plan);
+  cobertura 99.49% (línea base 99.48%); ruff format 133 archivos; ruff check 0; mypy 0 en 128; import-linter 4 kept, 0 broken; docs
+  coherente. Igual a lo que pegó el ejecutor. `ruff check` y `mypy` sobre los cinco archivos, sin errores.
+- Previsto en el plan, no es hallazgo: la fase no tiene RED.
+- La "Verificación final" del plan corresponde a la fase F; no se corrió.
