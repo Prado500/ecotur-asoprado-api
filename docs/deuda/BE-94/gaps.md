@@ -65,3 +65,38 @@ Qué se comprobó, sobre `442a6f2` con el árbol limpio:
 - Sin medir aquí, previsto en el plan: todo lo anterior es SQLite; PostgreSQL lo mide la ronda, después de la C. Los docstrings citan
   ADR-0041, que se escribe en la D.
 - La "Verificación final" del plan corresponde a la fase D. De ella se corrieron los comandos 1, 2 y 4, y dan lo esperado.
+
+## Auditoría Fase C — 2026-12-26
+**Veredicto Fase C: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. **Queda pendiente la ronda de David contra su PostgreSQL,** que es parte del criterio de aceptación de esta fase y va
+después de esta auditoría: su constancia (`ronda-postgres.md`) se commitea antes de la D.
+
+Qué se comprobó, sobre `85cbdbb` con el árbol limpio:
+
+- `progress.json`: `Fase_C` `completed` con `commit` `a384b59`, que `git show` confirma; `current_target` `Fase_D`; `last_handoff`
+  presente; `edit_rules` y las otras tres fases, sin cambios. `plan.md` no cambia desde `115a4eb`.
+- Archivos: solo los seis de la fase (E1); el registro (`85cbdbb`) toca solo `handoff-C.md` y `progress.json`.
+- Mensaje del commit: título y cuerpo idénticos a los del plan (`diff`), con su `!` y su `BREAKING CHANGE`, más su `Co-Authored-By`.
+- Cambios exactos: la política, segundo argumento opcional de `AuditService`, y `get_audit_service` la entrega con
+  `Depends(get_user_access_policy)`; la ruta recibe a quien consulta con `AdminDep` y el guard del router sigue; `account_roles`, sin
+  valor por defecto, en la misma consulta y antes del `limit`, sin mirar `deleted_at`; `entity_name` es `AuditedEntity` y `entity_id`
+  admite 50 caracteres como máximo; los docstrings de la ruta y del servicio ya no dicen que no hay regla de datos.
+- Fuera de alcance respetado: `AuditService(` sigue en 5 sitios de `app/`; `tests/test_route_guards.py` no cambia; el esquema OpenAPI de
+  `AuditLogResponse` es igual antes y después.
+- Tests: están todos los casos del plan. En los seis que el plan anuncia, las llamadas exactas ganan `account_roles` y las aserciones de
+  los dos por la ruta quedan iguales; ninguna se debilita. Con `test_route_guards.py` y `test_user_access_policy.py`: 249 pasan.
+- RED, repetido por el auditor en una copia de `78a127e` fuera del repositorio: `15 failed, 36 passed`. Coincide con el handoff.
+- Los tests detectan el defecto, en copia. Nueve mutantes, y los nueve caen: sin la condición sobre `entity_name`, 2 fallan; sin mirar
+  los roles, 7; la cédula buscada para todo tipo, 2; sin las cuentas borradas, 1; por autor en vez de por elemento, 7; la política sin
+  inyectar, 1; `entity_id` sin máximo, 1, y con 49, 1; un superadmin con `visible_roles`, 23.
+- La consulta, compilada para PostgreSQL (no ejecutada): `(entity_name != 'User' OR entity_id IN (SELECT users.cedula … WHERE
+  users.role IN ('tourist')))`, antes de `ORDER BY` y `LIMIT`. Con un superadmin no añade nada.
+- AGENTS §3, §4 y §5: la regla de dato vive en la política, sin `if role ==` en el servicio; ninguna excepción nueva; código en inglés con
+  docstrings Google; ninguna aserción sobre texto en español.
+- Compuerta re-ejecutada por el auditor (exit 0): 1780 passed (línea base 1733); cobertura 99.50% (línea base 99.49%); ruff format
+  133 archivos; ruff check 0; mypy 0 en 128; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor.
+  `ruff check` y `mypy` sobre los seis archivos, sin errores.
+- Sin medir aquí, previsto en el plan: el comportamiento en PostgreSQL, que mide la ronda. Los docstrings citan ADR-0041 y los README no
+  dicen aún la visibilidad: los dos son de la D.
+- La "Verificación final" del plan corresponde a la fase D. De ella se corrieron los comandos 1 a 6 y la compuerta (9), y dan lo esperado.
