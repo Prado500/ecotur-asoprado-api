@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.exceptions import AlreadyExistsError
+from app.core.privacy_policy import CURRENT_PRIVACY_POLICY
 from app.core.security import create_verification_token, get_password_hash
 from app.core.terms import CURRENT_TERMS
 from app.db.database import Base
@@ -48,6 +49,7 @@ REGISTRATION = {
     "password": PASSWORD,
     "data_consent": True,
     "accepted_terms_version": CURRENT_TERMS.version,
+    "accepted_privacy_policy_version": CURRENT_PRIVACY_POLICY.version,
 }
 
 MIGRATION = (

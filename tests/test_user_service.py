@@ -15,8 +15,10 @@ from app.core.exceptions import (
     InvalidCredentialsError,
     InvalidVerificationTokenError,
     NotFoundError,
+    PrivacyPolicyVersionNotCurrentError,
     TermsVersionNotCurrentError,
 )
+from app.core.privacy_policy import CURRENT_PRIVACY_POLICY, PrivacyPolicy
 from app.core.security import (
     EMAIL_VERIFICATION_SCOPE,
     create_access_token,
@@ -47,8 +49,8 @@ def _tourist_payload(**overrides) -> TouristRegistration:
         last_name="Perez",
         phone="3001234567",
         password="passwordSegura123",
-        data_consent=True,
         accepted_terms_version=CURRENT_TERMS.version,
+        accepted_privacy_policy_version=CURRENT_PRIVACY_POLICY.version,
     )
     defaults.update(overrides)
     return TouristRegistration(**defaults)
@@ -127,7 +129,10 @@ async def test_register_tourist_returns_registration_result(user_repo, audit_ser
         entity_id="1005911792",
         action=AuditAction.CREATE,
         performed_by="1005911792",
-        changes={"accepted_terms_version": CURRENT_TERMS.version},
+        changes={
+            "accepted_terms_version": CURRENT_TERMS.version,
+            "accepted_privacy_policy_version": CURRENT_PRIVACY_POLICY.version,
+        },
     )
 
 
@@ -151,6 +156,40 @@ async def test_register_tourist_refuses_the_version_that_was_current_before(
     registration = _tourist_payload()
     monkeypatch.setattr(
         "app.services.user_service.CURRENT_TERMS", Terms(version="next", text="Another text.")
+    )
+
+    with pytest.raises(TermsVersionNotCurrentError):
+        await user_service.register_tourist(registration)
+
+    user_repo.get_user_by_email_or_cedula.assert_not_called()
+    user_repo.create_user.assert_not_called()
+    audit_service.log_transaction.assert_not_called()
+
+
+async def test_register_tourist_refuses_the_policy_version_that_was_current_before(
+    monkeypatch, user_repo, audit_service, user_service
+):
+    """Edge case: the policy changed after the client showed it; nothing is read or written."""
+    registration = _tourist_payload()
+    monkeypatch.setattr(
+        "app.services.user_service.CURRENT_PRIVACY_POLICY",
+        PrivacyPolicy(version="next", text="Another text."),
+    )
+
+    with pytest.raises(PrivacyPolicyVersionNotCurrentError):
+        await user_service.register_tourist(registration)
+
+    user_repo.get_user_by_email_or_cedula.assert_not_called()
+    user_repo.create_user.assert_not_called()
+    audit_service.log_transaction.assert_not_called()
+
+
+async def test_register_tourist_with_both_versions_outdated_answers_for_the_terms(
+    user_repo, audit_service, user_service
+):
+    """Edge case: the terms are compared first, so their error is the one that comes out."""
+    registration = _tourist_payload(
+        accepted_terms_version="old", accepted_privacy_policy_version="old"
     )
 
     with pytest.raises(TermsVersionNotCurrentError):

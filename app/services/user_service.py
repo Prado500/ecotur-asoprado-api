@@ -10,8 +10,10 @@ from app.core.exceptions import (
     InvalidCredentialsError,
     InvalidVerificationTokenError,
     NotFoundError,
+    PrivacyPolicyVersionNotCurrentError,
     TermsVersionNotCurrentError,
 )
+from app.core.privacy_policy import CURRENT_PRIVACY_POLICY
 from app.core.security import (
     EMAIL_VERIFICATION_SCOPE,
     create_access_token,
@@ -87,9 +89,11 @@ class UserService:
         service decides what to send (the token) and persists the account.
         Registration counts as the first link sent: it stamps verification_sent_at, so a
         resend waits the configured interval (ADR-0023).
-        The accepted version of the terms has to be the current one, and it is stored with
-        the server's time in the same INSERT as the account. The CREATE audit row carries that
-        version and nothing else of the account (ADR-0037).
+        The accepted versions of the terms and of the personal data policy have to be the
+        current ones, and each is stored with the server's time in the same INSERT as the
+        account. Sending the policy version is the consent, so data_consent is stored true.
+        The CREATE audit row carries the two versions and nothing else of the account
+        (ADR-0037, ADR-0040).
 
         Args:
             user_data (TouristRegistration): Validated payload describing the new account.
@@ -99,13 +103,21 @@ class UserService:
                 email-verification token.
 
         Raises:
-            TermsVersionNotCurrentError: When the accepted version is not the current one.
+            TermsVersionNotCurrentError: When the accepted version of the terms is not the
+                current one, also if the one of the policy is not either.
+            PrivacyPolicyVersionNotCurrentError: When only the accepted version of the policy
+                is not the current one.
             AlreadyExistsError: When the email or cedula is already registered.
         """
         if user_data.accepted_terms_version != CURRENT_TERMS.version:
             raise TermsVersionNotCurrentError(
                 "Los términos y condiciones que aceptó no son los vigentes. "
                 "Léalos de nuevo y acéptelos para crear su cuenta."
+            )
+        if user_data.accepted_privacy_policy_version != CURRENT_PRIVACY_POLICY.version:
+            raise PrivacyPolicyVersionNotCurrentError(
+                "La política de tratamiento de datos personales que aceptó no es la vigente. "
+                "Léala de nuevo y acéptela para crear su cuenta."
             )
 
         existing_user = await self.user_repo.get_user_by_email_or_cedula(
@@ -123,11 +135,13 @@ class UserService:
             phone=user_data.phone,
             password_hash=get_password_hash(user_data.password),
             role=UserRole.tourist,
-            data_consent=user_data.data_consent,
+            data_consent=True,
             is_active=False,
             verification_sent_at=now,
             terms_accepted_at=now,
             accepted_terms_version=user_data.accepted_terms_version,
+            privacy_policy_accepted_at=now,
+            accepted_privacy_policy_version=user_data.accepted_privacy_policy_version,
         )
 
         # 1. Persist the inactive user
@@ -139,7 +153,10 @@ class UserService:
             entity_id=saved_user.cedula,
             action=AuditAction.CREATE,
             performed_by=saved_user.cedula,
-            changes={"accepted_terms_version": saved_user.accepted_terms_version},
+            changes={
+                "accepted_terms_version": saved_user.accepted_terms_version,
+                "accepted_privacy_policy_version": saved_user.accepted_privacy_policy_version,
+            },
         )
 
         # 3. Generate the verification token (the transport decides when it is emailed)

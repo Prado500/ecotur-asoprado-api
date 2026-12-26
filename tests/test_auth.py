@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 
 from app.api.routers import user as user_router
 from app.core.config import get_settings
+from app.core.privacy_policy import CURRENT_PRIVACY_POLICY
 from app.core.security import (
     create_verification_token,
     get_password_hash,
@@ -24,8 +25,8 @@ USER_PAYLOAD: dict[str, Any] = {
     "last_name": "Perez",
     "phone": "3001234567",
     "password": "passwordSegura123",
-    "data_consent": True,
     "accepted_terms_version": CURRENT_TERMS.version,
+    "accepted_privacy_policy_version": CURRENT_PRIVACY_POLICY.version,
 }
 PASSWORD = USER_PAYLOAD["password"]
 
@@ -94,7 +95,7 @@ async def test_register_builds_the_verification_link_from_frontend_url(client, m
 
 
 # ==========================================
-# BE-74: REGISTERING ACCEPTS THE CURRENT TERMS (ADR-0037)
+# BE-74, BE-98: REGISTERING ACCEPTS THE CURRENT TERMS AND DATA POLICY (ADR-0037, ADR-0040)
 # ==========================================
 
 
@@ -117,7 +118,45 @@ async def test_be74_registering_with_the_served_version_stores_its_time_and_vers
     assert before <= user.terms_accepted_at.replace(tzinfo=UTC) <= datetime.now(UTC)
 
 
-@pytest.mark.parametrize("field", ["accepted_terms_version", "data_consent"])
+@pytest.mark.parametrize(
+    "extra",
+    [{}, {"data_consent": True}, {"data_consent": False}],
+    ids=["no-boolean", "boolean-true", "boolean-false"],
+)
+async def test_be98_registering_with_the_served_policy_version_stores_and_audits_it(
+    client, db_session, extra
+):
+    """Happy path: the served version is the acceptance; the old boolean is dropped, if sent."""
+    policy = (await client.get("/usuarios/politica-de-datos")).json()
+    before = datetime.now(UTC)
+
+    response = await client.post(
+        "/usuarios/registro",
+        json={**USER_PAYLOAD, "accepted_privacy_policy_version": policy["version"], **extra},
+    )
+
+    assert response.status_code == 201
+    assert not {"privacy_policy_accepted_at", "accepted_privacy_policy_version"} & set(
+        response.json()
+    )
+    user = (await db_session.execute(select(User))).scalar_one()
+    assert user.accepted_privacy_policy_version == policy["version"]
+    assert before <= user.privacy_policy_accepted_at.replace(tzinfo=UTC) <= datetime.now(UTC)
+    assert user.privacy_policy_accepted_at == user.terms_accepted_at
+    assert user.data_consent is True
+    audit = (await db_session.execute(select(AuditLog))).scalar_one()
+    assert (audit.action, audit.entity_id, audit.performed_by, audit.changes) == (
+        AuditAction.CREATE,
+        user.cedula,
+        user.cedula,
+        {
+            "accepted_terms_version": CURRENT_TERMS.version,
+            "accepted_privacy_policy_version": policy["version"],
+        },
+    )
+
+
+@pytest.mark.parametrize("field", ["accepted_terms_version", "accepted_privacy_policy_version"])
 @pytest.mark.parametrize(
     "sent", [{}, {"value": None}, {"value": False}], ids=["absent", "null", "false"]
 )
@@ -139,25 +178,23 @@ async def test_be74_registering_without_an_acceptance_returns_422_and_names_it(
     mock_send_email.assert_not_called()
 
 
-async def test_be74_an_empty_version_returns_422(client, db_session):
+@pytest.mark.parametrize("field", ["accepted_terms_version", "accepted_privacy_policy_version"])
+async def test_be74_an_empty_version_returns_422(client, db_session, field):
     """Edge case: an empty version, or one of blanks only, is no acceptance."""
     for blank in ("", "  "):
-        response = await client.post(
-            "/usuarios/registro", json={**USER_PAYLOAD, "accepted_terms_version": blank}
-        )
+        response = await client.post("/usuarios/registro", json={**USER_PAYLOAD, field: blank})
 
         assert response.status_code == 422
-        assert [e["raw_field"] for e in response.json()["detalle"]] == ["accepted_terms_version"]
+        assert [e["raw_field"] for e in response.json()["detalle"]] == [field]
     assert (await db_session.execute(select(User))).scalars().all() == []
 
 
+@pytest.mark.parametrize("field", ["accepted_terms_version", "accepted_privacy_policy_version"])
 async def test_be74_a_version_that_is_not_the_current_one_returns_409_without_account(
-    client, db_session, mock_send_email
+    client, db_session, mock_send_email, field
 ):
     """Unhappy path: 409 with the domain error's body; no account, no audit row and no email."""
-    response = await client.post(
-        "/usuarios/registro", json={**USER_PAYLOAD, "accepted_terms_version": "otra-version"}
-    )
+    response = await client.post("/usuarios/registro", json={**USER_PAYLOAD, field: "otra-version"})
 
     assert response.status_code == 409
     body = response.json()
@@ -170,19 +207,25 @@ async def test_be74_a_version_that_is_not_the_current_one_returns_409_without_ac
 
 @pytest.mark.parametrize(
     "extra",
-    [{}, {"accepted_terms_version": CURRENT_TERMS.version}],
+    [
+        {},
+        {
+            "accepted_terms_version": CURRENT_TERMS.version,
+            "accepted_privacy_policy_version": CURRENT_PRIVACY_POLICY.version,
+        },
+    ],
     ids=["not-sent", "sent-anyway"],
 )
 async def test_be74_a_tourist_a_superadmin_creates_has_no_acceptance(
     client, db_session, persist_user, make_auth_headers, extra
 ):
-    """Edge case: POST /usuarios/admin does not ask for the terms, nor accepts them for another."""
+    """Edge case: POST /usuarios/admin asks for no version, nor accepts one for another."""
     superadmin = await persist_user(role=UserRole.superadmin)
-    payload = {k: v for k, v in USER_PAYLOAD.items() if k != "accepted_terms_version"}
+    payload = {k: v for k, v in USER_PAYLOAD.items() if not k.startswith("accepted_")}
 
     response = await client.post(
         "/usuarios/admin",
-        json={**payload, "role": "tourist", "is_active": True, **extra},
+        json={**payload, "data_consent": True, "role": "tourist", "is_active": True, **extra},
         headers=make_auth_headers(superadmin),
     )
 
@@ -191,6 +234,30 @@ async def test_be74_a_tourist_a_superadmin_creates_has_no_acceptance(
     created = (await db_session.execute(stmt)).scalar_one()
     assert created.role == UserRole.tourist
     assert (created.terms_accepted_at, created.accepted_terms_version) == (None, None)
+    assert created.privacy_policy_accepted_at is None
+    assert created.accepted_privacy_policy_version is None
+
+
+@pytest.mark.parametrize(
+    "sent",
+    [{}, {"data_consent": None}, {"data_consent": False}],
+    ids=["absent", "null", "false"],
+)
+async def test_be98_a_superadmin_creating_an_account_without_the_boolean_gets_422(
+    client, db_session, persist_user, make_auth_headers, sent
+):
+    """Unhappy path: POST /usuarios/admin still requires data_consent, and nothing replaces it."""
+    superadmin = await persist_user(role=UserRole.superadmin)
+
+    response = await client.post(
+        "/usuarios/admin",
+        json={**USER_PAYLOAD, "role": "tourist", "is_active": True, **sent},
+        headers=make_auth_headers(superadmin),
+    )
+
+    assert response.status_code == 422
+    assert [e["raw_field"] for e in response.json()["detalle"]] == ["data_consent"]
+    assert (await db_session.execute(select(User.cedula))).scalars().all() == [superadmin.cedula]
 
 
 async def test_verify_email_endpoint_activates_account(client, db_session, persist_user):

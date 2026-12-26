@@ -14,6 +14,7 @@ import pytest
 from sqlalchemy import select
 
 from app.core.config import get_settings
+from app.core.privacy_policy import CURRENT_PRIVACY_POLICY
 from app.core.security import EMAIL_VERIFICATION_SCOPE
 from app.core.terms import CURRENT_TERMS
 from app.main import app
@@ -152,6 +153,7 @@ async def test_registration_counts_as_the_first_link(client, mock_send_email):
         "password": "passwordSegura123",
         "data_consent": True,
         "accepted_terms_version": CURRENT_TERMS.version,
+        "accepted_privacy_policy_version": CURRENT_PRIVACY_POLICY.version,
     }
     registered = await client.post("/usuarios/registro", json=payload)
 

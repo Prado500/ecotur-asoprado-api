@@ -67,6 +67,7 @@ async def test_bootstrap_creates_an_active_superadmin_on_an_empty_database(db_se
         True,
         None,
     )
+    assert (user.privacy_policy_accepted_at, user.accepted_privacy_policy_version) == (None, None)
     assert verify_password(PASSWORD, user.password_hash)
     log = await db_session.scalar(select(AuditLog))
     assert (log.entity_name, log.entity_id, log.action, log.performed_by, log.changes) == (

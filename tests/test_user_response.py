@@ -15,6 +15,7 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.privacy_policy import CURRENT_PRIVACY_POLICY
 from app.core.terms import CURRENT_TERMS
 from app.models.user import User, UserRole
 
@@ -39,6 +40,7 @@ REGISTRATION_PAYLOAD = {
     "password": "passwordSegura123",
     "data_consent": True,
     "accepted_terms_version": CURRENT_TERMS.version,
+    "accepted_privacy_policy_version": CURRENT_PRIVACY_POLICY.version,
 }
 
 

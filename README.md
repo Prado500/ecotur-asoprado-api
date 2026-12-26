@@ -235,7 +235,8 @@ Run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once per clone, so 
 ###  Public Routes
 
 * **`GET /usuarios/terminos`**: The current terms and conditions: `version` and `text` (plain text). The client shows the text and sends the version back when registering.
-* **`POST /usuarios/registro`**: Registration enforcing national ID (`cedula`) and triggering the asynchronous verification email. `accepted_terms_version` is the version of the terms the client showed and the tourist accepted, apart from `data_consent`, the personal data authorization: without it, 422; with one that is not the current one, 409. No account is created in either case (ADR-0037).
+* **`GET /usuarios/politica-de-datos`**: The current personal data policy: `version` and `text` (plain text), used like the terms (ADR-0040).
+* **`POST /usuarios/registro`**: Registration enforcing national ID (`cedula`) and triggering the asynchronous verification email. `accepted_terms_version` and `accepted_privacy_policy_version` are the versions of the two texts the client showed and the tourist accepted: without either of them, 422; with one that is not the current one, 409. No account is created in either case (ADR-0037, ADR-0040).
 
 
 * **`POST /usuarios/login`**: Returns HTTP 403 if the user is inactive or HTTP 401 for invalid credentials.
@@ -254,8 +255,8 @@ Run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once per clone, so 
   "phone": "3111111111",
   "cedula": "1002345678",
   "password": "Ciscocisco123",
-  "data_consent": true,
-  "accepted_terms_version": "borrador-1"
+  "accepted_terms_version": "borrador-1",
+  "accepted_privacy_policy_version": "borrador-1"
 }
 
 ```

@@ -1,6 +1,8 @@
 # ADR-0037 — El turista acepta una versión concreta de los términos al crear su cuenta, y el backend sirve el texto
 
-- **Estado:** aceptado (David, 23 dic 2026, al aprobar el plan de BE-74)
+- **Estado:** aceptado (David, 23 dic 2026, al aprobar el plan de BE-74). **Superado parcialmente por ADR-0040**
+  (26 dic 2026): el registro ya no recibe `data_consent` (punto 7), la huella de los términos no es la única excepción a
+  AGENTS §5 (punto 3) y la fila `CREATE` lleva también la versión de la política (punto 8). El resto sigue vigente.
 - **Propuesta:** Claude, `plan-redactor` (23 dic 2026), sobre las decisiones de David del 30 nov (qué contiene, cuándo
   se acepta, las cuentas que ya existen) y del 23 dic: 09:25 (B1 a B4 de la adenda de la verificación) y 10:04 y 10:09
   (la segunda adenda, sobre las propuestas C1 a C13 del plan)

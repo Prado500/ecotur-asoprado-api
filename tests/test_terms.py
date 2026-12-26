@@ -4,8 +4,8 @@ PUBLISHED_TERMS is the table that keeps text and version together (ADR-0037, poi
 changed without its version, or a version changed without its text, fails here.
 
 The fingerprint asserts on a text in Spanish for the end user, which AGENTS §5 forbids. It is a
-deliberate exception to that rule, and the only one: its purpose is that the text never changes
-without its version.
+deliberate exception to that rule; the other one is tests/test_privacy_policy.py (ADR-0040). Its
+purpose is that the text never changes without its version.
 """
 
 from hashlib import sha256

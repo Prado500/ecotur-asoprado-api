@@ -21,6 +21,7 @@ from app.core.exceptions import (
     NotFoundError,
     PackageNotBookableError,
     PendingReservationExistsError,
+    PrivacyPolicyVersionNotCurrentError,
     ReservationNotPayableError,
     StorageUnavailableError,
     TermsVersionNotCurrentError,
@@ -53,6 +54,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         "password": "contraseña",
         "data_consent": "tratamiento de datos personales",
         "accepted_terms_version": "términos y condiciones",
+        "accepted_privacy_policy_version": "política de tratamiento de datos personales",
         "name": "nombre del paquete",
         "base_price": "precio base",
         "party_size": "tamaño del grupo",
@@ -162,6 +164,7 @@ _DOMAIN_ERROR_STATUS: dict[type[DomainError], int] = {
     UnpaidReservationsCooldownError: status.HTTP_409_CONFLICT,
     ReservationNotPayableError: status.HTTP_409_CONFLICT,
     TermsVersionNotCurrentError: status.HTTP_409_CONFLICT,
+    PrivacyPolicyVersionNotCurrentError: status.HTTP_409_CONFLICT,
     NoBookableDayLeftError: status.HTTP_409_CONFLICT,
 }
 

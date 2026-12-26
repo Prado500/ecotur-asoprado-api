@@ -92,7 +92,6 @@ class UserCreate(UserBase):
             "al menos una minúscula y al menos un número. )"
         ),
     )
-    data_consent: bool = Field(..., description="Aceptación de la Ley 1581 de protección de datos")
 
     # === EFFICIENT AND GRANULAR PASSWORD VALIDATION ===
     @field_validator("password")
@@ -114,6 +113,43 @@ class UserCreate(UserBase):
 
         return v
 
+
+class TouristRegistration(UserCreate):
+    """Body of POST /usuarios/registro: an account whose owner accepts both texts (BE-74, BE-98).
+
+    One field per acceptance: sending the version is accepting it (ADR-0037, ADR-0040). They
+    are here and not in UserCreate, so UserCreateByAdmin does not inherit them: only the
+    owner of an account accepts a version.
+
+    Attributes:
+        accepted_terms_version: The version of the terms the client showed and the tourist
+            accepted. The service refuses one that is not the current one.
+        accepted_privacy_policy_version: The same, for the personal data policy.
+    """
+
+    accepted_terms_version: str = Field(
+        ...,
+        min_length=1,
+        description=(
+            "Versión de los términos y condiciones que el turista leyó y aceptó, tal como la "
+            "entrega GET /usuarios/terminos"
+        ),
+    )
+    accepted_privacy_policy_version: str = Field(
+        ...,
+        min_length=1,
+        description=(
+            "Versión de la política de tratamiento de datos personales que el turista leyó y "
+            "aceptó, tal como la entrega GET /usuarios/politica-de-datos"
+        ),
+    )
+
+
+class UserCreateByAdmin(UserCreate):
+    role: UserRole
+    is_active: bool = False
+    data_consent: bool = Field(..., description="Aceptación de la Ley 1581 de protección de datos")
+
     # ===  CONSENT LOGIC VALIDATION ===
     @field_validator("data_consent")
     @classmethod
@@ -126,32 +162,6 @@ class UserCreate(UserBase):
         if not v:
             raise ValueError("Debe aceptar la política de tratamiento de datos para registrarse.")
         return v
-
-
-class TouristRegistration(UserCreate):
-    """Body of POST /usuarios/registro: an account whose owner accepts the terms (BE-74).
-
-    The acceptance is here and not in UserCreate, so UserCreateByAdmin does not inherit it:
-    nobody accepts the terms for someone else (ADR-0037).
-
-    Attributes:
-        accepted_terms_version: The version the client showed and the tourist accepted. The
-            service refuses one that is not the current one.
-    """
-
-    accepted_terms_version: str = Field(
-        ...,
-        min_length=1,
-        description=(
-            "Versión de los términos y condiciones que el turista leyó y aceptó, tal como la "
-            "entrega GET /usuarios/terminos"
-        ),
-    )
-
-
-class UserCreateByAdmin(UserCreate):
-    role: UserRole
-    is_active: bool = False
 
 
 class UserLogin(BaseModel):
