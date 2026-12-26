@@ -1,0 +1,39 @@
+{
+  "plan_file": "docs/deuda/BE-98/plan.md",
+  "current_target": "Fase_A",
+  "phases": {
+    "Fase_A": {
+      "status": "pending",
+      "commit": null,
+      "description": "PrivacyPolicyVersionNotCurrentError (409) y el nombre del campo nuevo en el 422."
+    },
+    "Fase_B": {
+      "status": "pending",
+      "commit": null,
+      "description": "users guarda cuándo se aceptó la política y qué versión: migración b98d4f1a7c63, modelo, CHECK y tests. Lleva parada de David."
+    },
+    "Fase_C": {
+      "status": "pending",
+      "commit": null,
+      "description": "El texto vigente y su versión en app/core/privacy_policy.py, servidos por GET /usuarios/politica-de-datos."
+    },
+    "Fase_D": {
+      "status": "pending",
+      "commit": null,
+      "description": "Los cuerpos de registro de cuatro archivos de tests envían la versión de la política; el bootstrap comprueba las columnas vacías."
+    },
+    "Fase_E": {
+      "status": "pending",
+      "commit": null,
+      "description": "El registro exige accepted_privacy_policy_version en lugar de data_consent, la guarda y la audita; rompe el contrato, commit con !."
+    },
+    "Fase_F": {
+      "status": "pending",
+      "commit": null,
+      "description": "ADR-0040, la línea de estado de ADR-0037, los dos README y el docstring de tests/test_terms.py."
+    }
+  },
+  "allowed_statuses": ["pending", "partial", "completed"],
+  "last_handoff": "Estado inicial.",
+  "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
+}
