@@ -1,10 +1,10 @@
 {
   "plan_file": "docs/deuda/BE-94/plan.md",
-  "current_target": "Fase_A",
+  "current_target": "Fase_B",
   "phases": {
     "Fase_A": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "348c3cc",
       "description": "La regla roles_visible_in_audit en la política, la lista cerrada AuditedEntity y las etiquetas de los 422."
     },
     "Fase_B": {
@@ -24,6 +24,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Estado inicial.",
+  "last_handoff": "Fase A completada (348c3cc): roles_visible_in_audit en la política, la lista cerrada AuditedEntity con su test contra el código y cuatro etiquetas de los 422; 1737 passed, 99.49 %, 4 KEPT. Sigue B.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
