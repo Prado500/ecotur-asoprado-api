@@ -165,3 +165,44 @@ Qué se comprobó, sobre `c5669af` con el árbol limpio:
   el ejecutor. `ruff check` y `mypy` sobre los cinco archivos, sin errores.
 - Previsto en el plan, no es hallazgo: hasta la F, el cuerpo de ejemplo de los dos README responde 422, y los docstrings citan ADR-0040,
   que se escribe en ella.
+
+## Auditoría Fase F — 2026-12-26
+**Veredicto Fase F: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos nuevos. **Sigue abierto el opcional de la auditoría de la fase C:** la ronda de David contra su PostgreSQL no consta entera
+en el repositorio. No es de esta fase y no se cuenta otra vez; lo cierra David, antes del PR.
+
+Qué se comprobó, sobre `596575d` con el árbol limpio:
+
+- `progress.json`: `Fase_F` `completed` con `commit` `a2da635`, que `git show` confirma; `current_target` `null`, porque no quedan fases;
+  `last_handoff` presente; `edit_rules` y las otras cinco fases, sin cambios. `plan.md` no cambia desde `136ff4a`.
+- Archivos: solo los cinco de la fase; el registro (`596575d`) toca solo `handoff-F.md` y `progress.json`.
+- Mensaje del commit: título y cuerpo idénticos a los del plan; el `diff` solo da su `Co-Authored-By`.
+- ADR-0040: igual, carácter por carácter, al texto del plan con `26 dic 2026` en el lugar de `<fecha>`, como manda E2.
+- ADR-0037: cambia solo su línea "Estado", con el texto del plan y la misma fecha; la frase en negrita va en una sola línea.
+- README: las líneas de las dos rutas, letra por letra las del plan, en los dos idiomas; en el cuerpo de ejemplo sale `data_consent` y
+  entra la versión de la política.
+- El cuerpo de ejemplo de los dos README, enviado a `POST /usuarios/registro` en una copia fuera del repositorio: 201, con la versión
+  guardada y la misma hora que los términos. Sin la versión de la política y con `data_consent`: 422.
+- `tests/test_terms.py`: cambia solo el docstring, que nombra la otra excepción (`tests/test_privacy_policy.py`, ADR-0040).
+- Previsto en el plan, no es hallazgo: la fase no lleva tests; y `AGENTS.md` §3 sigue llamando "la única" a la excepción de los términos
+  hasta que la sesión Mentor coloque el residual 1.
+- Compuerta re-ejecutada por el auditor (exit 0): 1733 passed (línea base 1713; la fase E dejó 1733); cobertura 99.49% (línea base
+  99.48%); ruff format 133 archivos; ruff check 0; mypy 0 en 128; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó
+  el ejecutor. `ruff check` y `mypy` sobre `tests/test_terms.py`, sin errores.
+
+"Verificación final" del plan, ejecutada entera por el auditor; todo sale como el plan lo espera:
+
+| # | Resultado |
+|---|---|
+| 1 | `alembic/versions/b98d4f1a7c63_users_privacy_policy_acceptance.py`; `b98d4f1a7c63 (head)` |
+| 2 | 2 líneas: `app/services/user_service.py:143` y `:144` |
+| 3 | sin salida |
+| 4 | 1 línea: `tests/test_privacy_policy.py:21` |
+| 5 | `README.md` 2 y `README.es.md` 2; 1 y 1; sin salida |
+| 6 | el archivo de ADR-0040; 1; sin salida |
+| 7 | sin salida |
+| 8 | sin salida |
+| 9 | 27 |
+| 10 | `feat(auth)!: require the accepted data policy version to register` |
+| 11 | exit 0; 1733 passed; 99.49%; 4 contratos KEPT |
