@@ -117,7 +117,7 @@ async def registrar_turista(
 
     Args:
         usuario (TouristRegistration): Validated payload describing the new tourist account,
-            with the version of the terms its owner accepted.
+            with the versions of the terms and of the personal data policy its owner accepted.
         background_tasks (BackgroundTasks): Starlette task queue for email dispatch.
         user_service (UserService): Injected business-logic service.
         settings (Settings): Injected configuration; frontend_url is the base of the emailed link.
