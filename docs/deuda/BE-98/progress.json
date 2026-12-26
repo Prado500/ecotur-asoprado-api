@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-98/plan.md",
-  "current_target": "Fase_D",
+  "current_target": "Fase_E",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -18,8 +18,8 @@
       "description": "El texto vigente y su versión en app/core/privacy_policy.py, servidos por GET /usuarios/politica-de-datos."
     },
     "Fase_D": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "edf215d",
       "description": "Los cuerpos de registro de cuatro archivos de tests envían la versión de la política; el bootstrap comprueba las columnas vacías."
     },
     "Fase_E": {
@@ -34,6 +34,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase C completada (aa16c64): GET /usuarios/politica-de-datos sirve el texto y su versión, con la huella del plan; 1723 passed, 99.49 %, 4 KEPT. La migración b98d4f1a7c63 está aplicada en el PostgreSQL de David; el resto de su ronda no consta.",
+  "last_handoff": "Fase D completada (edf215d): cuatro cuerpos de registro envían accepted_privacy_policy_version, que la aplicación todavía descarta, y el bootstrap comprueba las dos columnas vacías; nada en app/ cambia; 1723 passed, 99.49 %, 4 KEPT.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
