@@ -1,6 +1,7 @@
 import ast
 from collections.abc import Awaitable, Callable
 from datetime import UTC, date, datetime
+from functools import partial
 from pathlib import Path
 from typing import Any
 from unittest.mock import create_autospec
@@ -10,11 +11,14 @@ import pytest_asyncio
 from httpx import Response
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.api.dependencies import get_user_access_policy
+from app.main import app
 from app.models.audit import AuditAction, AuditedEntity, AuditLog
-from app.models.user import UserRole
+from app.models.user import User, UserRole
 from app.repositories.audit_repository import AuditRepository
 from app.schemas.audit import AuditHistoryQuery
 from app.services.audit_service import AuditService
+from app.services.user_access_policy import UserAccessPolicy
 
 
 async def test_audit_trail_creation_and_retrieval(client, persist_user, make_auth_headers):
@@ -94,14 +98,14 @@ def test_be94_audited_entities_are_the_types_the_code_writes():
 
 
 class TestAuditServiceHistory:
-    """Freezes the history read: it turns days into instants and delegates, with no role rule."""
+    """Freezes the history read: days become instants, and the policy says what the viewer sees."""
 
     @pytest.fixture
     def audit_repo(self) -> Any:
         """Provides a strict autospec'd AuditRepository so signature drift fails tests."""
         return create_autospec(AuditRepository, instance=True)
 
-    async def test_forwards_page_and_filters_to_repository_once(self, audit_repo):
+    async def test_forwards_page_and_filters_to_repository_once(self, audit_repo, make_user):
         expected_logs = [
             AuditLog(entity_name="User", entity_id="1", action=AuditAction.CREATE, performed_by="1")
         ]
@@ -109,22 +113,24 @@ class TestAuditServiceHistory:
         service = AuditService(audit_repo)
 
         result = await service.retrieve_audit_history(
+            make_user(role=UserRole.admin),
             AuditHistoryQuery(
                 limit=5,
                 offset=10,
-                entity_name="User",
+                entity_name=AuditedEntity.USER,
                 entity_id="1",
                 performed_by="1",
                 action=AuditAction.CREATE,
                 date_from=date(2026, 12, 5),
                 date_to=date(2026, 12, 6),
-            )
+            ),
         )
 
         audit_repo.get_all_audit_logs.assert_called_once_with(
+            account_roles=frozenset({UserRole.tourist}),
             limit=5,
             offset=10,
-            entity_name="User",
+            entity_name=AuditedEntity.USER,
             entity_id="1",
             performed_by="1",
             action=AuditAction.CREATE,
@@ -133,13 +139,18 @@ class TestAuditServiceHistory:
         )
         assert result == expected_logs
 
-    async def test_uses_first_page_of_twenty_without_filters_by_default(self, audit_repo):
+    async def test_uses_first_page_of_twenty_without_filters_by_default(
+        self, audit_repo, make_user
+    ):
         audit_repo.get_all_audit_logs.return_value = []
         service = AuditService(audit_repo)
 
-        await service.retrieve_audit_history(AuditHistoryQuery())
+        await service.retrieve_audit_history(
+            make_user(role=UserRole.superadmin), AuditHistoryQuery()
+        )
 
         audit_repo.get_all_audit_logs.assert_called_once_with(
+            account_roles=None,
             limit=20,
             offset=0,
             entity_name=None,
@@ -150,17 +161,21 @@ class TestAuditServiceHistory:
             before=None,
         )
 
-    async def test_returns_empty_list_when_repository_has_no_rows(self, audit_repo):
+    async def test_returns_empty_list_when_repository_has_no_rows(self, audit_repo, make_user):
         audit_repo.get_all_audit_logs.return_value = []
         service = AuditService(audit_repo)
 
-        result = await service.retrieve_audit_history(AuditHistoryQuery(entity_name="Ghost"))
+        result = await service.retrieve_audit_history(
+            make_user(role=UserRole.superadmin),
+            AuditHistoryQuery(entity_name=AuditedEntity.PAYMENT_ATTEMPT),
+        )
 
         assert result == []
         audit_repo.get_all_audit_logs.assert_called_once_with(
+            account_roles=None,
             limit=20,
             offset=0,
-            entity_name="Ghost",
+            entity_name=AuditedEntity.PAYMENT_ATTEMPT,
             entity_id=None,
             performed_by=None,
             action=None,
@@ -168,14 +183,17 @@ class TestAuditServiceHistory:
             before=None,
         )
 
-    async def test_propagates_repository_failure(self, audit_repo):
+    async def test_propagates_repository_failure(self, audit_repo, make_user):
         audit_repo.get_all_audit_logs.side_effect = SQLAlchemyError("database unavailable")
         service = AuditService(audit_repo)
 
         with pytest.raises(SQLAlchemyError):
-            await service.retrieve_audit_history(AuditHistoryQuery())
+            await service.retrieve_audit_history(
+                make_user(role=UserRole.superadmin), AuditHistoryQuery()
+            )
 
         audit_repo.get_all_audit_logs.assert_called_once_with(
+            account_roles=None,
             limit=20,
             offset=0,
             entity_name=None,
@@ -197,6 +215,7 @@ async def test_audit_trail_accessible_for_admin(
 ):
     """Admin role passes the router gate and receives the serialized log collection."""
     admin = await persist_user(role=UserRole.admin)
+    await persist_user(cedula="1")
     await AuditRepository(db_session).create_audit_log(
         AuditLog(
             entity_name="User", entity_id="1", action=AuditAction.CREATE, performed_by=admin.cedula
@@ -218,6 +237,8 @@ async def test_audit_history_filters_by_entity_name_and_id(
 ):
     """Both query filters reach the query: only the log matching name and id comes back."""
     admin = await persist_user(role=UserRole.admin)
+    await persist_user(cedula="1")
+    await persist_user(cedula="2")
     audit_repo = AuditRepository(db_session)
     for entity_name, entity_id in (("User", "1"), ("User", "2"), ("TouristService", "2")):
         await audit_repo.create_audit_log(
@@ -285,16 +306,23 @@ async def store_rows(db_session) -> StoreRows:
     return _store
 
 
-@pytest_asyncio.fixture
-async def read_trail(client, persist_user, make_auth_headers) -> ReadTrail:
-    """Asks for the audit trail as a superadmin, with the given query parameters."""
-    headers = make_auth_headers(await persist_user(role=UserRole.superadmin))
+@pytest.fixture
+def read_trail_as(client, make_auth_headers) -> ReadTrail:
+    """Asks for the audit trail as the given account, with the given query parameters."""
 
-    async def _read(**params: Any) -> Response:
-        response: Response = await client.get("/auditoria/", params=params, headers=headers)
+    async def _read(viewer: User, **params: Any) -> Response:
+        response: Response = await client.get(
+            "/auditoria/", params=params, headers=make_auth_headers(viewer)
+        )
         return response
 
     return _read
+
+
+@pytest_asyncio.fixture
+async def read_trail(read_trail_as, persist_user) -> ReadTrail:
+    """Asks for the audit trail as a superadmin, with the given query parameters."""
+    return partial(read_trail_as, await persist_user(role=UserRole.superadmin))
 
 
 def _assert_brings(response: Response, ids: list[int]) -> None:
@@ -379,7 +407,11 @@ async def test_be94_the_filters_combine(read_trail, store_rows):
     ("params", "raw_field"),
     [
         pytest.param({"action": "NOPE"}, "action", id="unknown-action"),
+        pytest.param({"entity_name": "Nope"}, "entity_name", id="unknown-entity-name"),
+        pytest.param({"entity_name": ""}, "entity_name", id="empty-entity-name"),
+        pytest.param({"entity_name": "user"}, "entity_name", id="lowercase-entity-name"),
         pytest.param({"entity_name": "Us\x00er"}, "entity_name", id="null-in-entity-name"),
+        pytest.param({"entity_id": "1" * 51}, "entity_id", id="long-entity-id"),
         pytest.param({"entity_id": "1\x000"}, "entity_id", id="null-in-entity-id"),
         pytest.param({"performed_by": "3\x000"}, "performed_by", id="null-in-author"),
         pytest.param({"performed_by": "3" * 51}, "performed_by", id="long-author"),
@@ -407,6 +439,14 @@ async def test_be94_author_as_long_as_its_column_is_searched(read_trail, store_r
     _, wanted = await store_rows(_row(), _row(performed_by=author))
 
     _assert_brings(await read_trail(performed_by=author), [wanted])
+
+
+async def test_be94_entity_id_as_long_as_its_column_is_searched(read_trail, store_rows):
+    """Edge case: 50 characters, the length of the column, are not too many."""
+    entity_id = "1" * 50
+    _, wanted = await store_rows(_row(), _row(entity_id=entity_id))
+
+    _assert_brings(await read_trail(entity_id=entity_id), [wanted])
 
 
 async def test_be94_largest_offset_is_an_empty_page(read_trail, store_rows):
@@ -457,3 +497,173 @@ async def test_be94_rows_of_the_same_instant_go_by_id_across_pages(
     _assert_brings(await read_trail(**params), [newer, older])
     _assert_brings(await read_trail(**params, limit=1), [newer])
     _assert_brings(await read_trail(**params, limit=1, offset=1), [older])
+
+
+# ==========================================
+# WHO SEES WHAT (BE-94, ADR-0041)
+# ==========================================
+
+NO_ACCOUNT = "999"
+
+
+async def test_be94_a_superadmin_sees_every_row(read_trail_as, persist_user, store_rows):
+    """Happy path: also the rows of other administrative accounts, and of no account at all."""
+    viewer = await persist_user(role=UserRole.superadmin)
+    peer = await persist_user(role=UserRole.superadmin)
+    admin = await persist_user(role=UserRole.admin)
+    tourist = await persist_user()
+    ids = await store_rows(
+        _row(entity_id=viewer.cedula),
+        _row(entity_id=peer.cedula),
+        _row(entity_id=admin.cedula),
+        _row(entity_id=tourist.cedula),
+        _row(entity_id=NO_ACCOUNT),
+        _row(entity_name="TouristService"),
+        _row(entity_name="Reservation", performed_by="system"),
+        _row(entity_name="PaymentAttempt", performed_by="system"),
+    )
+
+    _assert_brings(await read_trail_as(viewer), ids[::-1])
+
+
+async def test_be94_an_admin_sees_everything_but_administrative_accounts(
+    read_trail_as, persist_user, store_rows
+):
+    """Happy path: what counts is the element changed, not who changed it."""
+    viewer = await persist_user(role=UserRole.admin)
+    superadmin = await persist_user(role=UserRole.superadmin)
+    tourist = await persist_user()
+    deleted = await persist_user(deleted_at=datetime(2026, 12, 1, tzinfo=UTC))
+    visible = await store_rows(
+        _row(entity_name="TouristService", performed_by=superadmin.cedula),
+        _row(entity_name="Reservation", performed_by="system"),
+        _row(entity_name="PaymentAttempt", performed_by="system"),
+        _row(entity_id=deleted.cedula, performed_by=viewer.cedula),
+        _row(entity_id=tourist.cedula, performed_by=superadmin.cedula),
+    )
+
+    response = await read_trail_as(viewer)
+
+    _assert_brings(response, visible[::-1])
+    assert [row["performed_by"] for row in response.json()] == [
+        superadmin.cedula,
+        viewer.cedula,
+        "system",
+        "system",
+        superadmin.cedula,
+    ]
+
+
+async def test_be94_an_admin_sees_no_administrative_account_nor_a_missing_one(
+    read_trail_as, persist_user, store_rows
+):
+    """Unhappy path: their own account is hidden too, whoever made the change."""
+    viewer = await persist_user(role=UserRole.admin)
+    other_admin = await persist_user(role=UserRole.admin)
+    superadmin = await persist_user(role=UserRole.superadmin)
+    tourist = await persist_user()
+    _, _, _, _, visible = await store_rows(
+        _row(entity_id=viewer.cedula, performed_by=viewer.cedula),
+        _row(entity_id=other_admin.cedula, performed_by=viewer.cedula),
+        _row(entity_id=superadmin.cedula, performed_by=superadmin.cedula),
+        _row(entity_id=NO_ACCOUNT, performed_by=viewer.cedula),
+        _row(entity_id=tourist.cedula),
+    )
+
+    _assert_brings(await read_trail_as(viewer), [visible])
+
+
+async def test_be94_a_package_whose_id_is_the_cedula_of_an_admin_is_seen(
+    read_trail_as, persist_user, store_rows
+):
+    """Edge case: entity_id is looked up among the accounts only for the rows of an account."""
+    viewer = await persist_user(role=UserRole.admin)
+    other_admin = await persist_user(role=UserRole.admin)
+    package, _ = await store_rows(
+        _row(entity_name="TouristService", entity_id=other_admin.cedula),
+        _row(entity_id=other_admin.cedula),
+    )
+
+    _assert_brings(await read_trail_as(viewer), [package])
+
+
+async def test_be94_filtering_by_a_hidden_account_is_an_empty_list(
+    read_trail_as, persist_user, store_rows
+):
+    """Unhappy path: an admin is not told that the rows exist; a superadmin reads them."""
+    viewer = await persist_user(role=UserRole.admin)
+    superadmin = await persist_user(role=UserRole.superadmin)
+    other_admin = await persist_user(role=UserRole.admin)
+    ids = await store_rows(_row(entity_id=other_admin.cedula))
+    params = {"entity_name": "User", "entity_id": other_admin.cedula}
+
+    _assert_brings(await read_trail_as(viewer, **params), [])
+    _assert_brings(await read_trail_as(superadmin, **params), ids)
+
+
+async def test_be94_the_page_of_an_admin_is_cut_after_hiding_rows(
+    read_trail_as, persist_user, store_rows
+):
+    """Edge case: hidden rows newer than the visible ones take no place in the page."""
+    viewer = await persist_user(role=UserRole.admin)
+    tourist = await persist_user()
+    oldest, middle, newest, *_ = await store_rows(
+        *(_row(entity_id=tourist.cedula) for _ in range(3)),
+        *(_row(entity_id=viewer.cedula) for _ in range(3)),
+    )
+
+    _assert_brings(await read_trail_as(viewer, limit=2), [newest, middle])
+    _assert_brings(await read_trail_as(viewer, limit=2, offset=2), [oldest])
+
+
+async def test_be94_what_an_admin_sees_follows_the_current_role(
+    db_session, read_trail_as, persist_user, store_rows
+):
+    """Edge case: the rows of an account are hidden while it is an admin, also the old ones."""
+    viewer = await persist_user(role=UserRole.admin)
+    account = await persist_user()
+    ids = await store_rows(_row(entity_id=account.cedula))
+    _assert_brings(await read_trail_as(viewer), ids)
+
+    account.role = UserRole.admin
+    await db_session.commit()
+    _assert_brings(await read_trail_as(viewer), [])
+
+    account.role = UserRole.tourist
+    await db_session.commit()
+    _assert_brings(await read_trail_as(viewer), ids)
+
+
+class _UnlimitedPolicy(UserAccessPolicy):
+    """A policy under which whoever reads the trail sees the rows of every account."""
+
+    def roles_visible_in_audit(self, viewer_role: UserRole) -> None:
+        """Sets no limit, whatever the role."""
+
+
+async def test_be94_the_route_uses_the_injected_policy(read_trail_as, persist_user, store_rows):
+    """The service of the route decides with what get_user_access_policy gives it (E1)."""
+    viewer = await persist_user(role=UserRole.admin)
+    ids = await store_rows(_row(entity_id=viewer.cedula))
+    _assert_brings(await read_trail_as(viewer), [])
+
+    app.dependency_overrides[get_user_access_policy] = _UnlimitedPolicy
+
+    _assert_brings(await read_trail_as(viewer), ids)
+
+
+async def test_be94_a_service_built_without_a_policy_applies_the_usual_rule(
+    db_session, persist_user, store_rows
+):
+    """The sites that build the service with the repository alone leave no hole in the rule."""
+    viewer = await persist_user(role=UserRole.admin)
+    tourist = await persist_user()
+    _, visible = await store_rows(
+        _row(entity_id=viewer.cedula),
+        _row(entity_id=tourist.cedula),
+    )
+    service = AuditService(AuditRepository(db_session))
+
+    rows = await service.retrieve_audit_history(viewer, AuditHistoryQuery())
+
+    assert [row.id for row in rows] == [visible]
