@@ -75,6 +75,13 @@ sobreingeniería. Explicas el trade-off de cada decisión no trivial. Dices las 
 - **Auditoría (ADR-0021):** un `UPDATE` registra solo lo que cambió, como `{campo: {"old", "new"}}`, calculado con
   `changed_fields` (`app/services/audit_service.py`) después de la política de acceso; una petición que no cambia
   nada no deja fila. Un alta se audita después de guardar y registra lo guardado.
+- **Consulta de la auditoría (ADR-0041):** `GET /auditoria/` filtra por `performed_by` (valor exacto: una cédula o
+  `system`), `entity_name`, `entity_id`, `action` y días de Colombia (`date_from`, `date_to`), y ordena por `timestamp`
+  y después `id`, descendentes. Un superadmin ve todas las filas; un admin, toda fila que no sea de `User` y, de las de
+  `User`, solo las de una cuenta que hoy es de turista, borrada o no. Lo dice `UserAccessPolicy.roles_visible_in_audit`,
+  y el repositorio lo aplica en la consulta, antes de cortar la página; `entity_id` se compara con `users.cedula` solo en
+  las filas de `User`. Un tipo de elemento nuevo se añade a `AuditedEntity` (`app/models/audit.py`), o la suite falla, y
+  quien lo añade decide si lo ve un admin.
 - **Verificación de correo (ADR-0022):** `users.email_verified_at` solo la escribe `verify_email_account` y ningún
   DTO la lleva. Con la marca vacía el enlace la llena y activa la cuenta; con la marca llena no cambia nada.
   Después del enlace, `is_active` es solo del administrador.

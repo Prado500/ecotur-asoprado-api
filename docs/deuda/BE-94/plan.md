@@ -2,7 +2,7 @@
 
 > Fuente: `docs/deuda/BE-94/verificacion.md` (confirmada; **rige su adenda del 26 dic** sobre las preguntas y la conclusión).
 > Base: `0ad1bac`, rama `item/be94` (el código es el de `36b0c0b`, la línea base).
-> **Estado: aprobado por David el 26 dic 2026 (17:02), con la enmienda E1** (al final: sus decisiones sobre el plan, la política inyectada y la aprobación; con él acepta ADR-0041). Qué fases están ejecutadas lo dice `progress.json`.
+> **Estado: aprobado por David el 26 dic 2026 (17:02), con la enmienda E1** (al final: sus decisiones sobre el plan, la política inyectada y la aprobación; con él acepta ADR-0041). Qué fases están ejecutadas lo dice `progress.json`. **Las cuatro fases, en PASS; E2 manda los dos opcionales a BE-99.**
 > Calibre chico (adenda, D): el plan sale de leer el código; no se corrió nada de él.
 
 ## Donde la adenda y el código no coinciden
@@ -407,3 +407,21 @@ llevó la sesión Mentor, con el caso y las opciones delante:
 
 **Aprobación.** Al responder los cuatro puntos, David aprueba el plan, y con él acepta ADR-0041. La `Parada de David` es la de la
 fase C.
+
+### E2 — Los dos opcionales, a BE-99; la viñeta de `AGENTS.md`; y el destino de los residuales (26 dic 2026, 18:16; escrita por la sesión Mentor a las 18:20)
+
+**No vuelve al planificador:** del cuerpo cambia solo la línea de estado de la cabecera. Las cuatro auditorías están en PASS
+(`gaps.md`), con dos opcionales, los dos de la fase B.
+
+**Texto de David, literal:** "manda los 2 opcionales a be 99 y coloca esa viñeta en agents".
+
+1. **Opcional 1, los parámetros de `GET /auditoria/` sin descripción en `/docs`: a `(backlog BE-99)`.** Medido por la sesión Mentor
+   sobre el `openapi()` de la fase C: 8 rutas `GET` tienen parámetros de consulta, 33 en total, y ninguno tiene descripción. La
+   auditoría era la única que llevaba, en cuatro. Se describen todos juntos.
+2. **Opcional 2, la comprobación del rango invertido repetida: a `(backlog BE-99)`,** junto con la conversión de días (residual 3).
+3. **Residual 1, la viñeta de `AGENTS.md` §3:** David la leyó y la autorizó en ese mensaje; la coloca la sesión Mentor, con el texto
+   de este plan, partido en líneas del ancho de ese archivo.
+4. **Residual 2** (`timestamp` admite `NULL`): ya es `(backlog BE-30)`; sin cambio. **Residual 3:** nota en `(backlog BE-99)`.
+   **Residual 4** (`action` sin índice): nota en la fila BE-94. **Residual 5:** declarado en ADR-0041.
+5. **El argumento opcional de E1:** la sesión le dijo a David que avisara antes de lanzar si quería el obligatorio; lanzó sin pedirlo.
+6. **Lo que le falta al bloque para el cliente:** nada; vale como está, y lo lleva David a la sesión del cliente.
