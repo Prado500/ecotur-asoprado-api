@@ -27,3 +27,35 @@ Qué se comprobó, sobre `a09d097` con el árbol limpio:
 - Previsto en el plan, no es hallazgo: el docstring de la excepción cita ADR-0040, que se escribe en la F. La entrada de
   `field_dict` no tiene test propio: el plan no lo pide.
 - La "Verificación final" del plan corresponde a la fase F; no se corrió.
+
+## Auditoría Fase B — 2026-12-26
+**Veredicto Fase B: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. **Un criterio de aceptación sigue abierto y no lo cierra esta auditoría:** la ronda de David contra su PostgreSQL
+(plan, "Pasos de David"), que va después de este bloque y antes de la fase C. El plan la pone en ese orden; no es un hallazgo.
+
+Qué se comprobó, sobre `cffced3` con el árbol limpio:
+
+- `progress.json`: `Fase_B` `completed` con `commit` `1f4de5d`, que `git show` confirma; `current_target` `Fase_C`; `last_handoff`
+  presente; `edit_rules` y las otras cinco fases, sin cambios. `plan.md` no cambia desde `136ff4a`.
+- Archivos: solo los cinco de la fase; el registro (`cffced3`) toca solo `handoff-B.md` y `progress.json`. Nada en `app/services/`.
+- Mensaje del commit: título y cuerpo idénticos a los del plan (`diff` vacío), más su `Co-Authored-By`.
+- Modelo: las dos columnas `Mapped[... | None]` con su tipo explícito (`app/models/user.py:102-103`), el `CHECK` con la forma del de los
+  términos (`:66-69`) y el comentario que dice quién las escribe y qué significa vacías (`:99-101`). Nada en `app/` las escribe todavía.
+- Migración: hija de `b97e2c5a1d40`, una sola cabeza (`alembic heads`: `b98d4f1a7c63 (head)`), primera línea del docstring la del plan y
+  la forma de `b74c5e1d8a30`; no toca ninguna fila. Su SQL para PostgreSQL, generado sin conexión: dos `ADD COLUMN` que admiten nulo
+  (`TIMESTAMP WITH TIME ZONE` y `VARCHAR(40)`) y el `ADD CONSTRAINT`; `downgrade` quita las tres cosas. **No se ejecutó en PostgreSQL.**
+- Tests: los cuatro casos nuevos cubren lo que pide el plan (las tres cuentas, lo demás de cada fila igual, las dos mitades rechazadas
+  por el nombre del `CHECK`, y la bajada que quita solo lo suyo); las columnas y el `CHECK`, en `EXPECTED` y `EXPECTED_CHECKS`.
+- RED, repetido en una copia de `e60c958` fuera del repositorio: con los tests y sin modelo ni migración, `2 failed, 26 passed,
+  4 errors`; con el modelo y sin la migración, los mismos 4 errores; con todo, `32 passed`. El `tests/test_migration_terms_acceptance.py`
+  anterior falla sobre el código nuevo en su línea 122: el cambio que el plan manda era necesario.
+- AGENTS §3, §4 y §5: la regla vive también en la base; la nulabilidad sale solo de la anotación; ningún DTO lleva las columnas;
+  código en inglés con docstrings; cuentas de `make_user`; ninguna aserción sobre texto en español.
+- Compuerta re-ejecutada por el auditor (exit 0): 1718 passed (línea base 1713; la fase A dejó 1714); cobertura 99.49% (línea base
+  99.48%); ruff format 130 archivos; ruff check 0; mypy 0 en 125; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó
+  el ejecutor. `ruff check` y `mypy` sobre los cinco archivos, sin errores.
+- Diferencia menor con el handoff, sin efecto: su RED suma 33 tests y no nombra los archivos que corrió; los tres de la fase suman 32.
+  El total de la suite cuadra (1714 + 4).
+- Previsto en el plan, no es hallazgo: los comentarios y docstrings citan ADR-0040, que se escribe en la F.
+- La "Verificación final" del plan corresponde a la fase F; no se corrió.
