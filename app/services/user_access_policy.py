@@ -156,3 +156,23 @@ class UserAccessPolicy:
 
         viewer_rank = self._ROLE_RANK[viewer_role]
         return frozenset(role for role, rank in self._ROLE_RANK.items() if rank < viewer_rank)
+
+    def roles_visible_in_audit(self, viewer_role: UserRole) -> frozenset[UserRole] | None:
+        """Says whose account changes a viewer reads in the audit trail.
+
+        It limits only the rows about an account (entity_name "User"), by the current role
+        of that account; the rows about anything else are visible to whoever reads the
+        trail (ADR-0041). A superadmin has no limit, which is not the same as every role: a
+        row can name a cedula with no account, and only they see it.
+
+        Args:
+            viewer_role (UserRole): Role of the authenticated actor reading the trail.
+
+        Returns:
+            frozenset[UserRole] | None: None for a superadmin, who reads every row; for
+                anyone else, the roles they find in the account listings (visible_roles).
+        """
+        if viewer_role == UserRole.superadmin:
+            return None
+
+        return self.visible_roles(viewer_role)

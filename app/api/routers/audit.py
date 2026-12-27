@@ -1,7 +1,9 @@
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, Query
 
-from app.api.dependencies import get_audit_service, get_current_admin_user
-from app.schemas.audit import AuditLogResponse
+from app.api.dependencies import AdminDep, get_audit_service, get_current_admin_user
+from app.schemas.audit import AuditHistoryQuery, AuditLogResponse
 from app.services.audit_service import AuditService
 
 router = APIRouter(dependencies=[Depends(get_current_admin_user)])
@@ -9,29 +11,23 @@ router = APIRouter(dependencies=[Depends(get_current_admin_user)])
 
 @router.get("/", response_model=list[AuditLogResponse])
 async def obtener_historial_auditoria(
-    limit: int = Query(20, ge=1, le=100, description="Cantidad máxima de registros por página"),
-    offset: int = Query(
-        0, ge=0, description="Número de registros a omitir (Usado para Paginación)"
-    ),
-    entity_name: str | None = Query(
-        None, description="Filtrar por nombre de la entidad (ej. User, TouristService)"
-    ),
-    entity_id: str | None = Query(
-        None, description="Filtrar por identificador único de la entidad"
-    ),
+    usuario_actual: AdminDep,
+    query: Annotated[AuditHistoryQuery, Query()],
     audit_service: AuditService = Depends(get_audit_service),
 ):
-    """Protected Endpoint: Retrieves the global audit history.
+    """Protected Endpoint: Retrieves the audit history the viewer may see.
 
-    The router-level admin guard is the only role check on this route
-    (ADR-0012, point 3); the handler needs no identity, so it injects none.
-    Utilizes limit/offset parameters to establish cursor-less pagination and
-    prevent RAM exhaustion on large datasets. Exposes explicit Query Params to
-    avoid frontend Over-fetching.
+    The admin guard is the only role check on this route (ADR-0012, point 3).
+    Which rows each viewer sees is delegated to AuditService: a superadmin reads
+    them all, and an admin all but the changes to administrative accounts. The
+    filters combine and the page is cut after them (ADR-0041).
+
+    Args:
+        usuario_actual (User): Authenticated administrator executing the query.
+        query (AuditHistoryQuery): The filters and the page.
+        audit_service (AuditService): Injected business-logic service.
+
+    Returns:
+        list[AuditLogResponse]: The matching rows, newest first.
     """
-    return await audit_service.retrieve_audit_history(
-        limit=limit,
-        offset=offset,
-        entity_name=entity_name,
-        entity_id=entity_id,
-    )
+    return await audit_service.retrieve_audit_history(usuario_actual, query)

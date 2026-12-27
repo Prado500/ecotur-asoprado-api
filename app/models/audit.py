@@ -21,6 +21,19 @@ class AuditAction(str, enum.Enum):  # noqa: UP042 (backlog D2)
     DEACTIVATE = "DEACTIVATE"
 
 
+class AuditedEntity(str, enum.Enum):  # noqa: UP042 (backlog D2)
+    """Types of element the Audit Trail records: every entity_name the code writes.
+
+    A test compares it with those writes. Whoever adds a type decides whether an admin
+    sees its rows: they do unless a rule says otherwise (ADR-0041).
+    """
+
+    USER = "User"
+    TOURIST_SERVICE = "TouristService"
+    RESERVATION = "Reservation"
+    PAYMENT_ATTEMPT = "PaymentAttempt"
+
+
 class AuditLog(Base):
     """SQLAlchemy domain model for the Audit Trail ecosystem.
 
@@ -32,7 +45,7 @@ class AuditLog(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
 
-    # "User" or "TouristService"
+    # One of AuditedEntity
     entity_name: Mapped[str] = mapped_column(String(50), index=True)
 
     # String to gracefully support both INT (Service ID) and VARCHAR (Cedula)

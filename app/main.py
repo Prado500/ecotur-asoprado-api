@@ -73,6 +73,10 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         "created_to": "creada hasta",
         "search": "búsqueda",
         "role": "rol",
+        "entity_name": "tipo de elemento",
+        "entity_id": "identificador del elemento",
+        "performed_by": "autor del cambio",
+        "action": "acción",
     }
 
     for error in exc.errors():

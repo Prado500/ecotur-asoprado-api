@@ -1,10 +1,15 @@
 from collections.abc import Mapping
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
 from pydantic import TypeAdapter
 
 from app.models.audit import AuditAction, AuditLog
+from app.models.user import User
 from app.repositories.audit_repository import AuditRepository
+from app.schemas.audit import AuditHistoryQuery
+from app.services.availability_rules import COLOMBIA_TZ
+from app.services.user_access_policy import UserAccessPolicy
 
 # Dumps any column or validated value to its JSON form: Decimal and enum members become text.
 _JSON_VALUE: TypeAdapter[Any] = TypeAdapter(Any)
@@ -54,11 +59,58 @@ def changed_fields(entity: object, new_values: Mapping[str, Any]) -> dict[str, d
     }
 
 
+def _midnight_in_colombia(day: date) -> datetime:
+    """Returns the first instant of a day in Colombia, in UTC.
+
+    Args:
+        day: A calendar date in Colombia.
+
+    Returns:
+        Its midnight in Bogotá, in UTC, the zone every stored instant is in.
+    """
+    return datetime.combine(day, time.min, COLOMBIA_TZ).astimezone(UTC)
+
+
+def _day_bounds(first: date | None, last: date | None) -> tuple[datetime | None, datetime | None]:
+    """Turns a range of days in Colombia into instants in UTC: [since, before).
+
+    A missing day is no bound. Neither is date.max as the last day: no day follows it, and
+    nothing can be stored after it (ADR-0041).
+
+    Args:
+        first: The first day, included.
+        last: The last day, included.
+
+    Returns:
+        The first instant, included, and the instant the range ends, excluded.
+    """
+    since = None if first is None else _midnight_in_colombia(first)
+    before = (
+        None
+        if last is None or last == date.max
+        else _midnight_in_colombia(last + timedelta(days=1))
+    )
+    return since, before
+
+
 class AuditService:
     """Encapsulates business logic, rules, and operational logic of the Audit Trail ecosystem."""
 
-    def __init__(self, audit_repo: AuditRepository) -> None:
+    def __init__(
+        self,
+        audit_repo: AuditRepository,
+        user_access_policy: UserAccessPolicy | None = None,
+    ) -> None:
+        """Keeps the repository and the policy that says what each viewer reads.
+
+        Args:
+            audit_repo: The repository of the audit rows.
+            user_access_policy: The access policy. Only reading the history uses it, so the
+                sites that only write rows pass none and the service takes its own, which has
+                no state and no configuration.
+        """
         self.audit_repo = audit_repo
+        self.user_access_policy = user_access_policy or UserAccessPolicy()
 
     async def log_transaction(
         self,
@@ -117,26 +169,33 @@ class AuditService:
         return new_log
 
     async def retrieve_audit_history(
-        self,
-        limit: int = 20,
-        offset: int = 0,
-        entity_name: str | None = None,
-        entity_id: str | None = None,
+        self, current_user: User, query: AuditHistoryQuery
     ) -> list[AuditLog]:
-        """Retrieves one page of the global audit history, newest first.
+        """Retrieves one page of the audit history the viewer may see, newest first.
+
+        The days asked for are days in Colombia, both ends included (ADR-0041).
 
         Who may read it is decided before this call, by the admin guard of the audit
-        router (ADR-0012, point 1); the service applies no role rule of its own.
+        router (ADR-0012, point 1). Which rows they see depends on the data, so the access
+        policy decides it: an admin does not see the changes to administrative accounts,
+        their own included (ADR-0041).
 
         Args:
-            limit (int): Maximum number of records to return. Defaults to 20.
-            offset (int): Number of records to skip for pagination.
-            entity_name (str, optional): Filter by entity class name.
-            entity_id (str, optional): Filter by exact entity identifier.
+            current_user (User): The authenticated viewer.
+            query (AuditHistoryQuery): The filters and the page.
 
         Returns:
             List[AuditLog]: A collection of the requested audit logs.
         """
+        since, before = _day_bounds(query.date_from, query.date_to)
         return await self.audit_repo.get_all_audit_logs(
-            limit=limit, offset=offset, entity_name=entity_name, entity_id=entity_id
+            account_roles=self.user_access_policy.roles_visible_in_audit(current_user.role),
+            limit=query.limit,
+            offset=query.offset,
+            entity_name=query.entity_name,
+            entity_id=query.entity_id,
+            performed_by=query.performed_by,
+            action=query.action,
+            since=since,
+            before=before,
         )

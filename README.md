@@ -270,7 +270,7 @@ Run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once per clone, so 
 * **`POST /servicios/`**: Creates a package consuming the staging URLs returned by the endpoint above (Admins Only).
 
 
-* **`GET /auditoria/`**: Retrieves paginated JSONB administrative mutation logs (Admins/Superadmins Only).
+* **`GET /auditoria/?entity_name=User&action=UPDATE&date_from=2026-12-01&date_to=2026-12-31`**: The audit trail, newest first (Admins/Superadmins Only). Optional parameters that combine: `performed_by` (the cedula of who made the change, or `system`), `entity_name` (`User`, `TouristService`, `Reservation` or `PaymentAttempt`), `entity_id`, `action`, `date_from` and `date_to` (days in Colombia, both included), `limit` (20 by default, 1 to 100) and `offset`. An admin does not see the changes to admin or superadmin accounts, their own included (ADR-0041).
 * **`GET /usuarios/?search=nunez&role=tourist&limit=20&offset=0`**: The accounts, newest first (Admins/Superadmins Only). Four optional parameters that combine: `search` finds a fragment of the full name or the email, whatever the case and the accents; `role`; and the page, `limit` (20 by default, 1 to 100) and `offset`. An admin sees only tourists, so any other role answers `[]` (ADR-0039).
 * **`GET /usuarios/admin/eliminados`**: Retrieves the directory of soft-deleted accounts, with the same four parameters and the same visibility (Admins/Superadmins Only).
 
