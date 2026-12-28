@@ -25,20 +25,20 @@
     "Fase_E": {
       "status": "pending",
       "commit": null,
-      "description": "ReservationDetailService: una reserva con sus pagos y, para un admin, su auditoría; sin ruta."
+      "description": "La foto de las lecturas (ReadSnapshot) y ReservationDetailService: una reserva con sus pagos y, para un admin, su auditoría; sin ruta (E1)."
     },
     "Fase_F": {
       "status": "pending",
       "commit": null,
-      "description": "Las dos rutas del detalle, sus DTO y su inventario. Lleva parada de David."
+      "description": "Las dos rutas del detalle, sus DTO y su inventario; la foto, probada con el guard real (E1). Lleva parada de David."
     },
     "Fase_G": {
       "status": "pending",
       "commit": null,
-      "description": "ADR-0042 y las líneas de las consultas de reservas en los dos README."
+      "description": "ADR-0042, la línea de estado de ADR-0031 (E1) y las líneas de las consultas de reservas en los dos README."
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Estado inicial. Plan sin aprobar: ninguna fase se ejecuta hasta que David lo apruebe.",
+  "last_handoff": "Estado inicial, rehecho con la enmienda E1 (28 dic 2026). Plan sin aprobar: ninguna fase se ejecuta hasta que David lo apruebe.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
