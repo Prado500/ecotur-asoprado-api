@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-95/plan.md",
-  "current_target": "Fase_C",
+  "current_target": "Fase_D",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -13,8 +13,8 @@
       "description": "GET /reservas/mias filtra por estado real y por rango de días del servicio."
     },
     "Fase_C": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "9207f3d",
       "description": "La fila del admin lleva nombre, apellido y correo; GET /reservas/ gana search y sort."
     },
     "Fase_D": {
@@ -39,6 +39,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase B completada (ab5b404): GET /reservas/mias filtra por status, date_from y date_to, combinados con el grupo; _served_within, compartida con el listado del admin; 1804 passed, 99.51 %, 4 KEPT.",
+  "last_handoff": "Fase C completada (9207f3d): la fila de GET /reservas/ lleva first_name, last_name y email, y el listado gana search (todas las cuentas, regla de ADR-0039) y sort (newest o service_day); 1823 passed, 99.51 %, 4 KEPT.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
