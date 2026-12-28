@@ -49,6 +49,22 @@ class PaymentRepository:
         )
         return (await self.db.execute(stmt)).scalar_one_or_none()
 
+    async def list_of_reservation(self, reservation_id: int) -> list[PaymentAttempt]:
+        """Reads every payment row of a reservation, whatever its result, unlocked (BE-95).
+
+        Args:
+            reservation_id: The reservation's id.
+
+        Returns:
+            The rows, by id; empty if nobody tried to pay it.
+        """
+        stmt = (
+            select(PaymentAttempt)
+            .where(PaymentAttempt.reservation_id == reservation_id)
+            .order_by(PaymentAttempt.id)
+        )
+        return list((await self.db.execute(stmt)).scalars().all())
+
     async def lock_by_reference(self, reference: str) -> PaymentAttempt | None:
         """Reads the first row of a reference and locks it until the transaction ends.
 

@@ -3,18 +3,30 @@
 from datetime import date, datetime
 from typing import NamedTuple
 
-from sqlalchemy import ColumnElement, Select, UnaryExpression, and_, func, not_, or_, select, update
+from sqlalchemy import (
+    ColumnElement,
+    Select,
+    UnaryExpression,
+    and_,
+    func,
+    not_,
+    or_,
+    select,
+    true,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models.reservation import (
     Reservation,
     ReservationGroup,
+    ReservationSort,
     ReservationStatus,
     ReservationStatusFilter,
 )
 from app.models.service import TouristService
-from app.models.user import User
+from app.models.user import User, normalize_search_text
 
 _PENDING = ReservationStatus.pending
 
@@ -110,10 +122,11 @@ def _expired_in_fact(now: datetime) -> ColumnElement[bool]:
 
 
 def _in_group(group: ReservationGroup, today: date, now: datetime) -> ColumnElement[bool]:
-    """Selects the reservations of one of the four groups a tourist reads (BE-17).
+    """Selects the reservations of one of the five groups a tourist reads (BE-17, BE-95).
 
-    Each reservation is in one group and only one: cancelled, whatever its day; expired, by the
+    Each reservation is in one and only one of four: cancelled, whatever its day; expired, by the
     clock and not by the column; upcoming and past, the live ones, by their day against today.
+    The fifth, all, leaves none out.
 
     Args:
         group: The group asked for.
@@ -123,6 +136,8 @@ def _in_group(group: ReservationGroup, today: date, now: datetime) -> ColumnElem
     Returns:
         The SQL condition.
     """
+    if group is ReservationGroup.all:
+        return true()
     if group is ReservationGroup.cancelled:
         return Reservation.status == ReservationStatus.cancelled
     if group is ReservationGroup.expired:
@@ -149,6 +164,26 @@ def _in_status(status: ReservationStatusFilter, now: datetime) -> ColumnElement[
     if status is ReservationStatusFilter.expired:
         return _expired_in_fact(now)
     return Reservation.status == ReservationStatus(status.value)
+
+
+def _served_within(first_day: date | None, last_day: date | None) -> list[ColumnElement[bool]]:
+    """Selects the reservations of a range of days of the service; a missing end is no end.
+
+    Both listings use it, the tourist's and the admin's, so a day means the same in both (BE-95).
+
+    Args:
+        first_day: The first day of the service, included.
+        last_day: The last day of the service, included.
+
+    Returns:
+        The SQL conditions, none when neither end is given.
+    """
+    conditions: list[ColumnElement[bool]] = []
+    if first_day is not None:
+        conditions.append(Reservation.reservation_date >= first_day)
+    if last_day is not None:
+        conditions.append(Reservation.reservation_date <= last_day)
+    return conditions
 
 
 def _created_within(since: datetime | None, before: datetime | None) -> list[ColumnElement[bool]]:
@@ -183,6 +218,24 @@ def _group_order(group: ReservationGroup) -> tuple[UnaryExpression[date], UnaryE
     if group is ReservationGroup.upcoming:
         return Reservation.reservation_date.asc(), Reservation.id.asc()
     return Reservation.reservation_date.desc(), Reservation.id.desc()
+
+
+def _sort_order(
+    sort: ReservationSort,
+) -> tuple[UnaryExpression[int]] | tuple[UnaryExpression[date], UnaryExpression[int]]:
+    """Orders the admin's listing: the newest first, or by the day of the service (BE-95).
+
+    The id breaks every tie, so a page never changes between two requests.
+
+    Args:
+        sort: The order asked for.
+
+    Returns:
+        The ORDER BY terms.
+    """
+    if sort is ReservationSort.service_day:
+        return Reservation.reservation_date.asc(), Reservation.id.asc()
+    return (Reservation.id.desc(),)
 
 
 class ReservationRepository:
@@ -388,6 +441,34 @@ class ReservationRepository:
         )
         return set((await self.db.execute(stmt)).scalars().all())
 
+    async def find(
+        self, reservation_id: int, now: datetime, *, tourist_id: int | None
+    ) -> ListedReservation | None:
+        """Reads one reservation with its tourist, its package and its real status, unlocked.
+
+        It is not lock(): nothing waits for this read, and it waits for nobody (BE-95).
+
+        Args:
+            reservation_id: The reservation's id.
+            now: The current instant, in UTC.
+            tourist_id: The only tourist whose reservation may be found, so another's is not
+                found, as one that does not exist; None limits nothing. It has no default, so
+                no caller forgets it.
+
+        Returns:
+            The reservation and its real status; None if there is none.
+        """
+        conditions = [Reservation.id == reservation_id]
+        if tourist_id is not None:
+            conditions.append(Reservation.user_id == tourist_id)
+        stmt = (
+            select(Reservation, _window_ended(now))
+            .options(selectinload(Reservation.user), selectinload(Reservation.service))
+            .where(*conditions)
+        )
+        listed = await self._listed(stmt)
+        return listed[0] if listed else None
+
     async def list_of_tourist(
         self,
         user_id: int,
@@ -395,29 +476,44 @@ class ReservationRepository:
         today: date,
         now: datetime,
         *,
+        status: ReservationStatus | None,
+        first_day: date | None,
+        last_day: date | None,
         limit: int,
         offset: int,
     ) -> list[ListedReservation]:
         """Returns a page of a tourist's reservations of one group, with their real status.
 
-        Each comes with its package loaded, whatever the package's state, so the answer shows
-        its current name (BE-17).
+        A filter left as None filters nothing, and the ones given combine with the group (BE-95).
+        Each reservation comes with its package loaded, whatever the package's state, so the
+        answer shows its current name (BE-17).
 
         Args:
             user_id: The tourist's id; nobody else's reservation is read.
             group: The group asked for.
             today: Today's date in Colombia.
             now: The current instant, in UTC.
+            status: The real status.
+            first_day: The first day of the service, included.
+            last_day: The last day of the service, included.
             limit: The most reservations to return.
             offset: How many to skip, in the group's order.
 
         Returns:
             The reservations, in the group's order.
         """
+        conditions = [
+            Reservation.user_id == user_id,
+            _in_group(group, today, now),
+            *_served_within(first_day, last_day),
+        ]
+        if status is not None:
+            # The admin's filter has the four real statuses too: one condition for both listings.
+            conditions.append(_in_status(ReservationStatusFilter(status.value), now))
         stmt = (
             select(Reservation, _window_ended(now))
             .options(selectinload(Reservation.service))
-            .where(Reservation.user_id == user_id, _in_group(group, today, now))
+            .where(*conditions)
             .order_by(*_group_order(group))
             .limit(limit)
             .offset(offset)
@@ -435,6 +531,8 @@ class ReservationRepository:
         last_day: date | None,
         created_since: datetime | None,
         created_before: datetime | None,
+        search: str | None,
+        sort: ReservationSort,
         limit: int,
         offset: int,
     ) -> list[ListedReservation]:
@@ -442,8 +540,9 @@ class ReservationRepository:
 
         A filter left as None filters nothing. The cedula is looked up among every account, in
         the recycle bin or not (BE-17, decision B8); one of nobody, or of an account that does
-        not book, matches nothing. Each reservation comes with its tourist, its package and its
-        real status.
+        not book, matches nothing. The search reads the normalized text of every account too
+        (ADR-0039), also of one that is no longer a tourist: its reservations can still be found
+        (BE-95). Each reservation comes with its tourist, its package and its real status.
 
         Args:
             now: The current instant, in UTC.
@@ -454,28 +553,34 @@ class ReservationRepository:
             last_day: The last day of the service, included.
             created_since: The first instant of creation, included, in UTC.
             created_before: The instant the creation range ends, excluded, in UTC.
+            search: A fragment of the tourist's full name or email, as it was typed; blank
+                filters nothing.
+            sort: The order.
             limit: The most reservations to return.
-            offset: How many to skip.
+            offset: How many to skip, in that order.
 
         Returns:
-            The reservations, newest first (by id).
+            The reservations, in the order asked for.
         """
-        conditions = _created_within(created_since, created_before)
+        conditions = [
+            *_created_within(created_since, created_before),
+            *_served_within(first_day, last_day),
+        ]
         if cedula is not None:
             conditions.append(Reservation.user_id.in_(select(User.id).where(User.cedula == cedula)))
         if service_id is not None:
             conditions.append(Reservation.service_id == service_id)
         if status is not None:
             conditions.append(_in_status(status, now))
-        if first_day is not None:
-            conditions.append(Reservation.reservation_date >= first_day)
-        if last_day is not None:
-            conditions.append(Reservation.reservation_date <= last_day)
+        fragment = normalize_search_text(search or "")
+        if fragment:
+            matches = User.search_text.contains(fragment, autoescape=True)
+            conditions.append(Reservation.user_id.in_(select(User.id).where(matches)))
         stmt = (
             select(Reservation, _window_ended(now))
             .options(selectinload(Reservation.user), selectinload(Reservation.service))
             .where(*conditions)
-            .order_by(Reservation.id.desc())
+            .order_by(*_sort_order(sort))
             .limit(limit)
             .offset(offset)
         )

@@ -1,12 +1,32 @@
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from datetime import datetime
 
-from sqlalchemy import or_
+from sqlalchemy import ColumnElement, and_, false, or_, true
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 
 from app.models.audit import AuditAction, AuditedEntity, AuditLog
 from app.models.user import User, UserRole
+
+
+def _seen_through(account_roles: Collection[UserRole] | None) -> ColumnElement[bool]:
+    """Returns the condition of the rows a viewer may see, shared by every read of the trail.
+
+    It looks at users only for the rows of an account: the id of a package may equal a cedula.
+
+    Args:
+        account_roles: The current roles of the accounts whose changes to bring, in the
+            recycle bin or not; the rows about anything else always come. None limits nothing.
+
+    Returns:
+        The condition to add to the query.
+    """
+    if account_roles is None:
+        return true()
+    return or_(
+        AuditLog.entity_name != AuditedEntity.USER.value,
+        AuditLog.entity_id.in_(select(User.cedula).where(User.role.in_(account_roles))),
+    )
 
 
 class AuditRepository:
@@ -52,8 +72,7 @@ class AuditRepository:
 
         Whose account changes a viewer may see is a rule of the access policy; here it is only
         a filter, applied before the page is cut, and it has no default, so no caller forgets
-        it. It looks at users only for the rows of an account: the id of a package may equal a
-        cedula.
+        it.
 
         Args:
             account_roles: The current roles of the accounts whose changes to bring, in the
@@ -71,15 +90,7 @@ class AuditRepository:
         Returns:
             The matching rows, by timestamp and then id, both descending.
         """
-        stmt = select(AuditLog)
-
-        if account_roles is not None:
-            stmt = stmt.where(
-                or_(
-                    AuditLog.entity_name != AuditedEntity.USER.value,
-                    AuditLog.entity_id.in_(select(User.cedula).where(User.role.in_(account_roles))),
-                )
-            )
+        stmt = select(AuditLog).where(_seen_through(account_roles))
 
         # Dynamic SQL Query Building based on provided filters
         if entity_name is not None:
@@ -100,5 +111,38 @@ class AuditRepository:
             stmt.order_by(AuditLog.timestamp.desc(), AuditLog.id.desc()).limit(limit).offset(offset)
         )
 
+        result = await self.db.execute(stmt)
+        return list(result.scalars().all())
+
+    async def list_of_elements(
+        self,
+        elements: Mapping[AuditedEntity, Collection[str]],
+        account_roles: Collection[UserRole] | None,
+    ) -> list[AuditLog]:
+        """Returns every audit row of a set of elements, the oldest first and without a page.
+
+        A row matches by its type and its id together: the id of a reservation can equal that
+        of a package or of a payment.
+
+        Args:
+            elements: The ids to look for, as text, under the type of each. A type without
+                ids brings nothing of that type.
+            account_roles: As in get_all_audit_logs, and also without a default.
+
+        Returns:
+            The matching rows, by timestamp and then id, both ascending.
+        """
+        asked_for = or_(
+            false(),  # with no elements, no row matches
+            *(
+                and_(AuditLog.entity_name == entity.value, AuditLog.entity_id.in_(ids))
+                for entity, ids in elements.items()
+            ),
+        )
+        stmt = (
+            select(AuditLog)
+            .where(asked_for, _seen_through(account_roles))
+            .order_by(AuditLog.timestamp, AuditLog.id)
+        )
         result = await self.db.execute(stmt)
         return list(result.scalars().all())

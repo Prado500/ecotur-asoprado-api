@@ -14,6 +14,7 @@ from app.db.database import get_db
 from app.models.user import User, UserRole
 from app.repositories.audit_repository import AuditRepository
 from app.repositories.payment_repository import PaymentRepository
+from app.repositories.read_snapshot import ReadSnapshot
 from app.repositories.reservation_repository import ReservationRepository
 from app.repositories.service_repository import ServiceRepository
 from app.repositories.unit_of_work import UnitOfWork
@@ -22,6 +23,7 @@ from app.schemas.token import TokenData
 from app.services.audit_service import AuditService
 from app.services.payment_gateway import PaymentGateway
 from app.services.payment_service import PaymentService
+from app.services.reservation_detail_service import ReservationDetailService
 from app.services.reservation_service import ReservationService
 from app.services.tourist_services_service import TouristServicesService
 from app.services.user_access_policy import UserAccessPolicy
@@ -117,6 +119,31 @@ def get_reservation_service(
         AuditService(AuditRepository(db)),
         UnitOfWork(db),
         settings,
+    )
+
+
+def get_reservation_detail_service(
+    db: AsyncSession = Depends(get_db),
+    audit_service: AuditService = Depends(get_audit_service),
+) -> ReservationDetailService:
+    """Builds the service of the detail of a reservation over the request's session.
+
+    The snapshot, the repositories and the audit service share the session the guard read the
+    account with: the snapshot has to end that session's transaction before it asks for its
+    mode (ADR-0042). The audit service is the injected one, which carries the access policy.
+
+    Args:
+        db (AsyncSession): The request's session.
+        audit_service (AuditService): The audit service over that same session.
+
+    Returns:
+        ReservationDetailService: The service, ready for one request.
+    """
+    return ReservationDetailService(
+        ReadSnapshot(db),
+        ReservationRepository(db),
+        PaymentRepository(db),
+        audit_service,
     )
 
 

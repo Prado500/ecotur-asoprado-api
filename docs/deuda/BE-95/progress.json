@@ -1,0 +1,44 @@
+{
+  "plan_file": "docs/deuda/BE-95/plan.md",
+  "current_target": null,
+  "phases": {
+    "Fase_A": {
+      "status": "completed",
+      "commit": "121374c",
+      "description": "El grupo all de GET /reservas/mias, el enum del orden del admin y las etiquetas de los 422."
+    },
+    "Fase_B": {
+      "status": "completed",
+      "commit": "ab5b404",
+      "description": "GET /reservas/mias filtra por estado real y por rango de días del servicio."
+    },
+    "Fase_C": {
+      "status": "completed",
+      "commit": "9207f3d",
+      "description": "La fila del admin lleva nombre, apellido y correo; GET /reservas/ gana search y sort."
+    },
+    "Fase_D": {
+      "status": "completed",
+      "commit": "8c12fb9",
+      "description": "AuditService.trail_of: las filas de auditoría de unos elementos, por tipo e id juntos y en orden."
+    },
+    "Fase_E": {
+      "status": "completed",
+      "commit": "c148161",
+      "description": "La foto de las lecturas (ReadSnapshot) y ReservationDetailService: una reserva con sus pagos y, para un admin, su auditoría; sin ruta (E1)."
+    },
+    "Fase_F": {
+      "status": "completed",
+      "commit": "d43f7c6",
+      "description": "Las dos rutas del detalle, sus DTO y su inventario; la foto, probada con el guard real (E1). Lleva parada de David."
+    },
+    "Fase_G": {
+      "status": "completed",
+      "commit": "a2bcbc3",
+      "description": "ADR-0042, la línea de estado de ADR-0031 (E1) y las líneas de las consultas de reservas en los dos README."
+    }
+  },
+  "allowed_statuses": ["pending", "partial", "completed"],
+  "last_handoff": "Fase G completada (a2bcbc3), la última: ADR-0042, la línea de estado de ADR-0031 y las consultas de reservas en los dos README; Verificación final completa; 1870 passed, 99.53 %, 4 KEPT. Sigue su auditoría.",
+  "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
+}

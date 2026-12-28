@@ -1,10 +1,10 @@
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
 from pydantic import TypeAdapter
 
-from app.models.audit import AuditAction, AuditLog
+from app.models.audit import AuditAction, AuditedEntity, AuditLog
 from app.models.user import User
 from app.repositories.audit_repository import AuditRepository
 from app.schemas.audit import AuditHistoryQuery
@@ -105,7 +105,7 @@ class AuditService:
 
         Args:
             audit_repo: The repository of the audit rows.
-            user_access_policy: The access policy. Only reading the history uses it, so the
+            user_access_policy: The access policy. Only reading the trail uses it, so the
                 sites that only write rows pass none and the service takes its own, which has
                 no state and no configuration.
         """
@@ -198,4 +198,24 @@ class AuditService:
             action=query.action,
             since=since,
             before=before,
+        )
+
+    async def trail_of(
+        self, viewer: User, elements: Mapping[AuditedEntity, Collection[str]]
+    ) -> list[AuditLog]:
+        """Retrieves every change of a set of elements that the viewer may see, oldest first.
+
+        What each role sees is the rule of retrieve_audit_history, asked to the same policy
+        (ADR-0041).
+
+        Args:
+            viewer: The authenticated account that reads.
+            elements: The ids to look for, as text, under the type of each.
+
+        Returns:
+            The rows of those elements, by timestamp and then id; empty if there are none.
+        """
+        return await self.audit_repo.list_of_elements(
+            elements,
+            account_roles=self.user_access_policy.roles_visible_in_audit(viewer.role),
         )

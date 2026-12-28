@@ -1,7 +1,8 @@
 """Tests of the platform's reservations as an admin lists them (BE-17; ADR-0028, point 7).
 
-Five optional filters that combine (decision B9): the tourist's cedula, the package, the real
-status or live (B14), the day of the service and the day of creation in Colombia (B15). The
+Six optional filters that combine (decision B9): the tourist's cedula, the package, the real
+status or live (B14), the day of the service, the day of creation in Colombia (B15) and a search
+by the tourist's name or email (BE-95); and the order, newest or by the day of the service. The
 rules' clock is fixed at 15 Dec 2026, noon in Bogotá.
 """
 
@@ -245,6 +246,9 @@ ANSWER_KEYS = {
     "expires_at",
     "created_at",
     "cedula",
+    "first_name",
+    "last_name",
+    "email",
     "tourist_deleted_at",
 }
 
@@ -345,6 +349,9 @@ async def test_the_query_string_carries_the_filters(
         pytest.param({"status": "vivas"}, "status", id="unknown-status"),
         pytest.param({"service_id": 0}, "service_id", id="service-id-zero"),
         pytest.param({"limit": 101}, "limit", id="limit-over-100"),
+        pytest.param({"search": "a" * 151}, "search", id="search-over-150"),
+        pytest.param({"search": "ana\x00"}, "search", id="search-with-a-null-character"),
+        pytest.param({"sort": "oldest"}, "sort", id="unknown-sort"),
     ],
 )
 async def test_a_malformed_filter_answers_422(
@@ -359,8 +366,178 @@ async def test_a_malformed_filter_answers_422(
     assert [error["raw_field"] for error in response.json()["detalle"]] == [raw_field]
 
 
-def test_the_contract_publishes_five_optional_filters_and_live() -> None:
-    """The OpenAPI of the route: nine optional query parameters; live among the statuses."""
+# --- GET /reservas/: the tourist, the search and the order (BE-95) ---
+
+
+@pytest.fixture
+async def people(
+    db_session, persist_package, persist_reservation, persist_user, make_auth_headers
+) -> dict[str, Any]:
+    """Four people who booked, one in the recycle bin and one who is an admin now.
+
+    Ids grow in the order of the table: maria < maria-cancelled < maria-february < carlos <
+    binned < promoted.
+    """
+    package = await persist_package()
+    maria = await persist_user(
+        first_name="María Lucía",
+        last_name="Peña Gómez",
+        email="malu@correo.test",
+        phone="3001234567",
+    )
+    carlos = await persist_user(first_name="Carlos", last_name="Ruiz", email="ruiz%7@otro.test")
+    binned = await persist_user(
+        first_name="Nubia",
+        last_name="Vega",
+        email="nubia@otro.test",
+        deleted_at=NOW - timedelta(days=1),
+        is_active=False,
+    )
+    promoted = await persist_user(first_name="Oscar", last_name="Lara", email="oscar@otro.test")
+    rows = {}
+    for name, tourist, day, status in [
+        ("maria", maria, date(2027, 1, 10), CONFIRMED),
+        ("maria-cancelled", maria, date(2027, 1, 11), CANCELLED),
+        ("maria-february", maria, date(2027, 2, 20), CONFIRMED),
+        ("carlos", carlos, date(2027, 1, 12), CONFIRMED),
+        ("binned", binned, date(2027, 1, 13), CONFIRMED),
+        ("promoted", promoted, date(2027, 1, 14), CONFIRMED),
+    ]:
+        rows[name] = await persist_reservation(
+            package, tourist, day=day, status=status, expires_at=PAST_WINDOW
+        )
+    promoted.role = UserRole.admin
+    await db_session.commit()
+    reader = await persist_user(role=UserRole.admin)
+    return {
+        "maria": maria,
+        "carlos": carlos,
+        "names": {row.id: name for name, row in rows.items()},
+        "headers": make_auth_headers(reader),
+    }
+
+
+MARIA = ["maria-february", "maria-cancelled", "maria"]
+EVERYONE = ["promoted", "binned", "carlos", *MARIA]
+
+
+async def _found(client, people: dict[str, Any], **params: Any) -> list[str]:
+    """Asks the route with the parameters given and names what came back, in order."""
+    response = await client.get("/reservas/", params=params, headers=people["headers"])
+
+    assert response.status_code == 200
+    return [people["names"][item["id"]] for item in response.json()]
+
+
+async def test_each_row_shows_the_name_and_the_email_of_its_own_tourist(client, people):
+    """Happy path (BE-95): three data more, also of who is in the bin or is an admin now.
+
+    The exact keys leave out the phone, which this tourist has, and the id of the account.
+    """
+    response = await client.get("/reservas/", headers=people["headers"])
+
+    assert response.status_code == 200
+    answer = response.json()
+    assert all(set(item) == ANSWER_KEYS for item in answer)
+    shown = {
+        people["names"][item["id"]]: (item["first_name"], item["last_name"], item["email"])
+        for item in answer
+    }
+    maria = ("María Lucía", "Peña Gómez", "malu@correo.test")
+    assert shown == {
+        "maria": maria,
+        "maria-cancelled": maria,
+        "maria-february": maria,
+        "carlos": ("Carlos", "Ruiz", "ruiz%7@otro.test"),
+        "binned": ("Nubia", "Vega", "nubia@otro.test"),
+        "promoted": ("Oscar", "Lara", "oscar@otro.test"),
+    }
+
+
+@pytest.mark.parametrize(
+    ("search", "names"),
+    [
+        pytest.param("ucí", MARIA, id="part-of-the-first-name"),
+        pytest.param("ómez", MARIA, id="part-of-the-last-name"),
+        pytest.param("malu@", MARIA, id="part-of-the-email"),
+        pytest.param("LUCIA PENA", MARIA, id="no-case-and-no-accents"),
+        pytest.param("%", ["carlos"], id="a-percent-sign-is-text"),
+        pytest.param("nubia", ["binned"], id="an-account-in-the-recycle-bin"),
+        pytest.param("oscar", ["promoted"], id="an-account-that-is-an-admin-now"),
+        pytest.param("nobody", [], id="nobody"),
+        pytest.param("", EVERYONE, id="empty"),
+        pytest.param("   ", EVERYONE, id="only-spaces"),
+        pytest.param("a" * 150, [], id="the-longest-one-allowed"),
+    ],
+)
+async def test_the_search_finds_the_reservations_of_whoever_matches(
+    client, people, search: str, names: list[str]
+):
+    """Happy path and edges (BE-95): every account is searched, by the rule of ADR-0039."""
+    assert await _found(client, people, search=search) == names
+
+
+async def test_the_search_combines_with_the_other_filters(client, people):
+    """Happy path and edge: every filter must match, so another tourist's cedula finds none."""
+    filters = {
+        "search": "lucia",
+        "status": "confirmed",
+        "date_from": "2027-01-01",
+        "date_to": "2027-01-31",
+    }
+
+    assert await _found(client, people, **filters, cedula=people["maria"].cedula) == ["maria"]
+    assert await _found(client, people, **filters, cedula=people["carlos"].cedula) == []
+
+
+@pytest.mark.parametrize(
+    ("params", "names"),
+    [
+        pytest.param({}, ["same-day", "b3", "b2", "b1", "a2", "a1"], id="without-sort"),
+        pytest.param({"sort": "newest"}, ["same-day", "b3", "b2", "b1", "a2", "a1"], id="newest"),
+        pytest.param(
+            {"sort": "service_day"},
+            ["b2", "a1", "a2", "b1", "same-day", "b3"],
+            id="service-day",
+        ),
+    ],
+)
+async def test_the_order_is_the_one_asked_for_page_after_page(
+    client,
+    platform,
+    persist_reservation,
+    persist_user,
+    make_auth_headers,
+    params: dict[str, str],
+    names: list[str],
+):
+    """Happy path and edge (BE-95): b1 and same-day share a day, so the id decides.
+
+    The first page of four ends between those two, and the second neither repeats nor skips.
+    """
+    same_day = await persist_reservation(
+        platform["second"],
+        platform["ana"],
+        day=date(2027, 1, 8),
+        status=CONFIRMED,
+        expires_at=PAST_WINDOW,
+    )
+    by_id = {row_id: name for name, row_id in platform["ids"].items()} | {same_day.id: "same-day"}
+    headers = make_auth_headers(await persist_user(role=UserRole.admin))
+
+    pages = []
+    for offset in (0, 4):
+        response = await client.get(
+            "/reservas/", params={**params, "limit": 4, "offset": offset}, headers=headers
+        )
+        assert response.status_code == 200
+        pages.append([by_id[item["id"]] for item in response.json()])
+
+    assert pages == [names[:4], names[4:]]
+
+
+def test_the_contract_publishes_the_optional_filters_and_live() -> None:
+    """The OpenAPI of the route: eleven optional query parameters; live among the statuses."""
     operation = app.openapi()["paths"]["/reservas/"]["get"]
 
     query = {p["name"]: p["required"] for p in operation["parameters"] if p["in"] == "query"}
@@ -375,6 +552,8 @@ def test_the_contract_publishes_five_optional_filters_and_live() -> None:
             "date_to",
             "created_from",
             "created_to",
+            "search",
+            "sort",
         ],
         False,
     )
@@ -386,3 +565,4 @@ def test_the_contract_publishes_five_optional_filters_and_live() -> None:
         "expired",
         "live",
     ]
+    assert schemas["ReservationSort"]["enum"] == ["newest", "service_day"]

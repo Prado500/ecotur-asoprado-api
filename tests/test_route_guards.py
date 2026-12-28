@@ -54,11 +54,13 @@ PROTECTED_ROUTES: tuple[ProtectedRoute, ...] = (
     ProtectedRoute("GET", "/auditoria/", "admin"),
     ProtectedRoute("GET", "/reservas/", "admin"),
     ProtectedRoute("GET", "/reservas/por-estado", "admin"),
+    ProtectedRoute("GET", "/reservas/{reservation_id}", "admin"),
     ProtectedRoute("GET", "/usuarios/mi-perfil", "user"),
     ProtectedRoute("DELETE", "/usuarios/{cedula}", "user"),
     ProtectedRoute("PATCH", "/usuarios/{cedula}", "user", _EMPTY_BODY),
     ProtectedRoute("POST", "/reservas/", "tourist", _EMPTY_BODY),
     ProtectedRoute("GET", "/reservas/mias", "tourist"),
+    ProtectedRoute("GET", "/reservas/mias/{reservation_id}", "tourist"),
     ProtectedRoute("POST", "/reservas/{reservation_id}/pagos", "tourist"),
 )
 
@@ -92,6 +94,7 @@ _TOURIST_PAST_USER_GUARD: dict[tuple[str, str], int] = {
 _TOURIST_PAST_TOURIST_GUARD: dict[tuple[str, str], int] = {
     ("POST", "/reservas/"): 422,
     ("GET", "/reservas/mias"): 200,
+    ("GET", "/reservas/mias/{reservation_id}"): 404,
     ("POST", "/reservas/{reservation_id}/pagos"): 404,
 }
 
