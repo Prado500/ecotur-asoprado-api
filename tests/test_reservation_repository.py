@@ -11,9 +11,14 @@ import pytest
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
+from app.models.payment import PaymentAttempt, PaymentStatus
 from app.models.reservation import Reservation, ReservationStatus
 from app.models.service import AvailabilityMode, TouristService
-from app.repositories.reservation_repository import ReservationRepository
+from app.repositories.reservation_repository import (
+    PackageReservations,
+    ReservationCounts,
+    ReservationRepository,
+)
 
 NOW = datetime(2026, 12, 15, 17, 0, tzinfo=UTC)
 DAY = date(2027, 1, 20)
@@ -411,3 +416,226 @@ async def test_confirm_lets_the_index_refuse_an_expired_whose_date_was_taken(
     await db_session.rollback()
 
     assert await _states(db_session) == {expired: EXPIRED, taker: PENDING}
+
+
+async def _by_package(
+    db_session, *, since: datetime | None = None, before: datetime | None = None
+) -> list[PackageReservations]:
+    """Counts the reservations of each package, of any day of creation unless told otherwise."""
+    return await ReservationRepository(db_session).count_by_package(
+        NOW, created_since=since, created_before=before
+    )
+
+
+async def test_count_by_package_counts_each_real_status(
+    db_session, persist_package, persist_user, persist_reservation
+):
+    """Happy path and edge: a pending whose window ended counts as expired, by the clock."""
+    package = await persist_package(name="Cabalgata Por La Ribera")
+    seeds = [
+        (PENDING, NOW + timedelta(seconds=1)),
+        (PENDING, NOW),
+        (CONFIRMED, NOW - timedelta(days=1)),
+        (CANCELLED, NOW - timedelta(days=1)),
+        (EXPIRED, NOW - timedelta(days=1)),
+    ]
+    for offset, (status, expires_at) in enumerate(seeds):
+        await persist_reservation(
+            package,
+            await persist_user(),
+            day=DAY + timedelta(days=offset),
+            status=status,
+            expires_at=expires_at,
+        )
+
+    rows = await _by_package(db_session)
+
+    assert rows == [
+        PackageReservations(
+            id=package.id,
+            name="Cabalgata Por La Ribera",
+            base_price=Decimal("50000.00"),
+            party_size=4,
+            is_available=True,
+            deleted_at=None,
+            counts=ReservationCounts(pending=1, confirmed=1, cancelled=1, expired=2),
+            confirmed_amount=Decimal("50000.00"),
+        )
+    ]
+
+
+async def test_count_by_package_adds_the_frozen_price_of_the_confirmed_ones_of_each_package(
+    db_session, persist_package, persist_user, persist_reservation
+):
+    """Happy path and edge: each package adds its own, and a later price changes no sum."""
+    tourist = await persist_user()
+    cheap = await persist_package(base_price=Decimal("60000.50"))
+    dear = await persist_package(base_price=Decimal("85000.00"))
+    for package, status, offset in [
+        (cheap, CONFIRMED, 0),
+        (cheap, CONFIRMED, 1),
+        (cheap, PENDING, 2),
+        (dear, CONFIRMED, 0),
+        (dear, CANCELLED, 1),
+        (dear, EXPIRED, 2),
+    ]:
+        await persist_reservation(
+            package,
+            tourist,
+            day=DAY + timedelta(days=offset),
+            status=status,
+            expires_at=NOW + timedelta(minutes=10),
+        )
+    dear.base_price = Decimal("99000.00")
+    await db_session.commit()
+
+    rows = await _by_package(db_session)
+
+    assert [(row.id, row.base_price, row.confirmed_amount) for row in rows] == [
+        (cheap.id, Decimal("60000.50"), Decimal("120001.00")),
+        (dear.id, Decimal("99000.00"), Decimal("85000.00")),
+    ]
+
+
+async def test_count_by_package_gives_zeros_to_a_package_without_reservations(
+    db_session, persist_package
+):
+    """Edge case: the package comes, with counts and an amount in zero and never empty."""
+    package = await persist_package()
+
+    [row] = await _by_package(db_session)
+
+    assert (row.id, row.counts) == (package.id, ReservationCounts(0, 0, 0, 0))
+    assert str(row.confirmed_amount) == "0.00"
+
+
+async def test_count_by_package_cuts_the_reservations_and_not_the_packages(
+    db_session, persist_package, persist_user, persist_reservation
+):
+    """Edge case: the start is included and the end is not; a package with none still comes."""
+    tourist = await persist_user()
+    since, before = NOW - timedelta(days=2), NOW - timedelta(days=1)
+    inside, outside = await persist_package(), await persist_package()
+    for package, created_at, offset in [
+        (inside, since, 0),
+        (inside, before - timedelta(seconds=1), 1),
+        (inside, before, 2),
+        (outside, since - timedelta(seconds=1), 0),
+        (outside, before, 1),
+    ]:
+        await persist_reservation(
+            package,
+            tourist,
+            day=DAY + timedelta(days=offset),
+            status=CONFIRMED,
+            expires_at=NOW,
+            created_at=created_at,
+        )
+
+    async def confirmed(**bounds: datetime) -> list[tuple[int, int, str]]:
+        rows = await _by_package(db_session, **bounds)
+        return [(row.id, row.counts.confirmed, str(row.confirmed_amount)) for row in rows]
+
+    assert await confirmed(since=since, before=before) == [
+        (inside.id, 2, "100000.00"),
+        (outside.id, 0, "0.00"),
+    ]
+    assert await confirmed(since=since) == [
+        (inside.id, 3, "150000.00"),
+        (outside.id, 1, "50000.00"),
+    ]
+    assert await confirmed(before=before) == [
+        (inside.id, 2, "100000.00"),
+        (outside.id, 1, "50000.00"),
+    ]
+
+
+async def test_count_by_package_keeps_the_numbers_of_an_inactive_and_a_deleted_package(
+    db_session, persist_package, persist_user, persist_reservation
+):
+    """Edge case (E1): neither loses its reservations; the rows go by id, not by name."""
+    inactive = await persist_package(
+        name="Zona De Pesca", base_price=Decimal("70000.00"), is_available=False
+    )
+    deleted = await persist_package(
+        name="Avistamiento De Aves",
+        base_price=Decimal("30000.00"),
+        is_available=False,
+        deleted_at=NOW - timedelta(days=3),
+    )
+    for package in (inactive, deleted):
+        for offset, status in enumerate((CONFIRMED, PENDING)):
+            await persist_reservation(
+                package,
+                await persist_user(),
+                day=DAY + timedelta(days=offset),
+                status=status,
+                expires_at=NOW - timedelta(hours=1),
+            )
+    await db_session.refresh(deleted)
+    assert deleted.deleted_at is not None
+
+    rows = await _by_package(db_session)
+
+    counts = ReservationCounts(pending=0, confirmed=1, cancelled=0, expired=1)
+    assert [
+        (row.id, row.is_available, row.deleted_at, row.counts, row.confirmed_amount) for row in rows
+    ] == [
+        (inactive.id, False, None, counts, Decimal("70000.00")),
+        (deleted.id, False, deleted.deleted_at, counts, Decimal("30000.00")),
+    ]
+
+
+async def test_count_by_package_is_empty_without_packages(db_session):
+    """Edge case: no package, no row."""
+    assert await _by_package(db_session) == []
+
+
+async def test_count_by_package_adds_a_reservation_once_whatever_its_payments(
+    db_session, persist_package, persist_user, persist_reservation
+):
+    """Edge case (ADR-0036): one without payments and one with three each add their price once."""
+    tourist = await persist_user()
+    unpaid_row, paid_thrice = await persist_package(), await persist_package()
+    await persist_reservation(unpaid_row, tourist, day=DAY, status=CONFIRMED, expires_at=NOW)
+    reservation = await persist_reservation(
+        paid_thrice, tourist, day=DAY, status=CONFIRMED, expires_at=NOW
+    )
+    db_session.add_all(
+        PaymentAttempt(
+            reservation_id=reservation.id,
+            reference=reference,
+            status=status,
+            amount=reservation.total_amount,
+            refund_due=refund_due,
+        )
+        for reference, status, refund_due in [
+            ("ref-1", PaymentStatus.declined, False),
+            ("ref-2", PaymentStatus.approved, False),
+            ("ref-3", PaymentStatus.approved, True),
+        ]
+    )
+    await db_session.commit()
+
+    rows = await _by_package(db_session)
+
+    once = ReservationCounts(pending=0, confirmed=1, cancelled=0, expired=0)
+    assert [(row.id, row.counts, row.confirmed_amount) for row in rows] == [
+        (unpaid_row.id, once, Decimal("50000.00")),
+        (paid_thrice.id, once, Decimal("50000.00")),
+    ]
+
+
+async def test_count_by_package_is_one_ordered_statement_that_never_reads_payments(
+    db_session, persist_package, sent_to_postgresql
+):
+    """Edge case: one statement sees one instant; SQLite gives this order even when not asked."""
+    await persist_package()
+    await persist_package()
+    sent_to_postgresql.clear()
+
+    await _by_package(db_session)
+
+    assert len(sent_to_postgresql) == 1
+    assert "payment_attempts" not in sent_to_postgresql[0]
+    assert "ORDER BY tourist_services.id" in sent_to_postgresql[0]
