@@ -57,3 +57,29 @@ Qué se comprobó, sobre `4fc6b0b` con el árbol limpio:
   `mypy` sobre los cinco archivos: 0.
 - Pendiente, y no es un hallazgo: la ronda de David contra PostgreSQL, que es parte del criterio de aceptación y va después de esta
   auditoría. Hasta que `ronda-postgres.md` esté en el repositorio no empieza la fase C.
+
+## Auditoría Fase C — 2026-12-28
+**Veredicto Fase C: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos.
+
+Qué se comprobó, sobre `29f7a18` con el árbol limpio:
+
+- `progress.json`: `Fase_C` `completed` con `commit` `d005560`, que `git show` confirma; `current_target` en `null`, porque es la última;
+  `last_handoff` presente; `edit_rules`, `Fase_A` y `Fase_B`, sin cambios. `plan.md` no cambia desde `e021b80`, el de la aprobación.
+- Condición de arranque: `ronda-postgres.md` entró en `b7c9440`, antes del commit de la fase. Dice 75 comprobaciones, todas pasan, sobre
+  `a320dea`; desde ese commit no cambia nada en `app/` ni en `tests/`. El auditor leyó la constancia y no repitió la ronda.
+- Archivos: solo los tres de la fase; el registro (`29f7a18`) toca solo `handoff-C.md` y `progress.json`.
+- Mensaje del commit: título y cuerpo idénticos a los del plan, comparados con un programa, más su `Co-Authored-By`.
+- Textos: ADR-0043 es idéntico al del plan con `28 dic 2026` en `{fecha}` (E1, punto 5). Las dos líneas de los README son idénticas a las del
+  plan, aparecen una vez y van justo después de la de `por-estado`, que no cambia.
+- Lo que ADR-0043 afirma, leído contra el código: el período en la unión, el valor de `total_amount` sin leer pagos, la fórmula de la tasa en
+  `_figures`, los totales sumados sobre las filas, los activos, el orden por `id` y el guard de admin coinciden. La cita de ADR-0031, punto 7,
+  es literal, y los siete ADR que nombra existen.
+- "Verificación final", entera: 1) 1 y 1, en `reservation_repository.py` (`:681`, `:691`); 2) 2, en `reservation_service.py` (`:4`, `:111`);
+  3) 2, `/por-paquete` (`:268`) antes de `/{reservation_id}` (`:310`); 4) 4; 0; 2; 4 en 2 archivos; 2; 3; 5) sin salida; 6) sin salida;
+  7) 1 y 1; el archivo; 0; 8) 11; 9) la compuerta, abajo.
+- Compuerta re-ejecutada por el auditor: 1903 passed (línea base 1871); cobertura 99.54% (línea base 99.53%); ruff format 139 archivos;
+  ruff check 0; mypy 0 en 134; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor.
+- Pendiente, y no es un hallazgo: el texto de `AGENTS.md` §3 (plan, "Residuales", punto 1), que coloca la sesión Mentor; y que David lea
+  ADR-0043 entero en el diff, porque E1, punto 2, dice que no consta que lo leyera.
