@@ -185,3 +185,32 @@ Qué se comprobó, sobre `a6f178d` con el árbol limpio:
 - Compuerta re-ejecutada por el auditor (exit 0): 1870 passed (línea base 1780); cobertura 99.53% (línea base 99.50%); ruff format
   138 archivos; ruff check 0; mypy 0 en 133; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor.
 - La "Verificación final" del plan corresponde a la fase G y no se corrió completa.
+
+## Auditoría Fase G — 2026-12-28
+**Veredicto Fase G: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos nuevos. Siguen abiertos los dos opcionales anteriores, que la fase G no toca: el de la fase A (`app/schemas/reservation.py:118` y
+`app/services/reservation_service.py:281`) y el de la fase E (el `ORDER BY` de los pagos, sin un test que caiga si se quita).
+
+Qué se comprobó, sobre `a29ec7a` con el árbol limpio:
+
+- `progress.json`: `Fase_G` `completed` con `commit` `a2bcbc3`, que `git show` confirma; `current_target` `null`, porque no quedan fases;
+  `last_handoff` presente; `edit_rules` y las otras seis fases, sin cambios. `plan.md` no cambia desde `2553be3`, el de la aprobación.
+- La condición de arranque: `ronda-postgres.md` está commiteada (`3bac60c`), antes del commit de la fase, con 56 comprobaciones que pasan. El
+  auditor leyó la constancia; no repitió la ronda.
+- Archivos: solo los cuatro de la fase; el registro (`a29ec7a`) toca solo `handoff-G.md` y `progress.json`.
+- Mensaje del commit: título y cuerpo idénticos a los del plan, más su `Co-Authored-By`. Sin `!`.
+- Los textos, comparados por el auditor con un programa propio contra `plan.md`: ADR-0042 es idéntico al bloque del plan, con la corrección de E2
+  en "Origen"; cada README es exactamente el de antes con las cuatro líneas y la frase del plan, en su sitio y sin otro cambio; y ADR-0031 solo
+  cambia su línea de estado, con el texto de E1, punto 6, y "Superado parcialmente por ADR-0042" sin partir.
+- Lo que dicen los documentos, contra el código: los dos guards y el 404 de la ajena; los pagos que ve cada quien y sus campos; el orden de
+  `all` y de `service_day`; las cotas del id y de `search`; y la foto, con su `commit()`. Coinciden. Los ejemplos de los README los aceptan los DTO
+  de consulta (200); un filtro vacío da 422, y `cedula` vacía y `search` en blanco, no.
+- Tests: la fase no lleva, como dice el plan. No toca ningún `.py`.
+- "Verificación final" del plan, corrida entera por el auditor. Todo da lo esperado:
+  - 1: 3 rutas (`:81`, `:153`, `:248`), y `/{reservation_id}` es la última del router. 2: 3, todas en `payment_repository.py`. 3: 3 y 3. 4: 1 y 2.
+  - 5: 2 (`payment_repository.py:89`, `reservation_repository.py:285`). 6: 3, 5 y 3. 7: sin salida. 8: sin salida.
+  - 9: 2 y 2; el archivo; 1. 10: 23. 11: 1 (`dependencies.py:143`); 2; 1 (`read_snapshot.py:47`, `commit()`). 12: la compuerta, abajo.
+- Compuerta re-ejecutada por el auditor (exit 0): 1870 passed (línea base 1780); cobertura 99.53% (línea base 99.50%); ruff format
+  138 archivos; ruff check 0; mypy 0 en 133; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor.
+- Queda para el cierre, y no es de esta fase: el texto para `AGENTS.md` §3 (residual 1 del plan), que David lee y coloca la sesión Mentor.
