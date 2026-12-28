@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-95/plan.md",
-  "current_target": "Fase_F",
+  "current_target": "Fase_G",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -28,8 +28,8 @@
       "description": "La foto de las lecturas (ReadSnapshot) y ReservationDetailService: una reserva con sus pagos y, para un admin, su auditoría; sin ruta (E1)."
     },
     "Fase_F": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "d43f7c6",
       "description": "Las dos rutas del detalle, sus DTO y su inventario; la foto, probada con el guard real (E1). Lleva parada de David."
     },
     "Fase_G": {
@@ -39,6 +39,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase E completada (c148161): ReadSnapshot.begin() y ReservationDetailService (own_detail, platform_detail) leen una reserva con sus pagos y su auditoría en un solo instante; sin ruta todavía; 1851 passed, 99.52 %, 4 KEPT.",
+  "last_handoff": "Fase F completada (d43f7c6): GET /reservas/mias/{reservation_id} y GET /reservas/{reservation_id} sirven el detalle, con sus DTO y su inventario; 1870 passed, 99.53 %, 4 KEPT. Antes de G: la auditoría de F y la ronda de David contra PostgreSQL, que no se ha corrido.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
