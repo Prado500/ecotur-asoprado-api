@@ -104,13 +104,28 @@ class PageQuery(BaseModel):
 
 
 class OwnReservationsQuery(PageQuery):
-    """What a tourist sends to read their own reservations: a group and a page (BE-17).
+    """What a tourist sends to read their own reservations: a group, filters and a page (BE-17).
+
+    The filters are optional and combine with the group (BE-95). Either end of the range may come
+    alone; a range that ends before it starts is malformed: 422, as in the admin's listing.
 
     Attributes:
         group: upcoming, past, cancelled or expired; upcoming when it is not sent.
+        status: A real status. The admin's live is not one: here it is upcoming and past.
+        date_from: The first day of the service.
+        date_to: The last day of the service.
     """
 
     group: ReservationGroup = ReservationGroup.upcoming
+    status: ReservationStatus | None = None
+    date_from: date | None = None
+    date_to: date | None = None
+
+    @model_validator(mode="after")
+    def check_order(self) -> Self:
+        """Rejects a range of service days that ends before it starts."""
+        _check_order(self.date_from, self.date_to)
+        return self
 
 
 class OwnReservationResponse(BaseModel):

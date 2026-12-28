@@ -112,11 +112,12 @@ async def list_own_reservations(
     """Protected endpoint: a page of the caller's own reservations of one group (BE-17).
 
     upcoming (the default) and past are the live ones by their day against today in Colombia;
-    cancelled and expired, the ones that did not happen. Each shows its real status. Only the
+    cancelled and expired, the ones that did not happen. Each shows its real status. The real
+    status and the days of the service also filter, combined with the group (BE-95). Only the
     caller's: whatever the query, nobody reads another account's reservations.
 
     Args:
-        query (OwnReservationsQuery): The group and the page.
+        query (OwnReservationsQuery): The group, the filters and the page.
         tourist (User): The tourist who asks, resolved by the tourist guard.
         reservation_service (ReservationService): Injected business-logic service.
 
@@ -125,7 +126,13 @@ async def list_own_reservations(
             first.
     """
     rows = await reservation_service.own_reservations(
-        tourist, query.group, limit=query.limit, offset=query.offset
+        tourist,
+        query.group,
+        status=query.status,
+        date_from=query.date_from,
+        date_to=query.date_to,
+        limit=query.limit,
+        offset=query.offset,
     )
     return [_shown(OwnReservationResponse, row) for row in rows]
 

@@ -257,17 +257,30 @@ class ReservationService:
         )
 
     async def own_reservations(
-        self, tourist: User, group: ReservationGroup, *, limit: int, offset: int
+        self,
+        tourist: User,
+        group: ReservationGroup,
+        *,
+        status: ReservationStatus | None = None,
+        date_from: date | None = None,
+        date_to: date | None = None,
+        limit: int,
+        offset: int,
     ) -> list[ListedReservation]:
         """Returns a page of a tourist's own reservations of one group (BE-17).
 
         Only the tourist's: whoever calls reads nobody else's. The status of each is the real
         one, so a pending reservation whose payment window ended is expired here (ADR-0028,
-        point 7). Upcoming and past are measured against today in Colombia.
+        point 7). Upcoming and past are measured against today in Colombia. The status and the
+        days of the service are optional and combine with the group (BE-95); a combination that
+        nothing matches gives an empty page.
 
         Args:
             tourist: The tourist who asks, as the tourist guard resolved them.
             group: upcoming, past, cancelled or expired.
+            status: The real status.
+            date_from: The first day of the service, included.
+            date_to: The last day of the service, included.
             limit: The most reservations to return.
             offset: How many to skip.
 
@@ -280,6 +293,9 @@ class ReservationService:
             group,
             availability_rules.colombia_today(),
             availability_rules.utc_now(),
+            status=status,
+            first_day=date_from,
+            last_day=date_to,
             limit=limit,
             offset=offset,
         )

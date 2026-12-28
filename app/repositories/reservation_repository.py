@@ -165,6 +165,26 @@ def _in_status(status: ReservationStatusFilter, now: datetime) -> ColumnElement[
     return Reservation.status == ReservationStatus(status.value)
 
 
+def _served_within(first_day: date | None, last_day: date | None) -> list[ColumnElement[bool]]:
+    """Selects the reservations of a range of days of the service; a missing end is no end.
+
+    Both listings use it, the tourist's and the admin's, so a day means the same in both (BE-95).
+
+    Args:
+        first_day: The first day of the service, included.
+        last_day: The last day of the service, included.
+
+    Returns:
+        The SQL conditions, none when neither end is given.
+    """
+    conditions: list[ColumnElement[bool]] = []
+    if first_day is not None:
+        conditions.append(Reservation.reservation_date >= first_day)
+    if last_day is not None:
+        conditions.append(Reservation.reservation_date <= last_day)
+    return conditions
+
+
 def _created_within(since: datetime | None, before: datetime | None) -> list[ColumnElement[bool]]:
     """Selects the reservations created in [since, before); a missing bound is no bound.
 
@@ -409,29 +429,44 @@ class ReservationRepository:
         today: date,
         now: datetime,
         *,
+        status: ReservationStatus | None,
+        first_day: date | None,
+        last_day: date | None,
         limit: int,
         offset: int,
     ) -> list[ListedReservation]:
         """Returns a page of a tourist's reservations of one group, with their real status.
 
-        Each comes with its package loaded, whatever the package's state, so the answer shows
-        its current name (BE-17).
+        A filter left as None filters nothing, and the ones given combine with the group (BE-95).
+        Each reservation comes with its package loaded, whatever the package's state, so the
+        answer shows its current name (BE-17).
 
         Args:
             user_id: The tourist's id; nobody else's reservation is read.
             group: The group asked for.
             today: Today's date in Colombia.
             now: The current instant, in UTC.
+            status: The real status.
+            first_day: The first day of the service, included.
+            last_day: The last day of the service, included.
             limit: The most reservations to return.
             offset: How many to skip, in the group's order.
 
         Returns:
             The reservations, in the group's order.
         """
+        conditions = [
+            Reservation.user_id == user_id,
+            _in_group(group, today, now),
+            *_served_within(first_day, last_day),
+        ]
+        if status is not None:
+            # The admin's filter has the four real statuses too: one condition for both listings.
+            conditions.append(_in_status(ReservationStatusFilter(status.value), now))
         stmt = (
             select(Reservation, _window_ended(now))
             .options(selectinload(Reservation.service))
-            .where(Reservation.user_id == user_id, _in_group(group, today, now))
+            .where(*conditions)
             .order_by(*_group_order(group))
             .limit(limit)
             .offset(offset)
@@ -474,17 +509,16 @@ class ReservationRepository:
         Returns:
             The reservations, newest first (by id).
         """
-        conditions = _created_within(created_since, created_before)
+        conditions = [
+            *_created_within(created_since, created_before),
+            *_served_within(first_day, last_day),
+        ]
         if cedula is not None:
             conditions.append(Reservation.user_id.in_(select(User.id).where(User.cedula == cedula)))
         if service_id is not None:
             conditions.append(Reservation.service_id == service_id)
         if status is not None:
             conditions.append(_in_status(status, now))
-        if first_day is not None:
-            conditions.append(Reservation.reservation_date >= first_day)
-        if last_day is not None:
-            conditions.append(Reservation.reservation_date <= last_day)
         stmt = (
             select(Reservation, _window_ended(now))
             .options(selectinload(Reservation.user), selectinload(Reservation.service))
