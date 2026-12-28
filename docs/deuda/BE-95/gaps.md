@@ -110,3 +110,41 @@ Qué se comprobó, sobre `df45f7e` con el árbol limpio:
 - Compuerta re-ejecutada por el auditor (exit 0): 1831 passed (línea base 1780); cobertura 99.51% (línea base 99.50%); ruff format
   133 archivos; ruff check 0; mypy 0 en 128; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor.
 - La "Verificación final" del plan corresponde a la fase G y no se corrió.
+
+## Auditoría Fase E — 2026-12-28
+**Veredicto Fase E: PASS (0 bloqueantes, 1 opcionales).**
+
+[OPCIONAL] — Fase E — ningún test cae si se quita el `ORDER BY` de los pagos: SQLite ya los devuelve por `id`, aunque se guarden en desorden. El código cumple el plan (`app/repositories/payment_repository.py:64`); lo que falta es la red en la suite, porque PostgreSQL no garantiza un orden sin `ORDER BY` — `tests/test_reservation_detail_service.py`, `test_an_admin_reads_every_attempt_by_id_and_of_no_other_reservation`; en una copia sin `.order_by(PaymentAttempt.id)`: `20 passed`.
+
+El opcional de la fase A sigue abierto, en las mismas líneas: `app/schemas/reservation.py:118` y `app/services/reservation_service.py:281`.
+
+Qué se comprobó, sobre `d821a29` con el árbol limpio:
+
+- `progress.json`: `Fase_E` `completed` con `commit` `c148161`, que `git show` confirma; `current_target` `Fase_F`; `last_handoff` presente;
+  `edit_rules` y las otras seis fases, sin cambios. `plan.md` no cambia desde `2553be3`, el de la aprobación.
+- Archivos: solo los cinco de la fase; el registro (`d821a29`) toca solo `handoff-E.md` y `progress.json`.
+- Mensaje del commit: título y cuerpo idénticos a los del plan (`diff`), más su `Co-Authored-By`. Sin `!`.
+- Cambios exactos, todos en el diff: `ReadSnapshot.begin()` cierra con `commit()`, pide el modo y no lee nada, con las dos entradas de la
+  tabla que dicta el análisis y `KeyError` para otro dialecto, y su docstring dice la trampa y por qué no `rollback()`; `find`, con
+  `tourist_id` obligatorio y por nombre, su turista, su paquete y el estado real; `list_of_reservation`, por `id`; y el servicio, con
+  `begin()` antes de la primera lectura en sus dos métodos, un `NamedTuple` por cada uno y el texto de `payment_service.py:148`.
+- E1, punto 4: (a) a (f) están en el código, en la sesión que comparten los repositorios. (g) es de la ronda, (h) de la fase G e (i) del
+  residual 1.
+- Tests: cada caso del plan existe y pasa (20 en total). Sin mocks: corren sobre los repositorios reales. Ninguna aserción fija un texto en
+  español: la reserva ajena y la que no existe se comparan entre sí.
+- RED, reproducido por el auditor en una copia fuera del repo (el archivo de tests de `c148161` con el `app/` de `c84c49d`): el módulo no se
+  importa (`ModuleNotFoundError`), como declara el handoff. Por eso el auditor probó los tests con once cambios, uno por copia:
+  - Caen: sin `commit()`, 2; con `rollback()`, 7; nadie llama a `begin()`, 3; `begin()` después de la primera lectura del turista, 1; `find` sin
+    la condición del turista, 1; el turista con todos los pagos, 4; pagos de cualquier reserva, 3; sin la auditoría de los pagos, 1;
+    `FOR UPDATE` en los pagos, 1; `FOR UPDATE` en la reserva, 1. Los cuatro que también probó el ejecutor dan lo que dice su handoff.
+  - No cae: sin el `ORDER BY` de los pagos (el opcional de arriba).
+- Criterio de aceptación: `with_for_update` en dos sitios (`payment_repository.py:89` y `reservation_repository.py:285`);
+  `read_snapshot.py` y los otros tres archivos de `app/` de la fase, con cobertura del 100 %.
+- Fuera de alcance, sin tocar: `app/db`, `UnitOfWork`, `payment_service.py`, la política y el resto de la lista del comando 7 (sin salida).
+  Ninguna ruta usa el servicio todavía.
+- `ruff check`, `ruff format --check` y `mypy` sobre los cinco archivos: sin errores.
+- Compuerta re-ejecutada por el auditor ("Compuerta superada."): 1851 passed (línea base 1780); cobertura 99.52% (línea base 99.50%); ruff format
+  136 archivos; ruff check 0; mypy 0 en 131; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor.
+- No se probó contra PostgreSQL: la suite comprueba que las opciones se piden a tiempo y que el dialecto de asyncpg las conoce. Que las
+  lecturas reales corren en `repeatable read` y solo lectura lo comprueba la ronda de después de la fase F (punto 6).
+- La "Verificación final" del plan corresponde a la fase G y no se corrió completa.
