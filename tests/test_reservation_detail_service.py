@@ -402,6 +402,27 @@ async def test_a_detail_writes_nothing_and_locks_nothing(
     assert (reservation.status, reservation.updated_at) == stored
 
 
+async def test_both_details_ask_postgresql_for_the_payments_by_id(
+    detail_service, booked, persist_attempt, persist_user, sent_to_postgresql
+):
+    """Edge case: SQLite returns the rows by id unasked, and PostgreSQL promises no order.
+
+    The lists the other tests compare come sorted from SQLite with or without the clause, so
+    this one reads the statement PostgreSQL would get (backlog BE-31).
+    """
+    tourist, reservation = booked
+    await persist_attempt(reservation, PaymentStatus.approved)
+    admin = await persist_user(role=UserRole.admin)
+    sent_to_postgresql.clear()
+
+    await detail_service.own_detail(tourist, reservation.id)
+    await detail_service.platform_detail(admin, reservation.id)
+
+    reads = [sql for sql in sent_to_postgresql if "FROM payment_attempts" in sql]
+    assert len(reads) == 2
+    assert all(sql.endswith("ORDER BY payment_attempts.id") for sql in reads)
+
+
 @pytest.mark.parametrize(
     ("method", "role", "tables"),
     [
