@@ -52,3 +52,33 @@ Qué se comprobó, sobre `a14941b` con el árbol limpio:
 - Compuerta re-ejecutada por el auditor (exit 0): 1804 passed (línea base 1780); cobertura 99.51% (línea base 99.50%); ruff format
   133 archivos; ruff check 0; mypy 0 en 128; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor.
 - La "Verificación final" del plan corresponde a la fase G y no se corrió.
+
+## Auditoría Fase C — 2026-12-28
+**Veredicto Fase C: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos nuevos. El opcional de la fase A sigue abierto: las dos líneas están ahora en `app/schemas/reservation.py:118` y
+`app/services/reservation_service.py:281`.
+
+Qué se comprobó, sobre `65d161a` con el árbol limpio:
+
+- `progress.json`: `Fase_C` `completed` con `commit` `9207f3d`, que `git show` confirma; `current_target` `Fase_D`; `last_handoff` presente;
+  `edit_rules` y las otras seis fases, sin cambios. `plan.md` no cambia desde `2553be3`, el de la aprobación.
+- Archivos: solo los cinco de la fase; el registro (`65d161a`) toca solo `handoff-C.md` y `progress.json`.
+- Mensaje del commit: título y cuerpo idénticos a los del plan (`diff`), más su `Co-Authored-By`. Sin `!`.
+- Cambios exactos, todos en el diff: los tres `str` de `AdminReservationResponse` con `AliasPath`; `search`, con el mismo `Field` que
+  `UserDirectoryQuery` (`app/schemas/user.py:251`), y `sort`, `newest` por defecto; el servicio los recibe con `None` y `newest`, y en el
+  repositorio son obligatorios, como pide el análisis; `list_matching` normaliza, filtra con `autoescape=True` y no mira `deleted_at` ni el
+  rol; `service_day` ordena por día y después `id`, ascendentes, y `newest` conserva `id` descendente.
+- Tests: cada caso del plan existe, por la ruta, y pasa. De los tests anteriores solo cambian las claves exactas, que ganan tres, y el de
+  contrato, renombrado como pide el plan, que gana los dos parámetros y los valores de `ReservationSort` y conserva sus aserciones.
+  Ninguna aserción sobre mensajes en español.
+- RED, reproducido por el auditor en una copia fuera del repo (`tests/test_reservation_listing.py` de `9207f3d` con el `app/` de
+  `3b1e802`): `18 failed, 33 passed`. Los cuatro casos nuevos que pasan ya sin el código (`search` vacío y de solo espacios, sin `sort`, y
+  `sort=newest`) son los que declara el handoff: fijan que la respuesta de hoy no cambie, y el plan los pide.
+- Criterio de aceptación: sin parámetros nuevos, las mismas filas en el mismo orden, con tres campos más; `tests/test_payment_settlement.py`
+  y `tests/test_own_reservations.py`, sin tocar y en verde.
+- `ruff check`, `ruff format --check` y `mypy` sobre los cinco archivos: sin errores.
+- Compuerta re-ejecutada por el auditor ("Compuerta superada."): 1823 passed (línea base 1780); cobertura 99.51% (línea base 99.50%); ruff format
+  133 archivos; ruff check 0; mypy 0 en 128; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor.
+- La búsqueda y el orden se probaron en SQLite; contra PostgreSQL los comprueba la ronda de después de la fase F.
+- La "Verificación final" del plan corresponde a la fase G y no se corrió.
