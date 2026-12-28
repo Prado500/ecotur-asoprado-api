@@ -3,7 +3,18 @@
 from datetime import date, datetime
 from typing import NamedTuple
 
-from sqlalchemy import ColumnElement, Select, UnaryExpression, and_, func, not_, or_, select, update
+from sqlalchemy import (
+    ColumnElement,
+    Select,
+    UnaryExpression,
+    and_,
+    func,
+    not_,
+    or_,
+    select,
+    true,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -110,10 +121,11 @@ def _expired_in_fact(now: datetime) -> ColumnElement[bool]:
 
 
 def _in_group(group: ReservationGroup, today: date, now: datetime) -> ColumnElement[bool]:
-    """Selects the reservations of one of the four groups a tourist reads (BE-17).
+    """Selects the reservations of one of the five groups a tourist reads (BE-17, BE-95).
 
-    Each reservation is in one group and only one: cancelled, whatever its day; expired, by the
+    Each reservation is in one and only one of four: cancelled, whatever its day; expired, by the
     clock and not by the column; upcoming and past, the live ones, by their day against today.
+    The fifth, all, leaves none out.
 
     Args:
         group: The group asked for.
@@ -123,6 +135,8 @@ def _in_group(group: ReservationGroup, today: date, now: datetime) -> ColumnElem
     Returns:
         The SQL condition.
     """
+    if group is ReservationGroup.all:
+        return true()
     if group is ReservationGroup.cancelled:
         return Reservation.status == ReservationStatus.cancelled
     if group is ReservationGroup.expired:

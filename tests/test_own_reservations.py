@@ -1,7 +1,8 @@
 """Tests of a tourist's own reservations, by group (BE-17; ADR-0028, point 7).
 
 Four groups and each reservation in one: upcoming and past are the live ones by their day,
-cancelled and expired the ones that did not happen (decision B11). The rules' clock is fixed at
+cancelled and expired the ones that did not happen (decision B11). A fifth group, all, has every
+one of them (BE-95). The rules' clock is fixed at
 15 Dec 2026, noon in Bogotá. A tourist holds one pending reservation at a time (ADR-0028), so
 the live ones seeded here are confirmed unless a test is about a pending one.
 """
@@ -352,6 +353,70 @@ async def test_without_a_group_the_upcoming_ones_answer(client, one_of_each, mak
     assert [item["id"] for item in default.json()] == [ids["today"], ids["january"]]
 
 
+async def test_the_group_all_has_every_reservation_latest_day_first(
+    client, one_of_each, make_auth_headers
+):
+    """Happy path (BE-95): the seven, with their real status, and none of another tourist."""
+    response = await client.get(
+        "/reservas/mias",
+        params={"group": "all"},
+        headers=make_auth_headers(one_of_each["tourist"]),
+    )
+
+    assert response.status_code == 200
+    ids = one_of_each["ids"]
+    assert [(item["id"], item["status"]) for item in response.json()] == [
+        (ids["pending-ended-now"], "expired"),
+        (ids["expired"], "expired"),
+        (ids["cancelled-ahead"], "cancelled"),
+        (ids["january"], "confirmed"),
+        (ids["today"], "confirmed"),
+        (ids["yesterday"], "confirmed"),
+        (ids["cancelled-behind"], "cancelled"),
+    ]
+
+
+async def test_in_the_group_all_two_of_the_same_day_go_by_id_descending(
+    client, persist_package, persist_reservation, persist_user, make_auth_headers
+):
+    """Edge case (BE-95): the id breaks the tie of the day, so the order is total."""
+    tourist = await persist_user()
+    first, second = [
+        await persist_reservation(
+            await persist_package(), tourist, day=TODAY, status=CONFIRMED, expires_at=PAST_WINDOW
+        )
+        for _ in range(2)
+    ]
+
+    response = await client.get(
+        "/reservas/mias", params={"group": "all"}, headers=make_auth_headers(tourist)
+    )
+
+    assert response.status_code == 200
+    assert [item["id"] for item in response.json()] == [second.id, first.id]
+
+
+async def test_the_pages_of_the_group_all_neither_repeat_nor_skip(
+    client, one_of_each, make_auth_headers
+):
+    """Edge case (BE-95): two consecutive pages hold the seven, in the order of the listing."""
+    headers = make_auth_headers(one_of_each["tourist"])
+
+    pages = [
+        await client.get(
+            "/reservas/mias", params={"group": "all", "limit": 4, "offset": offset}, headers=headers
+        )
+        for offset in (0, 4)
+    ]
+
+    assert [page.status_code for page in pages] == [200, 200]
+    ids = one_of_each["ids"]
+    assert [[item["id"] for item in page.json()] for page in pages] == [
+        [ids["pending-ended-now"], ids["expired"], ids["cancelled-ahead"], ids["january"]],
+        [ids["today"], ids["yesterday"], ids["cancelled-behind"]],
+    ]
+
+
 async def test_a_tourist_reads_only_their_own_whatever_the_query(
     client, one_of_each, persist_user, make_auth_headers
 ):
@@ -401,11 +466,17 @@ async def test_a_malformed_query_answers_422(
 
 
 def test_the_contract_publishes_an_optional_group_and_page() -> None:
-    """The OpenAPI of the route: three optional query parameters and the four groups."""
+    """The OpenAPI of the route: three optional query parameters and the five groups."""
     operation = app.openapi()["paths"]["/reservas/mias"]["get"]
 
     query = {p["name"]: p["required"] for p in operation["parameters"] if p["in"] == "query"}
     assert query == {"group": False, "limit": False, "offset": False}
     schemas = app.openapi()["components"]["schemas"]
-    assert schemas["ReservationGroup"]["enum"] == ["upcoming", "past", "cancelled", "expired"]
+    assert schemas["ReservationGroup"]["enum"] == [
+        "upcoming",
+        "past",
+        "cancelled",
+        "expired",
+        "all",
+    ]
     assert set(schemas["OwnReservationResponse"]["properties"]) == ANSWER_KEYS

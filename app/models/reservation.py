@@ -37,23 +37,25 @@ class ReservationStatus(str, enum.Enum):  # noqa: UP042 (backlog D2)
 
 
 class ReservationGroup(str, enum.Enum):  # noqa: UP042 (backlog D2)
-    """The four groups a tourist reads their own reservations by (BE-17).
+    """The five groups a tourist reads their own reservations by (BE-17, BE-95).
 
-    Not stored: it is how the tourist's listing asks. Each reservation is in one group and only
-    one, by its real status (ADR-0028, point 7) and, when live, by its day against today in
-    Colombia.
+    Not stored: it is how the tourist's listing asks. Each reservation is in one and only one of
+    the first four, by its real status (ADR-0028, point 7) and, when live, by its day against
+    today in Colombia; all has every one of them.
 
     Attributes:
         upcoming: Live, on today or a later day.
         past: Live, on yesterday or an earlier day.
         cancelled: Cancelled, whatever its day.
         expired: Its payment window ended unpaid, marked expired or not.
+        all: Every reservation of the tourist.
     """
 
     upcoming = "upcoming"
     past = "past"
     cancelled = "cancelled"
     expired = "expired"
+    all = "all"
 
 
 class ReservationStatusFilter(str, enum.Enum):  # noqa: UP042 (backlog D2)
@@ -75,6 +77,20 @@ class ReservationStatusFilter(str, enum.Enum):  # noqa: UP042 (backlog D2)
     cancelled = "cancelled"
     expired = "expired"
     live = "live"
+
+
+class ReservationSort(str, enum.Enum):  # noqa: UP042 (backlog D2)
+    """The orders an admin reads the platform's reservations in (BE-95).
+
+    Not stored: it is how the admin's listing asks.
+
+    Attributes:
+        newest: The last one created first, by id.
+        service_day: By the day of the service, the earliest first, and then by id.
+    """
+
+    newest = "newest"
+    service_day = "service_day"
 
 
 class Reservation(Base):
