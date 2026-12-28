@@ -3,7 +3,7 @@
 > Fuente: `docs/deuda/BE-95/verificacion.md` (confirmada; **rige su adenda del 27 dic** sobre las preguntas y la conclusión).
 > Base: `15c118f`, rama `item/be-95` (el código es el de `20cb784`, la línea base).
 > **Estado: aprobado por David el 28 dic 2026 (10:12), con las enmiendas E1 y E2** (al final). Rehecho ese día con E1; con su aprobación
-> David acepta ADR-0042. Qué fases están ejecutadas lo dice `progress.json`.
+> David acepta ADR-0042. Qué fases están ejecutadas lo dice `progress.json`. **Las siete fases, en PASS; E3 resuelve los dos opcionales.**
 > Calibre chico (adenda, D): el plan sale de leer el código. Lo único que se corrió son dos sondas de librerías ("Referencias").
 > **"(E1)" marca lo que cambió con la enmienda.** Dentro de un texto que se copia a otro archivo no va la marca: se dice justo antes.
 
@@ -682,3 +682,30 @@ vuelve a preguntar.
    fase F.
 6. **`progress.json` dice en `last_handoff` "Plan sin aprobar":** esa frase es anterior a esta aprobación, y la sesión Mentor no la
    toca, porque ese campo es de quien ejecuta una fase. Rige la línea de estado de este plan.
+
+### E3 — Los dos opcionales, resueltos dentro del ítem; no queda ninguno abierto (28 dic 2026, 14:04 y 14:15; escrita por la sesión Mentor a las 14:16)
+
+**No vuelve al planificador:** del cuerpo cambia solo la línea de estado de la cabecera. Las siete auditorías están en PASS (`gaps.md`),
+con dos opcionales: uno de la fase A y uno de la E.
+
+1. **Texto de David, literal (14:04):** "ok, arreglar ahora a los 2". La otra opción que se le nombró para el segundo: mandarlo a
+   `(backlog BE-99)`.
+2. **Opcional de la fase A, dos docstrings que nombraban cuatro grupos.** `app/schemas/reservation.py:118` pasa a decir
+   `group: upcoming, past, cancelled, expired or all; upcoming when it is not sent.`, y `app/services/reservation_service.py:281`,
+   `group: upcoming, past, cancelled, expired or all.` Nada más cambia en esos dos archivos.
+3. **Opcional de la fase E, ningún test caía si se quitaba el `ORDER BY` de los pagos.** Un test nuevo,
+   `test_both_details_ask_postgresql_for_the_payments_by_id`, en `tests/test_reservation_detail_service.py`, al final de "HOW A
+   DETAIL READS": pide el detalle como su turista y como un admin, y comprueba, con `sent_to_postgresql`, que las dos lecturas de
+   `payment_attempts` que recibiría PostgreSQL terminan en `ORDER BY payment_attempts.id`. No cambia código de `app/`.
+4. **Los colocó la sesión Mentor,** con la autorización de David (14:15, literal: "si"), después de llevarle el texto exacto de
+   los tres cambios (regla del 16 dic). Antes le había dicho que lo haría Claude Code; midiendo, vio que así eran una fase nueva,
+   otra aprobación y dos lanzamientos, y se lo dijo.
+5. **Medido antes, en una copia de `c23aa86`,** en el contenedor de la sesión (Linux, CPython 3.14.6, las versiones de
+   `constraints.txt`): sin `.order_by(PaymentAttempt.id)`, el test nuevo falla (`1 failed, 20 passed`); con el código como está, pasa
+   (`21 passed`). Y la compuerta completa (`scripts/check.py`) con los tres cambios: `1871 passed`, 99,53 %, los seis pasos en verde.
+   Los tres archivos colocados tienen la misma huella `sha256` que los de esa copia.
+6. **Es posterior a la última auditoría,** y nadie repitió la compuerta en Windows después de él: la corre el CI del PR. De la
+   "Verificación final" no cambia ninguna cuenta: los tres archivos ya eran del ítem (comando 10, 23), y el comando 12 da ahora 1871
+   tests.
+7. **Quedan para el cierre del ítem:** el texto de `AGENTS.md` §3 (residual 1), que David lee y coloca la sesión Mentor; y el
+   destino de los demás residuales.
