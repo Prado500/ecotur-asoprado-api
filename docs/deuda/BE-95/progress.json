@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-95/plan.md",
-  "current_target": "Fase_D",
+  "current_target": "Fase_E",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -18,8 +18,8 @@
       "description": "La fila del admin lleva nombre, apellido y correo; GET /reservas/ gana search y sort."
     },
     "Fase_D": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "8c12fb9",
       "description": "AuditService.trail_of: las filas de auditoría de unos elementos, por tipo e id juntos y en orden."
     },
     "Fase_E": {
@@ -39,6 +39,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase C completada (9207f3d): la fila de GET /reservas/ lleva first_name, last_name y email, y el listado gana search (todas las cuentas, regla de ADR-0039) y sort (newest o service_day); 1823 passed, 99.51 %, 4 KEPT.",
+  "last_handoff": "Fase D completada (8c12fb9): AuditService.trail_of(viewer, elements) da las filas de auditoría de unos elementos, por tipo e id juntos, de la más antigua a la más nueva, con los roles que dice la política; 1831 passed, 99.51 %, 4 KEPT.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
