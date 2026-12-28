@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-75/plan.md",
-  "current_target": "Fase_B",
+  "current_target": "Fase_C",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -8,8 +8,8 @@
       "description": "count_by_package: las cuentas por estado real y el valor de las confirmadas de cada paquete, en una sola sentencia."
     },
     "Fase_B": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "333537f",
       "description": "GET /reservas/por-paquete: los totales, la tasa de conversión, los paquetes activos y su inventario. Lleva parada de David."
     },
     "Fase_C": {
@@ -19,6 +19,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase A (cfd3e04): count_by_package da una fila por paquete con sus cuatro cuentas y el valor de las confirmadas, en una sentencia; nadie la usa todavía. 1879 tests, 99.53 %.",
+  "last_handoff": "Fase B (333537f): GET /reservas/por-paquete da las filas, los totales, la tasa y los paquetes activos. 1903 tests, 99.54 %. Antes de C: auditoría, ronda de David contra PostgreSQL y ronda-postgres.md en el repositorio.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
