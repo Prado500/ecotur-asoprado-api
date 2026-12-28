@@ -16,6 +16,7 @@ from app.models.audit import AuditAction
 from app.models.reservation import (
     Reservation,
     ReservationGroup,
+    ReservationSort,
     ReservationStatus,
     ReservationStatusFilter,
 )
@@ -310,15 +311,18 @@ class ReservationService:
         date_to: date | None,
         created_from: date | None,
         created_to: date | None,
+        search: str | None = None,
+        sort: ReservationSort = ReservationSort.newest,
         limit: int,
         offset: int,
     ) -> list[ListedReservation]:
         """Returns a page of the platform's reservations, filtered, for an admin (BE-17).
 
-        Five optional filters, combined (decision B9): the tourist's cedula, also of an account
+        Six optional filters, combined (decision B9): the tourist's cedula, also of an account
         in the recycle bin (B8); the package; the real status, or live (B14); a range of days
-        of the service; and a range of days of creation, each a day in Colombia (B15). With no
-        filter, every reservation. A filter that matches nothing gives an empty page (B12).
+        of the service; a range of days of creation, each a day in Colombia (B15); and a search
+        by the tourist's name or email, among every account (BE-95). With no filter, every
+        reservation. A filter that matches nothing gives an empty page (B12).
 
         Args:
             cedula: The cedula of the tourist.
@@ -328,11 +332,13 @@ class ReservationService:
             date_to: The last day of the service, included.
             created_from: The first day of creation in Colombia, included.
             created_to: The last day of creation in Colombia, included.
+            search: A fragment of the tourist's full name or email; blank filters nothing.
+            sort: The order: newest, or by the day of the service.
             limit: The most reservations to return.
             offset: How many to skip.
 
         Returns:
-            The reservations with their tourist and their real status, newest first.
+            The reservations with their tourist and their real status, in the order asked for.
         """
         created_since, created_before = _creation_bounds(created_from, created_to)
         return await self.reservation_repo.list_matching(
@@ -344,6 +350,8 @@ class ReservationService:
             last_day=date_to,
             created_since=created_since,
             created_before=created_before,
+            search=search,
+            sort=sort,
             limit=limit,
             offset=offset,
         )

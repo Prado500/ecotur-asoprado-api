@@ -6,7 +6,12 @@ from typing import Self
 
 from pydantic import AliasPath, BaseModel, ConfigDict, Field, model_validator
 
-from app.models.reservation import ReservationGroup, ReservationStatus, ReservationStatusFilter
+from app.models.reservation import (
+    ReservationGroup,
+    ReservationSort,
+    ReservationStatus,
+    ReservationStatusFilter,
+)
 
 
 def _check_order(first: date | None, last: date | None) -> None:
@@ -164,7 +169,7 @@ class OwnReservationResponse(BaseModel):
 
 
 class ReservationFilters(PageQuery):
-    """What an admin sends to list the platform's reservations: five optional filters (BE-17).
+    """What an admin sends to list the platform's reservations: six filters and an order (BE-17).
 
     They combine, and none is required (decision B9). Either end of a range may come alone; a
     range that ends before it starts is malformed: 422, as in the calendar (B15).
@@ -177,6 +182,9 @@ class ReservationFilters(PageQuery):
         date_to: The last day of the service.
         created_from: The first day of creation, a day in Colombia.
         created_to: The last day of creation, a day in Colombia.
+        search: A fragment of the tourist's full name or email, whatever its case and accents;
+            blank filters nothing. The bounds are those of the account listing (ADR-0039).
+        sort: newest, or service_day; newest when it is not sent (BE-95).
     """
 
     cedula: str | None = Field(None, pattern=r"^[^\x00]*$")  # no NUL, which PostgreSQL refuses
@@ -186,6 +194,8 @@ class ReservationFilters(PageQuery):
     date_to: date | None = None
     created_from: date | None = None
     created_to: date | None = None
+    search: str | None = Field(None, max_length=150, pattern=r"^[^\x00]*$")
+    sort: ReservationSort = ReservationSort.newest
 
     @model_validator(mode="after")
     def check_ranges(self) -> Self:
@@ -199,16 +209,22 @@ class AdminReservationResponse(OwnReservationResponse):
     """A reservation as an admin or a superadmin lists it: whose it is, too (BE-17).
 
     Extends OwnReservationResponse, another output DTO (backlog A9). The tourist is shown by
-    the cedula and never by the id (ADR-0028, point 13), read from the reservation's tourist,
-    which the repository loads.
+    the cedula, the name and the email (BE-95) and never by the id (ADR-0028, point 13), read
+    from the reservation's tourist, which the repository loads. The phone is not shown.
 
     Attributes:
         cedula: The cedula of the tourist who booked it.
+        first_name: The first name on that account.
+        last_name: The last name on that account.
+        email: The email of that account.
         tourist_deleted_at: When that account went to the recycle bin; null while it is not
             there (decision B13).
     """
 
     cedula: str = Field(validation_alias=AliasPath("user", "cedula"))
+    first_name: str = Field(validation_alias=AliasPath("user", "first_name"))
+    last_name: str = Field(validation_alias=AliasPath("user", "last_name"))
+    email: str = Field(validation_alias=AliasPath("user", "email"))
     tourist_deleted_at: datetime | None = Field(validation_alias=AliasPath("user", "deleted_at"))
 
 

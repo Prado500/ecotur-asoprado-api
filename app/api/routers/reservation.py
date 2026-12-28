@@ -149,17 +149,18 @@ async def list_reservations(
     """Protected endpoint: a page of the platform's reservations, filtered (BE-17).
 
     For an admin or a superadmin; the route's admin guard is its only role check (ADR-0012,
-    point 3). Five optional filters that combine: the tourist's cedula, the package, the real
-    status or live, the days of the service and the days of creation in Colombia. Each
-    reservation shows its real status, its tourist's cedula and whether that account is in the
-    recycle bin; a filter that matches nothing answers an empty list.
+    point 3). Six optional filters that combine: the tourist's cedula, the package, the real
+    status or live, the days of the service, the days of creation in Colombia and a search by the
+    tourist's name or email (BE-95). Each reservation shows its real status, its tourist's cedula,
+    name and email, and whether that account is in the recycle bin; a filter that matches nothing
+    answers an empty list.
 
     Args:
-        query (ReservationFilters): The filters and the page.
+        query (ReservationFilters): The filters, the order and the page.
         reservation_service (ReservationService): Injected business-logic service.
 
     Returns:
-        list[AdminReservationResponse]: The page, newest first.
+        list[AdminReservationResponse]: The page, newest first or by the day of the service.
     """
     rows = await reservation_service.matching_reservations(
         cedula=query.cedula,
@@ -169,6 +170,8 @@ async def list_reservations(
         date_to=query.date_to,
         created_from=query.created_from,
         created_to=query.created_to,
+        search=query.search,
+        sort=query.sort,
         limit=query.limit,
         offset=query.offset,
     )

@@ -21,11 +21,12 @@ from sqlalchemy.orm import selectinload
 from app.models.reservation import (
     Reservation,
     ReservationGroup,
+    ReservationSort,
     ReservationStatus,
     ReservationStatusFilter,
 )
 from app.models.service import TouristService
-from app.models.user import User
+from app.models.user import User, normalize_search_text
 
 _PENDING = ReservationStatus.pending
 
@@ -217,6 +218,24 @@ def _group_order(group: ReservationGroup) -> tuple[UnaryExpression[date], UnaryE
     if group is ReservationGroup.upcoming:
         return Reservation.reservation_date.asc(), Reservation.id.asc()
     return Reservation.reservation_date.desc(), Reservation.id.desc()
+
+
+def _sort_order(
+    sort: ReservationSort,
+) -> tuple[UnaryExpression[int]] | tuple[UnaryExpression[date], UnaryExpression[int]]:
+    """Orders the admin's listing: the newest first, or by the day of the service (BE-95).
+
+    The id breaks every tie, so a page never changes between two requests.
+
+    Args:
+        sort: The order asked for.
+
+    Returns:
+        The ORDER BY terms.
+    """
+    if sort is ReservationSort.service_day:
+        return Reservation.reservation_date.asc(), Reservation.id.asc()
+    return (Reservation.id.desc(),)
 
 
 class ReservationRepository:
@@ -484,6 +503,8 @@ class ReservationRepository:
         last_day: date | None,
         created_since: datetime | None,
         created_before: datetime | None,
+        search: str | None,
+        sort: ReservationSort,
         limit: int,
         offset: int,
     ) -> list[ListedReservation]:
@@ -491,8 +512,9 @@ class ReservationRepository:
 
         A filter left as None filters nothing. The cedula is looked up among every account, in
         the recycle bin or not (BE-17, decision B8); one of nobody, or of an account that does
-        not book, matches nothing. Each reservation comes with its tourist, its package and its
-        real status.
+        not book, matches nothing. The search reads the normalized text of every account too
+        (ADR-0039), also of one that is no longer a tourist: its reservations can still be found
+        (BE-95). Each reservation comes with its tourist, its package and its real status.
 
         Args:
             now: The current instant, in UTC.
@@ -503,11 +525,14 @@ class ReservationRepository:
             last_day: The last day of the service, included.
             created_since: The first instant of creation, included, in UTC.
             created_before: The instant the creation range ends, excluded, in UTC.
+            search: A fragment of the tourist's full name or email, as it was typed; blank
+                filters nothing.
+            sort: The order.
             limit: The most reservations to return.
-            offset: How many to skip.
+            offset: How many to skip, in that order.
 
         Returns:
-            The reservations, newest first (by id).
+            The reservations, in the order asked for.
         """
         conditions = [
             *_created_within(created_since, created_before),
@@ -519,11 +544,15 @@ class ReservationRepository:
             conditions.append(Reservation.service_id == service_id)
         if status is not None:
             conditions.append(_in_status(status, now))
+        fragment = normalize_search_text(search or "")
+        if fragment:
+            matches = User.search_text.contains(fragment, autoescape=True)
+            conditions.append(Reservation.user_id.in_(select(User.id).where(matches)))
         stmt = (
             select(Reservation, _window_ended(now))
             .options(selectinload(Reservation.user), selectinload(Reservation.service))
             .where(*conditions)
-            .order_by(Reservation.id.desc())
+            .order_by(*_sort_order(sort))
             .limit(limit)
             .offset(offset)
         )
