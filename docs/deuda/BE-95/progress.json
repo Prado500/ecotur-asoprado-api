@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-95/plan.md",
-  "current_target": "Fase_E",
+  "current_target": "Fase_F",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -23,8 +23,8 @@
       "description": "AuditService.trail_of: las filas de auditoría de unos elementos, por tipo e id juntos y en orden."
     },
     "Fase_E": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "c148161",
       "description": "La foto de las lecturas (ReadSnapshot) y ReservationDetailService: una reserva con sus pagos y, para un admin, su auditoría; sin ruta (E1)."
     },
     "Fase_F": {
@@ -39,6 +39,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase D completada (8c12fb9): AuditService.trail_of(viewer, elements) da las filas de auditoría de unos elementos, por tipo e id juntos, de la más antigua a la más nueva, con los roles que dice la política; 1831 passed, 99.51 %, 4 KEPT.",
+  "last_handoff": "Fase E completada (c148161): ReadSnapshot.begin() y ReservationDetailService (own_detail, platform_detail) leen una reserva con sus pagos y su auditoría en un solo instante; sin ruta todavía; 1851 passed, 99.52 %, 4 KEPT.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
