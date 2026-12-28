@@ -82,3 +82,31 @@ Qué se comprobó, sobre `65d161a` con el árbol limpio:
   133 archivos; ruff check 0; mypy 0 en 128; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor.
 - La búsqueda y el orden se probaron en SQLite; contra PostgreSQL los comprueba la ronda de después de la fase F.
 - La "Verificación final" del plan corresponde a la fase G y no se corrió.
+
+## Auditoría Fase D — 2026-12-28
+**Veredicto Fase D: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos nuevos. El opcional de la fase A sigue abierto, en las mismas líneas que en la auditoría de la fase C:
+`app/schemas/reservation.py:118` y `app/services/reservation_service.py:281`.
+
+Qué se comprobó, sobre `df45f7e` con el árbol limpio:
+
+- `progress.json`: `Fase_D` `completed` con `commit` `8c12fb9`, que `git show` confirma; `current_target` `Fase_E`; `last_handoff` presente;
+  `edit_rules` y las otras seis fases, sin cambios. `plan.md` no cambia desde `2553be3`, el de la aprobación.
+- Archivos: solo los tres de la fase; el registro (`df45f7e`) toca solo `handoff-D.md` y `progress.json`.
+- Mensaje del commit: título y cuerpo idénticos a los del plan (`diff`), más su `Co-Authored-By`. Sin `!`.
+- Cambios exactos, los tres en el diff: `list_of_elements` empareja tipo e id juntos, ordena por `timestamp` y después `id`, ascendentes, no
+  tiene página, y `account_roles` va sin valor por defecto; la condición de cada rol sale a `_seen_through`, que usan las dos lecturas; y
+  `trail_of` pide los roles a la política y llama al repositorio.
+- Tests: cada caso del plan existe y pasa. En `tests/test_audit.py` solo hay líneas añadidas. El caso del emparejamiento guarda los ids 31, 8 y 9
+  en los cuatro tipos, así que también caería si el tipo y el id se filtraran por separado. El único mock lleva `create_autospec`; ninguna
+  aserción sobre texto en español.
+- RED, reproducido por el auditor en una copia fuera del repo (`tests/test_audit.py` de `8c12fb9` con el `app/` de `bfa5ecf`):
+  `8 failed, 51 passed`, los ocho por `AttributeError`, porque los métodos no existían, como declara el handoff.
+- Criterio de aceptación: los 51 casos anteriores de `tests/test_audit.py`, entre ellos los de `GET /auditoria/`, pasan sin cambios.
+- La consulta nueva, compilada con el dialecto de PostgreSQL, sin ejecutarla: tipo e id juntos en cada par, el filtro de roles aparte con
+  `AND`, y `WHERE false` sin elementos. Contra una base PostgreSQL la comprueba la ronda de después de la fase F.
+- `ruff check`, `ruff format --check` y `mypy` sobre los tres archivos: sin errores.
+- Compuerta re-ejecutada por el auditor (exit 0): 1831 passed (línea base 1780); cobertura 99.51% (línea base 99.50%); ruff format
+  133 archivos; ruff check 0; mypy 0 en 128; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor.
+- La "Verificación final" del plan corresponde a la fase G y no se corrió.
