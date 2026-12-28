@@ -354,15 +354,16 @@ async def persist_package(db_session):
 
     Returns:
         Callable[..., TouristService]: Async factory producing a committed package; keyword
-        arguments set its name, mode, windows, state, recycle bin and lead time. By default an
-        active package in always, without windows, with the lead time the database gives (1 day)
-        and the same name as any other: a test that tells packages apart by name gives each one
-        its own.
+        arguments set its name, price, mode, windows, state, recycle bin and lead time. By
+        default an active package in always, without windows, with the lead time the database
+        gives (1 day) and the same name and price as any other: a test that tells packages apart
+        by name, or their sums apart, gives each one its own.
     """
 
     async def _persist(
         *,
         name: str = "Ruta De Las Reservas Del Prado",
+        base_price: Decimal = Decimal("50000.00"),
         mode: AvailabilityMode = AvailabilityMode.always,
         windows: list[tuple[date, date]] | None = None,
         is_available: bool = True,
@@ -371,7 +372,7 @@ async def persist_package(db_session):
     ) -> TouristService:
         package = TouristService(
             name=name,
-            base_price=Decimal("50000.00"),
+            base_price=base_price,
             party_size=4,
             availability_mode=mode,
             is_available=is_available,

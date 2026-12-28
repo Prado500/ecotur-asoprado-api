@@ -229,8 +229,9 @@ class AdminReservationResponse(OwnReservationResponse):
 
 
 class CreationPeriod(BaseModel):
-    """The period the counts by status are asked for: days of creation in Colombia (BE-18).
+    """The period the counts are asked for: days of creation in Colombia (BE-18, BE-75).
 
+    The counts by status and the metrics by package both take it, so they agree about a period.
     Both ends are optional and either may come alone; without them, every reservation counts.
     A period that ends before it starts is malformed: 422, as in the listing (decision B15).
 
@@ -267,3 +268,57 @@ class ReservationCountsResponse(BaseModel):
     confirmed: int
     cancelled: int
     expired: int
+
+
+class ReservationFiguresResponse(ReservationCountsResponse):
+    """The reservations of a package, or of the whole platform, in a period (BE-75, ADR-0043).
+
+    Extends ReservationCountsResponse, another output DTO (backlog A9). The rate arrives
+    computed: the client shows it and never works it out again.
+
+    Attributes:
+        initiated: The sum of the four counts.
+        confirmed_amount: The sum of the prices the confirmed ones froze when booked.
+        conversion_rate: Confirmed over initiated, from 0 to 1 with four decimals; null when
+            none was initiated.
+    """
+
+    initiated: int
+    confirmed_amount: Decimal
+    conversion_rate: float | None
+
+
+class PackageMetricsResponse(BaseModel):
+    """A package, as it is today, with the figures of its reservations (BE-75).
+
+    Attributes:
+        id: The package's id.
+        name: Its current name.
+        base_price: Its current price; a reservation keeps the one it was made at.
+        party_size: How many people it is for.
+        is_available: Whether it is active.
+        deleted_at: Since when it is in the recycle bin; null when it is not.
+        reservations: The figures of its reservations created in the period.
+    """
+
+    id: int
+    name: str
+    base_price: Decimal
+    party_size: int
+    is_available: bool
+    deleted_at: datetime | None
+    reservations: ReservationFiguresResponse
+
+
+class PlatformMetricsResponse(BaseModel):
+    """The metrics of every package and of the whole platform (BE-75, ADR-0043).
+
+    Attributes:
+        active_packages: How many packages are active today, whatever the period.
+        totals: The figures of the platform. Its rate is its own: rates are not averaged.
+        packages: Every package, also inactive or in the recycle bin, by id.
+    """
+
+    active_packages: int
+    totals: ReservationFiguresResponse
+    packages: list[PackageMetricsResponse]

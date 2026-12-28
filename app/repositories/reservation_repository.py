@@ -1,6 +1,7 @@
 """Data access of reservations: it adds and flushes, and never commits (ADR-0030)."""
 
 from datetime import date, datetime
+from decimal import Decimal
 from typing import NamedTuple
 
 from sqlalchemy import (
@@ -62,6 +63,30 @@ class ReservationCounts(NamedTuple):
     confirmed: int
     cancelled: int
     expired: int
+
+
+class PackageReservations(NamedTuple):
+    """A package, as it is today, with the reservations made of it (BE-75).
+
+    Attributes:
+        id: The id of the package.
+        name: Its current name.
+        base_price: Its current price; a reservation keeps the one it was made at.
+        party_size: How many people it is for.
+        is_available: Whether it is active.
+        deleted_at: Since when it is in the recycle bin; None when it is not.
+        counts: Its reservations, by real status.
+        confirmed_amount: The sum of the frozen prices of the confirmed ones.
+    """
+
+    id: int
+    name: str
+    base_price: Decimal
+    party_size: int
+    is_available: bool
+    deleted_at: datetime | None
+    counts: ReservationCounts
+    confirmed_amount: Decimal
 
 
 class LockedReservation(NamedTuple):
@@ -614,6 +639,73 @@ class ReservationRepository:
         )
         pending, confirmed, cancelled, expired = (await self.db.execute(stmt)).one()
         return ReservationCounts(pending, confirmed, cancelled, expired)
+
+    async def count_by_package(
+        self, now: datetime, *, created_since: datetime | None, created_before: datetime | None
+    ) -> list[PackageReservations]:
+        """Counts and adds the reservations of every package, in one query (BE-75).
+
+        Every package comes, also an inactive one or one in the recycle bin. The creation range
+        goes in the join and not in a WHERE, so a package with no reservation in it comes with
+        zeros instead of going missing. The counts use the conditions of the count by status, so
+        the rows add up to it. The amount is the price each reservation froze and is never read
+        from the payments: a reservation can have several, and each one would add it again.
+
+        Args:
+            now: The current instant, in UTC.
+            created_since: The first instant of creation, included, in UTC.
+            created_before: The instant the creation range ends, excluded, in UTC.
+
+        Returns:
+            One row for each package, by id; none when there is no package.
+        """
+        confirmed = _in_status(ReservationStatusFilter.confirmed, now)
+        stmt = (
+            select(
+                TouristService.id,
+                TouristService.name,
+                TouristService.base_price,
+                TouristService.party_size,
+                TouristService.is_available,
+                TouristService.deleted_at,
+                func.count()
+                .filter(_in_status(ReservationStatusFilter.pending, now))
+                .label("pending"),
+                func.count().filter(confirmed).label("confirmed"),
+                func.count()
+                .filter(_in_status(ReservationStatusFilter.cancelled, now))
+                .label("cancelled"),
+                func.count()
+                .filter(_in_status(ReservationStatusFilter.expired, now))
+                .label("expired"),
+                func.sum(Reservation.total_amount).filter(confirmed).label("amount"),
+            )
+            .select_from(TouristService)
+            .outerjoin(
+                Reservation,
+                and_(
+                    Reservation.service_id == TouristService.id,
+                    *_created_within(created_since, created_before),
+                ),
+            )
+            .group_by(TouristService.id)
+            .order_by(TouristService.id.asc())
+        )
+        # SUM of no row is NULL. The zero is written here and not in SQL, where its number of
+        # decimals would be up to each database.
+        return [
+            PackageReservations(
+                id=row.id,
+                name=row.name,
+                base_price=row.base_price,
+                party_size=row.party_size,
+                is_available=row.is_available,
+                deleted_at=row.deleted_at,
+                counts=ReservationCounts(row.pending, row.confirmed, row.cancelled, row.expired),
+                confirmed_amount=Decimal("0.00") if row.amount is None else row.amount,
+            )
+            for row in await self.db.execute(stmt)
+        ]
 
     async def _listed(self, stmt: Select[tuple[Reservation, bool]]) -> list[ListedReservation]:
         """Runs a listing and gives each reservation its real status.

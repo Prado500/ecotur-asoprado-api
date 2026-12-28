@@ -145,6 +145,12 @@ sobreingeniería. Explicas el trade-off de cada decisión no trivial. Dices las 
   instante de la base: `ReadSnapshot.begin()` (`app/repositories/read_snapshot.py`) va antes de la primera,
   cierra con `commit()` la transacción que abrió el guard y pide el modo; pedido con la transacción abierta,
   SQLAlchemy lo ignora y solo emite un aviso.
+  Las métricas (ADR-0043) son `GET /reservas/por-paquete`, para un admin: una fila por cada paquete, también
+  los de la papelera, con las cuatro cuentas del estado real, el valor y la tasa, y los totales sumados sobre
+  esas filas. Una reserva cuenta en el período en que se creó, y su valor es su `total_amount`, nunca el de
+  sus pagos. La tasa se calcula solo en `_figures` (`app/services/reservation_service.py`), y sin reservas
+  iniciadas es `null`. Sale de una sola sentencia; si algún día necesita otra lectura, `ReadSnapshot.begin()`
+  va antes de la primera.
 - **Vencimiento programado (ADR-0032):** `expire-reservations` (`app/cli/expire_reservations.py`) lo dispara un
   planificador (en Azure, un Container Apps Job cada 10 minutos, que un operador crea por entorno) con `DATABASE_URL`
   y nada más: lee `DatabaseSettings`, nunca `Settings`, y abre un motor propio sin `echo`. `stage_expiries`

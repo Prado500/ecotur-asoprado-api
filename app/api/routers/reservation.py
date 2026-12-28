@@ -21,8 +21,11 @@ from app.schemas.reservation import (
     CreationPeriod,
     OwnReservationResponse,
     OwnReservationsQuery,
+    PackageMetricsResponse,
+    PlatformMetricsResponse,
     ReservationCountsResponse,
     ReservationCreate,
+    ReservationFiguresResponse,
     ReservationFilters,
     ReservationResponse,
 )
@@ -34,7 +37,7 @@ from app.schemas.reservation_detail import (
 )
 from app.services.payment_service import PaymentService
 from app.services.reservation_detail_service import ReservationDetailService
-from app.services.reservation_service import ReservationService
+from app.services.reservation_service import ReservationFigures, ReservationService
 
 router = APIRouter()
 
@@ -53,6 +56,23 @@ def _shown[T: OwnReservationResponse](answer: type[T], row: ListedReservation) -
         The DTO, ready to send.
     """
     return answer.model_validate(row.reservation).model_copy(update={"status": row.status})
+
+
+def _shown_figures(figures: ReservationFigures) -> ReservationFiguresResponse:
+    """Builds the answer for the figures of a package, or for those of the platform.
+
+    Args:
+        figures: The figures, as the service computed them.
+
+    Returns:
+        The DTO, with the counts at the same level as the rest.
+    """
+    return ReservationFiguresResponse(
+        **figures.counts._asdict(),
+        initiated=figures.initiated,
+        confirmed_amount=figures.confirmed_amount,
+        conversion_rate=figures.conversion_rate,
+    )
 
 
 @router.post("/", response_model=ReservationResponse, status_code=status.HTTP_201_CREATED)
@@ -244,7 +264,49 @@ async def count_reservations_by_status(
     return ReservationCountsResponse.model_validate(counts._asdict())
 
 
-# Declared last on purpose: before /mias and /por-estado it would take their requests.
+@router.get(
+    "/por-paquete",
+    response_model=PlatformMetricsResponse,
+    dependencies=[Depends(get_current_admin_user)],
+)
+async def get_metrics_by_package(
+    query: Annotated[CreationPeriod, Query()],
+    reservation_service: ReservationService = Depends(get_reservation_service),
+) -> PlatformMetricsResponse:
+    """Protected endpoint: the reservations, their value and their rate, by package (BE-75).
+
+    For an admin or a superadmin; the route's admin guard is its only role check. Every package
+    comes, also an inactive one or one in the recycle bin, by id and with no page. Without a
+    period it counts every reservation; with one, those created in it, in days of Colombia
+    (ADR-0043).
+
+    Args:
+        query (CreationPeriod): The period, if any.
+        reservation_service (ReservationService): Injected business-logic service.
+
+    Returns:
+        PlatformMetricsResponse: The packages, the totals and how many packages are active.
+    """
+    metrics = await reservation_service.metrics_by_package(query.created_from, query.created_to)
+    return PlatformMetricsResponse(
+        active_packages=metrics.active_packages,
+        totals=_shown_figures(metrics.totals),
+        packages=[
+            PackageMetricsResponse(
+                id=package.id,
+                name=package.name,
+                base_price=package.base_price,
+                party_size=package.party_size,
+                is_available=package.is_available,
+                deleted_at=package.deleted_at,
+                reservations=_shown_figures(figures),
+            )
+            for package, figures in metrics.packages
+        ],
+    )
+
+
+# Declared last on purpose: before /mias, /por-estado and /por-paquete it would take their requests.
 @router.get("/{reservation_id}", response_model=AdminReservationDetailResponse)
 async def get_reservation(
     reservation_id: _DetailId,

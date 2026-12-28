@@ -1,6 +1,8 @@
 """Reservations: booked by a tourist (BE-70; ADR-0028 to ADR-0030) and read (BE-17; ADR-0031)."""
 
 from datetime import UTC, date, datetime, time, timedelta
+from decimal import ROUND_HALF_UP, Decimal
+from typing import NamedTuple
 
 from sqlalchemy.exc import IntegrityError
 
@@ -24,6 +26,7 @@ from app.models.service import TouristService
 from app.models.user import User
 from app.repositories.reservation_repository import (
     ListedReservation,
+    PackageReservations,
     ReservationCounts,
     ReservationRepository,
 )
@@ -43,6 +46,70 @@ _AUDITED_COLUMNS = (
     "party_size_snapshot",
     "expires_at",
 )
+
+
+class ReservationFigures(NamedTuple):
+    """What a set of reservations adds up to: those of a package, or all of them (BE-75).
+
+    Attributes:
+        counts: How many have each real status.
+        initiated: How many there are: every reservation created counts as initiated.
+        confirmed_amount: The sum of the frozen prices of the confirmed ones.
+        conversion_rate: Confirmed over initiated, from 0 to 1 with four decimals; None when
+            none was initiated.
+    """
+
+    counts: ReservationCounts
+    initiated: int
+    confirmed_amount: Decimal
+    conversion_rate: float | None
+
+
+class PackageMetrics(NamedTuple):
+    """A package and the figures of its reservations (BE-75).
+
+    Attributes:
+        package: The package as it is today, with its reservations counted.
+        figures: Those reservations, with their rate.
+    """
+
+    package: PackageReservations
+    figures: ReservationFigures
+
+
+class PlatformMetrics(NamedTuple):
+    """The figures of every package and of the whole platform, at one instant (BE-75).
+
+    Attributes:
+        active_packages: How many packages the public catalog shows today.
+        totals: The figures of every reservation, with a rate of their own.
+        packages: One entry for each package, by id.
+    """
+
+    active_packages: int
+    totals: ReservationFigures
+    packages: list[PackageMetrics]
+
+
+def _figures(counts: ReservationCounts, confirmed_amount: Decimal) -> ReservationFigures:
+    """Completes the counts of a set of reservations with its size and its conversion rate.
+
+    The only place that computes the rate (ADR-0043). It divides decimals, and an exact half goes
+    up: 1 of 32 is 0.03125 and gives 0.0313.
+
+    Args:
+        counts: How many reservations have each real status.
+        confirmed_amount: The value of the confirmed ones.
+
+    Returns:
+        The figures. The rate is None without reservations: a zero would say nobody paid.
+    """
+    initiated = sum(counts)
+    rate = None
+    if initiated:
+        exact = Decimal(counts.confirmed) / initiated
+        rate = float(exact.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP))
+    return ReservationFigures(counts, initiated, confirmed_amount, rate)
 
 
 def _midnight_in_colombia(day: date) -> datetime:
@@ -378,4 +445,44 @@ class ReservationService:
             availability_rules.utc_now(),
             created_since=created_since,
             created_before=created_before,
+        )
+
+    async def metrics_by_package(
+        self, created_from: date | None, created_to: date | None
+    ) -> PlatformMetrics:
+        """Returns the reservations of each package, their value and their rate (BE-75).
+
+        For an admin (ADR-0043). A reservation counts in the period it was created, a range of
+        days in Colombia, and is worth the price it froze. The period cuts the reservations and
+        not the packages: every package comes, also an inactive one or one in the recycle bin.
+        One query reads it all and the totals are added over its rows, so the numbers of an
+        answer always match.
+
+        Args:
+            created_from: The first day of creation in Colombia, included.
+            created_to: The last day of creation in Colombia, included.
+
+        Returns:
+            The figures of each package, by id, those of the platform, and how many packages are
+            active today.
+        """
+        created_since, created_before = _creation_bounds(created_from, created_to)
+        rows = await self.reservation_repo.count_by_package(
+            availability_rules.utc_now(),
+            created_since=created_since,
+            created_before=created_before,
+        )
+        totals = ReservationCounts(
+            pending=sum(row.counts.pending for row in rows),
+            confirmed=sum(row.counts.confirmed for row in rows),
+            cancelled=sum(row.counts.cancelled for row in rows),
+            expired=sum(row.counts.expired for row in rows),
+        )
+        amount = sum((row.confirmed_amount for row in rows), Decimal("0.00"))
+        return PlatformMetrics(
+            active_packages=sum(row.is_available and row.deleted_at is None for row in rows),
+            totals=_figures(totals, amount),
+            packages=[
+                PackageMetrics(row, _figures(row.counts, row.confirmed_amount)) for row in rows
+            ],
         )
