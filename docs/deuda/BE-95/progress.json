@@ -1,10 +1,10 @@
 {
   "plan_file": "docs/deuda/BE-95/plan.md",
-  "current_target": "Fase_A",
+  "current_target": "Fase_B",
   "phases": {
     "Fase_A": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "121374c",
       "description": "El grupo all de GET /reservas/mias, el enum del orden del admin y las etiquetas de los 422."
     },
     "Fase_B": {
@@ -39,6 +39,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Estado inicial, rehecho con la enmienda E1 (28 dic 2026). Plan sin aprobar: ninguna fase se ejecuta hasta que David lo apruebe.",
+  "last_handoff": "Fase A completada (121374c): el grupo all de GET /reservas/mias, ReservationSort (sin uso hasta C) y las etiquetas de reservation_id y sort; 1783 passed, 99.50 %, 4 KEPT. Plan aprobado por David el 28 dic 2026 (E1 y E2).",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
