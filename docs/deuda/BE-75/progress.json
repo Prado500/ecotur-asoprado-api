@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-75/plan.md",
-  "current_target": "Fase_C",
+  "current_target": null,
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -13,12 +13,12 @@
       "description": "GET /reservas/por-paquete: los totales, la tasa de conversión, los paquetes activos y su inventario. Lleva parada de David."
     },
     "Fase_C": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "d005560",
       "description": "ADR-0043 y la línea de la ruta en los dos README."
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase B (333537f): GET /reservas/por-paquete da las filas, los totales, la tasa y los paquetes activos. 1903 tests, 99.54 %. Antes de C: auditoría, ronda de David contra PostgreSQL y ronda-postgres.md en el repositorio.",
+  "last_handoff": "Fase C (d005560), la última: ADR-0043 y la línea de la ruta en los dos README. Verificación final completa: 1903 tests, 99.54 %, 4 KEPT. Sigue su auditoría.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
