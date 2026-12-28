@@ -148,3 +148,40 @@ Qué se comprobó, sobre `d821a29` con el árbol limpio:
 - No se probó contra PostgreSQL: la suite comprueba que las opciones se piden a tiempo y que el dialecto de asyncpg las conoce. Que las
   lecturas reales corren en `repeatable read` y solo lectura lo comprueba la ronda de después de la fase F (punto 6).
 - La "Verificación final" del plan corresponde a la fase G y no se corrió completa.
+
+## Auditoría Fase F — 2026-12-28
+**Veredicto Fase F: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos nuevos. Siguen abiertos los opcionales de las fases A (`app/schemas/reservation.py:118` y
+`app/services/reservation_service.py:281`) y E (el `ORDER BY` de los pagos, sin un test que caiga si se quita). La fase F no toca esos archivos.
+
+**Pendiente, y no es un hallazgo:** la ronda de David contra PostgreSQL, que es parte del criterio de aceptación y va después de esta
+auditoría. El auditor no la corrió. G no empieza sin `ronda-postgres.md` commiteada.
+
+Qué se comprobó, sobre `a6f178d` con el árbol limpio:
+
+- `progress.json`: `Fase_F` `completed` con `commit` `d43f7c6`, que `git show` confirma; `current_target` `Fase_G`; `last_handoff` presente;
+  `edit_rules` y las otras seis fases, sin cambios. `plan.md` no cambia desde `2553be3`, el de la aprobación.
+- Archivos: solo los cinco de la fase; el registro (`a6f178d`) toca solo `handoff-F.md` y `progress.json`.
+- Mensaje del commit: título y cuerpo idénticos a los del plan (`diff`), más su `Co-Authored-By`. Sin `!`.
+- Cambios exactos, todos en el diff: los cuatro DTO, con los tres campos que admiten `null` y las listas sin valor por defecto; el router las
+  une a la fila de `_shown` con `model_construct`; `get_reservation_detail_service`, con la foto y los dos repositorios sobre `get_db` y con
+  `Depends(get_audit_service)`; las dos rutas, la del admin declarada la última; el id acotado, solo en ellas; y las dos en el inventario.
+- Tests: cada caso del plan existe, por la ruta, y pasa (11 casos nuevos y las dos rutas del inventario). Sin mocks. Ninguna aserción fija un
+  texto en español: los dos 404 se comparan entre sí.
+- RED, reproducido por el auditor en una copia fuera del repo (los tests de `d43f7c6` con el `app/` de `cd42cc5`): `19 failed, 89 passed`;
+  caen los 11 casos nuevos. El handoff dice 18 y explica la diferencia: al caso de los listados se le añadió después que el detalle responda 200.
+- Cambios probados por el auditor, uno por copia. Con los tests del detalle, de `mias`, del listado y del inventario (sin cambios, `207 passed`):
+  - Caen: el id sin mínimo, 3; el id sin máximo, 3; la foto sin su `commit()`, 1; el turista lee cualquier reserva, 1; el estado de la
+    columna en lugar del real, 6; la ruta del admin sin `audit_trail`, 1; `payments` con valor por defecto, 1; el guard de turista en la
+    ruta del admin, 7. Y la ruta del admin declarada antes de `/mias`, con la suite entera, 61.
+  - No caen, y la respuesta es la misma: armar los pagos del turista con `AdminPaymentResponse` (el `response_model` deja salir solo los campos
+    del suyo) y construir `AuditService` sin pasarle la política (usa `UserAccessPolicy` por defecto).
+- Criterio de aceptación: los tests de `/mias` y de `/por-estado`, sin tocar y en verde; `AuditService(` en 5 sitios de `app/`; 1870 tests y
+  99.53 %. `with_for_update` sigue en dos sitios, `ReadSnapshot(` está en uno, y el comando 7 no da salida.
+- `AGENTS.md`: el router solo orquesta y arma el cuerpo con su `response_model`; ningún DTO de salida hereda de uno de entrada; no hay
+  excepciones de dominio nuevas; las dos rutas están en el inventario con su guard.
+- `ruff check`, `ruff format --check` y `mypy` sobre los cinco archivos: sin errores.
+- Compuerta re-ejecutada por el auditor (exit 0): 1870 passed (línea base 1780); cobertura 99.53% (línea base 99.50%); ruff format
+  138 archivos; ruff check 0; mypy 0 en 133; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor.
+- La "Verificación final" del plan corresponde a la fase G y no se corrió completa.
