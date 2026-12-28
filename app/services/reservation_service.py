@@ -278,7 +278,7 @@ class ReservationService:
 
         Args:
             tourist: The tourist who asks, as the tourist guard resolved them.
-            group: upcoming, past, cancelled or expired.
+            group: upcoming, past, cancelled, expired or all.
             status: The real status.
             date_from: The first day of the service, included.
             date_to: The last day of the service, included.

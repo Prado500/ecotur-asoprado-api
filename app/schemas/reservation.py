@@ -115,7 +115,7 @@ class OwnReservationsQuery(PageQuery):
     alone; a range that ends before it starts is malformed: 422, as in the admin's listing.
 
     Attributes:
-        group: upcoming, past, cancelled or expired; upcoming when it is not sent.
+        group: upcoming, past, cancelled, expired or all; upcoming when it is not sent.
         status: A real status. The admin's live is not one: here it is upcoming and past.
         date_from: The first day of the service.
         date_to: The last day of the service.
