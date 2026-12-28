@@ -441,6 +441,34 @@ class ReservationRepository:
         )
         return set((await self.db.execute(stmt)).scalars().all())
 
+    async def find(
+        self, reservation_id: int, now: datetime, *, tourist_id: int | None
+    ) -> ListedReservation | None:
+        """Reads one reservation with its tourist, its package and its real status, unlocked.
+
+        It is not lock(): nothing waits for this read, and it waits for nobody (BE-95).
+
+        Args:
+            reservation_id: The reservation's id.
+            now: The current instant, in UTC.
+            tourist_id: The only tourist whose reservation may be found, so another's is not
+                found, as one that does not exist; None limits nothing. It has no default, so
+                no caller forgets it.
+
+        Returns:
+            The reservation and its real status; None if there is none.
+        """
+        conditions = [Reservation.id == reservation_id]
+        if tourist_id is not None:
+            conditions.append(Reservation.user_id == tourist_id)
+        stmt = (
+            select(Reservation, _window_ended(now))
+            .options(selectinload(Reservation.user), selectinload(Reservation.service))
+            .where(*conditions)
+        )
+        listed = await self._listed(stmt)
+        return listed[0] if listed else None
+
     async def list_of_tourist(
         self,
         user_id: int,

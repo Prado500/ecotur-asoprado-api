@@ -1,0 +1,133 @@
+"""The detail of one reservation, for its tourist and for an admin (BE-95, ADR-0042)."""
+
+from typing import NamedTuple
+
+from app.core.exceptions import NotFoundError
+from app.models.audit import AuditedEntity, AuditLog
+from app.models.payment import PaymentAttempt, PaymentStatus
+from app.models.user import User
+from app.repositories.payment_repository import PaymentRepository
+from app.repositories.read_snapshot import ReadSnapshot
+from app.repositories.reservation_repository import ListedReservation, ReservationRepository
+from app.services import availability_rules
+from app.services.audit_service import AuditService
+
+
+class OwnReservationDetail(NamedTuple):
+    """A reservation as its tourist reads it.
+
+    Attributes:
+        listed: The reservation and its real status.
+        payments: Its approved payments, by id: the one that confirmed it, and those that wait
+            to be refunded (refund_due).
+    """
+
+    listed: ListedReservation
+    payments: list[PaymentAttempt]
+
+
+class PlatformReservationDetail(NamedTuple):
+    """A reservation as an admin reads it.
+
+    Attributes:
+        listed: The reservation and its real status.
+        payments: Every payment row of it, whatever its result, by id.
+        audit_trail: The audit rows of the reservation and of those payments, oldest first.
+    """
+
+    listed: ListedReservation
+    payments: list[PaymentAttempt]
+    audit_trail: list[AuditLog]
+
+
+class ReservationDetailService:
+    """Reads one reservation with its payments; it writes nothing.
+
+    It is apart from ReservationService because it only reads: it needs no unit of work and no
+    settings, and whoever books needs neither the payments nor the snapshot. Every read of a
+    detail sees one instant of the database (ReadSnapshot).
+    """
+
+    def __init__(
+        self,
+        snapshot: ReadSnapshot,
+        reservation_repo: ReservationRepository,
+        payment_repo: PaymentRepository,
+        audit_service: AuditService,
+    ) -> None:
+        self.snapshot = snapshot
+        self.reservation_repo = reservation_repo
+        self.payment_repo = payment_repo
+        self.audit_service = audit_service
+
+    async def own_detail(self, tourist: User, reservation_id: int) -> OwnReservationDetail:
+        """Returns one of a tourist's own reservations with its approved payments.
+
+        A payment is chosen by its result, never by being the last one nor by its reference:
+        after an approval, the gateway may still bring another transaction (ADR-0036).
+
+        Args:
+            tourist: The tourist who asks, as the tourist guard resolved them.
+            reservation_id: The reservation's id.
+
+        Returns:
+            The reservation with its real status, and its approved payments.
+
+        Raises:
+            NotFoundError: If no reservation has that id, or it is another tourist's: both get
+                the same answer, so nobody learns which reservations exist.
+        """
+        await self.snapshot.begin()
+        listed = await self._find(reservation_id, tourist_id=tourist.id)
+        payments = await self.payment_repo.list_of_reservation(reservation_id)
+        return OwnReservationDetail(
+            listed, [payment for payment in payments if payment.status is PaymentStatus.approved]
+        )
+
+    async def platform_detail(self, viewer: User, reservation_id: int) -> PlatformReservationDetail:
+        """Returns any reservation with every payment row and its audit rows.
+
+        The audit rows of a payment are stored under the payment's id, so they are looked for
+        with the reservation's. Which of them the viewer sees, the access policy says (ADR-0041).
+
+        Args:
+            viewer: The admin or superadmin who asks, as the admin guard resolved them.
+            reservation_id: The reservation's id.
+
+        Returns:
+            The reservation with its real status, its payments and its audit rows.
+
+        Raises:
+            NotFoundError: If no reservation has that id.
+        """
+        await self.snapshot.begin()
+        listed = await self._find(reservation_id, tourist_id=None)
+        payments = await self.payment_repo.list_of_reservation(reservation_id)
+        audit_trail = await self.audit_service.trail_of(
+            viewer,
+            {
+                AuditedEntity.RESERVATION: [str(reservation_id)],
+                AuditedEntity.PAYMENT_ATTEMPT: [str(payment.id) for payment in payments],
+            },
+        )
+        return PlatformReservationDetail(listed, payments, audit_trail)
+
+    async def _find(self, reservation_id: int, *, tourist_id: int | None) -> ListedReservation:
+        """Reads the reservation, or says it does not exist.
+
+        Args:
+            reservation_id: The reservation's id.
+            tourist_id: The only tourist whose reservation may be found; None for anyone's.
+
+        Returns:
+            The reservation and its real status.
+
+        Raises:
+            NotFoundError: If the repository finds none.
+        """
+        listed = await self.reservation_repo.find(
+            reservation_id, availability_rules.utc_now(), tourist_id=tourist_id
+        )
+        if listed is None:
+            raise NotFoundError(detail="Reserva no encontrada.")
+        return listed
