@@ -1,0 +1,44 @@
+{
+  "plan_file": "docs/deuda/BE-95/plan.md",
+  "current_target": "Fase_A",
+  "phases": {
+    "Fase_A": {
+      "status": "pending",
+      "commit": null,
+      "description": "El grupo all de GET /reservas/mias, el enum del orden del admin y las etiquetas de los 422."
+    },
+    "Fase_B": {
+      "status": "pending",
+      "commit": null,
+      "description": "GET /reservas/mias filtra por estado real y por rango de días del servicio."
+    },
+    "Fase_C": {
+      "status": "pending",
+      "commit": null,
+      "description": "La fila del admin lleva nombre, apellido y correo; GET /reservas/ gana search y sort."
+    },
+    "Fase_D": {
+      "status": "pending",
+      "commit": null,
+      "description": "AuditService.trail_of: las filas de auditoría de unos elementos, por tipo e id juntos y en orden."
+    },
+    "Fase_E": {
+      "status": "pending",
+      "commit": null,
+      "description": "ReservationDetailService: una reserva con sus pagos y, para un admin, su auditoría; sin ruta."
+    },
+    "Fase_F": {
+      "status": "pending",
+      "commit": null,
+      "description": "Las dos rutas del detalle, sus DTO y su inventario. Lleva parada de David."
+    },
+    "Fase_G": {
+      "status": "pending",
+      "commit": null,
+      "description": "ADR-0042 y las líneas de las consultas de reservas en los dos README."
+    }
+  },
+  "allowed_statuses": ["pending", "partial", "completed"],
+  "last_handoff": "Estado inicial. Plan sin aprobar: ninguna fase se ejecuta hasta que David lo apruebe.",
+  "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
+}
