@@ -136,6 +136,15 @@ sobreingeniería. Explicas el trade-off de cada decisión no trivial. Dices las 
   su turista y nunca su id; los listados llevan `service_name`, el nombre actual del paquete, leído por la
   relación, que la consulta tiene que cargar; cada listado tiene su DTO de salida y `ReservationResponse` no
   cambia; la forma de una consulta (rangos, grupos, estados, página) es del DTO de parámetros, 422.
+  El detalle son dos rutas (ADR-0042): `GET /reservas/mias/{reservation_id}`, donde una reserva ajena es 404,
+  igual que una que no existe, y `GET /reservas/{reservation_id}`, para un admin, que se declara la última del
+  router. El turista ve sus pagos `approved` (`refund_due` dice cuáles se deben); el admin, todos, y las filas
+  de auditoría de la reserva y de sus pagos, que lee con `AuditService.trail_of`, nunca por el id sin su tipo.
+  El pago que confirmó se elige por `approved` y sin `refund_due`, no por el último `id`. La fila del admin
+  lleva además el nombre, el apellido y el correo, nunca el teléfono. Las lecturas de cada detalle ven un solo
+  instante de la base: `ReadSnapshot.begin()` (`app/repositories/read_snapshot.py`) va antes de la primera,
+  cierra con `commit()` la transacción que abrió el guard y pide el modo; pedido con la transacción abierta,
+  SQLAlchemy lo ignora y solo emite un aviso.
 - **Vencimiento programado (ADR-0032):** `expire-reservations` (`app/cli/expire_reservations.py`) lo dispara un
   planificador (en Azure, un Container Apps Job cada 10 minutos, que un operador crea por entorno) con `DATABASE_URL`
   y nada más: lee `DatabaseSettings`, nunca `Settings`, y abre un motor propio sin `echo`. `stage_expiries`

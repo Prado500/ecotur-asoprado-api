@@ -3,7 +3,7 @@
 > Fuente: `docs/deuda/BE-95/verificacion.md` (confirmada; **rige su adenda del 27 dic** sobre las preguntas y la conclusión).
 > Base: `15c118f`, rama `item/be-95` (el código es el de `20cb784`, la línea base).
 > **Estado: aprobado por David el 28 dic 2026 (10:12), con las enmiendas E1 y E2** (al final). Rehecho ese día con E1; con su aprobación
-> David acepta ADR-0042. Qué fases están ejecutadas lo dice `progress.json`. **Las siete fases, en PASS; E3 resuelve los dos opcionales.**
+> David acepta ADR-0042. Qué fases están ejecutadas lo dice `progress.json`. **Las siete fases, en PASS; E3 resuelve los dos opcionales; E4 cierra el ítem.**
 > Calibre chico (adenda, D): el plan sale de leer el código. Lo único que se corrió son dos sondas de librerías ("Referencias").
 > **"(E1)" marca lo que cambió con la enmienda.** Dentro de un texto que se copia a otro archivo no va la marca: se dice justo antes.
 
@@ -709,3 +709,25 @@ con dos opcionales: uno de la fase A y uno de la E.
    tests.
 7. **Quedan para el cierre del ítem:** el texto de `AGENTS.md` §3 (residual 1), que David lee y coloca la sesión Mentor; y el
    destino de los demás residuales.
+
+### E4 — El texto de `AGENTS.md` §3, colocado; el destino de los residuales; y el cierre del ítem (28 dic 2026, 14:19 y 14:23; escrita por la sesión Mentor a las 14:30)
+
+**No vuelve al planificador:** del cuerpo cambia solo la línea de estado de la cabecera.
+
+1. **Residual 1, el texto de `AGENTS.md` §3.** La sesión Mentor se lo llevó entero a David, que lo autorizó (14:19, literal: "si, ve
+   y colocalo"). Va al final de la viñeta "Consultas de reservas (ADR-0031)", partido al ancho de ese archivo, con las mismas
+   palabras que trae este plan (comprobado con un programa).
+2. **Residual 2, las dos frases de la HU-09:** en la lista de frases del ERS que David revisa `(CONTEXT §7)`, como decidió en E1,
+   punto 5. Sin fila en el backlog.
+3. **Residual 3:** nota en `(backlog BE-99)`. **Residual 4:** nota en `(backlog BE-77)`. **Residual 5:** nota en `(backlog BE-30)`.
+   **Residual 6:** sin objeto. Y dos notas más, que no eran residuales: en `(backlog BE-71)`, que la aplicación ya muestra un pago
+   por devolver; y en `(backlog BE-75)`, el ítem siguiente, lo que de la HU-10 ya quedó hecho.
+4. **La lectura del diff.** La sesión Mentor leyó entero el diff de `app/` contra `20cb784` (13 archivos) y no halló defectos; el de
+   `tests/` (6 archivos), no. Le llevó a David un resumen por archivo y las tres cosas que miró con más cuidado (que un turista no
+   lee una reserva ajena, que la foto va antes de la primera lectura, y que la auditoría se busca por tipo e id juntos).
+5. **Texto de David, literal (14:23):** "haz ritual de cierre completo, no omitas nada, y asegurate que la sesion que retome sepa
+   hacerlo sin problemas".
+6. **"Lo que este ítem le pide al cliente"** vale como está. David lo recibió junto con los bloques de BE-92, BE-97, BE-98 y BE-94,
+   en un solo texto, contrastado contra el contrato de la API y con peticiones sobre la base de la suite.
+7. **El ítem queda cerrado en sus dueños,** con el PR por abrir. El número del PR, el merge, el CI y el CD van en el primer commit
+   del ítem siguiente.
