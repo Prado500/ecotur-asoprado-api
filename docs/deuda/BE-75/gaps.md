@@ -25,3 +25,35 @@ Qué se comprobó, sobre `d1118fc` con el árbol limpio:
 - Compuerta re-ejecutada por el auditor (exit 0): 1879 passed (línea base 1871); cobertura 99.53% (línea base 99.53%); ruff format
   138 archivos; ruff check 0; mypy 0 en 133; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor.
 - Sin comprobar aquí, y previsto por el plan para la ronda después de B: la consulta contra un PostgreSQL real.
+
+## Auditoría Fase B — 2026-12-28
+**Veredicto Fase B: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos.
+
+Qué se comprobó, sobre `4fc6b0b` con el árbol limpio:
+
+- `progress.json`: `Fase_B` `completed` con `commit` `333537f`, que `git show` confirma; `current_target` `Fase_C`; `last_handoff` presente;
+  `edit_rules`, `Fase_A` y `Fase_C`, sin cambios. `plan.md` no cambia desde `e021b80`, el de la aprobación.
+- Archivos: solo los cinco de la fase; el registro (`4fc6b0b`) toca solo `handoff-B.md` y `progress.json`. De los tests que ya existían solo
+  cambia el inventario, con una línea.
+- Mensaje del commit: título y cuerpo idénticos a los del plan (el cuerpo, comparado con `diff`), más su `Co-Authored-By`.
+- "Cambios exactos": los tres `NamedTuple`, `_figures` y `metrics_by_package` (un solo `utc_now()`, una consulta, totales sobre sus filas);
+  los tres DTO, con los campos del ejemplo; el docstring de `CreationPeriod`; la ruta con guard de admin, después de `/por-estado` y antes de
+  `/{reservation_id}`, y el comentario de esa última. Ninguna excepción de dominio nueva.
+- Tests: están todos los casos del plan y pasan. Los dos que el plan no lista (el OpenAPI, y el paquete en la papelera con `is_available`
+  en `true`) están dentro de la fase.
+- El RED, repetido por el auditor en una copia aparte, con los tests de la fase y el `app/` de `fac2933`: 21 fallan y 100 pasan. Fallan 20 de
+  los 21 casos del archivo nuevo y el inventario; el que pasa es la guarda de los tres listados. El handoff dice 20 porque uno se
+  escribió después.
+- Los tests detectan los errores que deben: en otra copia, el auditor cambió el código de 15 maneras (redondeo a la mitad par o hacia abajo,
+  tres decimales, tasa 0 en vez de `null`, tasa promediada, activos sin mirar la papelera, sin mirar `is_available` o todos, cada extremo del
+  período ignorado, cero sin decimales, iniciadas sin las vencidas, una cuenta del total cambiada por otra, la ruta sin guard y el precio
+  de la fila cambiado). Cada una hizo caer al menos un test.
+- "Verificación final": corresponde a la fase C. Los comandos 1 a 6 ya dan lo que el plan dice, incluida la cuenta de `ServiceListResponse`
+  (0), que el handoff declaró sin correr. El 7 y el 8 esperan los documentos de C (el 8 da hoy 8 archivos de 11).
+- Compuerta re-ejecutada por el auditor (exit 0): 1903 passed (línea base 1871); cobertura 99.54% (línea base 99.53%); ruff format
+  139 archivos; ruff check 0; mypy 0 en 134; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor. `ruff check` y
+  `mypy` sobre los cinco archivos: 0.
+- Pendiente, y no es un hallazgo: la ronda de David contra PostgreSQL, que es parte del criterio de aceptación y va después de esta
+  auditoría. Hasta que `ronda-postgres.md` esté en el repositorio no empieza la fase C.
