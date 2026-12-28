@@ -2,16 +2,19 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, Path, Query, Response, status
 
 from app.api.dependencies import (
+    AdminDep,
     TouristDep,
     get_current_admin_user,
     get_payment_service,
+    get_reservation_detail_service,
     get_reservation_service,
 )
 from app.models.reservation import Reservation
 from app.repositories.reservation_repository import ListedReservation
+from app.schemas.audit import AuditLogResponse
 from app.schemas.payment import PaymentStartResponse
 from app.schemas.reservation import (
     AdminReservationResponse,
@@ -23,10 +26,20 @@ from app.schemas.reservation import (
     ReservationFilters,
     ReservationResponse,
 )
+from app.schemas.reservation_detail import (
+    AdminPaymentResponse,
+    AdminReservationDetailResponse,
+    OwnPaymentResponse,
+    OwnReservationDetailResponse,
+)
 from app.services.payment_service import PaymentService
+from app.services.reservation_detail_service import ReservationDetailService
 from app.services.reservation_service import ReservationService
 
 router = APIRouter()
+
+# The id of the two detail routes, bounded to its INTEGER column: PostgreSQL refuses a larger one.
+_DetailId = Annotated[int, Path(gt=0, le=2**31 - 1)]
 
 
 def _shown[T: OwnReservationResponse](answer: type[T], row: ListedReservation) -> T:
@@ -137,6 +150,33 @@ async def list_own_reservations(
     return [_shown(OwnReservationResponse, row) for row in rows]
 
 
+@router.get("/mias/{reservation_id}", response_model=OwnReservationDetailResponse)
+async def get_own_reservation(
+    reservation_id: _DetailId,
+    tourist: TouristDep,
+    detail_service: ReservationDetailService = Depends(get_reservation_detail_service),
+) -> OwnReservationDetailResponse:
+    """Protected endpoint: one of the caller's own reservations with its payments (BE-95).
+
+    The payments are the approved ones: the one that confirmed the reservation and those that
+    wait to be refunded. Another tourist's reservation answers 404, with the body of one that
+    does not exist, so nobody learns which reservations exist (ADR-0042).
+
+    Args:
+        reservation_id (int): The reservation to read.
+        tourist (User): The tourist who asks, resolved by the tourist guard.
+        detail_service (ReservationDetailService): Injected business-logic service.
+
+    Returns:
+        OwnReservationDetailResponse: The row of the listing and the payments.
+    """
+    detail = await detail_service.own_detail(tourist, reservation_id)
+    return OwnReservationDetailResponse.model_construct(
+        **dict(_shown(OwnReservationResponse, detail.listed)),
+        payments=[OwnPaymentResponse.model_validate(payment) for payment in detail.payments],
+    )
+
+
 @router.get(
     "/",
     response_model=list[AdminReservationResponse],
@@ -202,3 +242,32 @@ async def count_reservations_by_status(
     """
     counts = await reservation_service.counts_by_status(query.created_from, query.created_to)
     return ReservationCountsResponse.model_validate(counts._asdict())
+
+
+# Declared last on purpose: before /mias and /por-estado it would take their requests.
+@router.get("/{reservation_id}", response_model=AdminReservationDetailResponse)
+async def get_reservation(
+    reservation_id: _DetailId,
+    viewer: AdminDep,
+    detail_service: ReservationDetailService = Depends(get_reservation_detail_service),
+) -> AdminReservationDetailResponse:
+    """Protected endpoint: any reservation with its payments and its changes (BE-95).
+
+    For an admin or a superadmin; the route's admin guard is its only role check. It gives every
+    attempt to pay, also the refused ones, and the audit rows of the reservation and of those
+    attempts, which the access policy filters by the viewer (ADR-0041, ADR-0042).
+
+    Args:
+        reservation_id (int): The reservation to read.
+        viewer (User): The admin or superadmin who asks, resolved by the admin guard.
+        detail_service (ReservationDetailService): Injected business-logic service.
+
+    Returns:
+        AdminReservationDetailResponse: The row of the listing, the payments and the changes.
+    """
+    detail = await detail_service.platform_detail(viewer, reservation_id)
+    return AdminReservationDetailResponse.model_construct(
+        **dict(_shown(AdminReservationResponse, detail.listed)),
+        payments=[AdminPaymentResponse.model_validate(payment) for payment in detail.payments],
+        audit_trail=[AuditLogResponse.model_validate(row) for row in detail.audit_trail],
+    )
