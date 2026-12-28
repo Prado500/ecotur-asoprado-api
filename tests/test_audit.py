@@ -667,3 +667,120 @@ async def test_be94_a_service_built_without_a_policy_applies_the_usual_rule(
     rows = await service.retrieve_audit_history(viewer, AuditHistoryQuery())
 
     assert [row.id for row in rows] == [visible]
+
+
+# ==========================================
+# THE TRAIL OF A SET OF ELEMENTS (BE-95)
+# ==========================================
+
+
+@pytest.fixture
+def audit_service(db_session) -> AuditService:
+    """The service over the test database, with the usual policy."""
+    return AuditService(AuditRepository(db_session), UserAccessPolicy())
+
+
+async def test_be95_a_trail_matches_the_type_and_the_id_together(
+    audit_service, persist_user, store_rows
+):
+    """Happy path: the same id in another type, or of another pair, is another element."""
+    viewer = await persist_user(role=UserRole.superadmin)
+    ids = {
+        (entity, entity_id): (await store_rows(_row(entity_name=entity.value, entity_id=entity_id)))
+        for entity_id in ("31", "8", "9")
+        for entity in AuditedEntity
+    }
+
+    rows = await audit_service.trail_of(
+        viewer,
+        {AuditedEntity.RESERVATION: ["31"], AuditedEntity.PAYMENT_ATTEMPT: ["8", "9"]},
+    )
+
+    assert [row.id for row in rows] == [
+        *ids[AuditedEntity.RESERVATION, "31"],
+        *ids[AuditedEntity.PAYMENT_ATTEMPT, "8"],
+        *ids[AuditedEntity.PAYMENT_ATTEMPT, "9"],
+    ]
+
+
+async def test_be95_a_trail_goes_from_the_oldest_and_then_by_id(
+    audit_service, persist_user, store_rows
+):
+    """Edge case: rows stored out of order, and two of one transaction, which share their hour."""
+    viewer = await persist_user(role=UserRole.superadmin)
+    reservation = partial(_row, entity_name="Reservation", entity_id="31")
+    payment = partial(_row, entity_name="PaymentAttempt", entity_id="8")
+    last, first, tied_payment, tied_reservation = await store_rows(
+        reservation(timestamp=datetime(2026, 12, 12, 9, 0, tzinfo=UTC)),
+        reservation(timestamp=datetime(2026, 12, 10, 9, 0, tzinfo=UTC)),
+        payment(timestamp=datetime(2026, 12, 11, 9, 0, tzinfo=UTC)),
+        reservation(timestamp=datetime(2026, 12, 11, 9, 0, tzinfo=UTC)),
+    )
+
+    rows = await audit_service.trail_of(
+        viewer, {AuditedEntity.RESERVATION: ["31"], AuditedEntity.PAYMENT_ATTEMPT: ["8"]}
+    )
+
+    assert [row.id for row in rows] == [first, tied_payment, tied_reservation, last]
+
+
+async def test_be95_a_type_without_ids_brings_nothing_of_that_type(
+    audit_service, persist_user, store_rows
+):
+    """Edge case: a reservation nobody tried to pay asks for no payment, not for all of them."""
+    viewer = await persist_user(role=UserRole.superadmin)
+    reservation, _ = await store_rows(
+        _row(entity_name="Reservation", entity_id="31"),
+        _row(entity_name="PaymentAttempt", entity_id="8"),
+    )
+
+    rows = await audit_service.trail_of(
+        viewer, {AuditedEntity.RESERVATION: ["31"], AuditedEntity.PAYMENT_ATTEMPT: []}
+    )
+
+    assert [row.id for row in rows] == [reservation]
+
+
+@pytest.mark.parametrize(
+    "elements",
+    [{AuditedEntity.RESERVATION: ["32"]}, {AuditedEntity.RESERVATION: []}, {}],
+    ids=["element_without_rows", "only_a_type_without_ids", "no_elements"],
+)
+async def test_be95_nothing_that_matches_is_an_empty_list(
+    audit_service, persist_user, store_rows, elements: dict[AuditedEntity, list[str]]
+):
+    """Edge case: with nothing to look for, the answer is no row, never the whole trail."""
+    viewer = await persist_user(role=UserRole.superadmin)
+    await store_rows(_row(entity_name="Reservation", entity_id="31"))
+
+    assert await audit_service.trail_of(viewer, elements) == []
+
+
+async def test_be95_the_policy_says_what_a_viewer_sees_in_a_trail(
+    db_session, audit_service, persist_user, store_rows
+):
+    """Unhappy path: an admin does not read the changes of an administrative account (ADR-0041)."""
+    superadmin = await persist_user(role=UserRole.superadmin)
+    viewer = await persist_user(role=UserRole.admin)
+    other_admin = await persist_user(role=UserRole.admin)
+    ids = await store_rows(_row(entity_id=other_admin.cedula))
+    elements = {AuditedEntity.USER: [other_admin.cedula]}
+    unlimited = AuditService(AuditRepository(db_session), _UnlimitedPolicy())
+
+    assert [row.id for row in await audit_service.trail_of(superadmin, elements)] == ids
+    assert await audit_service.trail_of(viewer, elements) == []
+    assert [row.id for row in await unlimited.trail_of(viewer, elements)] == ids
+
+
+async def test_be95_a_trail_propagates_a_repository_failure(make_user):
+    """Unhappy path: a database failure is not an empty trail."""
+    audit_repo = create_autospec(AuditRepository, instance=True)
+    audit_repo.list_of_elements.side_effect = SQLAlchemyError("db down")
+    elements = {AuditedEntity.RESERVATION: ["31"]}
+
+    with pytest.raises(SQLAlchemyError):
+        await AuditService(audit_repo).trail_of(make_user(role=UserRole.admin), elements)
+
+    audit_repo.list_of_elements.assert_called_once_with(
+        elements, account_roles=frozenset({UserRole.tourist})
+    )
