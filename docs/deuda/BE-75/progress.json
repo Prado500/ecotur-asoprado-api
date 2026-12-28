@@ -1,10 +1,10 @@
 {
   "plan_file": "docs/deuda/BE-75/plan.md",
-  "current_target": "Fase_A",
+  "current_target": "Fase_B",
   "phases": {
     "Fase_A": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "cfd3e04",
       "description": "count_by_package: las cuentas por estado real y el valor de las confirmadas de cada paquete, en una sola sentencia."
     },
     "Fase_B": {
@@ -19,6 +19,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Estado inicial.",
+  "last_handoff": "Fase A (cfd3e04): count_by_package da una fila por paquete con sus cuatro cuentas y el valor de las confirmadas, en una sentencia; nadie la usa todavía. 1879 tests, 99.53 %.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
