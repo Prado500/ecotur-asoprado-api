@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-95/plan.md",
-  "current_target": "Fase_G",
+  "current_target": null,
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -33,12 +33,12 @@
       "description": "Las dos rutas del detalle, sus DTO y su inventario; la foto, probada con el guard real (E1). Lleva parada de David."
     },
     "Fase_G": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "a2bcbc3",
       "description": "ADR-0042, la línea de estado de ADR-0031 (E1) y las líneas de las consultas de reservas en los dos README."
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase F completada (d43f7c6): GET /reservas/mias/{reservation_id} y GET /reservas/{reservation_id} sirven el detalle, con sus DTO y su inventario; 1870 passed, 99.53 %, 4 KEPT. Antes de G: la auditoría de F y la ronda de David contra PostgreSQL, que no se ha corrido.",
+  "last_handoff": "Fase G completada (a2bcbc3), la última: ADR-0042, la línea de estado de ADR-0031 y las consultas de reservas en los dos README; Verificación final completa; 1870 passed, 99.53 %, 4 KEPT. Sigue su auditoría.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
