@@ -2,7 +2,7 @@
 
 > Fuente: `docs/deuda/BE-75/verificacion.md` (confirmada; **rige su adenda del 28 dic**, secciones A a D).
 > Base: `267feea`, rama `item/be-75` (el código es el de `f011d2f`, la línea base).
-> **Estado: aprobado por David el 28 dic 2026 (16:23), con la enmienda E1** (al final); con su aprobación David acepta ADR-0043.
+> **Estado: aprobado por David el 28 dic 2026 (16:23), con la enmienda E1** (al final); con su aprobación David acepta ADR-0043. **Las tres fases, en PASS; E2 cierra el ítem.**
 > Qué fases están ejecutadas lo dice `progress.json`.
 > Calibre chico (adenda, D): el plan sale de leer el código; no se corrió nada de él.
 
@@ -386,3 +386,28 @@ Cada una rige sobre el cuerpo del plan donde digan cosas distintas.
    adenda y las cuatro elecciones del punto 2. La `Parada de David` es la de la fase B.
 8. **Para el cliente, sin cambiar el plan:** al pasar la tasa a porcentaje hay que formatearla (0,0313 por 100 puede dar
    3,1300000000000003). Va en el texto que la sesión Mentor le prepara al cliente.
+
+### E2 — El texto de `AGENTS.md` §3, colocado con una corrección; el destino de los residuales; y el cierre del ítem (28 dic 2026, 18:07; escrita por la sesión Mentor a las 18:12)
+
+**No vuelve al planificador:** del cuerpo cambia solo la línea de estado de la cabecera. Las tres auditorías están en PASS
+(`gaps.md`), sin bloqueantes y sin opcionales.
+
+1. **Residual 1, el texto de `AGENTS.md` §3.** La sesión Mentor se lo llevó entero a David, con una corrección: donde este
+   plan dice "La tasa se calcula solo en `ReservationService`", el texto colocado dice "solo en `_figures`
+   (`app/services/reservation_service.py`)". La fórmula no está en esa clase sino en una función del mismo módulo, y quien
+   la busque por el nombre de la clase no la encuentra. **David lo autorizó (18:07), literal:** "colocalo asi con la
+   corrccion". Va al final de la viñeta "Consultas de reservas (ADR-0031)", partido al ancho de ese archivo; lo demás, con
+   las mismas palabras que trae este plan (comprobado con un programa).
+2. **Residual 2,** los ingresos por fecha de pago y una serie por mes: sin fila, como dice el plan. **Residual 3:** nota en
+   `(backlog BE-99)`. **Residual 4:** ya está en `(backlog BE-77)`. **Residual 5,** lo que SQLite no ve: lo cubrió la ronda
+   (`ronda-postgres.md`), que además midió, en el contenedor de la sesión, las dos cosas que el plan traía leídas.
+3. **La ronda** (la `Parada de David` de la fase B): 75 comprobaciones, todas pasan, sobre `a320dea`. Su constancia entró
+   en `b7c9440`, antes de la fase C.
+4. **La lectura del diff.** La sesión Mentor leyó entero el diff de `app/` contra `267feea` (4 archivos) y no halló
+   defectos; el de `tests/` (4 archivos), no. Le llevó a David un resumen por archivo. **De ADR-0043, David leyó las dos
+   consecuencias que la sesión le llevó al aprobar el plan; no consta que leyera el resto,** y la sesión se lo dijo otra
+   vez antes del PR, al responder su mensaje de las 18:03, como recomendó el auditor de la fase C.
+5. **"Lo que este ítem le pide al cliente"** vale como está, con lo de E1, punto 8. Va al archivo que la sesión Mentor le
+   prepara al cliente, que al escribir esto no existe.
+6. **El ítem queda cerrado en sus dueños,** con el PR por abrir. El número del PR, el merge, el CI y el CD van en el primer
+   commit del ítem siguiente.
