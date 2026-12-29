@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-96/plan.md",
-  "current_target": "Fase_F",
+  "current_target": null,
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -28,12 +28,12 @@
       "description": "GET /reservas/por-paquete muestra views por paquete y total_views. Lleva parada de David."
     },
     "Fase_F": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "ddd72ef",
       "description": "ADR-0044, la línea del aviso y la de las métricas en los dos README."
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase E (45fbc16): GET /reservas/por-paquete muestra views por paquete y total_views, cortados por el mismo período. 1954 tests, 99.54 %. PARADA DE DAVID: tras su auditoría va la ronda contra PostgreSQL; la fase F no empieza sin ronda-postgres.md en el repositorio.",
+  "last_handoff": "Fase F (ddd72ef), la última: ADR-0044 y las líneas del aviso y de las métricas en los dos README. Verificación final completa: 1954 tests, 99.54 %, 4 KEPT. Sigue su auditoría.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
