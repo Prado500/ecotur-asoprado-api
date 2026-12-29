@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-102/plan.md",
-  "current_target": "Fase_C",
+  "current_target": "Fase_D",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -13,8 +13,8 @@
       "description": "Las dos altas calculan la clave en otro hilo y antes de consultar; el registro y el reenvío sueltan la conexión antes del correo. Lleva parada de David."
     },
     "Fase_C": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "2d35f2c",
       "description": "Las tres claves de la web se calculan en un hilo reservado para ellas, uno solo por proceso (app/core/password_thread.py). Lleva parada de David."
     },
     "Fase_D": {
@@ -24,6 +24,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Plan rehecho con E1 (29 dic 2026), pendiente de la aprobación de David. Fases A y B completadas (4d28c33 y 61f2780) y auditadas en PASS; 1975 tests, 99,55 %. La PARADA DE DAVID pasa de la B a la C: la D no empieza sin su ronda y sin ronda-postgres.md en el repositorio.",
+  "last_handoff": "Fase C completada (2d35f2c), 29 dic 2026: las tres claves de la web se calculan en un hilo reservado, uno por proceso (app/core/password_thread.py). 1977 tests, 99,55 %, compuerta en 0. PARADA DE DAVID tras la auditoría de la C: la D no empieza sin su ronda y sin ronda-postgres.md en el repositorio.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
