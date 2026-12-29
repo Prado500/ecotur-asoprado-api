@@ -2,7 +2,7 @@
 
 > Fuente: `docs/deuda/BE-102/verificacion.md` (confirmada; **rige su adenda del 29 dic**, secciones A a F).
 > Base: `36d2c45`, rama `item/be-102` (en `app/` y `tests/`, el código de `63d153f`, la línea base).
-> **Estado: aprobado por David el 29 dic 2026 (15:16), sin enmiendas,** con las dos correcciones de abajo. Literal: "apruebo el plan el adr y las 2 correcciones". Con él acepta ADR-0045 (`{fecha}` es 29 dic 2026). Qué fases están ejecutadas lo dice `progress.json`.
+> **Estado: aprobado por David el 29 dic 2026 (15:16), sin enmiendas,** con las dos correcciones de abajo. Literal: "apruebo el plan el adr y las 2 correcciones". Con él acepta ADR-0045 (`{fecha}` es 29 dic 2026). **Enmendado con E1** (David, 16:45; al final): vuelve al planificador, que añade una fase; hasta entonces, donde el plan y E1 difieran, rige E1. Qué fases están ejecutadas lo dice `progress.json`.
 > Calibre chico (adenda, E): el plan sale de leer el código; lo que había que medir está en la sección D de la adenda.
 
 ## Donde la sección C y el código no coinciden
@@ -342,3 +342,87 @@ adenda, no por lectura propia. Lo demás se leyó en la librería instalada en `
 - SQLAlchemy 2.0.48 · `Session.commit`: sin transacción abierta no toca la base; `expire_on_commit=False` evita que expire lo cargado. Leído en su docstring.
 - bcrypt 5.0.0 · con 72 bytes compara y con 73 lanza `ValueError`; un hash nuevo empieza por `$2b$12$`. Ejecutado con el Python del `venv/`.
 - **Sin consultar:** la documentación oficial de `asyncio.to_thread` y la de `bcrypt` sobre hilos. Que el bucle queda libre está medido (adenda, D).
+
+## Enmiendas aprobadas
+
+### E1 — Las claves se calculan en un hilo propio, uno solo (David, 29 dic 2026, 16:28 y 16:45; escrita por la sesión Mentor a las 16:46)
+
+**Literal.** 16:28: "ok, hilos propios para las claves. por si acaso, estoy usando un app service plan de azure bajo la capa gratuita para
+estudiantes, en la imagen anexa vez sus caracteristicas" (la captura muestra el plan Free F1: 1 GB de memoria y "N/A" en vCPU). 16:45, sobre
+las líneas de ADR-0045 de abajo: "apruebo esas lineas y la enmienda e1 con un oslo hilo".
+
+**Por qué.** La sección D de la adenda se midió **sin ningún paquete en la base,** y de ahí sacó que "el ejecutor de hilos por defecto basta":
+no es cierto. Al probar el guion de la ronda contra el código de `d688510`, la sesión lo volvió a medir con 16 paquetes activos (lo demás,
+como en D: `uvicorn` con `uvloop` en un procesador, el cliente y PostgreSQL 16.16 en otro). `asyncio.to_thread` calcula con cinco hilos en
+un equipo de un procesador, y entre los cinco le dejan al bucle más o menos la sexta parte. Lo que tarda el catálogo, mediana / peor, en ms:
+
+| Variante | 30 logins | 100 logins | 30 registros |
+|---|---|---|---|
+| `63d153f` (antes del ítem) | 4014 / 7447 y 3939 / 6849 | 13630 / 22321 y 13501 / 24837 | sin medir |
+| `d688510` (fases A y B) | 2234 / 5070, 2132 / 4153 y 272 / 923 | 3379 / 10600, 5736 / 13420 y 6694 / 15577 | 122 / 597, 84 / 2382 y 52 / 465 |
+| A y B, con un hilo propio | 20 / 59, 23 / 56 y 15 / 119 | 24 / 316, 26 / 587 y 17 / 283 | 15 / 39, 18 / 42 y 14 / 26 |
+| A y B, con dos hilos propios | 19 / 192, 22 / 135 y 19 / 162 | 23 / 684 y 22 / 602 | sin medir |
+
+- **El login no se hace más lento:** con 30 a la vez, medianas de 4,2 a 4,6 s con un hilo, y de 5,1 a 5,6 s con las fases A y B. Con 100, el
+  último sale a los 26,3 s, y antes del ítem a los 25,0. Con 150 y un hilo, el catálogo en 18 / 418 y ningún 500.
+- **Con el bucle de `asyncio`** (el de Windows) y un hilo: 14 / 126, 18 / 134 y 12 / 64 con 30 logins, y 12 / 297 y 14 / 300 con 100. Con el
+  ejecutor por defecto, además, abrir una conexión a un nombre como `localhost` espera su turno detrás de las claves: en una corrida del
+  guion, el peor catálogo tardó 29 s.
+- **Por qué uno y no tantos como procesadores:** el plan F1 no dice cuántos hay. Con más de un procesador no se midió nada.
+
+**Qué cambia en el plan:**
+1. **Fase nueva, la C: el hilo de las claves.** ADR-0045 pasa a ser la fase D. **`Parada de David: sí` pasa de la B a la C:** la ronda se corre
+   sobre el código con el hilo propio. Las fases A y B están ejecutadas y auditadas: no se reescriben.
+2. **La C hace esto:** las tres claves de la web (login, registro y alta por un superadmin) se calculan en un hilo reservado para ellas, uno
+   solo por proceso, creado una vez. No queda ningún `asyncio.to_thread` en `app/`. El número es una constante con nombre, en un solo sitio,
+   con un comentario que diga por qué es uno; no es una variable de `Settings` (C6). Dónde vive la pieza lo elige el planificador, y para eso
+   se levanta la prohibición de tocar `app/core/` en un solo archivo, si hace falta. Di qué pasa con las claves en cola cuando el servidor se
+   apaga. `get_password_hash` y `verify_password` siguen síncronas (C5), y el orden soltar, calcular y consultar no cambia.
+3. **Sus tests, RED primero:** dos claves pedidas a la vez no se calculan nunca a la vez; una clave se calcula aunque el ejecutor por defecto
+   del bucle esté ocupado; y los de A y B siguen pasando sin aflojar ninguna aserción.
+4. **Lo que tiene que mostrar la ronda, cambia en el punto 1:** la aplicación corre en un servidor aparte, atado a un procesador; y no solo la
+   mediana del catálogo, también 19 de cada 20 de sus respuestas, quedan por debajo de la décima parte de la mediana de los logins o
+   registros. Con la mediana sola, el código de las fases A y B pasó en una corrida y falló en otras. Los demás puntos no cambian.
+5. **ADR-0045:** las líneas de abajo van literales. **Sale** la consecuencia que empieza "Los hilos son los del ejecutor por defecto", que
+   deja de ser cierta. En "Evidencia" entran esta enmienda, el plan F1 (captura de David, 29 dic) y la página de Microsoft sobre los cupos.
+   Donde una alternativa cite cifras de la sección D, di que se midieron con el catálogo vacío.
+6. **El texto de `AGENTS.md` §3** (residual 1) deja de nombrar `asyncio.to_thread` y nombra la pieza nueva.
+7. **Los residuales ganan uno:** en el login, una clave con un sustituto suelto (`"\ud800"`) responde 500; va a `(backlog BE-99)` con la de más
+   de 72 bytes. Es el hallazgo opcional de la auditoría de A, y con esto queda cerrado. El de B corrige una frase del handoff y no pide nada.
+
+**Líneas de ADR-0045, literales:**
+
+*Contexto, al final del párrafo que empieza "Sacarlo a otro hilo no basta":*
+> Y tampoco basta cualquier hilo: `asyncio.to_thread` usa los del ejecutor por defecto, que con un procesador son cinco, y entre todos le dejan
+> al bucle más o menos la sexta parte. Con 16 paquetes en el catálogo, volvía a tardar segundos.
+
+*Decisión 1, en lugar de su primera frase:*
+> **La clave se calcula en otro hilo, uno solo y reservado para las claves,** en el login, el registro y el alta por un superadmin. Se calculan
+> de una en una, y la que espera su turno no tiene conexión tomada.
+
+*Consecuencias, en lugar de "El login no va más rápido":*
+> **El login no va más rápido.** Con 100 a la vez, el último sale a los 26 s, y antes a los 25. Lo que mejora es que los demás no esperan: el
+> catálogo, con 16 paquetes, responde en unos 0,02 s de mediana, y antes en 13,5 s.
+
+*Consecuencias, nuevas:*
+> **Un hilo calcula unas cuatro claves por segundo.** En un servidor con más procesadores no los aprovecha: entonces se cambia ese número, que
+> vive en un solo sitio, y se vuelve a medir.
+
+> **El servidor de hoy es el plan gratuito de App Service (F1),** que no promete un procesador y limita sus minutos por día. Cada intento de
+> login gasta de ese cupo, también el de un correo inventado. Al agotarse, Azure detiene la aplicación hasta que el cupo vuelve.
+
+> **En el login, una clave con un carácter que no se puede pasar a UTF-8 también responde 500,** como la de más de 72 bytes. Se arregla en BE-99.
+
+*Alternativas, nuevas:*
+> **Los hilos por defecto (`asyncio.to_thread`), soltando la conexión.** Es lo que hicieron las fases A y B. Medida con 16 paquetes: el catálogo
+> tardó de 0,3 a 2,2 s con 30 logins, y de 3,4 a 6,7 s con 100.
+
+> **Tantos hilos como procesadores.** No elegida: en el plan de hoy no se sabe cuántos ve la aplicación. Con dos hilos en un procesador, el
+> catálogo también respondió en 0,02 s.
+
+**Fuente de los cupos,** leída por la sesión Mentor el 29 dic con una herramienta que la resume:
+`https://learn.microsoft.com/en-us/azure/app-service/web-sites-monitor` (al pasarse del cupo de procesador, la aplicación se detiene y responde
+403 hasta que se renueva). Esa página no da la cifra: los 60 minutos al día salen de una respuesta del foro de Microsoft, y el ADR no los cita.
+
+**Vuelve al planificador,** que rehace lo que depende de esto: el resumen, las decisiones bloqueadas, el diseño, el análisis, la regla de alcance, las
+fases C y D, la ronda, el texto de ADR-0045, la verificación final, los residuales y `progress.json` (`current_target` sigue en `Fase_C`).
