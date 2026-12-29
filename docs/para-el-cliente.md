@@ -1,6 +1,6 @@
 # Para el cliente: qué hace hoy el backend que el cliente debe usar
 
-> **Versión 1.0 — 29 dic 2026.** Bitácora `2026-12-29` (primera versión: nueve bloques, de BE-70 a BE-75).
+> **Versión 1.1 — 29 dic 2026.** Bitácora `2026-12-29` (primera versión: nueve bloques, de BE-70 a BE-75; y, con BE-96 ejecutada entera, el bloque 10).
 >
 > **Qué es.** El archivo de handoff del backend hacia el cliente, decidido por David el 28 dic `(CONTEXT §6)`. Dice, bloque
 > por bloque, qué hace ya la API en `develop` que el cliente tiene que usar, y cuál es urgente. Su espejo es
@@ -16,7 +16,7 @@
 
 ## Cómo se comprobó esta versión
 
-Sobre el commit `1005c53` de `develop` (el merge del PR #134), en una copia, sin tocar el repositorio ni la base de nadie:
+Los bloques 1 a 9, sobre el commit `1005c53` de `develop` (el merge del PR #134), en una copia, sin tocar el repositorio ni la base de nadie. El bloque 10 sale de su plan y de la ronda de David contra su PostgreSQL `(docs/deuda/BE-96/)`:
 
 - **Contra el OpenAPI que genera la aplicación:** todas las rutas, los parámetros con sus límites, los cuerpos, los campos
   de cada respuesta y las listas cerradas de valores de este archivo.
@@ -28,7 +28,8 @@ Sobre el commit `1005c53` de `develop` (el merge del PR #134), en una copia, sin
 
 ## Dónde está cada cosa
 
-- **En `develop`, desplegado:** todo lo de este archivo.
+- **En `develop`, desplegado:** los bloques 1 a 9.
+- **Todavía no en `develop`:** el bloque 10 `(backlog BE-96)`. Su PR está por abrir; hasta que se mezcle, su ruta no existe en el backend desplegado y `por-paquete` no trae sus dos campos.
 - **En `staging` y en `main`:** nada de lo de este archivo. Los dos cambios del registro (bloque 1) rompen el contrato y
   llegarán juntos: no conviene promover a `staging` sin un cliente que ya envíe las dos versiones `(docs/deuda/BE-98/)`.
 
@@ -249,16 +250,29 @@ cuentas.
 - **Códigos:** 401 sin sesión; 403 a un turista; 422 si el período está invertido o una fecha no lo es.
 - **`GET /reservas/por-estado`** sigue igual: las cuatro cuentas de toda la plataforma, con el mismo período.
 
+## Bloque 10. El cliente avisa de cada vista de un paquete, y el panel la muestra
+
+**Origen:** `(backlog BE-96)`; ADR-0044. Rige cuando su PR esté en `develop`. Todo es nuevo; nada de lo que el cliente ya usa cambia. **Mientras el cliente no avise, no se cuenta nada.**
+
+- **El aviso:** `POST /servicios/{service_id}/vistas`, sin cuerpo y sin sesión. **Códigos:** 204, contada, sin contenido que leer; 404 si el paquete no existe o está en la papelera; 409 si está inactivo; 422 si el id no es un entero de 1 a 2147483647.
+- **Cuándo se envía:** una vez por cada apertura de la pantalla de un paquete, y no cada vez que la pantalla se redibuja. Si la misma persona sale y vuelve a entrar, es otra apertura y otro aviso.
+- **Cuándo no se envía:** con la sesión de un admin o de un superadmin. El backend no lo comprueba: si el aviso llega, cuenta.
+- **No se espera su respuesta para mostrar el paquete, y un fallo suyo no se le muestra a nadie.** Tampoco se reintenta: un reintento puede contar dos veces la misma apertura.
+- **Dónde se lee la cuenta:** en `GET /reservas/por-paquete` (bloque 9), solo para un admin o un superadmin. Cada paquete gana `views`, un entero, 0 si no tiene; y la respuesta, `total_views`, ya sumado, junto a `active_packages`. Van fuera de `reservations` y de `totals`.
+- **El período es el que ya se envía:** `created_from` y `created_to` cortan también las vistas, por el día de cada una. Sin ellos, todas. No hay parámetros nuevos.
+- **Un paquete inactivo o en la papelera conserva sus vistas** en su fila.
+- **Cómo se rotula:** "vistas" o "visualizaciones", nunca "visitantes" ni "personas": cuenta aperturas. Un paquete con reservas y 0 vistas no es un error: las vistas empiezan a contar el día en que esto se despliega.
+- **Lo que el número no es:** cualquiera puede inflarlo llamando a la ruta muchas veces. Sirve para comparar paquetes, no como prueba de nada.
+
 ---
 
 ## Lo que el backend todavía no tiene
 
 Para no diseñar pantallas contra ello.
 
-- **Las visualizaciones por paquete** (HU-08): `(backlog BE-96)`, en curso. El cliente tendrá que avisar de cada vista y
-  mostrar la cuenta en el panel; cómo, está sin decidir. Cuando esté en `develop`, este archivo gana un bloque.
 - **Cancelar una reserva,** saber quién la canceló y por qué, y **devolver un pago:** `(backlog BE-71)` y
   `(backlog BE-72)`.
+- **Un límite de peticiones** `(backlog BE-100)` y **los visitantes distintos de un paquete** `(backlog BE-101)`: el bloque 10 cuenta aperturas, sin freno.
 - **Simular el resultado de un pago** donde la pasarela es la falsa: ahí `checkout_url` no abre ninguna página
   `(backlog BE-88)`.
 - **Los textos definitivos** de los términos y de la política: los dos son borradores `(backlog BE-93)`. Cuando

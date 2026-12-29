@@ -2,7 +2,7 @@
 
 > Fuente: `docs/deuda/BE-96/verificacion.md` (confirmada; **rige su adenda del 29 dic**, secciones A a F).
 > Base: `6fb3ae7`, rama `item/be-96` (el código es el de `1005c53`, la línea base).
-> **Estado: aprobado por David el 29 dic 2026 (09:19), con la enmienda E1** (al final); con su aprobación David acepta ADR-0044.
+> **Estado: aprobado por David el 29 dic 2026 (09:19), con la enmienda E1** (al final); con su aprobación David acepta ADR-0044. **Las seis fases, en PASS; E2 cierra el ítem.**
 > Qué fases están ejecutadas lo dice `progress.json`.
 > Calibre medio (adenda, E): el plan sale de leer el código. Lo único que se corrió está en "Referencias".
 
@@ -596,3 +596,28 @@ Cada una rige sobre el cuerpo del plan donde digan cosas distintas.
    adenda y las elecciones del planificador (los nombres, `ON CONFLICT`, `RESTRICT`, el servicio nuevo y las seis fases).
    La `Parada de David` es la de la fase E.
 7. **Para la ronda, sin cambiar el plan:** el guion admite que la migración ya esté puesta (una segunda corrida), y lo dice.
+
+### E2 — El texto de `AGENTS.md` §3, colocado con una frase más; el destino de los residuales; y el cierre del ítem (29 dic 2026, 10:31; escrita por la sesión Mentor a las 10:35)
+
+**No vuelve al planificador:** del cuerpo cambia solo la línea de estado de la cabecera. Las seis auditorías están en PASS
+(`gaps.md`), sin bloqueantes y sin opcionales.
+
+1. **Residual 1, el texto de `AGENTS.md` §3.** La sesión Mentor se lo llevó entero a David, contrastado con el código de la fase E
+   y con lo que midió la ronda, y le propuso una frase más, después de "nunca Python": "Esa orden es el `insert` de PostgreSQL, y la
+   suite la corre en SQLite porque SQLAlchemy la traduce: un test con una sola conexión no prueba que no se pierdan vistas." **David
+   lo autorizó (10:19), literal:** "ok, como aun no he lanzado el encargo al orquestador, autorizo ese fragmento en agents, vuelve a
+   mi con el commit". No dijo "con la frase" ni "sin ella"; la sesión lo colocó con ella y se lo dijo. Va como viñeta nueva después
+   de "Consultas de reservas (ADR-0031)", partido al ancho de ese archivo, en `3330320`, antes de la fase F; lo demás, con las
+   palabras de este plan (comprobado con un programa).
+2. **Residual 2,** el límite de peticiones: fila nueva, `(backlog BE-100)`, `Sale → B-FUTURO`. **Residual 3,** los visitantes
+   distintos: fila nueva, `(backlog BE-101)`, `Sale → B-FUTURO`. Sus números y su severidad los propone la sesión Mentor.
+   **Residual 4,** `GET /servicios/{id}`: sin fila, como dice el plan. **Residual 5,** lo que SQLite no ve: lo cubrió la ronda
+   (`ronda-postgres.md`), que dice también lo que no vio.
+3. **La ronda** (la `Parada de David` de la fase E): 136 comprobaciones, todas pasan, sobre `5c9de74`. Su constancia entró en
+   `4c0ff7c`, antes de la fase F. El guion se probó antes con nueve defectos puestos a propósito.
+4. **La lectura del diff.** La sesión Mentor leyó el diff de `app/` contra `1005c53` (12 archivos, sin sus docstrings enteros) y no
+   halló defectos; el de `tests/` y el archivo de la migración, no: de la migración consta lo que la ronda midió en PostgreSQL. **De
+   ADR-0044, no consta que David leyera su texto;** la sesión le señaló sus "Consecuencias" al llevarle el plan.
+5. **"Lo que este ítem le pide al cliente"** vale como está. Está, con sus palabras, en el bloque 10 de `docs/para-el-cliente.md`.
+6. **El ítem queda cerrado en sus dueños,** con el PR por abrir. El número del PR, el merge, el CI y el CD van en el primer commit
+   del ítem siguiente.
