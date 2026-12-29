@@ -1,0 +1,39 @@
+{
+  "plan_file": "docs/deuda/BE-96/plan.md",
+  "current_target": "Fase_A",
+  "phases": {
+    "Fase_A": {
+      "status": "pending",
+      "commit": null,
+      "description": "La tabla service_daily_views (paquete, día y cuenta): modelo, migración b96e4a2d7c15 y esquema congelado."
+    },
+    "Fase_B": {
+      "status": "pending",
+      "commit": null,
+      "description": "La regla: PackageViewService suma una vista a un paquete activo, en una sola orden (ServiceRepository.add_view)."
+    },
+    "Fase_C": {
+      "status": "pending",
+      "commit": null,
+      "description": "La ruta pública del aviso, POST /servicios/{service_id}/vistas (204), su 409 y su inventario."
+    },
+    "Fase_D": {
+      "status": "pending",
+      "commit": null,
+      "description": "count_by_package trae las vistas de cada paquete en el período, en la misma sentencia."
+    },
+    "Fase_E": {
+      "status": "pending",
+      "commit": null,
+      "description": "GET /reservas/por-paquete muestra views por paquete y total_views. Lleva parada de David."
+    },
+    "Fase_F": {
+      "status": "pending",
+      "commit": null,
+      "description": "ADR-0044, la línea del aviso y la de las métricas en los dos README."
+    }
+  },
+  "allowed_statuses": ["pending", "partial", "completed"],
+  "last_handoff": "Estado inicial.",
+  "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
+}
