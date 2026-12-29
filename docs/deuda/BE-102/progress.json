@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-102/plan.md",
-  "current_target": "Fase_D",
+  "current_target": null,
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -18,12 +18,12 @@
       "description": "Las tres claves de la web se calculan en un hilo reservado para ellas, uno solo por proceso (app/core/password_thread.py). Lleva parada de David."
     },
     "Fase_D": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "a7cd273",
       "description": "ADR-0045, con el texto literal del plan."
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase C completada (2d35f2c), 29 dic 2026: las tres claves de la web se calculan en un hilo reservado, uno por proceso (app/core/password_thread.py). 1977 tests, 99,55 %, compuerta en 0. PARADA DE DAVID tras la auditoría de la C: la D no empieza sin su ronda y sin ronda-postgres.md en el repositorio.",
+  "last_handoff": "Fase D (a7cd273), la última, 29 dic 2026: ADR-0045 con el texto literal del plan. Verificación final completa: 1977 tests, 99,55 %, 4 KEPT, compuerta en 0. Sigue su auditoría.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
