@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-96/plan.md",
-  "current_target": "Fase_B",
+  "current_target": "Fase_C",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -8,8 +8,8 @@
       "description": "La tabla service_daily_views (paquete, día y cuenta): modelo, migración b96e4a2d7c15 y esquema congelado."
     },
     "Fase_B": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "51711f9",
       "description": "La regla: PackageViewService suma una vista a un paquete activo, en una sola orden (ServiceRepository.add_view)."
     },
     "Fase_C": {
@@ -34,6 +34,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase A (431fc96): la tabla service_daily_views, su migración b96e4a2d7c15 y el esquema congelado. 1913 tests, 99.54 %. Nadie la escribe ni la lee todavía. Sigue su auditoría y la fase B.",
+  "last_handoff": "Fase B (51711f9): PackageViewService.record_view suma una vista a un paquete activo con ServiceRepository.add_view (INSERT … ON CONFLICT). 1925 tests, 99.54 %. Ninguna ruta lo llama y PackageNotActiveError no tiene aún su 409: es de la fase C. Sigue su auditoría y la fase C.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
