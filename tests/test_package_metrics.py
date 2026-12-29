@@ -1,9 +1,10 @@
-"""Tests of the reservations of each package, their value and their conversion rate (BE-75).
+"""Tests of the reservations of each package, their value, their rate and its views (BE-75, BE-96).
 
-GET /reservas/por-paquete (ADR-0043): a row for every package, the totals of the platform and
-how many packages are active. A reservation counts in the period it was created, in days of
-Colombia, which start at 05:00 UTC, and is worth the price it froze. The rules' clock is fixed
-at 15 Dec 2026, noon in Bogotá. Who may not read it is in tests/test_route_guards.py.
+GET /reservas/por-paquete (ADR-0043, ADR-0044): a row for every package, the totals of the
+platform and how many packages are active. A reservation counts in the period it was created, in
+days of Colombia, which start at 05:00 UTC, and is worth the price it froze; a view counts on its
+own day. The rules' clock is fixed at 15 Dec 2026, noon in Bogotá. Who may not read it is in
+tests/test_route_guards.py.
 """
 
 import itertools
@@ -102,8 +103,11 @@ def read(client, persist_user, make_auth_headers) -> Read:
 
 
 @pytest.fixture
-async def portfolio(persist_package, book) -> Portfolio:
-    """Seeds the four packages: twelve reservations, two and two, in November and December."""
+async def portfolio(persist_package, persist_views, book) -> Portfolio:
+    """Seeds the four packages: twelve reservations, two and two, in November and December.
+
+    The three that have reservations have views too, 308 in November and 130 in December.
+    """
     active = await persist_package(name="Cabalgata Por La Ribera", base_price=Decimal("85000.00"))
     inactive = await persist_package(
         name="Taller De Metalmecánica", base_price=Decimal("60000.00"), is_available=False
@@ -125,6 +129,11 @@ async def portfolio(persist_package, book) -> Portfolio:
     await book(inactive, CANCELLED, created_at=IN_NOVEMBER)
     await book(trashed, CONFIRMED, created_at=IN_NOVEMBER)
     await book(trashed, PENDING, expires_at=NOW - timedelta(hours=1))
+
+    await persist_views(active, IN_NOVEMBER.date(), 300)
+    await persist_views(active, IN_DECEMBER.date(), 100)
+    await persist_views(inactive, IN_DECEMBER.date(), 30)
+    await persist_views(trashed, IN_NOVEMBER.date(), 8)
     return Portfolio(active, inactive, trashed, unbooked)
 
 
@@ -137,6 +146,7 @@ async def test_an_admin_or_a_superadmin_reads_every_package_and_the_totals(
 
     assert body == {
         "active_packages": 2,
+        "total_views": 438,
         "totals": {
             "pending": 1,
             "confirmed": 6,
@@ -154,6 +164,7 @@ async def test_an_admin_or_a_superadmin_reads_every_package_and_the_totals(
                 "party_size": 4,
                 "is_available": True,
                 "deleted_at": None,
+                "views": 400,
                 "reservations": {
                     "pending": 1,
                     "confirmed": 4,
@@ -171,6 +182,7 @@ async def test_an_admin_or_a_superadmin_reads_every_package_and_the_totals(
                 "party_size": 4,
                 "is_available": False,
                 "deleted_at": None,
+                "views": 30,
                 "reservations": {
                     "pending": 0,
                     "confirmed": 1,
@@ -188,6 +200,7 @@ async def test_an_admin_or_a_superadmin_reads_every_package_and_the_totals(
                 "party_size": 4,
                 "is_available": False,
                 "deleted_at": "2026-12-12T15:00:00",  # SQLite drops the zone
+                "views": 8,
                 "reservations": {
                     "pending": 0,
                     "confirmed": 1,
@@ -205,6 +218,7 @@ async def test_an_admin_or_a_superadmin_reads_every_package_and_the_totals(
                 "party_size": 4,
                 "is_available": True,
                 "deleted_at": None,
+                "views": 0,
                 "reservations": NO_RESERVATIONS,
             },
         ],
@@ -212,17 +226,17 @@ async def test_an_admin_or_a_superadmin_reads_every_package_and_the_totals(
 
 
 @pytest.mark.parametrize(
-    ("period", "initiated"),
+    ("period", "initiated", "views"),
     [
-        pytest.param({}, 16, id="no-period"),
+        pytest.param({}, 16, 438, id="no-period"),
         pytest.param(
-            {"created_from": "2026-11-01", "created_to": "2026-11-30"}, 9, id="only-november"
+            {"created_from": "2026-11-01", "created_to": "2026-11-30"}, 9, 308, id="only-november"
         ),
-        pytest.param({"created_from": "2027-01-01"}, 0, id="a-period-with-none"),
+        pytest.param({"created_from": "2027-01-01"}, 0, 0, id="a-period-with-none"),
     ],
 )
 async def test_the_totals_are_the_sum_of_the_rows_and_the_counts_of_the_platform(
-    portfolio, read, period: dict[str, str], initiated: int
+    portfolio, read, period: dict[str, str], initiated: int, views: int
 ):
     """Happy path: both routes agree for one period, and no package goes missing in it."""
     body = await read(**period)
@@ -237,8 +251,10 @@ async def test_the_totals_are_the_sum_of_the_rows_and_the_counts_of_the_platform
     assert Decimal(totals["confirmed_amount"]) == sum(
         Decimal(row["confirmed_amount"]) for row in rows
     )
+    assert body["total_views"] == views
+    assert body["total_views"] == sum(package["views"] for package in body["packages"])
     assert [package["id"] for package in body["packages"]] == [p.id for p in portfolio]
-    # The period cuts the reservations and not the packages.
+    # The period cuts the reservations and the views, and not the packages.
     assert body["active_packages"] == 2
 
 
@@ -309,6 +325,51 @@ async def test_the_period_is_a_range_of_creation_days_in_colombia(
 
 
 @pytest.mark.parametrize(
+    ("period", "views"),
+    [
+        pytest.param({"created_from": "2026-12-13"}, [110, 0], id="from-the-13th"),
+        pytest.param({"created_to": "2026-12-13"}, [11, 5], id="up-to-the-13th"),
+        pytest.param(
+            {"created_from": "2026-12-13", "created_to": "2026-12-13"}, [10, 0], id="only-the-13th"
+        ),
+    ],
+)
+async def test_the_period_cuts_the_views_by_their_day_with_both_ends_included(
+    persist_package, persist_views, read, period: dict[str, str], views: list[int]
+):
+    """Edge case: each day has a count of its own, so the sum says which days count."""
+    package = await persist_package()
+    await persist_views(package, date(2026, 12, 12), 1)
+    await persist_views(package, date(2026, 12, 13), 10)
+    await persist_views(package, date(2026, 12, 14), 100)
+    await persist_views(await persist_package(), date(2026, 12, 12), 5)
+
+    body = await read(**period)
+
+    assert [row["views"] for row in body["packages"]] == views
+    assert body["total_views"] == sum(views)
+
+
+async def test_a_notice_adds_one_to_the_views_of_its_package_and_to_the_total(
+    portfolio, client, read
+):
+    """Happy path: what the public route counts is what an admin reads, today included."""
+    today = {"created_from": "2026-12-15", "created_to": "2026-12-15"}
+    before = await read()
+
+    notice = await client.post(f"/servicios/{portfolio.active.id}/vistas")
+
+    assert notice.status_code == 204
+    after = await read()
+    assert [row["views"] for row in before["packages"]] == [400, 30, 8, 0]
+    assert [row["views"] for row in after["packages"]] == [401, 30, 8, 0]
+    assert (before["total_views"], after["total_views"]) == (438, 439)
+    assert (await read(**today))["total_views"] == 1
+    # A view is not a reservation: no figure moves.
+    assert after["totals"] == before["totals"]
+
+
+@pytest.mark.parametrize(
     ("params", "raw_field"),
     [
         pytest.param(
@@ -343,7 +404,12 @@ async def test_a_trashed_package_is_not_active_whatever_its_flag(client, persist
 
 async def test_with_no_package_the_answer_is_empty_and_in_zeros(read):
     """Edge case: the totals are there without a single row to add."""
-    assert await read() == {"active_packages": 0, "totals": NO_RESERVATIONS, "packages": []}
+    assert await read() == {
+        "active_packages": 0,
+        "total_views": 0,
+        "totals": NO_RESERVATIONS,
+        "packages": [],
+    }
 
 
 async def test_reading_the_metrics_writes_nothing(persist_package, book, read, db_session):
@@ -359,13 +425,20 @@ async def test_reading_the_metrics_writes_nothing(persist_package, book, read, d
 
 
 def test_the_contract_publishes_an_optional_period_and_the_figures() -> None:
-    """The OpenAPI of the route: two optional dates in, the figures out, the rate nullable."""
+    """The OpenAPI: two optional dates in, the figures and the views out, the rate nullable."""
     contract = app.openapi()
 
     operation = contract["paths"][ROUTE]["get"]
     query = {p["name"]: p["required"] for p in operation["parameters"] if p["in"] == "query"}
     assert query == {"created_from": False, "created_to": False}
-    figures = contract["components"]["schemas"]["ReservationFiguresResponse"]
+    schemas = contract["components"]["schemas"]
+    for schema, field in [
+        (schemas["PackageMetricsResponse"], "views"),
+        (schemas["PlatformMetricsResponse"], "total_views"),
+    ]:
+        assert schema["properties"][field]["type"] == "integer"
+        assert field in schema["required"]
+    figures = schemas["ReservationFiguresResponse"]
     assert set(figures["required"]) == set(NO_RESERVATIONS)
     rate = figures["properties"]["conversion_rate"]
     assert [option["type"] for option in rate["anyOf"]] == ["number", "null"]

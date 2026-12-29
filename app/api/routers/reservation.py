@@ -273,23 +273,25 @@ async def get_metrics_by_package(
     query: Annotated[CreationPeriod, Query()],
     reservation_service: ReservationService = Depends(get_reservation_service),
 ) -> PlatformMetricsResponse:
-    """Protected endpoint: the reservations, their value and their rate, by package (BE-75).
+    """Protected endpoint: the reservations, their value, their rate and the views, by package.
 
     For an admin or a superadmin; the route's admin guard is its only role check. Every package
     comes, also an inactive one or one in the recycle bin, by id and with no page. Without a
-    period it counts every reservation; with one, those created in it, in days of Colombia
-    (ADR-0043).
+    period it counts every reservation and every view; with one, the reservations created in it
+    and the views of its days, in days of Colombia (BE-75, BE-96, ADR-0043, ADR-0044).
 
     Args:
         query (CreationPeriod): The period, if any.
         reservation_service (ReservationService): Injected business-logic service.
 
     Returns:
-        PlatformMetricsResponse: The packages, the totals and how many packages are active.
+        PlatformMetricsResponse: The packages, the totals, the total of views and how many
+            packages are active.
     """
     metrics = await reservation_service.metrics_by_package(query.created_from, query.created_to)
     return PlatformMetricsResponse(
         active_packages=metrics.active_packages,
+        total_views=metrics.total_views,
         totals=_shown_figures(metrics.totals),
         packages=[
             PackageMetricsResponse(
@@ -299,6 +301,7 @@ async def get_metrics_by_package(
                 party_size=package.party_size,
                 is_available=package.is_available,
                 deleted_at=package.deleted_at,
+                views=package.views,
                 reservations=_shown_figures(figures),
             )
             for package, figures in metrics.packages

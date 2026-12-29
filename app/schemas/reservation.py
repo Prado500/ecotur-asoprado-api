@@ -232,12 +232,13 @@ class CreationPeriod(BaseModel):
     """The period the counts are asked for: days of creation in Colombia (BE-18, BE-75).
 
     The counts by status and the metrics by package both take it, so they agree about a period.
-    Both ends are optional and either may come alone; without them, every reservation counts.
-    A period that ends before it starts is malformed: 422, as in the listing (decision B15).
+    In the metrics it also cuts the views, by the day of each one (ADR-0044). Both ends are
+    included and optional, and either may come alone; without them, everything counts. A period
+    that ends before it starts is malformed: 422, as in the listing (decision B15).
 
     Attributes:
-        created_from: The first day of creation, a day in Colombia.
-        created_to: The last day of creation, a day in Colombia.
+        created_from: The first day, in Colombia: of creation and, in the metrics, of the views.
+        created_to: The last day, in Colombia: of creation and, in the metrics, of the views.
     """
 
     created_from: date | None = None
@@ -289,7 +290,7 @@ class ReservationFiguresResponse(ReservationCountsResponse):
 
 
 class PackageMetricsResponse(BaseModel):
-    """A package, as it is today, with the figures of its reservations (BE-75).
+    """A package, as it is today, with its views and the figures of its reservations (BE-75).
 
     Attributes:
         id: The package's id.
@@ -298,6 +299,7 @@ class PackageMetricsResponse(BaseModel):
         party_size: How many people it is for.
         is_available: Whether it is active.
         deleted_at: Since when it is in the recycle bin; null when it is not.
+        views: How many times it was opened in the period; zero when nobody did (ADR-0044).
         reservations: The figures of its reservations created in the period.
     """
 
@@ -307,6 +309,7 @@ class PackageMetricsResponse(BaseModel):
     party_size: int
     is_available: bool
     deleted_at: datetime | None
+    views: int
     reservations: ReservationFiguresResponse
 
 
@@ -315,10 +318,12 @@ class PlatformMetricsResponse(BaseModel):
 
     Attributes:
         active_packages: How many packages are active today, whatever the period.
+        total_views: The sum of the views of the packages (ADR-0044).
         totals: The figures of the platform. Its rate is its own: rates are not averaged.
         packages: Every package, also inactive or in the recycle bin, by id.
     """
 
     active_packages: int
+    total_views: int
     totals: ReservationFiguresResponse
     packages: list[PackageMetricsResponse]
