@@ -62,3 +62,36 @@ Qué se comprobó, sobre `6e3251c` con el árbol limpio:
   sitios que sueltan; 9 confirmaciones; 3 construcciones y el fondo sin configurar; sin salida en lo que no se toca ni en commits con `!`.
 - **Pendiente, y no es de esta auditoría:** la ronda de David contra PostgreSQL, que el criterio de aceptación de la fase exige. Nada de lo
   anterior prueba qué pasa cuando el fondo se agota. La C no empieza sin ella y sin `ronda-postgres.md` en el repositorio.
+
+## Auditoría Fase C — 2026-12-29
+**Veredicto Fase C: PASS (0 bloqueantes, 1 opcionales).**
+
+[OPCIONAL] — Fase C — La descripción de la fase B en `progress.json` todavía termina en "Lleva parada de David", que E1 pasó a la C. Quedó así al
+rehacer el plan, no en esta fase, y `handoff-C.md` lo declara. No cambia qué toca ahora: `last_handoff` y el plan dicen que la parada es la de la C.
+— `docs/deuda/BE-102/progress.json:13`; `plan.md:172` y `:497-498`.
+
+Qué se comprobó, sobre `afe254f` con el árbol limpio:
+
+- `progress.json`: `Fase_C` `completed` con `commit` `2d35f2c`, que `git show` confirma; `current_target` `Fase_D`; `last_handoff` presente;
+  `edit_rules` y las otras tres fases, sin cambios. `plan.md` no cambia desde `d2e3b9a`, el de la aprobación.
+- Archivos: solo los tres de la fase; el registro (`afe254f`) toca solo `handoff-C.md` y `progress.json`. De `app/core/`, solo el archivo nuevo.
+- Mensaje del commit: título y cuerpo idénticos a los del plan, el cuerpo comparado con `diff`, más su `Co-Authored-By`.
+- "Cambios exactos": los cinco están en el diff, con lo que el plan pide al comentario del número y a cada docstring. En `user_service.py` solo
+  cambian los tres sitios, los dos `import` y los tres docstrings; el orden soltar, calcular y consultar es el mismo.
+- Tests: están los dos casos nuevos y pasan. El diff de `tests/test_user_service.py` no borra ni cambia ninguna línea. Sobre el código de
+  `d2e3b9a` caen los dos nuevos, y ninguno más.
+- Los tests detectan los errores que deben. En una copia fuera del repositorio, siete cambios, uno a uno, y cada uno hace caer al menos un caso:
+  dos hilos; tres hilos; el ejecutor por defecto; calcular dentro del bucle (caen los tres de A y B); y devolver a `asyncio.to_thread` cada uno
+  de los tres sitios. El código sin cambios pasa los 133 de los tres archivos.
+- Quien espera su turno no tiene conexión: por HTTP, con SQLite en archivo y un fondo real, con el hilo retenido y 25 peticiones a la vez (15
+  logins, 5 registros y 5 altas por un superadmin) había 1 clave calculando, 24 en cola y 0 conexiones tomadas, y el catálogo respondía 200. Al
+  soltarlo, las 25 dieron lo suyo: 200, 401 y 201.
+- Las claves en cola al apagar, que el handoff declara sin ejecutar: con `uvicorn` 0.41.0 y 8 registros a la vez, al pedirle que pare terminan los 8, con
+  8 cuentas y 8 filas `CREATE`. Con un tope de 1 s al apagado, 5 dieron 201 y 3 dieron 500: 5 cuentas y 5 filas, nada a medias, y se
+  calcularon 6 claves de 8. Es lo que dice el docstring. En Windows y con el bucle de `asyncio`, no con el contenedor.
+- Compuerta, corrida por el auditor (código 0): 1977 passed, 0 failed; cobertura 99.55 %; ruff y mypy sin errores, también sobre los tres
+  archivos; 4 contratos KEPT. Línea base: 1954, 99.54 %, 0, 0 y 4.
+- "Verificación final" del plan: no toca, no es la última fase. Los puntos 1 a 9 ya dan lo que piden, y el 11 da 8 archivos: el noveno es el ADR.
+- **Pendiente, y no es de esta auditoría:** la ronda de David contra PostgreSQL, que el criterio de aceptación de la fase exige. Nada de lo
+  anterior mide cuánto procesador le queda al bucle con un solo procesador, ni qué pasa cuando el fondo se agota. La D no empieza sin ella y sin
+  `ronda-postgres.md` en el repositorio.
