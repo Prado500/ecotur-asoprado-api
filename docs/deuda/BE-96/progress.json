@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-96/plan.md",
-  "current_target": "Fase_D",
+  "current_target": "Fase_E",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -18,8 +18,8 @@
       "description": "La ruta pública del aviso, POST /servicios/{service_id}/vistas (204), su 409 y su inventario."
     },
     "Fase_D": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "2334cd6",
       "description": "count_by_package trae las vistas de cada paquete en el período, en la misma sentencia."
     },
     "Fase_E": {
@@ -34,6 +34,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase C (f817224): POST /servicios/{service_id}/vistas, pública y sin cuerpo, responde 204 y suma la vista; inactivo, 409; en la papelera o sin paquete, 404; id fuera de su columna, 422. 1939 tests, 99.54 %. Sigue su auditoría y la fase D.",
+  "last_handoff": "Fase D (2334cd6): count_by_package trae las vistas de cada paquete en el período, en una subconsulta de la misma sentencia; ninguna respuesta las muestra. 1950 tests, 99.54 %. Que el servicio pase bien los dos extremos lo prueba E por la ruta. Sigue su auditoría y la fase E, con parada de David.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
