@@ -122,3 +122,21 @@ class ServiceAvailabilityWindow(Base):
     service_id: Mapped[int] = mapped_column(ForeignKey("tourist_services.id", ondelete="CASCADE"))
     start_date: Mapped[date] = mapped_column()
     end_date: Mapped[date] = mapped_column()
+
+
+class ServiceDailyViews(Base):
+    """SQLAlchemy domain model for how many times a tourist service was opened on one day.
+
+    One row for each service and day of Colombia, and the two are its key (ADR-0044). It names
+    nobody: no account, no address and no device. A day without a row is a day without views.
+    Deleting a service that has views is refused, as with its reservations, so the service has
+    no relationship to them.
+    """
+
+    __tablename__ = "service_daily_views"
+
+    service_id: Mapped[int] = mapped_column(
+        ForeignKey("tourist_services.id", ondelete="RESTRICT"), primary_key=True
+    )
+    view_date: Mapped[date] = mapped_column(primary_key=True)
+    views: Mapped[int] = mapped_column()

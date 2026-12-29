@@ -116,6 +116,13 @@ EXPECTED: dict[str, dict[str, FrozenColumn]] = {
         "start_date": FrozenColumn("DATE"),
         "end_date": FrozenColumn("DATE"),
     },
+    "service_daily_views": {
+        "service_id": FrozenColumn(
+            "INTEGER", primary_key=True, foreign_key=("tourist_services.id", "RESTRICT")
+        ),
+        "view_date": FrozenColumn("DATE", primary_key=True),
+        "views": FrozenColumn("INTEGER"),
+    },
     "reservations": {
         "id": FrozenColumn("INTEGER", primary_key=True),
         "service_id": FrozenColumn("INTEGER", foreign_key=("tourist_services.id", "RESTRICT")),
