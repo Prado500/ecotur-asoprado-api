@@ -1,10 +1,10 @@
 {
   "plan_file": "docs/deuda/BE-102/plan.md",
-  "current_target": "Fase_A",
+  "current_target": "Fase_B",
   "phases": {
     "Fase_A": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "4d28c33",
       "description": "El login lee la cuenta, suelta la conexión (UnitOfWork.release_connection) y compara la clave en otro hilo; un correo que no existe calcula igual."
     },
     "Fase_B": {
@@ -19,6 +19,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Estado inicial. El plan está pendiente de la aprobación de David.",
+  "last_handoff": "Fase A completada (4d28c33): el login suelta la conexión y compara en otro hilo, también sin cuenta. 1965 tests, 99,55 %. LoopProbe y session_service, en tests/test_user_service.py, sirven para la B.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
