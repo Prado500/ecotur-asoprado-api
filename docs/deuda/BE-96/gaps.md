@@ -119,3 +119,33 @@ Qué se comprobó, sobre `f500cff` con el árbol limpio:
   143 archivos; ruff check 0; mypy 0 en 138; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor. `ruff check` y
   `mypy` sobre los cuatro archivos: 0.
 - Sin comprobar aquí, y previsto por el plan para la ronda después de E: la consulta contra un PostgreSQL real, con las tablas reales.
+
+## Auditoría Fase E — 2026-12-29
+**Veredicto Fase E: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. **Sigue la parada de David:** la ronda contra su PostgreSQL es el último punto del criterio de aceptación de esta fase, el plan
+la pone después de esta auditoría, y no se ha hecho: `ronda-postgres.md` no existe. F no empieza sin ese archivo en el repositorio.
+
+Qué se comprobó, sobre `77a8b98` con el árbol limpio:
+
+- `progress.json`: `Fase_E` `completed` con `commit` `45fbc16`, que `git show` confirma; `current_target` `Fase_F`; `last_handoff` presente y
+  nombra la parada; `edit_rules` y las otras cinco fases, sin cambios. `plan.md` no cambia desde `831979b`.
+- Archivos: solo los cuatro de la fase; el registro (`77a8b98`) toca solo `handoff-E.md` y `progress.json`.
+- Mensaje del commit: título y cuerpo idénticos a los del plan, comparados con un programa, más su `Co-Authored-By`.
+- "Cambios exactos": `PlatformMetrics.total_views`, la suma de `views` de las filas; `_figures` no cambia; `views` y `total_views`, enteros
+  obligatorios, en el lugar del ejemplo, y los pone el router; los tres docstrings dicen que el período corta también las vistas, por su día.
+- Tests: están todos los casos del plan; dos tests nuevos, cuatro casos, y pasan. Las claves y los valores de `reservations` y de `totals`
+  que ya se afirmaban siguen iguales, y ninguna aserción se quitó.
+- El RED se reprodujo: con los tests de esta fase sobre el código de `c13bb06`, en una copia aparte, 11 failed, 14 passed, lo que dice el
+  handoff.
+- **Queda resuelto lo que la auditoría de D dejó para esta:** en una copia aparte, con los dos extremos intercambiados, 4 failed; sin pasar
+  ninguno, 6 failed. Otros nueve errores, uno por uno, y con todos falla algún test de `tests/test_package_metrics.py`: solo el primer
+  extremo, 3; solo el último, 4; el total cuenta filas, 9; el total sin los retirados, 5; cada fila muestra el total, 8; el total muestra los
+  paquetes activos, 9; `views` opcional, 1; `total_views` opcional, 1; `views` admite `null`, 1. Sin errores puestos, 25 passed.
+- Contrato: entre el OpenAPI de `c13bb06` y el de esta fase solo cambian los dos campos nuevos y las descripciones de esa ruta y de sus dos
+  DTO. `por-estado` no cambia, y `tests/test_reservation_counts.py`, tampoco.
+- "Verificación final": corresponde a la fase F y no se corrió completa. De lo que ya aplica, los comandos 1 a 7 dan lo que dice el plan.
+- Compuerta re-ejecutada por el auditor (exit 0): 1954 passed (línea base 1903); cobertura 99.54% (línea base 99.54%); ruff format
+  143 archivos; ruff check 0; mypy 0 en 138; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor. `ruff check` y
+  `mypy` sobre los cuatro archivos: 0.
+- Sin comprobar aquí, porque es de la ronda: la migración, los avisos simultáneos y las vistas por período contra un PostgreSQL real.
