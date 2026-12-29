@@ -1,0 +1,24 @@
+{
+  "plan_file": "docs/deuda/BE-102/plan.md",
+  "current_target": "Fase_A",
+  "phases": {
+    "Fase_A": {
+      "status": "pending",
+      "commit": null,
+      "description": "El login lee la cuenta, suelta la conexión (UnitOfWork.release_connection) y compara la clave en otro hilo; un correo que no existe calcula igual."
+    },
+    "Fase_B": {
+      "status": "pending",
+      "commit": null,
+      "description": "Las dos altas calculan la clave en otro hilo y antes de consultar; el registro y el reenvío sueltan la conexión antes del correo. Lleva parada de David."
+    },
+    "Fase_C": {
+      "status": "pending",
+      "commit": null,
+      "description": "ADR-0045, con el texto literal del plan."
+    }
+  },
+  "allowed_statuses": ["pending", "partial", "completed"],
+  "last_handoff": "Estado inicial. El plan está pendiente de la aprobación de David.",
+  "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
+}
