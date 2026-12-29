@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-96/plan.md",
-  "current_target": "Fase_C",
+  "current_target": "Fase_D",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -13,8 +13,8 @@
       "description": "La regla: PackageViewService suma una vista a un paquete activo, en una sola orden (ServiceRepository.add_view)."
     },
     "Fase_C": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "f817224",
       "description": "La ruta pública del aviso, POST /servicios/{service_id}/vistas (204), su 409 y su inventario."
     },
     "Fase_D": {
@@ -34,6 +34,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase B (51711f9): PackageViewService.record_view suma una vista a un paquete activo con ServiceRepository.add_view (INSERT … ON CONFLICT). 1925 tests, 99.54 %. Ninguna ruta lo llama y PackageNotActiveError no tiene aún su 409: es de la fase C. Sigue su auditoría y la fase C.",
+  "last_handoff": "Fase C (f817224): POST /servicios/{service_id}/vistas, pública y sin cuerpo, responde 204 y suma la vista; inactivo, 409; en la papelera o sin paquete, 404; id fuera de su columna, 422. 1939 tests, 99.54 %. Sigue su auditoría y la fase D.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
