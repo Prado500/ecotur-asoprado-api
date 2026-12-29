@@ -1,4 +1,3 @@
-import asyncio
 from datetime import UTC, datetime, timedelta
 from typing import NamedTuple
 
@@ -14,6 +13,7 @@ from app.core.exceptions import (
     PrivacyPolicyVersionNotCurrentError,
     TermsVersionNotCurrentError,
 )
+from app.core.password_thread import run_in_password_thread
 from app.core.privacy_policy import CURRENT_PRIVACY_POLICY
 from app.core.security import (
     EMAIL_VERIFICATION_SCOPE,
@@ -104,10 +104,10 @@ class UserService:
         account. Sending the policy version is the consent, so data_consent is stored true.
         The CREATE audit row carries the two versions and nothing else of the account
         (ADR-0037, ADR-0040).
-        The order matters (ADR-0045). The password is computed in another thread, because bcrypt
-        would hold the event loop, and before the first query, so no connection is taken
-        meanwhile. The connection is given back after the last write, so it is not held while the
-        email goes out: a new write goes before that.
+        The order matters (ADR-0045). The password is computed in the thread reserved for
+        passwords, because bcrypt would hold the event loop, and before the first query, so no
+        connection is taken meanwhile. The connection is given back after the last write, so it
+        is not held while the email goes out: a new write goes before that.
 
         Args:
             user_data (TouristRegistration): Validated payload describing the new account.
@@ -134,7 +134,7 @@ class UserService:
                 "Léala de nuevo y acéptela para crear su cuenta."
             )
 
-        password_hash = await asyncio.to_thread(get_password_hash, user_data.password)
+        password_hash = await run_in_password_thread(get_password_hash, user_data.password)
 
         existing_user = await self.user_repo.get_user_by_email_or_cedula(
             email=user_data.email, cedula=user_data.cedula
@@ -285,9 +285,9 @@ class UserService:
         """Authenticates credentials and issues an access token.
 
         The order matters (ADR-0045). It reads the account, gives the connection back and only
-        then compares the password, in another thread: bcrypt takes about 0.25 s, and inside the
-        event loop nobody else would be answered meanwhile. The thread alone would move that
-        wait to the connection pool.
+        then compares the password, in the thread reserved for passwords: bcrypt takes about
+        0.25 s, and inside the event loop nobody else would be answered meanwhile. The thread
+        alone would move that wait to the connection pool.
         An email with no account, or with one in the recycle bin, goes through the same
         comparison against ABSENT_ACCOUNT_HASH, so the time does not tell which emails exist,
         and it always fails. That an account is inactive is told only to whoever knows its
@@ -307,7 +307,7 @@ class UserService:
         password_hash = user.password_hash if user else ABSENT_ACCOUNT_HASH
 
         await self.unit_of_work.release_connection()
-        password_matches = await asyncio.to_thread(
+        password_matches = await run_in_password_thread(
             verify_password, credentials.password, password_hash
         )
 
@@ -549,8 +549,9 @@ class UserService:
         instantly without requiring email verification. It is created before its
         audit entry, so a failed insert leaves no CREATE row (ADR-0021).
         The order matters (ADR-0045). It gives back the connection the guard took, computes the
-        password in another thread, because bcrypt would hold the event loop, and only then looks
-        for a duplicate: that check stays next to the insert, with no 0.25 s in between.
+        password in the thread reserved for passwords, because bcrypt would hold the event loop,
+        and only then looks for a duplicate: that check stays next to the insert, with no 0.25 s
+        in between.
 
         Args:
             user_data (UserCreateByAdmin): DTO containing profile and explicit role definitions.
@@ -564,7 +565,7 @@ class UserService:
             AlreadyExistsError: 400 Bad Request if the cedula or email already exists.
         """
         await self.unit_of_work.release_connection()
-        password_hash = await asyncio.to_thread(get_password_hash, user_data.password)
+        password_hash = await run_in_password_thread(get_password_hash, user_data.password)
 
         existing_user = await self.user_repo.get_user_by_email_or_cedula(
             email=user_data.email, cedula=user_data.cedula

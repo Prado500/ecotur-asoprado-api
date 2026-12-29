@@ -2,6 +2,7 @@
 
 import asyncio
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest.mock import create_autospec, patch
@@ -152,6 +153,35 @@ class LoopProbe:
         async with asyncio.timeout(self._LIMIT_SECONDS * 2):
             await self._started.wait()
         self._signal.set()
+
+
+class MeetingProbe:
+    """Stands in for the password computations and tells whether two of them ever overlap.
+
+    Each computation waits a moment, once inside, for another one to come in. When two overlap,
+    at least the last to arrive finds the other there; when they go one by one, nobody ever comes.
+
+    Attributes:
+        met: One entry per computation: whether it found another one inside.
+    """
+
+    _LIMIT_SECONDS = 0.3
+
+    def __init__(self) -> None:
+        self.met: list[bool] = []
+        self._inside = 0
+        self._changed = threading.Condition()
+
+    def compute(self, result: Any) -> Any:
+        """Goes in, waits for company up to the limit, notes whether it came and goes out."""
+        with self._changed:
+            self._inside += 1
+            self._changed.notify_all()
+            self.met.append(
+                self._changed.wait_for(lambda: self._inside > 1, timeout=self._LIMIT_SECONDS)
+            )
+            self._inside -= 1
+        return result
 
 
 # ==========================================
@@ -979,6 +1009,69 @@ async def test_an_outdated_version_is_refused_without_computing_a_password(
         await user_service.register_tourist(_tourist_payload(**{outdated: "old"}))
 
     compute.assert_not_called()
+
+
+# ==========================================
+# THE THREAD RESERVED FOR PASSWORDS (BE-102, ADR-0045)
+# ==========================================
+
+
+async def test_passwords_asked_for_at_once_are_never_computed_at_once(
+    user_repo, user_service, make_user
+):
+    """A login and both ways of creating an account share one thread, and all of them finish."""
+    user = make_user()
+    user_repo.get_non_deleted_user_by_email.return_value = user
+    user_repo.get_user_by_email_or_cedula.return_value = None
+    user_repo.create_user.side_effect = lambda new_user: new_user
+    probe = MeetingProbe()
+
+    with (
+        patch(
+            "app.services.user_service.verify_password",
+            autospec=True,
+            side_effect=lambda *_args: probe.compute(True),
+        ),
+        patch(
+            "app.services.user_service.get_password_hash",
+            autospec=True,
+            side_effect=lambda *_args: probe.compute("computed-hash"),
+        ),
+    ):
+        token, registered, provisioned = await asyncio.gather(
+            user_service.authenticate_user(UserLogin(email=user.email, password="anyPassword1")),
+            _register(user_service, user),
+            _provision(user_service, make_user(role=UserRole.superadmin)),
+        )
+
+    assert probe.met == [False, False, False]
+    assert token.token_type == "bearer"
+    assert registered.password_hash == provisioned.password_hash == "computed-hash"
+
+
+async def test_a_login_does_not_wait_behind_the_default_executor(
+    user_repo, user_service, make_user
+):
+    """The password is computed even if the loop's own threads are all taken."""
+    user = make_user()
+    user_repo.get_non_deleted_user_by_email.return_value = user
+    loop = asyncio.get_running_loop()
+    loop.set_default_executor(ThreadPoolExecutor(max_workers=1))
+    release = threading.Event()
+    occupant = loop.run_in_executor(None, release.wait)
+
+    try:
+        with patch("app.services.user_service.verify_password", autospec=True, return_value=True):
+            async with asyncio.timeout(3):
+                result = await user_service.authenticate_user(
+                    UserLogin(email=user.email, password="anyPassword1")
+                )
+        assert not occupant.done()
+    finally:
+        release.set()
+        await occupant
+
+    assert result.token_type == "bearer"
 
 
 # ==========================================
