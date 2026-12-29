@@ -1,0 +1,29 @@
+# Gaps — BE-96
+
+## Auditoría Fase A — 2026-12-29
+**Veredicto Fase A: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos.
+
+Qué se comprobó, sobre `2c7bb0a` con el árbol limpio:
+
+- `progress.json`: `Fase_A` `completed` con `commit` `431fc96`, que `git show` confirma; `current_target` `Fase_B`; `last_handoff` presente;
+  `edit_rules` y las otras cinco fases, sin cambios. `plan.md` no cambia desde `831979b`, el de la aprobación con E1.
+- Archivos: solo los cinco de la fase; el registro (`2c7bb0a`) toca solo `handoff-A.md` y `progress.json`.
+- Mensaje del commit: título y cuerpo idénticos a los del plan, comparados con un programa, más su `Co-Authored-By`.
+- "Cambios exactos": las tres columnas NOT NULL, la clave primaria de dos, la clave foránea `ON DELETE RESTRICT`, sin `id`, sin más índices,
+  sin valor por defecto y sin relación en `TouristService`; el modelo, exportado en `__all__`. La migración es hija de `b98d4f1a7c63`, crea la
+  tabla vacía, su `downgrade` borra solo la tabla, y la primera línea de su docstring es la del plan. Compilados para PostgreSQL, el modelo y
+  la migración definen la misma tabla. Nadie la escribe ni la lee todavía.
+- Tests: están todos los casos del plan, nueve de la migración y uno del esquema congelado, y pasan. El fixture guarda dos paquetes donde el
+  plan dice uno: hace falta para probar "otro paquete", y para que en el borrado solo las vistas puedan rechazarlo.
+- Los tests detectan los errores que deben: en una copia aparte del repositorio, el auditor cambió la migración de tres maneras. `CASCADE` en
+  lugar de `RESTRICT`: 2 failed; la clave solo en `service_id`: 3 failed; sin clave foránea: 3 failed.
+- El RED previo consta solo en el handoff: los tests y el código van en el mismo commit, y el historial no lo puede mostrar.
+- Criterio de aceptación: una sola cabeza, `b96e4a2d7c15` (`ScriptDirectory.get_heads()`).
+- "Verificación final": corresponde a la fase F y no se corrió completa. De lo que ya aplica, el comando 1: 8 tablas y el archivo
+  `b96e4a2d7c15`.
+- Compuerta re-ejecutada por el auditor (exit 0): 1913 passed (línea base 1903); cobertura 99.54% (línea base 99.54%); ruff format
+  140 archivos; ruff check 0; mypy 0 en 135; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor. `ruff check` y
+  `mypy` sobre los cinco archivos: 0.
+- Sin comprobar aquí, y previsto por el plan para la ronda después de E: la migración y `alembic check` contra un PostgreSQL real.
