@@ -1,11 +1,12 @@
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Path, Query, UploadFile, status
 
 from app.api.dependencies import (
     AdminDep,
     get_current_admin_user,
+    get_package_view_service,
     get_reservation_service,
     get_service_service,
 )
@@ -21,6 +22,7 @@ from app.schemas.service import (
     ServiceUpdate,
     ServiceUpdateResponse,
 )
+from app.services.package_view_service import PackageViewService
 from app.services.reservation_service import ReservationService
 from app.services.tourist_services_service import TouristServicesService
 
@@ -34,6 +36,9 @@ from app.services.tourist_services_service import TouristServicesService
 
 public_router = APIRouter()
 admin_router = APIRouter(dependencies=[Depends(get_current_admin_user)])
+
+# The id in the notice of a view, bounded to its INTEGER column: PostgreSQL refuses a larger one.
+_ViewedPackageId = Annotated[int, Path(gt=0, le=2**31 - 1)]
 
 # Texts the end user reads after a change of state: the router builds the answer and the
 # service returns no text (ADR-0024).
@@ -83,6 +88,30 @@ async def read_availability(
         list[date]: The open days, by date.
     """
     return await reservation_service.available_days(service_id, query.date_from, query.date_to)
+
+
+@public_router.post("/{service_id}/vistas", status_code=status.HTTP_204_NO_CONTENT)
+async def record_package_view(
+    service_id: _ViewedPackageId,
+    package_view_service: PackageViewService = Depends(get_package_view_service),
+) -> None:
+    """Public endpoint: the client says that someone opened a package (BE-96, ADR-0044).
+
+    Each notice of an active package adds one view to its count of today in Colombia. The answer
+    has no content and never tells the count, which only an admin reads. No token is read: the
+    client does not send the notice when the session is an admin's or a superadmin's, and one
+    that arrives counts. Nothing limits how many arrive, so the count can be inflated: it
+    compares packages, it proves nothing.
+
+    Args:
+        service_id (int): The package that was opened.
+        package_view_service (PackageViewService): Injected business-logic service.
+
+    Raises:
+        NotFoundError: 404 if no package has that id, or it is in the recycle bin.
+        PackageNotActiveError: 409 if the package is inactive.
+    """
+    await package_view_service.record_view(service_id)
 
 
 # -------------------------------------------------------------------
