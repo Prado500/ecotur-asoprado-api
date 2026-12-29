@@ -149,3 +149,47 @@ Qué se comprobó, sobre `77a8b98` con el árbol limpio:
   143 archivos; ruff check 0; mypy 0 en 138; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor. `ruff check` y
   `mypy` sobre los cuatro archivos: 0.
 - Sin comprobar aquí, porque es de la ronda: la migración, los avisos simultáneos y las vistas por período contra un PostgreSQL real.
+
+## Auditoría Fase F — 2026-12-29
+**Veredicto Fase F: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Es la última fase del plan.
+
+Qué se comprobó, sobre `f9cd25a` con el árbol limpio:
+
+- `progress.json`: `Fase_F` `completed` con `commit` `ddd72ef`, que `git show` confirma; `current_target` en `null`, porque no queda otra;
+  `last_handoff` presente; `edit_rules` y las otras cinco fases, sin cambios. `plan.md` no cambia desde `831979b`.
+- Condición de entrada: `ronda-postgres.md` entró en `4c0ff7c`, antes de la fase. Su salida literal tiene 136 líneas `PASA` y ninguna otra; el
+  auditor la leyó y no la repitió: es de la base de David.
+- Archivos: solo los tres de la fase; el registro (`f9cd25a`) toca solo `handoff-F.md` y `progress.json`.
+- Mensaje del commit: título y cuerpo idénticos a los del plan, comparados con un programa, más su `Co-Authored-By`.
+- "Cambios exactos", comparados con un programa contra `plan.md`: ADR-0044 es idéntico, con `29 dic 2026` en el hueco de la fecha (E1, punto 4).
+  En cada README, la línea del aviso va justo después de la del calendario (`README.md:246`, `README.es.md:243`), la de `por-paquete` queda
+  reemplazada (`:337` y `:334`), y no cambia ninguna otra línea.
+- Lo que dicen esos textos, leído contra el código: la orden única de `add_view`, el 204 sin token ni cuerpo, el 409 y los dos 404, el día de
+  Colombia, `RESTRICT` y la subconsulta aparte. Coinciden. Los 4000 avisos y las cuatro formas de sumar están en la adenda de `verificacion.md` (D).
+- Tests: el plan no pide ninguno para esta fase.
+- "Verificación final", entera, corrida por el auditor sobre `f9cd25a`:
+
+  | Comando | Esperado | Resultado |
+  |---|---|---|
+  | 1. Tablas; migración que sigue a `b98d4f1a7c63` | 8; `b96e4a2d7c15` | 8; `b96e4a2d7c15_service_daily_views.py` |
+  | 2. Rutas de un solo paquete | 7, dos `public_router` | 7, dos (`:69`, `:93`) |
+  | 3. `on_conflict_do_update` | 1, en `service_repository.py` | 1 (`:144`) |
+  | 4. `func.sum` y `.group_by(` | 2 y 1, en `reservation_repository.py` | 2 (`:698`, `:723`) y 1 (`:734`) |
+  | 5. Lo que sigue igual | 0; 4 en 2 archivos; 0; 2; 1; 1 y 3 | lo mismo |
+  | 6. Lo que no se toca | sin salida | sin salida |
+  | 7. Commits con `!` | sin salida | sin salida |
+  | 8. Los documentos | 1 y 1, tres veces; el archivo; 0 | lo mismo |
+  | 9. Archivos del ítem | 24 | 24 |
+  | 10. Compuerta | código 0 | código 0, abajo |
+
+- Compuerta re-ejecutada por el auditor (exit 0): 1954 passed (línea base 1903); cobertura 99.54% (línea base 99.54%); ruff format
+  143 archivos; ruff check 0; mypy 0 en 138; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor. La fase no toca
+  ningún `.py`.
+- Fuera de las fases, y no es un hallazgo: `AGENTS.md` §3 (`3330320`) lleva el texto del residual 1 más una frase que el plan no tiene, sobre
+  el `insert` de PostgreSQL en la suite. Lo declaran su commit y la bitácora del 29 dic.
+- Pendiente para el cierre del ítem, y no de esta fase: las filas de los residuales 2 y 3 (el límite de peticiones y los visitantes distintos)
+  no están todavía en `docs/backlog.md`, y `docs/para-el-cliente.md:258` todavía da las vistas por "en curso".
+- Sin comprobar: las páginas de Etsy y de Google que cita el ADR, que él mismo declara leídas solo en los resultados de la búsqueda; y que el
+  cliente avise.
