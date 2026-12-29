@@ -95,3 +95,45 @@ Qué se comprobó, sobre `afe254f` con el árbol limpio:
 - **Pendiente, y no es de esta auditoría:** la ronda de David contra PostgreSQL, que el criterio de aceptación de la fase exige. Nada de lo
   anterior mide cuánto procesador le queda al bucle con un solo procesador, ni qué pasa cuando el fondo se agota. La D no empieza sin ella y sin
   `ronda-postgres.md` en el repositorio.
+
+## Auditoría Fase D — 2026-12-29
+**Veredicto Fase D: PASS (0 bloqueantes, 1 opcionales).**
+
+[OPCIONAL] — Fase D — El residual 4 del plan no tiene fila en `docs/backlog.md`: las rutas de imágenes retienen su conexión mientras esperan a
+Azure. El plan la pide nueva, sugerida `Sale → B-FUTURO`; hoy solo consta en la carpeta del ítem. No es de esta fase, que deja el backlog fuera de
+alcance, y `handoff-D.md` lo declara: va en el cierre del ítem. — `docs/deuda/BE-102/plan.md:455-456`; `grep` de sus cuatro líneas de
+`tourist_services_service.py` en `docs/`: ninguna en `docs/backlog.md` por este motivo.
+
+Qué se comprobó, sobre `e6b345e` con el árbol limpio:
+
+- `progress.json`: `Fase_D` `completed` con `commit` `a7cd273`, que `git show` confirma; `current_target` en `null`, por ser la última;
+  `last_handoff` presente; `edit_rules` y las otras tres fases, sin cambios. `plan.md` no cambia desde `547199e`, el que trae E2.
+- Precondición: `ronda-postgres.md` está en el repositorio desde `547199e`, antes de la fase; su segunda corrida da 37 de 37. Leída, no repetida.
+- Archivos: solo el del ADR; el registro (`e6b345e`) toca solo `handoff-D.md` y `progress.json`. `app/`, `tests/` y `alembic/` no cambian desde
+  `2d35f2c`, el código que auditó la C.
+- Mensaje del commit: título y cuerpo idénticos a los del plan, comparados con `diff`, más su `Co-Authored-By`.
+- El ADR: 113 líneas, iguales a las del bloque del plan salvo la de `{fecha}`, que lleva `29 dic 2026`. Las ocho líneas literales de E1 están con sus
+  palabras exactas, y no queda la consecuencia que E1 mandó quitar. Los archivos que nombra por su ruta existen.
+- El ADR contra el código y las medidas: el hilo, la constante, `release_connection` y el orden en los cuatro sitios son como dice. Sus cifras
+  coinciden con las de la sección D de la adenda, E1 y la ronda. No se abrieron las tres páginas web que cita, ni se repitió ninguna medida.
+- Compuerta, corrida por el auditor (código 0): 1977 passed, 0 failed; cobertura 99.55 %; ruff y mypy sin errores; 4 contratos KEPT. Línea base:
+  1954, 99.54 %, 0, 0 y 4. La fase no toca ningún `.py` ni pide tests.
+- `AGENTS.md` §3 cambia en `ee05d53`, un commit de David y no de la fase. Sus palabras son las del residual 1, salvo los saltos de línea.
+- El opcional de la C (la descripción de la B en `progress.json`) quedó corregido en `547199e`. El de la A lo cerró E1, y el ADR lo declara.
+
+"Verificación final" del plan, entera:
+
+| Punto | Esperado | Resultado |
+|---|---|---|
+| 1. `to_thread` en `app/` | sin salida | sin salida |
+| 2. Claves en el hilo reservado | 3, en `user_service.py` | 3: `:137`, `:310` y `:568` |
+| 3. Un ejecutor y un número | 2, en `password_thread.py` | 2: `:20` y `:22` |
+| 4. Llamadas directas a las funciones de clave | 1 | 1: `superadmin_bootstrap.py:59` |
+| 5. Dónde se suelta la conexión | 4, en `user_service.py` | 4: `:177`, `:279`, `:309` y `:567` |
+| 6. Confirmaciones en repositorios | 9 | 9 |
+| 7. Construcciones de `UserService`; fondo configurado | 3; 0 | 3; 0 |
+| 8. Lo que no se toca | sin salida | sin salida |
+| 9. Commits que rompen el contrato | sin salida | sin salida |
+| 10. El ADR; `{fecha}` sin poner | un archivo; 0 | un archivo; 0 |
+| 11. Archivos del ítem | 9 | 9 |
+| 12. Compuerta | 0; 1977 o más; 99,54 % o más; 4 KEPT | 0; 1977; 99,55 %; 4 KEPT |
