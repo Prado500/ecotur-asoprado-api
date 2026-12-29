@@ -22,6 +22,18 @@ class UnitOfWork:
         """Stores every write made in the session since its last commit or rollback."""
         await self.db.commit()
 
+    async def release_connection(self) -> None:
+        """Gives the session's connection back to the pool before a wait that needs no database.
+
+        It ends, with a commit, a transaction that only read (ADR-0045): nothing is being
+        stored. The rows already loaded stay readable, which a rollback would not allow: it
+        expires them. The session takes a connection again on its next query.
+
+        Never call it between two writes that have to be stored together: it would store the
+        first one alone.
+        """
+        await self.db.commit()
+
     async def rollback(self) -> None:
         """Discards every write made since the last commit, and expires every loaded row.
 

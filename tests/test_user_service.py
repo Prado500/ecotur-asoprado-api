@@ -1,8 +1,10 @@
 """Unit and integration tests for the transport-agnostic UserService contract."""
 
+import asyncio
+import threading
 from datetime import UTC, datetime, timedelta
 from typing import Any
-from unittest.mock import create_autospec
+from unittest.mock import create_autospec, patch
 
 import jwt
 import pytest
@@ -24,10 +26,13 @@ from app.core.security import (
     create_access_token,
     create_verification_token,
     get_password_hash,
+    verify_password,
 )
 from app.core.terms import CURRENT_TERMS, Terms
 from app.models.audit import AuditAction
 from app.models.user import UserRole
+from app.repositories.audit_repository import AuditRepository
+from app.repositories.unit_of_work import UnitOfWork
 from app.repositories.user_repository import UserRepository
 from app.schemas.user import (
     TouristRegistration,
@@ -38,7 +43,7 @@ from app.schemas.user import (
 from app.schemas.user import UserRole as SchemaUserRole
 from app.services.audit_service import AuditService
 from app.services.user_access_policy import UserAccessPolicy
-from app.services.user_service import RegistrationResult, UserService
+from app.services.user_service import ABSENT_ACCOUNT_HASH, RegistrationResult, UserService
 
 
 def _tourist_payload(**overrides) -> TouristRegistration:
@@ -85,13 +90,68 @@ def audit_service() -> Any:
 
 
 @pytest.fixture
-def user_service(user_repo, audit_service) -> UserService:
-    """Builds the real service over autospec'd repositories and the real policy."""
+def unit_of_work() -> Any:
+    """Provides a strict autospec'd UnitOfWork so signature drift fails tests."""
+    return create_autospec(UnitOfWork, instance=True)
+
+
+def _build_service(user_repo: Any, audit_service: Any, unit_of_work: Any) -> UserService:
+    """Builds the real service and the real policy over the given collaborators."""
     return UserService(
         user_repo=user_repo,
         audit_service=audit_service,
         user_access_policy=UserAccessPolicy(),
+        unit_of_work=unit_of_work,
     )
+
+
+@pytest.fixture
+def user_service(user_repo, audit_service, unit_of_work) -> UserService:
+    """Builds the real service over autospec'd repositories and the real policy."""
+    return _build_service(user_repo, audit_service, unit_of_work)
+
+
+@pytest.fixture
+def session_service(db_session) -> UserService:
+    """Builds the service over the test's own session, as get_user_service does with a request's."""
+    return _build_service(
+        UserRepository(db_session),
+        AuditService(AuditRepository(db_session)),
+        UnitOfWork(db_session),
+    )
+
+
+class LoopProbe:
+    """Stands in for a password computation and tells whether the loop attends meanwhile.
+
+    The computation says it started and then waits for a signal that only the event loop can
+    give after that. Off the loop it gets the signal at once; inside the loop nobody can give it
+    and the wait ends at its limit. So the outcome does not depend on how fast the machine is.
+
+    Attributes:
+        attended: One entry per computation: whether the signal arrived.
+    """
+
+    _LIMIT_SECONDS = 3
+
+    def __init__(self, result: Any) -> None:
+        self.attended: list[bool] = []
+        self._result = result
+        self._loop = asyncio.get_running_loop()
+        self._started = asyncio.Event()
+        self._signal = threading.Event()
+
+    def compute(self, *_args: Any) -> Any:
+        """Replaces the computation: announces itself, waits for the loop, gives the result."""
+        self._loop.call_soon_threadsafe(self._started.set)
+        self.attended.append(self._signal.wait(timeout=self._LIMIT_SECONDS))
+        return self._result
+
+    async def attend(self) -> None:
+        """Gives the signal from the loop, once the computation has announced itself."""
+        async with asyncio.timeout(self._LIMIT_SECONDS * 2):
+            await self._started.wait()
+        self._signal.set()
 
 
 # ==========================================
@@ -353,6 +413,142 @@ async def test_authenticate_inactive_account_raises_account_not_active(
         await user_service.authenticate_user(
             UserLogin(email=user.email, password="correctPassword1")
         )
+
+
+async def test_the_loop_attends_while_the_login_compares_the_password(
+    user_repo, user_service, make_user
+):
+    """The comparison runs off the event loop, so the server keeps answering (ADR-0045)."""
+    user = make_user()
+    user_repo.get_non_deleted_user_by_email.return_value = user
+    probe = LoopProbe(result=True)
+
+    with patch(
+        "app.services.user_service.verify_password", autospec=True, side_effect=probe.compute
+    ):
+        result, _ = await asyncio.gather(
+            user_service.authenticate_user(UserLogin(email=user.email, password="anyPassword1")),
+            probe.attend(),
+        )
+
+    assert probe.attended == [True]
+    assert result.token_type == "bearer"
+
+
+@pytest.mark.parametrize("account_exists", [True, False])
+async def test_the_login_compares_with_no_transaction_open(
+    db_session, session_service, persist_user, account_exists
+):
+    """The login gives its connection back before comparing, with an account or without one."""
+    user = await persist_user()
+    email = user.email if account_exists else "ghost@example.com"
+    open_transactions: list[bool] = []
+
+    def compare(_plain_password: str, _hashed_password: str) -> bool:
+        open_transactions.append(db_session.in_transaction())
+        return False
+
+    with (
+        patch("app.services.user_service.verify_password", autospec=True, side_effect=compare),
+        pytest.raises(InvalidCredentialsError),
+    ):
+        await session_service.authenticate_user(UserLogin(email=email, password="anyPassword1"))
+
+    assert open_transactions == [False]
+
+
+@pytest.mark.parametrize("in_recycle_bin", [False, True])
+async def test_a_login_without_an_account_compares_against_the_absent_hash(
+    session_service, persist_user, in_recycle_bin
+):
+    """An unknown email and an account in the recycle bin cost one comparison, as a real one."""
+    email = "ghost@example.com"
+    if in_recycle_bin:
+        email = (await persist_user(deleted_at=datetime.now(UTC))).email
+
+    with (
+        patch(
+            "app.services.user_service.verify_password", autospec=True, return_value=False
+        ) as compare,
+        pytest.raises(InvalidCredentialsError),
+    ):
+        await session_service.authenticate_user(UserLogin(email=email, password="sentPassword1"))
+
+    compare.assert_called_once_with("sentPassword1", ABSENT_ACCOUNT_HASH)
+
+
+def test_the_absent_hash_costs_as_much_as_a_new_one():
+    """Same algorithm and cost as get_password_hash today: if the cost changes, this fails."""
+    _, algorithm, cost, _ = get_password_hash("anyPassword1").split("$")
+
+    assert ABSENT_ACCOUNT_HASH.split("$")[1:3] == [algorithm, cost]
+    assert verify_password("anyPassword1", ABSENT_ACCOUNT_HASH) is False
+
+
+async def test_without_an_account_nobody_enters_even_if_the_comparison_matches(
+    user_repo, user_service
+):
+    """The absent hash never lets anyone in, whatever the comparison says."""
+    user_repo.get_non_deleted_user_by_email.return_value = None
+
+    with (
+        patch("app.services.user_service.verify_password", autospec=True, return_value=True),
+        pytest.raises(InvalidCredentialsError),
+    ):
+        await user_service.authenticate_user(
+            UserLogin(email="ghost@example.com", password="anyPassword1")
+        )
+
+
+async def test_a_wrong_password_and_an_unknown_email_get_the_same_answer(client, persist_user):
+    """Over HTTP nothing in the answer tells which emails have an account (HU-02)."""
+    user = await persist_user(password_hash=get_password_hash("correctPassword1"))
+
+    wrong_password = await client.post(
+        "/usuarios/login", json={"email": user.email, "password": "wrongPassword1"}
+    )
+    unknown_email = await client.post(
+        "/usuarios/login", json={"email": "ghost@example.com", "password": "wrongPassword1"}
+    )
+
+    assert wrong_password.status_code == unknown_email.status_code == 401
+    assert set(wrong_password.json()) == {"detail"}
+    assert wrong_password.json() == unknown_email.json()
+    assert wrong_password.headers["www-authenticate"] == "Bearer"
+    assert unknown_email.headers["www-authenticate"] == "Bearer"
+
+
+@pytest.mark.parametrize(
+    ("password", "expected_status"), [("wrongPassword1", 401), ("correctPassword1", 403)]
+)
+async def test_an_inactive_account_is_told_so_only_with_its_password(
+    client, persist_user, password, expected_status
+):
+    """Whoever does not know the password never learns that the account is inactive."""
+    user = await persist_user(password_hash=get_password_hash("correctPassword1"), is_active=False)
+
+    response = await client.post(
+        "/usuarios/login", json={"email": user.email, "password": password}
+    )
+
+    assert response.status_code == expected_status
+    assert set(response.json()) == {"detail"}
+
+
+async def test_the_token_of_a_login_opens_the_profile(client, persist_user):
+    """The whole path works: the token a login returns identifies its account."""
+    user = await persist_user(password_hash=get_password_hash("correctPassword1"))
+
+    login = await client.post(
+        "/usuarios/login", json={"email": user.email, "password": "correctPassword1"}
+    )
+    assert login.status_code == 200
+    profile = await client.get(
+        "/usuarios/mi-perfil", headers={"Authorization": f"Bearer {login.json()['access_token']}"}
+    )
+
+    assert profile.status_code == 200
+    assert profile.json()["cedula"] == user.cedula
 
 
 # ==========================================
