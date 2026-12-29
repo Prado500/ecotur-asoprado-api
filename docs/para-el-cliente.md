@@ -1,0 +1,281 @@
+# Para el cliente: qué hace hoy el backend que el cliente debe usar
+
+> **Versión 1.0 — 29 dic 2026.** Bitácora `2026-12-29` (primera versión: nueve bloques, de BE-70 a BE-75).
+>
+> **Qué es.** El archivo de handoff del backend hacia el cliente, decidido por David el 28 dic `(CONTEXT §6)`. Dice, bloque
+> por bloque, qué hace ya la API en `develop` que el cliente tiene que usar, y cuál es urgente. Su espejo es
+> `docs/para-el-backend.md`, en el repositorio del cliente.
+>
+> **Quién lo escribe y quién lo lee.** Solo lo escribe la sesión Mentor del backend. La sesión del cliente lo lee, en solo
+> lectura, y acusa recibo en su archivo: una línea por bloque (leído / implementado / no aplica). Ninguna de las dos
+> escribe en el repositorio de la otra.
+>
+> **Qué manda si este archivo y el código no coinciden:** el código. El contrato vivo es el OpenAPI de la API de `develop`
+> (`/openapi.json`, `/docs`). Cada bloque cita el ítem de donde sale; el detalle está en la sección "Lo que este ítem le
+> pide al cliente" de `docs/deuda/<ID>/plan.md`.
+
+## Cómo se comprobó esta versión
+
+Sobre el commit `1005c53` de `develop` (el merge del PR #134), en una copia, sin tocar el repositorio ni la base de nadie:
+
+- **Contra el OpenAPI que genera la aplicación:** todas las rutas, los parámetros con sus límites, los cuerpos, los campos
+  de cada respuesta y las listas cerradas de valores de este archivo.
+- **Con peticiones de verdad a la aplicación, sobre SQLite:** el bloque 1 entero (el registro, con ocho cuerpos distintos),
+  y los códigos 401, 403, 404 y 422 que citan los bloques 3, 4, 6, 7 y 9.
+- **Tomado de los planes y de sus rondas, sin volver a medirlo hoy:** el comportamiento que no se ve en el OpenAPI (qué
+  busca `search`, qué filas ve un admin, qué pagos ve un turista, qué hace Wompi).
+- **No comprobado por nadie:** el cliente contra ninguno de estos contratos.
+
+## Dónde está cada cosa
+
+- **En `develop`, desplegado:** todo lo de este archivo.
+- **En `staging` y en `main`:** nada de lo de este archivo. Los dos cambios del registro (bloque 1) rompen el contrato y
+  llegarán juntos: no conviene promover a `staging` sin un cliente que ya envíe las dos versiones `(docs/deuda/BE-98/)`.
+
+## Reglas que valen para todas las rutas
+
+- **Un 422** llega como `{"detalle": [{"raw_field": "<campo>", "message": "<texto>"}]}`. `raw_field` es el nombre del
+  campo o del parámetro tal como se envía (`accepted_privacy_policy_version`, `role`, `reservation_id`): dice qué pintar.
+  Con un rango de fechas invertido, `raw_field` es `query`.
+- **Un 400, un 403, un 404 o un 409** llegan como `{"detail": "<texto>"}`, en español: el texto se le puede mostrar a la
+  persona. **El 401 sin sesión** llega como `{"detail": "Not authenticated"}`: ese no se muestra.
+- **400 y 422** piden corregir lo enviado. **409** dice que lo enviado está bien y el estado no lo permite ahora (ADR-0029).
+- **Para no filtrar por algo, el parámetro no se envía.** Vacío (`role=`, `status=`, `entity_name=`, `action=`) responde
+  422. Dos excepciones: `search` vacío o en blanco no filtra, y `cedula` vacía responde una lista vacía, no todas.
+- **Páginas:** `limit` (20 si no se envía; de 1 a 100) y `offset` (desde 0). La respuesta es una lista, sin total: si
+  llegan menos filas que `limit`, no hay más. Paginan `GET /usuarios/`, `GET /usuarios/admin/eliminados`,
+  `GET /auditoria/`, `GET /reservas/` y `GET /reservas/mias`. No paginan los listados de paquetes ni
+  `GET /reservas/por-paquete`.
+- **Horas:** llegan en UTC; el cliente las muestra en hora local. **Días:** se envían como `AAAA-MM-DD` y son días de
+  Colombia, con los dos extremos incluidos.
+- **Dinero:** llega como texto con dos decimales (`"340000.00"`), no como número.
+- **El estado de una reserva** que llega es el real: una `pending` cuyo plazo terminó llega como `expired` (ADR-0031).
+
+---
+
+## Bloque 1. URGENTE: el registro de un turista envía dos versiones
+
+**Origen:** `(backlog BE-74)` y `(backlog BE-98)`; ADR-0037 y ADR-0040. **Por qué es urgente:** un cliente que no envíe
+`accepted_privacy_policy_version` recibe 422 en todo registro. Mientras no lo haga, el desplegado en `develop` no crea
+cuentas.
+
+- **Dos rutas públicas, sin token, con la misma forma:** `GET /usuarios/terminos` y `GET /usuarios/politica-de-datos`
+  responden `200 {"version": "borrador-1", "text": "…"}`. `text` es texto plano (ni Markdown ni HTML), con una línea en
+  blanco entre párrafos.
+- **El cuerpo de `POST /usuarios/registro`:** `cedula`, `email`, `first_name`, `last_name`, `phone` (opcional),
+  `password`, `accepted_terms_version` y `accepted_privacy_policy_version`. Cada versión es la `version` del texto que
+  la pantalla mostró: se lee de su ruta, no se escribe fija en el cliente y no se le muestra al turista.
+- **`data_consent` ya no va.** Si se sigue enviando, se ignora, con cualquier valor.
+- **Dos casillas en la pantalla, que no viajan:** sin las dos marcadas no se envía el registro. Enviar una versión es
+  aceptar ese texto.
+- **201:** la cuenta, con `is_active` en `false` hasta que el turista abra el enlace de su correo, como antes. El correo
+  vuelve en minúsculas.
+- **422** con `raw_field` `accepted_terms_version` o `accepted_privacy_policy_version`: falta, es `null`, es `false` o
+  está vacía. Se marca esa casilla.
+- **409:** uno de los dos textos cambió y la cuenta no se creó. El `detail` dice cuál, y se puede mostrar. Se vuelven a
+  pedir los dos textos, se desmarca la casilla del que cambió y se registra con las versiones nuevas. Si cambiaron los
+  dos, el `detail` nombra solo los términos: por eso se piden siempre los dos.
+- **400:** el correo o la cédula ya están registrados. Un 409 con las dos versiones vigentes es ese mismo caso, con dos
+  registros a la vez: se trata como el 400.
+- **Un compromiso del texto que el cliente tiene que poder cumplir:** el párrafo 8 de la política dice que el turista
+  corrige sus datos y borra su cuenta "en la aplicación". La API lo permite (`PATCH /usuarios/{cedula}` y
+  `DELETE /usuarios/{cedula}`); nadie ha comprobado que el cliente tenga esas dos pantallas.
+
+## Bloque 2. Un turista ve qué días puede reservar, y reserva
+
+**Origen:** `(backlog BE-70)` y `(backlog BE-17)`; ADR-0028 y ADR-0031.
+
+- **El calendario:** `GET /servicios/{service_id}/disponibilidad?date_from=&date_to=`, sin token. Los dos extremos son
+  obligatorios. Responde la lista de los días del rango que se pueden reservar. Se pueden pedir meses enteros: un día
+  fuera de lo reservable se omite, no se rechaza. `[]` es "PRÓXIMAMENTE". Un paquete en la papelera responde 404.
+- **No dice por qué un día está cerrado:** puede estar reservado, no cumplir la antelación o caer fuera del horizonte.
+- **Reservar:** `POST /reservas/`, con sesión de turista y cuerpo `{"service_id", "reservation_date"}`. Responde 201
+  con `id`, `service_id`, `cedula`, `reservation_date`, `status`, `total_amount`, `party_size_snapshot` y `expires_at`,
+  que es hasta cuándo se puede pagar.
+- **Solo reserva una cuenta de turista:** a un admin, 403.
+- **409:** la fecha ya está tomada, el paquete no se puede reservar ahora, el turista ya tiene una reserva sin pagar, o
+  está en espera por reservas que dejó vencer. El texto de la espera no dice cuándo podrá reservar de nuevo.
+- **400:** la fecha no cumple la antelación del paquete o cae fuera de lo que ofrece.
+
+## Bloque 3. Un turista paga su reserva
+
+**Origen:** `(backlog BE-16)`, `(backlog BE-27)` y `(backlog BE-91)`; ADR-0034, ADR-0035 y ADR-0036.
+
+- **Un botón "Pagar"** en cada reserva `pending` propia: `POST /reservas/{reservation_id}/pagos`, sin cuerpo. Responde
+  `reference`, `status`, `amount`, `expires_at` y `checkout_url`. El 201 y el 200 se tratan igual: los dos traen el
+  intento que hay que pagar.
+- **Se lleva al turista a `checkout_url` tal como viene,** sin leerla ni cambiarla: sus datos van firmados.
+- **Volver de la página de pago no es haber pagado.** El estado lo da `GET /reservas/mias`. El aviso de Wompi llegó unos
+  siete segundos después de terminar el pago en las rondas de David: mientras no llegue, "Pagar" devuelve la misma
+  página, y la pantalla dice "estamos confirmando tu pago" en vez de invitar a pagar otra vez.
+- **Después de un rechazo se vuelve a ofrecer "Pagar",** mientras la reserva no venza. Un pago rechazado no cierra la
+  página de Wompi: el turista puede pagar otra vez en ella, y ese pago cuenta.
+- **409 en "Pagar":** la reserva ya no se puede pagar (pagada, vencida, cancelada o paquete retirado). Si llega después
+  de un rechazo, puede ser que el pago hecho en la página vieja ya confirmó la reserva: se lee la reserva antes de
+  mostrar un error.
+- **404:** la reserva no existe o no es suya. **422** con `raw_field` `reservation_id`: el id no es un entero.
+- **Hoy la página de Wompi termina en su propio resumen y no vuelve a la aplicación:** el backend no envía
+  `redirect-url` porque no sabe a qué ruta del cliente volver. Es un pedido para el archivo del cliente (abajo).
+- **Nada del webhook:** es de la pasarela al servidor.
+
+## Bloque 4. Un turista ve sus reservas y el detalle de una
+
+**Origen:** `(backlog BE-17)` y `(backlog BE-95)`; ADR-0031 y ADR-0042.
+
+- **El historial:** `GET /reservas/mias`, con `group` (`upcoming`, `past`, `cancelled`, `expired` o `all`), `status`
+  (`pending`, `confirmed`, `cancelled` o `expired`), `date_from`, `date_to`, `limit` y `offset`.
+- **Sin `group` rige `upcoming`.** Para buscar por fecha o por estado en todo el historial hay que enviar `group=all`:
+  sin él, unas fechas pasadas responden una lista vacía.
+- **Cada fila:** `id`, `service_id`, `service_name`, `reservation_date`, `status`, `total_amount`,
+  `party_size_snapshot`, `expires_at` y `created_at`. `service_name` es el nombre actual del paquete.
+- **El detalle:** `GET /reservas/mias/{reservation_id}`. La misma fila y además `payments`, una lista de
+  `{reference, gateway_transaction_id, settled_at, refund_due}`.
+- **`payments` trae solo los pagos aprobados,** y puede venir vacía, también en una reserva `confirmed`. `refund_due`
+  en `false` es el pago que confirmó la reserva; en `true` es dinero que llegó y está por devolver, y puede aparecer
+  con la reserva en `expired`.
+- **Cuidado con el texto de "por devolver":** la plataforma todavía no devuelve pagos; la devolución la hace ASOPRADO
+  por fuera.
+- **Códigos del detalle:** 404 para una reserva ajena y para una que no existe, sin distinguirlas; 403 a un admin; 422
+  si el id no es un entero de 1 a 2147483647.
+
+## Bloque 5. Un admin fija la antelación mínima de un paquete
+
+**Origen:** `(backlog BE-92)`; ADR-0038.
+
+- **`min_lead_days`:** entero de 1 a 365. Opcional en el alta (sin él, 1) y en la edición. Fuera de rango, 422.
+- **Sale en todas las respuestas de un paquete:** el alta, la edición, la papelera y los listados.
+- **En la edición puede reenviarse siempre:** con el mismo valor no se juzga.
+- **409:** esa antelación deja el paquete sin ningún día reservable. El `detail` es para mostrárselo al admin.
+- **Dos cosas más del formulario de un paquete,** de ítems anteriores y sin bloque propio: el alta exige
+  `availability_mode` `(backlog BE-73)`; y la edición (`PUT /servicios/{service_id}`) responde además
+  `reservations_left_outside`, las reservas que el cambio deja fuera, que el admin tiene que poder leer
+  `(backlog BE-70)`.
+
+## Bloque 6. Un admin busca cuentas
+
+**Origen:** `(backlog BE-97)`; ADR-0039.
+
+- **`GET /usuarios/` y `GET /usuarios/admin/eliminados`** reciben `search`, `role`, `limit` y `offset`, opcionales y
+  combinables.
+- **Sin `limit` llegan 20 cuentas.** Antes llegaban todas: una pantalla que no pagine muestra solo las primeras 20.
+- **Un admin ya no recibe admins, superadmins ni su propia cuenta.** Con `role=admin` recibe 200 y una lista vacía.
+- **`role`** acepta `superadmin`, `admin` o `tourist`. "Todos los roles" es no enviarlo.
+- **`search`** busca un fragmento del nombre, del apellido o del correo, sin mirar mayúsculas ni acentos, y trata la "ñ"
+  como "n" ("munoz" encuentra a "Muñoz"). Máximo, 150 caracteres; más, 422.
+- **La búsqueda se vuelve a pedir mientras la persona escribe,** tras una pausa corta, con `offset` otra vez en 0.
+
+## Bloque 7. Un admin consulta la auditoría
+
+**Origen:** `(backlog BE-94)`; ADR-0041.
+
+- **`GET /auditoria/`** recibe, todos opcionales y combinables:
+  - `performed_by`: la cédula exacta de quien hizo el cambio, o `system` (lo que el sistema hace solo, como vencer una
+    reserva). No busca por nombre: el nombre se busca antes en `GET /usuarios/?search=…` y aquí se envía su cédula.
+  - `entity_name`: `User`, `TouristService`, `Reservation` o `PaymentAttempt`, con esa grafía. `entity_id`: el
+    identificador exacto (50 caracteres como máximo).
+  - `action`: `CREATE`, `UPDATE`, `SOFT_DELETE`, `RECOVER`, `ACTIVATE` o `DEACTIVATE`.
+  - `date_from` y `date_to`; cada uno puede ir solo.
+  - `limit` y `offset`.
+- **Cada fila:** `id`, `timestamp`, `entity_name`, `entity_id`, `action`, `performed_by` y `changes`. Llegan de la más
+  nueva a la más antigua.
+- **Un admin recibe menos filas que antes:** no le llegan los cambios a cuentas de admin ni de superadmin, tampoco los
+  de la suya, ni los de una cédula sin cuenta. Si filtra por una de ellas recibe 200 y una lista vacía: la pantalla
+  dice "sin resultados", no un error.
+
+## Bloque 8. Un admin lista las reservas y abre el detalle de una
+
+**Origen:** `(backlog BE-17)` y `(backlog BE-95)`; ADR-0031 y ADR-0042.
+
+- **El listado:** `GET /reservas/`, con `cedula`, `service_id`, `status` (los cuatro estados y `live`, las que ocupan su
+  fecha), el día del servicio (`date_from`, `date_to`), el día de creación (`created_from`, `created_to`), `search`,
+  `sort`, `limit` y `offset`.
+- **Cada fila** lleva lo de la fila del turista y además `cedula`, `first_name`, `last_name`, `email` y
+  `tourist_deleted_at`, que dice si esa cuenta está en la papelera.
+- **`search`:** un fragmento del nombre, del apellido o del correo del turista, con la regla del bloque 6. Encuentra
+  también reservas de cuentas borradas.
+- **`sort`:** `newest` (si no se envía) o `service_day`, del día más cercano al más lejano. "Las reservas de un paquete
+  por fecha" es `service_id=<id>&sort=service_day`; "las fechas ya tomadas", lo mismo con `status=live`.
+- **El detalle:** `GET /reservas/{reservation_id}`. La fila del listado y además:
+  - `payments`: todos los intentos de pago, también los rechazados y el que no tiene resultado. Cada uno lleva lo que ve
+    el turista y además `id`, `status` (`pending`, `approved`, `declined`, `voided` o `error`), `amount`,
+    `payment_method` y `created_at`. `gateway_transaction_id`, `settled_at` y `payment_method` pueden venir en `null`.
+  - `audit_trail`: el historial de la reserva y de cada uno de sus pagos, de lo más antiguo a lo más nuevo, completo y
+    sin páginas, con la forma de las filas del bloque 7. En una fila de `PaymentAttempt`, `entity_id` es el `id` de su
+    pago en `payments`.
+- **Idea de David para la pantalla:** mostrar unas pocas filas del historial y desplegar el resto ahí mismo con un "ver
+  todo", sin otra llamada.
+- **Códigos del detalle:** 404 si no existe; 403 a un turista; 422 si el id no es un entero de 1 a 2147483647.
+
+## Bloque 9. El panel de paquetes y las métricas
+
+**Origen:** `(backlog BE-75)`; ADR-0043. Todo es nuevo; nada de lo que el cliente ya usa cambia.
+
+- **Una sola ruta, para un admin:** `GET /reservas/por-paquete`, con `created_from` y `created_to` opcionales. Sin
+  ellos responde el panel de paquetes (HU-10); con ellos, las métricas de ese período (HU-08). **Un mes se pide con su
+  primer y su último día.**
+- **La respuesta,** con dos paquetes inventados:
+
+```json
+{
+  "active_packages": 1,
+  "totals": {"pending": 1, "confirmed": 4, "cancelled": 0, "expired": 7,
+             "initiated": 12, "confirmed_amount": "340000.00", "conversion_rate": 0.3333},
+  "packages": [
+    {"id": 1, "name": "Cabalgata Por La Ribera", "base_price": "85000.00", "party_size": 4,
+     "is_available": true, "deleted_at": null,
+     "reservations": {"pending": 1, "confirmed": 4, "cancelled": 0, "expired": 7,
+                      "initiated": 12, "confirmed_amount": "340000.00", "conversion_rate": 0.3333}},
+    {"id": 2, "name": "Taller De Metalmecánica", "base_price": "60000.00", "party_size": 6,
+     "is_available": false, "deleted_at": "2026-12-20T15:00:00Z",
+     "reservations": {"pending": 0, "confirmed": 0, "cancelled": 0, "expired": 0,
+                      "initiated": 0, "confirmed_amount": "0.00", "conversion_rate": null}}
+  ]
+}
+```
+
+- **Vienen todos los paquetes,** activos, inactivos y en la papelera, por `id` ascendente y sin páginas. El paquete 2
+  del ejemplo está en ceros porque no tiene reservas, no por estar en la papelera: uno borrado conserva sus números.
+- **`conversion_rate` llega calculada y no se vuelve a calcular,** ni se promedian las de las filas: la de la plataforma
+  es la de `totals`. Va de 0 a 1. Para mostrarla en porcentaje se multiplica por 100 y se formatea, porque 0,0313 por
+  100 puede dar 3,1300000000000003.
+- **`conversion_rate` en `null` se muestra como "sin reservas",** no como 0 %.
+- **La papelera:** `deleted_at` con una fecha dice desde cuándo está ahí; en `null`, no está. Un paquete en la papelera
+  trae también `is_available` en `false`: se mira primero `deleted_at`.
+- **"Canceladas o liberadas"** es `cancelled` más `expired`, sumadas por el cliente.
+- **`confirmed_amount` puede no ser el precio por las confirmadas:** cada reserva guardó el precio de su día. El
+  nombre, el precio, el estado y `active_packages` son los de hoy, también con un período.
+- **Lo que no dice:** cuánto dinero entró en un mes. Una reserva cuenta en el mes en que se creó, se pague cuando se
+  pague.
+- **Códigos:** 401 sin sesión; 403 a un turista; 422 si el período está invertido o una fecha no lo es.
+- **`GET /reservas/por-estado`** sigue igual: las cuatro cuentas de toda la plataforma, con el mismo período.
+
+---
+
+## Lo que el backend todavía no tiene
+
+Para no diseñar pantallas contra ello.
+
+- **Las visualizaciones por paquete** (HU-08): `(backlog BE-96)`, en curso. El cliente tendrá que avisar de cada vista y
+  mostrar la cuenta en el panel; cómo, está sin decidir. Cuando esté en `develop`, este archivo gana un bloque.
+- **Cancelar una reserva,** saber quién la canceló y por qué, y **devolver un pago:** `(backlog BE-71)` y
+  `(backlog BE-72)`.
+- **Simular el resultado de un pago** donde la pasarela es la falsa: ahí `checkout_url` no abre ninguna página
+  `(backlog BE-88)`.
+- **Los textos definitivos** de los términos y de la política: los dos son borradores `(backlog BE-93)`. Cuando
+  cambien, cambia su `version`, y el cliente no tiene que hacer nada si la lee de la ruta.
+
+## Lo que el backend necesita saber del cliente
+
+Para que la sesión del cliente lo anote en su archivo; el backend no lo puede leer en su código.
+
+1. **A qué ruta del cliente vuelve el turista después de pagar en Wompi,** en cada entorno. Con ella el backend añade
+   `redirect-url` a la página de pago (bloque 3). Hoy no tiene fila en el backlog.
+2. **Si el cliente tiene las pantallas para que un turista corrija sus datos y borre su cuenta** (bloque 1).
+3. **Qué bloques de este archivo usa ya el cliente y cuáles no:** es el acuse de recibo, una línea por bloque.
+
+## Lo que este archivo no cubre
+
+- **Lo anterior a las reservas** (el inicio de sesión, el perfil, la verificación del correo y su reenvío, las imágenes
+  de un paquete): el cliente ya lo usaba, y nadie lo revisó para este archivo.
+- **El modo y las franjas de un paquete** `(backlog BE-73)`: su plan no trae un texto para el cliente; aquí va solo la
+  línea del bloque 5.
