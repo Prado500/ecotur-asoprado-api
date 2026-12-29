@@ -56,3 +56,33 @@ Qué se comprobó, sobre `5567fe5` con el árbol limpio:
   142 archivos; ruff check 0; mypy 0 en 137; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor. `ruff check` y
   `mypy` sobre los cuatro archivos: 0.
 - Sin comprobar aquí, y previsto por el plan para la ronda después de E: la orden contra un PostgreSQL real y los avisos simultáneos.
+
+## Auditoría Fase C — 2026-12-29
+**Veredicto Fase C: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos.
+
+Qué se comprobó, sobre `bf876f5` con el árbol limpio:
+
+- `progress.json`: `Fase_C` `completed` con `commit` `f817224`, que `git show` confirma; `current_target` `Fase_D`; `last_handoff` presente;
+  `edit_rules` y las otras cinco fases, sin cambios. `plan.md` no cambia desde `831979b`.
+- Archivos: solo los cinco de la fase; el registro (`bf876f5`) toca solo `handoff-C.md` y `progress.json`.
+- Mensaje del commit: título y cuerpo idénticos a los del plan, comparados con un programa, más su `Co-Authored-By`.
+- "Cambios exactos": `PackageNotActiveError` en `_DOMAIN_ERROR_STATUS` con 409, junto a las que dependen del estado: queda resuelto lo que la
+  auditoría de B dejó para esta. `get_package_view_service`, sobre la sesión de la petición. La ruta, en `public_router` junto al
+  calendario, con 204, sin cuerpo y sin leer el token; el id, de 1 a 2**31 - 1, como `_DetailId`; el docstring dice las dos cosas que pide el
+  plan. El inventario, en sus dos tablas, y el comentario de la segunda nombra el parámetro de ruta.
+- Tests: están todos los casos del plan; ocho tests, trece casos, y pasan.
+- Los tests detectan los errores que deben: en una copia aparte del repositorio, el auditor puso diez errores, uno por uno, y con todos falla
+  algún test de `tests/test_package_views.py` o `tests/test_route_guards.py`. El 409 sin registrar: 1 failed; registrado como 400: 1; el id sin
+  tope superior: 1; con el tope uno más abajo: 1; sin tope inferior: 1; la ruta en `admin_router`: 13; responde 200: 7; no llama al
+  servicio: 9; el servicio no confirma: 6; la ruta pide un cuerpo: 13. Sin errores puestos, 114 passed.
+- El RED previo consta solo en el handoff: los tests y el código van en el mismo commit, y el historial no lo puede mostrar.
+- Criterio de aceptación: `tests/test_domain_error_handler.py` no cambia desde `6fb3ae7`.
+- "Verificación final": corresponde a la fase F y no se corrió completa. De lo que ya aplica: comando 2, 7 rutas, dos de ellas
+  `public_router`; comando 3, 1 línea; comando 5, cuatro de sus siete cuentas (los campos de vistas en el catálogo, 0; el límite de
+  peticiones, 0; los dos constructores, 1 y 3); comandos 6 y 7, sin salida.
+- Compuerta re-ejecutada por el auditor (exit 0): 1939 passed (línea base 1903); cobertura 99.54% (línea base 99.54%); ruff format
+  143 archivos; ruff check 0; mypy 0 en 138; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor. `ruff check` y
+  `mypy` sobre los cinco archivos: 0.
+- Sin comprobar aquí, y previsto por el plan para la ronda después de E: la ruta contra un PostgreSQL real y los avisos simultáneos.
