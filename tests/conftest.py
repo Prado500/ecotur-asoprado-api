@@ -24,7 +24,12 @@ from app.core.storage import AzureStorageClient
 from app.db.database import Base, get_db
 from app.main import app
 from app.models.reservation import Reservation, ReservationStatus
-from app.models.service import AvailabilityMode, ServiceAvailabilityWindow, TouristService
+from app.models.service import (
+    AvailabilityMode,
+    ServiceAvailabilityWindow,
+    ServiceDailyViews,
+    TouristService,
+)
 from app.models.user import User, UserRole
 from app.repositories.audit_repository import AuditRepository
 from app.repositories.reservation_repository import ReservationRepository
@@ -425,6 +430,25 @@ async def persist_reservation(db_session):
         db_session.add(reservation)
         await db_session.commit()
         return reservation
+
+    return _persist
+
+
+@pytest_asyncio.fixture
+async def persist_views(db_session):
+    """
+    Centralized factory that commits how many times a package was opened on a day (BE-96).
+
+    Returns:
+        Callable[..., ServiceDailyViews]: Async factory taking the package, the day in Colombia
+        and the count. A package has one count for each day, so a second one is refused.
+    """
+
+    async def _persist(package: TouristService, day: date, views: int) -> ServiceDailyViews:
+        row = ServiceDailyViews(service_id=package.id, view_date=day, views=views)
+        db_session.add(row)
+        await db_session.commit()
+        return row
 
     return _persist
 

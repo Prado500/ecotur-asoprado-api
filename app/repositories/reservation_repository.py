@@ -26,7 +26,7 @@ from app.models.reservation import (
     ReservationStatus,
     ReservationStatusFilter,
 )
-from app.models.service import TouristService
+from app.models.service import ServiceDailyViews, TouristService
 from app.models.user import User, normalize_search_text
 
 _PENDING = ReservationStatus.pending
@@ -66,7 +66,10 @@ class ReservationCounts(NamedTuple):
 
 
 class PackageReservations(NamedTuple):
-    """A package, as it is today, with the reservations made of it (BE-75).
+    """A package, as it is today, with the reservations made of it and its views (BE-75, BE-96).
+
+    The views stay out of counts: a view is not a reservation, and the four counts add up to the
+    initiated ones (ADR-0044).
 
     Attributes:
         id: The id of the package.
@@ -77,6 +80,7 @@ class PackageReservations(NamedTuple):
         deleted_at: Since when it is in the recycle bin; None when it is not.
         counts: Its reservations, by real status.
         confirmed_amount: The sum of the frozen prices of the confirmed ones.
+        views: How many times it was opened.
     """
 
     id: int
@@ -87,6 +91,7 @@ class PackageReservations(NamedTuple):
     deleted_at: datetime | None
     counts: ReservationCounts
     confirmed_amount: Decimal
+    views: int
 
 
 class LockedReservation(NamedTuple):
@@ -226,6 +231,24 @@ def _created_within(since: datetime | None, before: datetime | None) -> list[Col
         conditions.append(Reservation.created_at >= since)
     if before is not None:
         conditions.append(Reservation.created_at < before)
+    return conditions
+
+
+def _viewed_within(first_day: date | None, last_day: date | None) -> list[ColumnElement[bool]]:
+    """Selects the views of a range of days in Colombia; a missing end is no end.
+
+    Args:
+        first_day: The first day, included.
+        last_day: The last day, included.
+
+    Returns:
+        The SQL conditions, none when neither end is given.
+    """
+    conditions: list[ColumnElement[bool]] = []
+    if first_day is not None:
+        conditions.append(ServiceDailyViews.view_date >= first_day)
+    if last_day is not None:
+        conditions.append(ServiceDailyViews.view_date <= last_day)
     return conditions
 
 
@@ -641,9 +664,15 @@ class ReservationRepository:
         return ReservationCounts(pending, confirmed, cancelled, expired)
 
     async def count_by_package(
-        self, now: datetime, *, created_since: datetime | None, created_before: datetime | None
+        self,
+        now: datetime,
+        *,
+        created_since: datetime | None,
+        created_before: datetime | None,
+        viewed_from: date | None,
+        viewed_to: date | None,
     ) -> list[PackageReservations]:
-        """Counts and adds the reservations of every package, in one query (BE-75).
+        """Counts the reservations and the views of every package, in one query (BE-75, BE-96).
 
         Every package comes, also an inactive one or one in the recycle bin. The creation range
         goes in the join and not in a WHERE, so a package with no reservation in it comes with
@@ -651,15 +680,28 @@ class ReservationRepository:
         the rows add up to it. The amount is the price each reservation froze and is never read
         from the payments: a reservation can have several, and each one would add it again.
 
+        The views are added in a subquery of their own (ADR-0044). Joined, each reservation would
+        repeat the views and each day of views would repeat the reservations.
+
         Args:
             now: The current instant, in UTC.
             created_since: The first instant of creation, included, in UTC.
             created_before: The instant the creation range ends, excluded, in UTC.
+            viewed_from: The first day of the views in Colombia, included.
+            viewed_to: The last day of the views in Colombia, included.
 
         Returns:
             One row for each package, by id; none when there is no package.
         """
         confirmed = _in_status(ReservationStatusFilter.confirmed, now)
+        views = (
+            select(func.coalesce(func.sum(ServiceDailyViews.views), 0))
+            .where(
+                ServiceDailyViews.service_id == TouristService.id,
+                *_viewed_within(viewed_from, viewed_to),
+            )
+            .scalar_subquery()
+        )
         stmt = (
             select(
                 TouristService.id,
@@ -679,6 +721,7 @@ class ReservationRepository:
                 .filter(_in_status(ReservationStatusFilter.expired, now))
                 .label("expired"),
                 func.sum(Reservation.total_amount).filter(confirmed).label("amount"),
+                views.label("views"),
             )
             .select_from(TouristService)
             .outerjoin(
@@ -703,6 +746,7 @@ class ReservationRepository:
                 deleted_at=row.deleted_at,
                 counts=ReservationCounts(row.pending, row.confirmed, row.cancelled, row.expired),
                 confirmed_amount=Decimal("0.00") if row.amount is None else row.amount,
+                views=row.views,
             )
             for row in await self.db.execute(stmt)
         ]

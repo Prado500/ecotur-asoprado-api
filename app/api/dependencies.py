@@ -21,6 +21,7 @@ from app.repositories.unit_of_work import UnitOfWork
 from app.repositories.user_repository import UserRepository
 from app.schemas.token import TokenData
 from app.services.audit_service import AuditService
+from app.services.package_view_service import PackageViewService
 from app.services.payment_gateway import PaymentGateway
 from app.services.payment_service import PaymentService
 from app.services.reservation_detail_service import ReservationDetailService
@@ -94,6 +95,21 @@ def get_service_service(
     storage_client: AzureStorageClient = Depends(get_storage_client),
 ) -> TouristServicesService:
     return TouristServicesService(service_repo, audit_service, storage_client)
+
+
+def get_package_view_service(db: AsyncSession = Depends(get_db)) -> PackageViewService:
+    """Builds the service that counts the views of a package over the request's session.
+
+    The repository and the unit of work share that one session, so the commit stores the view
+    the repository added (ADR-0030). It needs no image storage, unlike get_service_service.
+
+    Args:
+        db (AsyncSession): The request's session.
+
+    Returns:
+        PackageViewService: The service, ready for one request.
+    """
+    return PackageViewService(ServiceRepository(db), UnitOfWork(db))
 
 
 def get_reservation_service(

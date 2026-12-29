@@ -22,6 +22,7 @@ from app.repositories.reservation_repository import (
 
 NOW = datetime(2026, 12, 15, 17, 0, tzinfo=UTC)
 DAY = date(2027, 1, 20)
+VIEW_DAY = date(2026, 12, 10)
 PENDING, CONFIRMED = ReservationStatus.pending, ReservationStatus.confirmed
 CANCELLED, EXPIRED = ReservationStatus.cancelled, ReservationStatus.expired
 
@@ -419,11 +420,20 @@ async def test_confirm_lets_the_index_refuse_an_expired_whose_date_was_taken(
 
 
 async def _by_package(
-    db_session, *, since: datetime | None = None, before: datetime | None = None
+    db_session,
+    *,
+    since: datetime | None = None,
+    before: datetime | None = None,
+    viewed_from: date | None = None,
+    viewed_to: date | None = None,
 ) -> list[PackageReservations]:
-    """Counts the reservations of each package, of any day of creation unless told otherwise."""
+    """Counts the reservations and the views of each package, of any day unless told otherwise."""
     return await ReservationRepository(db_session).count_by_package(
-        NOW, created_since=since, created_before=before
+        NOW,
+        created_since=since,
+        created_before=before,
+        viewed_from=viewed_from,
+        viewed_to=viewed_to,
     )
 
 
@@ -460,6 +470,7 @@ async def test_count_by_package_counts_each_real_status(
             deleted_at=None,
             counts=ReservationCounts(pending=1, confirmed=1, cancelled=1, expired=2),
             confirmed_amount=Decimal("50000.00"),
+            views=0,
         )
     ]
 
@@ -637,5 +648,105 @@ async def test_count_by_package_is_one_ordered_statement_that_never_reads_paymen
     await _by_package(db_session)
 
     assert len(sent_to_postgresql) == 1
+    assert "service_daily_views" in sent_to_postgresql[0]
     assert "payment_attempts" not in sent_to_postgresql[0]
     assert "ORDER BY tourist_services.id" in sent_to_postgresql[0]
+
+
+async def test_count_by_package_multiplies_neither_the_views_nor_the_reservations(
+    db_session, persist_package, persist_user, persist_reservation, persist_views
+):
+    """Happy path (BE-96): two reservations and two days of views; a join would give 4 and 6."""
+    tourist = await persist_user()
+    package = await persist_package(base_price=Decimal("50000.00"))
+    for offset in range(2):
+        await persist_reservation(
+            package,
+            tourist,
+            day=DAY + timedelta(days=offset),
+            status=CONFIRMED,
+            expires_at=NOW,
+        )
+    await persist_views(package, VIEW_DAY, 2)
+    await persist_views(package, VIEW_DAY + timedelta(days=1), 1)
+
+    [row] = await _by_package(db_session)
+
+    assert row.counts == ReservationCounts(pending=0, confirmed=2, cancelled=0, expired=0)
+    assert (row.views, str(row.confirmed_amount)) == (3, "100000.00")
+
+
+async def test_count_by_package_gives_each_package_its_own_views(
+    db_session, persist_package, persist_views
+):
+    """Happy path and edge: two packages opened the same day, and one nobody opened, in zero."""
+    first, unopened, second = [await persist_package() for _ in range(3)]
+    await persist_views(first, VIEW_DAY, 4)
+    await persist_views(second, VIEW_DAY, 7)
+
+    rows = await _by_package(db_session)
+
+    assert [(row.id, row.views) for row in rows] == [
+        (first.id, 4),
+        (unopened.id, 0),
+        (second.id, 7),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("first_offset", "last_offset", "expected"),
+    [
+        pytest.param(None, None, 111, id="no period"),
+        pytest.param(1, None, 110, id="only the first day"),
+        pytest.param(None, 1, 11, id="only the last day"),
+        pytest.param(1, 1, 10, id="one day"),
+        pytest.param(0, 2, 111, id="both ends included"),
+        pytest.param(3, None, 0, id="after every view"),
+        pytest.param(None, -1, 0, id="before every view"),
+    ],
+)
+async def test_count_by_package_cuts_the_views_by_their_day(
+    db_session, persist_package, persist_views, first_offset, last_offset, expected
+):
+    """Edge case: both ends are included; a period without views keeps the package, in zero."""
+    package = await persist_package()
+    for offset, views in enumerate((1, 10, 100)):
+        await persist_views(package, VIEW_DAY + timedelta(days=offset), views)
+
+    def day(offset: int | None) -> date | None:
+        return None if offset is None else VIEW_DAY + timedelta(days=offset)
+
+    rows = await _by_package(db_session, viewed_from=day(first_offset), viewed_to=day(last_offset))
+
+    assert [(row.id, row.views) for row in rows] == [(package.id, expected)]
+
+
+async def test_count_by_package_cuts_the_views_and_the_reservations_apart(
+    db_session, persist_package, persist_user, persist_reservation, persist_views
+):
+    """Edge case: the period of one of them never cuts the other."""
+    package = await persist_package()
+    await persist_reservation(
+        package, await persist_user(), day=DAY, status=CONFIRMED, expires_at=NOW, created_at=NOW
+    )
+    await persist_views(package, VIEW_DAY, 5)
+
+    [views_cut] = await _by_package(db_session, viewed_from=VIEW_DAY + timedelta(days=1))
+    [reservations_cut] = await _by_package(db_session, since=NOW + timedelta(seconds=1))
+
+    assert (views_cut.views, views_cut.counts.confirmed) == (0, 1)
+    assert (reservations_cut.views, reservations_cut.counts.confirmed) == (5, 0)
+
+
+async def test_count_by_package_keeps_the_views_of_an_inactive_and_a_deleted_package(
+    db_session, persist_package, persist_views
+):
+    """Edge case: a package that is no longer offered does not lose its views."""
+    inactive = await persist_package(is_available=False)
+    deleted = await persist_package(is_available=False, deleted_at=NOW - timedelta(days=3))
+    await persist_views(inactive, VIEW_DAY, 30)
+    await persist_views(deleted, VIEW_DAY, 8)
+
+    rows = await _by_package(db_session)
+
+    assert [(row.id, row.views) for row in rows] == [(inactive.id, 30), (deleted.id, 8)]

@@ -109,6 +109,7 @@ PUBLIC_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/usuarios/login"),
         ("GET", "/servicios/"),
         ("GET", "/servicios/{service_id}/disponibilidad"),
+        ("POST", "/servicios/{service_id}/vistas"),
         ("POST", "/pagos/eventos"),
         ("GET", "/"),
         ("GET", "/openapi.json"),
@@ -118,9 +119,10 @@ PUBLIC_ROUTES: frozenset[tuple[str, str]] = frozenset(
     }
 )
 
-# What each public route answers a request with no token and no body: validation's 422 where the
-# route needs a body or a query parameter, the webhook's 400 for an event nobody signed, 200
-# everywhere else. A guard would answer 401 first.
+# What each public route answers a request with no token and no body, sent to its path template as
+# it is: validation's 422 where the route needs a body, a query parameter or a path parameter that
+# the unfilled template is not, the webhook's 400 for an event nobody signed, 200 everywhere else.
+# A guard would answer 401 first.
 _ANONYMOUS_ON_PUBLIC_ROUTE: dict[tuple[str, str], int] = {
     ("POST", "/usuarios/registro"): 422,
     ("GET", "/usuarios/terminos"): 200,
@@ -130,6 +132,7 @@ _ANONYMOUS_ON_PUBLIC_ROUTE: dict[tuple[str, str], int] = {
     ("POST", "/usuarios/login"): 422,
     ("GET", "/servicios/"): 200,
     ("GET", "/servicios/{service_id}/disponibilidad"): 422,
+    ("POST", "/servicios/{service_id}/vistas"): 422,
     ("POST", "/pagos/eventos"): 400,
     ("GET", "/"): 200,
     ("GET", "/openapi.json"): 200,

@@ -19,6 +19,7 @@ from app.core.exceptions import (
     InvalidVerificationTokenError,
     NoBookableDayLeftError,
     NotFoundError,
+    PackageNotActiveError,
     PackageNotBookableError,
     PendingReservationExistsError,
     PrivacyPolicyVersionNotCurrentError,
@@ -165,6 +166,7 @@ _DOMAIN_ERROR_STATUS: dict[type[DomainError], int] = {
     InvalidPaymentEventError: status.HTTP_400_BAD_REQUEST,
     # Rejections that depend on the state of the system, not on what was sent (ADR-0029)
     PackageNotBookableError: status.HTTP_409_CONFLICT,
+    PackageNotActiveError: status.HTTP_409_CONFLICT,
     DateAlreadyReservedError: status.HTTP_409_CONFLICT,
     PendingReservationExistsError: status.HTTP_409_CONFLICT,
     UnpaidReservationsCooldownError: status.HTTP_409_CONFLICT,

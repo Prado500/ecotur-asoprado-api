@@ -69,7 +69,7 @@ class PackageMetrics(NamedTuple):
     """A package and the figures of its reservations (BE-75).
 
     Attributes:
-        package: The package as it is today, with its reservations counted.
+        package: The package as it is today, with its reservations counted and its views.
         figures: Those reservations, with their rate.
     """
 
@@ -82,11 +82,13 @@ class PlatformMetrics(NamedTuple):
 
     Attributes:
         active_packages: How many packages the public catalog shows today.
+        total_views: How many times all the packages were opened; no figure counts it (ADR-0044).
         totals: The figures of every reservation, with a rate of their own.
         packages: One entry for each package, by id.
     """
 
     active_packages: int
+    total_views: int
     totals: ReservationFigures
     packages: list[PackageMetrics]
 
@@ -450,27 +452,30 @@ class ReservationService:
     async def metrics_by_package(
         self, created_from: date | None, created_to: date | None
     ) -> PlatformMetrics:
-        """Returns the reservations of each package, their value and their rate (BE-75).
+        """Returns the reservations of each package, their value, their rate and its views (BE-75).
 
         For an admin (ADR-0043). A reservation counts in the period it was created, a range of
-        days in Colombia, and is worth the price it froze. The period cuts the reservations and
-        not the packages: every package comes, also an inactive one or one in the recycle bin.
+        days in Colombia, and is worth the price it froze. The same period cuts the views, by the
+        day of each one (ADR-0044), and never the packages: every package comes, also an inactive
+        one or one in the recycle bin.
         One query reads it all and the totals are added over its rows, so the numbers of an
         answer always match.
 
         Args:
-            created_from: The first day of creation in Colombia, included.
-            created_to: The last day of creation in Colombia, included.
+            created_from: The first day in Colombia, included: of creation, and of the views.
+            created_to: The last day in Colombia, included: of creation, and of the views.
 
         Returns:
-            The figures of each package, by id, those of the platform, and how many packages are
-            active today.
+            The figures and the views of each package, by id, those of the platform, and how many
+            packages are active today.
         """
         created_since, created_before = _creation_bounds(created_from, created_to)
         rows = await self.reservation_repo.count_by_package(
             availability_rules.utc_now(),
             created_since=created_since,
             created_before=created_before,
+            viewed_from=created_from,
+            viewed_to=created_to,
         )
         totals = ReservationCounts(
             pending=sum(row.counts.pending for row in rows),
@@ -481,6 +486,7 @@ class ReservationService:
         amount = sum((row.confirmed_amount for row in rows), Decimal("0.00"))
         return PlatformMetrics(
             active_packages=sum(row.is_available and row.deleted_at is None for row in rows),
+            total_views=sum(row.views for row in rows),
             totals=_figures(totals, amount),
             packages=[
                 PackageMetrics(row, _figures(row.counts, row.confirmed_amount)) for row in rows

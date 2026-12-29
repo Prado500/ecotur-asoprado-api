@@ -1,0 +1,39 @@
+{
+  "plan_file": "docs/deuda/BE-96/plan.md",
+  "current_target": null,
+  "phases": {
+    "Fase_A": {
+      "status": "completed",
+      "commit": "431fc96",
+      "description": "La tabla service_daily_views (paquete, día y cuenta): modelo, migración b96e4a2d7c15 y esquema congelado."
+    },
+    "Fase_B": {
+      "status": "completed",
+      "commit": "51711f9",
+      "description": "La regla: PackageViewService suma una vista a un paquete activo, en una sola orden (ServiceRepository.add_view)."
+    },
+    "Fase_C": {
+      "status": "completed",
+      "commit": "f817224",
+      "description": "La ruta pública del aviso, POST /servicios/{service_id}/vistas (204), su 409 y su inventario."
+    },
+    "Fase_D": {
+      "status": "completed",
+      "commit": "2334cd6",
+      "description": "count_by_package trae las vistas de cada paquete en el período, en la misma sentencia."
+    },
+    "Fase_E": {
+      "status": "completed",
+      "commit": "45fbc16",
+      "description": "GET /reservas/por-paquete muestra views por paquete y total_views. Lleva parada de David."
+    },
+    "Fase_F": {
+      "status": "completed",
+      "commit": "ddd72ef",
+      "description": "ADR-0044, la línea del aviso y la de las métricas en los dos README."
+    }
+  },
+  "allowed_statuses": ["pending", "partial", "completed"],
+  "last_handoff": "Fase F (ddd72ef), la última: ADR-0044 y las líneas del aviso y de las métricas en los dos README. Verificación final completa: 1954 tests, 99.54 %, 4 KEPT. Sigue su auditoría.",
+  "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
+}
