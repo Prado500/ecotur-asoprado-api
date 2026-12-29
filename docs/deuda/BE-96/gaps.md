@@ -27,3 +27,32 @@ Qué se comprobó, sobre `2c7bb0a` con el árbol limpio:
   140 archivos; ruff check 0; mypy 0 en 135; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor. `ruff check` y
   `mypy` sobre los cinco archivos: 0.
 - Sin comprobar aquí, y previsto por el plan para la ronda después de E: la migración y `alembic check` contra un PostgreSQL real.
+
+## Auditoría Fase B — 2026-12-29
+**Veredicto Fase B: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos.
+
+Qué se comprobó, sobre `5567fe5` con el árbol limpio:
+
+- `progress.json`: `Fase_B` `completed` con `commit` `51711f9`, que `git show` confirma; `current_target` `Fase_C`; `last_handoff` presente;
+  `edit_rules` y las otras cinco fases, sin cambios. `plan.md` no cambia desde `831979b`.
+- Archivos: solo los cuatro de la fase; el registro (`5567fe5`) toca solo `handoff-B.md` y `progress.json`.
+- Mensaje del commit: título y cuerpo idénticos a los del plan, comparados con un programa, más su `Co-Authored-By`.
+- "Cambios exactos": `PackageNotActiveError` con la forma de `PackageNotBookableError`; `add_view`, una sola orden `INSERT … ON CONFLICT` sin
+  `commit()`, y su docstring dice que confirma quien la llama; `PackageViewService` con un solo método, sus dos rechazos, sus dos `detail`, el
+  día de `colombia_today()` y el cierre con `UnitOfWork`.
+- Tests: están todos los casos del plan, y uno más (`add_view` no confirma); once tests, doce casos, y pasan.
+- Los tests detectan los errores que deben: en una copia aparte del repositorio, el auditor puso ocho errores, uno por uno, y con todos falla
+  algún test. El choque guarda 1: 4 failed; suma sobre el valor enviado y no sobre el guardado: 2; lee antes y suma en Python: 1; el
+  repositorio confirma: 1; el servicio no confirma: 1; el inactivo cuenta: 1; se lee la papelera: 2; el día en UTC: 1.
+- El RED previo consta solo en el handoff: los tests y el código van en el mismo commit, y el historial no lo puede mostrar.
+- Criterio de aceptación: ningún constructor existente cambia (`TouristServicesService(` 1 línea y `ReservationService(` 3, como antes).
+- `PackageNotActiveError` no está en `_DOMAIN_ERROR_STATUS`, y no es un hallazgo: el plan aprobado lo pone en la fase C, del mismo PR, y
+  ninguna ruta llama hoy al servicio. **La auditoría de C debe comprobarlo.**
+- "Verificación final": corresponde a la fase F y no se corrió completa. De lo que ya aplica: comando 3, 1 línea, en
+  `service_repository.py`; comando 5, solo sus dos últimas cuentas, 1 y 3; comandos 6 y 7, sin salida.
+- Compuerta re-ejecutada por el auditor (exit 0): 1925 passed (línea base 1903); cobertura 99.54% (línea base 99.54%); ruff format
+  142 archivos; ruff check 0; mypy 0 en 137; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor. `ruff check` y
+  `mypy` sobre los cuatro archivos: 0.
+- Sin comprobar aquí, y previsto por el plan para la ronda después de E: la orden contra un PostgreSQL real y los avisos simultáneos.
