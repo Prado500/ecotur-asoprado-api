@@ -86,3 +86,36 @@ Qué se comprobó, sobre `bf876f5` con el árbol limpio:
   143 archivos; ruff check 0; mypy 0 en 138; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor. `ruff check` y
   `mypy` sobre los cinco archivos: 0.
 - Sin comprobar aquí, y previsto por el plan para la ronda después de E: la ruta contra un PostgreSQL real y los avisos simultáneos.
+
+## Auditoría Fase D — 2026-12-29
+**Veredicto Fase D: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos.
+
+Qué se comprobó, sobre `f500cff` con el árbol limpio:
+
+- `progress.json`: `Fase_D` `completed` con `commit` `2334cd6`, que `git show` confirma; `current_target` `Fase_E`; `last_handoff` presente;
+  `edit_rules` y las otras cinco fases, sin cambios. `plan.md` no cambia desde `831979b`.
+- Archivos: solo los cuatro de la fase; el registro (`f500cff`) toca solo `handoff-D.md` y `progress.json`.
+- Mensaje del commit: título y cuerpo idénticos a los del plan, comparados con un programa, más su `Co-Authored-By`.
+- "Cambios exactos": `PackageReservations.views`, `int`, fuera de `counts`, y su docstring lo dice; `count_by_package` recibe `viewed_from` y
+  `viewed_to`, incluidos, y suma las vistas en una subconsulta correlacionada, 0 sin filas; `metrics_by_package` le pasa `created_from` y
+  `created_to` sin convertir; `persist_views`, en `tests/conftest.py`. Compilada para PostgreSQL, es una sola sentencia, con la forma que
+  midió E1: la subconsulta va en el `SELECT` y el `GROUP BY` sigue siendo solo el `id` del paquete.
+- Tests: están todos los casos del plan; cinco tests nuevos, once casos, y pasan. El caso de la fila entera gana `views=0`; el de la sentencia
+  única gana una aserción; ninguna se quitó.
+- Los tests del repositorio detectan los errores que deben: en una copia aparte, el auditor puso siete errores en la consulta, uno por uno, y
+  con todos falla algún test. El primer día excluido: 3 failed; el último: 3; sin período: 6; sin `coalesce`: 5; sin correlacionar: 2; cuenta
+  filas en vez de sumar vistas: 9; un segundo `JOIN` directo, sin corte por día: 7.
+- **Lo que el servicio le pasa al repositorio no lo vigila ningún test todavía:** con los dos extremos intercambiados, y también sin pasar
+  ninguno, 68 passed. Leído en el código, está bien. No es un hallazgo: el plan pide los tests de D en el repositorio y pone en E los del
+  período por la ruta. **La auditoría de E debe repetir esos dos errores y ver que falla algún test.**
+- El RED previo consta solo en el handoff: los tests y el código van en el mismo commit, y el historial no lo puede mostrar.
+- Criterio de aceptación: ninguna respuesta cambia. El OpenAPI de `afc0c44` y el de `2334cd6` son idénticos, y `tests/test_package_metrics.py`
+  no cambia y pasa.
+- "Verificación final": corresponde a la fase F y no se corrió completa. De lo que ya aplica: comando 1, solo su primera cuenta, 8 tablas;
+  comando 3, 1 línea; comando 4, 2 y 1, en `reservation_repository.py`; comando 5, entero, como dice el plan; comandos 6 y 7, sin salida.
+- Compuerta re-ejecutada por el auditor (exit 0): 1950 passed (línea base 1903); cobertura 99.54% (línea base 99.54%); ruff format
+  143 archivos; ruff check 0; mypy 0 en 138; import-linter 4 kept, 0 broken; docs coherente. Igual a lo que pegó el ejecutor. `ruff check` y
+  `mypy` sobre los cuatro archivos: 0.
+- Sin comprobar aquí, y previsto por el plan para la ronda después de E: la consulta contra un PostgreSQL real, con las tablas reales.
