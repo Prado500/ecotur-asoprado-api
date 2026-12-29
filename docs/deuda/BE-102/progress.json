@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-102/plan.md",
-  "current_target": "Fase_B",
+  "current_target": "Fase_C",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -8,8 +8,8 @@
       "description": "El login lee la cuenta, suelta la conexión (UnitOfWork.release_connection) y compara la clave en otro hilo; un correo que no existe calcula igual."
     },
     "Fase_B": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "61f2780",
       "description": "Las dos altas calculan la clave en otro hilo y antes de consultar; el registro y el reenvío sueltan la conexión antes del correo. Lleva parada de David."
     },
     "Fase_C": {
@@ -19,6 +19,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase A completada (4d28c33): el login suelta la conexión y compara en otro hilo, también sin cuenta. 1965 tests, 99,55 %. LoopProbe y session_service, en tests/test_user_service.py, sirven para la B.",
+  "last_handoff": "Fase B completada (61f2780): las dos altas calculan la clave en otro hilo y antes de consultar; el registro y el reenvío sueltan la conexión antes del correo. 1975 tests, 99,55 %. PARADA DE DAVID: la C no empieza sin su ronda y sin ronda-postgres.md en el repositorio.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
