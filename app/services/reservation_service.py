@@ -471,6 +471,8 @@ class ReservationService:
             availability_rules.utc_now(),
             created_since=created_since,
             created_before=created_before,
+            viewed_from=created_from,
+            viewed_to=created_to,
         )
         totals = ReservationCounts(
             pending=sum(row.counts.pending for row in rows),
