@@ -15,10 +15,15 @@
     "Fase_C": {
       "status": "pending",
       "commit": null,
+      "description": "Las tres claves de la web se calculan en un hilo reservado para ellas, uno solo por proceso (app/core/password_thread.py). Lleva parada de David."
+    },
+    "Fase_D": {
+      "status": "pending",
+      "commit": null,
       "description": "ADR-0045, con el texto literal del plan."
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase B completada (61f2780): las dos altas calculan la clave en otro hilo y antes de consultar; el registro y el reenvío sueltan la conexión antes del correo. 1975 tests, 99,55 %. PARADA DE DAVID: la C no empieza sin su ronda y sin ronda-postgres.md en el repositorio.",
+  "last_handoff": "Plan rehecho con E1 (29 dic 2026), pendiente de la aprobación de David. Fases A y B completadas (4d28c33 y 61f2780) y auditadas en PASS; 1975 tests, 99,55 %. La PARADA DE DAVID pasa de la B a la C: la D no empieza sin su ronda y sin ronda-postgres.md en el repositorio.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
