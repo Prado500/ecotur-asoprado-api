@@ -10,7 +10,7 @@
     "Fase_B": {
       "status": "completed",
       "commit": "61f2780",
-      "description": "Las dos altas calculan la clave en otro hilo y antes de consultar; el registro y el reenvío sueltan la conexión antes del correo. Lleva parada de David."
+      "description": "Las dos altas calculan la clave en otro hilo y antes de consultar; el registro y el reenvío sueltan la conexión antes del correo."
     },
     "Fase_C": {
       "status": "completed",

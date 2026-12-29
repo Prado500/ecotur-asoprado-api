@@ -5,6 +5,7 @@
 > **Estado: aprobado por David el 29 dic 2026 (16:55), en esta versión, rehecha con E1,** con la fase C y el texto de ADR-0045 que trae. Literal: "apruebo todo". `{fecha}` es 29 dic 2026. Lo aprobado antes sigue en pie:
 > - **Aprobado por David el 29 dic 2026 (15:16), sin enmiendas,** con las dos correcciones de "Donde la sección C y el código no coinciden". Literal: "apruebo el plan el adr y las 2 correcciones". Con él acepta ADR-0045.
 > - **Enmendado con E1** (David, 16:45; al final). Donde el plan y E1 difieran, rige E1.
+> - **Enmendado con E2** (David, 17:49 y 17:54; al final): un criterio de la ronda y una consecuencia del ADR, ya puestos en su sitio.
 >
 > Las fases A y B están ejecutadas (`4d28c33` y `61f2780`) y auditadas en PASS; el estado de cada fase lo dice `progress.json`.
 > Calibre chico (adenda, E): el plan sale de leer el código; lo que había que medir está en la sección D de la adenda y en E1.
@@ -266,9 +267,9 @@ están ejecutadas y auditadas:** su texto es el que se ejecutó, salvo la parada
 Contra el PostgreSQL local de David, con un comando. La aplicación corre en un servidor aparte, un solo proceso atado a un procesador. El guion lo
 escribe la sesión Mentor. **Cualquier diferencia la detiene.** El correo es un doble: no sale ninguno.
 
-1. **El catálogo mientras llegan 30 y 100 logins a la vez, y 30 registros:** ningún 500, y tanto la mediana de `GET /servicios/` como 19 de cada 20
-   de sus respuestas, por debajo de la décima parte de la mediana de esos logins o registros. Con la mediana sola, el código de las fases A y B
-   pasó en una corrida y falló en otras (E1).
+1. **El catálogo mientras llegan 30 y 100 logins a la vez, y 30 registros:** ningún 500; la mediana de `GET /servicios/` y, desde el segundo 2 de
+   cada ráfaga, 19 de cada 20 de sus respuestas, por debajo de la décima parte de la mediana de esos logins o registros; y ninguna respuesta,
+   tampoco al arrancar, tarda lo que esa mediana (E1 y E2).
 2. **Las conexiones:** ninguna tomada por un login, un registro o un alta por un superadmin mientras calculan su clave.
 3. **El correo lento:** con un correo simulado de 6 s y 30 registros a la vez, el catálogo sigue respondiendo y ninguna conexión queda tomada
    mientras sale el correo. Lo mismo en un reenvío del enlace, que no se había medido.
@@ -355,6 +356,9 @@ correo.
 - **Un correo que no ha salido se pierde si el servidor se reinicia,** como antes. El turista puede pedir otro enlace (ADR-0023).
 - **Al apagar el servidor, las claves en cola se terminan,** porque `uvicorn` espera a las peticiones en curso. Si lo cortan
   antes, las que no empezaron se pierden con su petición, y no queda nada a medias: la cuenta se guarda después de su clave.
+- **Una ráfaga arranca despacio.** El fondo guarda 5 conexiones y abre hasta 10 más cuando hacen falta, y abrir una con
+  contraseña ocupa al bucle. Con 30 logins a la vez, el catálogo tardó hasta 1 s al arrancar, con una mediana de 10 ms. Dejarlas
+  siempre abiertas lo evita, pero son más conexiones fijas en la base: queda en el backlog, BE-103.
 - **Un `commit()` después de leer extraña a quien lo lee:** por eso tiene un método con su nombre.
 - **La suite no ve agotarse el fondo,** porque usa una sola conexión, ni mide cuánto procesador le queda al bucle. Comprueba que
   el bucle atiende, que no se calculan dos claves a la vez y que no hay transacción abierta al calcular ni al salir el correo; lo
@@ -450,6 +454,7 @@ git diff --name-only 36d2c45 HEAD -- app tests docs/adr | wc -l
    (`gaps.md`, auditorías de A y de B). Con esto queda cerrado el opcional de la A.
 4. **Las rutas de imágenes retienen su conexión mientras esperan a Azure** (`app/services/tourist_services_service.py:109`, `:283`, `:401` y `:409`;
    rincón 3). Leído, sin medir. Fila nueva en `docs/backlog.md`, sugerida `Sale → B-FUTURO`: son rutas de admin, con poca concurrencia.
+5. **Una ráfaga arranca despacio,** porque abrir conexiones con contraseña ocupa al bucle (E2): `(backlog BE-103)`, en `B-FUTURO`.
 
 ## Referencias
 
@@ -549,3 +554,22 @@ un equipo de un procesador, y entre los cinco le dejan al bucle más o menos la 
 
 **Vuelve al planificador,** que rehace lo que depende de esto: el resumen, las decisiones bloqueadas, el diseño, el análisis, la regla de alcance, las
 fases C y D, la ronda, el texto de ADR-0045, la verificación final, los residuales y `progress.json` (`current_target` sigue en `Fase_C`).
+
+### E2 — El arranque de una ráfaga se mide aparte (David, 29 dic 2026, 17:49 y 17:54; escrita por la sesión Mentor a las 17:56)
+
+**Literal.** 17:49: "ok, medir arranque aparte". 17:54, sobre la línea del ADR: "ok, apruebo la linea del adry todas pasron".
+
+**Por qué.** La primera ronda de David falló en una de 33 comprobaciones: con 30 logins a la vez, 19 de cada 20 respuestas del catálogo no quedaron por
+debajo de la décima parte de la mediana de los logins (474 ms contra 330). La causa no es la clave: una ráfaga abre conexiones al arrancar, y
+abrir una con contraseña ocupa al bucle. Con 15 conexiones ya abiertas, desaparece. El detalle está en `ronda-postgres.md`. La opción que no
+eligió, "arreglarlo aquí": dejar 15 conexiones siempre abiertas, que reabría su decisión sobre el fondo (B1).
+
+**Qué cambia:**
+1. **El punto 1 de la ronda:** las 19 de cada 20 se exigen desde el segundo 2 de cada ráfaga, y ninguna respuesta del catálogo, tampoco al
+   arrancar, tarda lo que la mediana de los logins o registros. Con ese criterio la segunda corrida pasa entera.
+2. **ADR-0045 gana una consecuencia,** ya puesta en su texto. **Un número cambió después de que David la aprobara:** decía "hasta 0,7 s", que era de
+   la primera corrida, y la segunda midió 1 s.
+3. **Un residual más,** el 5: la fila `(backlog BE-103)`.
+
+No vuelve al planificador: ninguna fase, ningún archivo y ningún conteo de la "Verificación final" cambian. La fase D copia el texto del ADR de este
+plan, como estaba previsto.
