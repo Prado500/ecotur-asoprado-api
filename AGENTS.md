@@ -151,6 +151,16 @@ sobreingeniería. Explicas el trade-off de cada decisión no trivial. Dices las 
   sus pagos. La tasa se calcula solo en `_figures` (`app/services/reservation_service.py`), y sin reservas
   iniciadas es `null`. Sale de una sola sentencia; si algún día necesita otra lectura, `ReadSnapshot.begin()`
   va antes de la primera.
+- **Vistas de un paquete (ADR-0044):** una vista es cada apertura de un paquete, sin identificar a nadie. La avisa
+  el cliente con `POST /servicios/{service_id}/vistas`, pública, sin cuerpo y sin leer ningún token: responde 204 y
+  nunca la cuenta. Solo cuenta un paquete activo: uno inactivo es 409, y uno en la papelera, 404.
+  `service_daily_views` guarda una cuenta por paquete y día de Colombia, y nada de quien miró: añadirle un dato de
+  la persona pide un ADR y otra versión de la política de datos. La suma la hace la base en una sola orden
+  (`ServiceRepository.add_view`), nunca Python. Esa orden es el `insert` de PostgreSQL, y la suite la corre en
+  SQLite porque SQLAlchemy la traduce: un test con una sola conexión no prueba que no se pierdan vistas. No deja
+  fila de auditoría y no tiene límite de peticiones. La cuenta la lee solo un admin, en `GET /reservas/por-paquete`,
+  cortada por el mismo período: `views` y `total_views` van fuera de las cifras de reservas y de
+  `ReservationCounts`, y las vistas se suman en su propia subconsulta, nunca con otro `JOIN`.
 - **Vencimiento programado (ADR-0032):** `expire-reservations` (`app/cli/expire_reservations.py`) lo dispara un
   planificador (en Azure, un Container Apps Job cada 10 minutos, que un operador crea por entorno) con `DATABASE_URL`
   y nada más: lee `DatabaseSettings`, nunca `Settings`, y abre un motor propio sin `echo`. `stage_expiries`
