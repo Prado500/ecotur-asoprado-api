@@ -94,9 +94,10 @@ cuentas.
   con `id`, `service_id`, `cedula`, `reservation_date`, `status`, `total_amount`, `party_size_snapshot` y `expires_at`,
   que es hasta cuándo se puede pagar.
 - **Solo reserva una cuenta de turista:** a un admin, 403.
-- **409:** la fecha ya está tomada, el paquete no se puede reservar ahora, el turista ya tiene una reserva sin pagar, o
-  está en espera por reservas que dejó vencer. El texto de la espera no dice cuándo podrá reservar de nuevo.
-- **400:** la fecha no cumple la antelación del paquete o cae fuera de lo que ofrece.
+- **409:** la fecha ya está tomada, el paquete no se ofrece ese día o no se puede reservar ahora, el turista ya tiene una
+  reserva sin pagar, o está en espera por reservas que dejó vencer. El texto de la espera no dice cuándo podrá reservar
+  de nuevo.
+- **400:** la fecha no cumple la antelación mínima del paquete o está a más de 365 días.
 
 ## Bloque 3. Un turista paga su reserva
 
