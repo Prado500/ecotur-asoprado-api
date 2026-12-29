@@ -231,6 +231,27 @@ class PackageNotBookableError(DomainError):
         super().__init__(detail)
 
 
+class PackageNotActiveError(DomainError):
+    """Signals that a view was reported for a package that is inactive (BE-96).
+
+    Only an active package counts views (ADR-0044). The answer depends on the package's state,
+    not on what was sent, so the global handler maps it to an HTTP 409 Conflict response
+    (ADR-0029). It is not PackageNotBookableError, because nobody is booking anything. A package
+    in the recycle bin is not found instead (NotFoundError), as an unknown id is.
+
+    Attributes:
+        detail (str): Human-readable explanation of why the view does not count.
+    """
+
+    def __init__(self, detail: str):
+        """Initializes the error with a human-readable failure explanation.
+
+        Args:
+            detail (str): Reason exposed to the API consumer.
+        """
+        super().__init__(detail)
+
+
 class NoBookableDayLeftError(DomainError):
     """Signals that a lead time would leave a package with no bookable day (BE-92).
 

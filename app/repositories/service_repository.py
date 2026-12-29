@@ -1,8 +1,11 @@
+from datetime import date
+
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy.orm import selectinload
 
-from app.models.service import TouristService
+from app.models.service import ServiceDailyViews, TouristService
 
 
 class ServiceRepository:
@@ -117,3 +120,29 @@ class ServiceRepository:
         )
         result = await self.db.execute(stmt)
         return result.scalar_one()
+
+    async def add_view(self, service_id: int, day: date) -> None:
+        """Adds one view to a package on a day: the first inserts its row, the next ones add to it.
+
+        It is a single statement and the database does the sum, so two notices at once lose none,
+        not even the first two of a day (ADR-0044). A count read here and written back would lose
+        them. It never commits: the caller ends the transaction (ADR-0030).
+
+        The insert is PostgreSQL's own; SQLAlchemy also compiles it for the suite's SQLite.
+
+        Args:
+            service_id: The package that was opened.
+            day: The day of the view, in Colombia.
+
+        Raises:
+            IntegrityError: No package has that id.
+        """
+        first_of_the_day = insert(ServiceDailyViews).values(
+            service_id=service_id, view_date=day, views=1
+        )
+        await self.db.execute(
+            first_of_the_day.on_conflict_do_update(
+                index_elements=[ServiceDailyViews.service_id, ServiceDailyViews.view_date],
+                set_={"views": ServiceDailyViews.views + 1},
+            )
+        )
