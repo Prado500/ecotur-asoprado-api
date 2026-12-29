@@ -104,6 +104,10 @@ class UserService:
         account. Sending the policy version is the consent, so data_consent is stored true.
         The CREATE audit row carries the two versions and nothing else of the account
         (ADR-0037, ADR-0040).
+        The order matters (ADR-0045). The password is computed in another thread, because bcrypt
+        would hold the event loop, and before the first query, so no connection is taken
+        meanwhile. The connection is given back after the last write, so it is not held while the
+        email goes out: a new write goes before that.
 
         Args:
             user_data (TouristRegistration): Validated payload describing the new account.
@@ -130,6 +134,8 @@ class UserService:
                 "Léala de nuevo y acéptela para crear su cuenta."
             )
 
+        password_hash = await asyncio.to_thread(get_password_hash, user_data.password)
+
         existing_user = await self.user_repo.get_user_by_email_or_cedula(
             email=user_data.email, cedula=user_data.cedula
         )
@@ -143,7 +149,7 @@ class UserService:
             first_name=user_data.first_name,
             last_name=user_data.last_name,
             phone=user_data.phone,
-            password_hash=get_password_hash(user_data.password),
+            password_hash=password_hash,
             role=UserRole.tourist,
             data_consent=True,
             is_active=False,
@@ -168,6 +174,7 @@ class UserService:
                 "accepted_privacy_policy_version": saved_user.accepted_privacy_policy_version,
             },
         )
+        await self.unit_of_work.release_connection()
 
         # 3. Generate the verification token (the transport decides when it is emailed)
         token = create_verification_token(saved_user.email)
@@ -249,6 +256,8 @@ class UserService:
         registration included. Any other address gets None, and the caller answers the same
         either way, so the answer does not tell whether an account exists (ADR-0023). The
         send time is operational data: stamping it writes no audit row.
+        The connection is given back after that write, so it is not held while the email goes
+        out (ADR-0045): a new write goes before that.
 
         Args:
             email (str): Lowercased address the link is asked for.
@@ -267,6 +276,7 @@ class UserService:
 
         user.verification_sent_at = now
         await self.user_repo.save_user(user)
+        await self.unit_of_work.release_connection()
         return VerificationResend(
             user=user, verification_token=create_verification_token(user.email)
         )
@@ -538,6 +548,9 @@ class UserService:
         point 1), so the service checks no role. The account is created
         instantly without requiring email verification. It is created before its
         audit entry, so a failed insert leaves no CREATE row (ADR-0021).
+        The order matters (ADR-0045). It gives back the connection the guard took, computes the
+        password in another thread, because bcrypt would hold the event loop, and only then looks
+        for a duplicate: that check stays next to the insert, with no 0.25 s in between.
 
         Args:
             user_data (UserCreateByAdmin): DTO containing profile and explicit role definitions.
@@ -550,6 +563,9 @@ class UserService:
         Raises:
             AlreadyExistsError: 400 Bad Request if the cedula or email already exists.
         """
+        await self.unit_of_work.release_connection()
+        password_hash = await asyncio.to_thread(get_password_hash, user_data.password)
+
         existing_user = await self.user_repo.get_user_by_email_or_cedula(
             email=user_data.email, cedula=user_data.cedula
         )
@@ -566,7 +582,7 @@ class UserService:
             first_name=user_data.first_name,
             last_name=user_data.last_name,
             phone=user_data.phone,
-            password_hash=get_password_hash(user_data.password),
+            password_hash=password_hash,
             role=user_data.role,
             data_consent=user_data.data_consent,
             is_active=user_data.is_active,

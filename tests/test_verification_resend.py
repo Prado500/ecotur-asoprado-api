@@ -5,6 +5,7 @@ nothing compares its body with the one a pending tourist gets. The email double 
 mock_send_email of tests/conftest.py: a link left when, and only when, it was called.
 """
 
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest.mock import ANY
@@ -12,11 +13,13 @@ from unittest.mock import ANY
 import jwt
 import pytest
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.privacy_policy import CURRENT_PRIVACY_POLICY
 from app.core.security import EMAIL_VERIFICATION_SCOPE
 from app.core.terms import CURRENT_TERMS
+from app.db.database import get_db
 from app.main import app
 from app.models.audit import AuditLog
 from app.models.user import UserRole
@@ -52,6 +55,21 @@ def _sent_seconds_ago(overrides: dict[str, Any]) -> dict[str, Any]:
     return overrides
 
 
+@pytest.fixture
+def request_sessions(client) -> list[AsyncSession]:
+    """Collects the session each request gets, so a test can look at it while the app runs."""
+    sessions: list[AsyncSession] = []
+    open_session = app.dependency_overrides[get_db]
+
+    async def spy_get_db() -> AsyncIterator[AsyncSession]:
+        async for session in open_session():
+            sessions.append(session)
+            yield session
+
+    app.dependency_overrides[get_db] = spy_get_db
+    return sessions
+
+
 async def test_pending_tourist_gets_a_new_link(client, db_session, persist_user, mock_send_email):
     """Happy path: an inactive, unverified tourist gets a link; nothing else changes."""
     tourist = await persist_user(is_active=False)
@@ -71,6 +89,26 @@ async def test_pending_tourist_gets_a_new_link(client, db_session, persist_user,
     assert tourist.verification_sent_at is not None
     assert tourist.is_active is False
     assert tourist.email_verified_at is None
+    assert (await db_session.execute(select(AuditLog))).scalars().all() == []
+
+
+async def test_the_new_link_leaves_with_no_transaction_open(
+    client, request_sessions, db_session, persist_user, mock_send_email
+):
+    """The connection is given back before the email, and the send time stays (ADR-0045)."""
+    tourist = await persist_user(is_active=False)
+    open_transactions: list[bool] = []
+    mock_send_email.side_effect = lambda **_: open_transactions.append(
+        request_sessions[-1].in_transaction()
+    )
+
+    response = await client.post(URL, json={"email": tourist.email})
+
+    assert response.status_code == 200
+    assert len(request_sessions) == 1
+    assert open_transactions == [False]
+    await db_session.refresh(tourist)
+    assert tourist.verification_sent_at is not None
     assert (await db_session.execute(select(AuditLog))).scalars().all() == []
 
 

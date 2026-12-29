@@ -30,7 +30,7 @@ from app.core.security import (
 )
 from app.core.terms import CURRENT_TERMS, Terms
 from app.models.audit import AuditAction
-from app.models.user import UserRole
+from app.models.user import User, UserRole
 from app.repositories.audit_repository import AuditRepository
 from app.repositories.unit_of_work import UnitOfWork
 from app.repositories.user_repository import UserRepository
@@ -879,6 +879,106 @@ async def test_create_administrative_account_insert_failure_writes_no_audit_row(
     assert created_user.cedula == "5555555555"
     user_repo.create_user.assert_awaited_once_with(created_user)
     audit_service.log_transaction.assert_not_awaited()
+
+
+# ==========================================
+# CREATING AN ACCOUNT: OFF THE LOOP AND WITH NO CONNECTION TAKEN (BE-102, ADR-0045)
+# ==========================================
+
+
+async def _register(service: UserService, _actor: User) -> User:
+    """Creates an account as the public registration does."""
+    return (await service.register_tourist(_tourist_payload())).user
+
+
+async def _provision(service: UserService, actor: User) -> User:
+    """Creates an account as a superadmin does."""
+    return await service.create_administrative_account(_admin_payload(), actor)
+
+
+BOTH_WAYS = pytest.mark.parametrize(
+    "create_account", [_register, _provision], ids=["registration", "by-a-superadmin"]
+)
+
+
+@BOTH_WAYS
+async def test_the_loop_attends_while_creating_an_account_computes_the_password(
+    user_repo, user_service, make_user, create_account
+):
+    """The hash is computed off the event loop, so the server keeps answering."""
+    user_repo.get_user_by_email_or_cedula.return_value = None
+    user_repo.create_user.side_effect = lambda user: user
+    probe = LoopProbe(result="computed-hash")
+
+    with patch(
+        "app.services.user_service.get_password_hash", autospec=True, side_effect=probe.compute
+    ) as compute:
+        created, _ = await asyncio.gather(
+            create_account(user_service, make_user(role=UserRole.superadmin)), probe.attend()
+        )
+
+    assert probe.attended == [True]
+    compute.assert_called_once()
+    assert created.password_hash == "computed-hash"
+
+
+@BOTH_WAYS
+async def test_creating_an_account_computes_before_its_first_query_with_no_transaction_open(
+    db_session, session_service, persist_user, create_account
+):
+    """No connection is held while computing, and the duplicate is looked up only afterwards.
+
+    The superadmin's guard reads their account on the same session, so that way starts with a
+    transaction open; the registration is public and starts with none.
+    """
+    superadmin = await persist_user(role=UserRole.superadmin)
+    await db_session.commit()
+    if create_account is _provision:
+        await UserRepository(db_session).get_non_deleted_user_by_email(superadmin.email)
+    assert db_session.in_transaction() is (create_account is _provision)
+    steps: list[tuple[str, bool]] = []
+    look_up = UserRepository.get_user_by_email_or_cedula
+
+    def compute(_password: str) -> str:
+        steps.append(("compute", db_session.in_transaction()))
+        return "computed-hash"
+
+    async def spy_look_up(repo: UserRepository, email: str, cedula: str) -> User | None:
+        found = await look_up(repo, email=email, cedula=cedula)
+        steps.append(("look up", db_session.in_transaction()))
+        return found
+
+    with (
+        patch("app.services.user_service.get_password_hash", autospec=True, side_effect=compute),
+        patch.object(
+            UserRepository, "get_user_by_email_or_cedula", autospec=True, side_effect=spy_look_up
+        ),
+    ):
+        created = await create_account(session_service, superadmin)
+
+    assert steps == [("compute", False), ("look up", True)]
+    await db_session.refresh(created)
+    assert created.password_hash == "computed-hash"
+
+
+@pytest.mark.parametrize(
+    ("outdated", "error"),
+    [
+        ("accepted_terms_version", TermsVersionNotCurrentError),
+        ("accepted_privacy_policy_version", PrivacyPolicyVersionNotCurrentError),
+    ],
+)
+async def test_an_outdated_version_is_refused_without_computing_a_password(
+    user_service, outdated, error
+):
+    """An acceptance that is not the current one costs no computation."""
+    with (
+        patch("app.services.user_service.get_password_hash", autospec=True) as compute,
+        pytest.raises(error),
+    ):
+        await user_service.register_tourist(_tourist_payload(**{outdated: "old"}))
+
+    compute.assert_not_called()
 
 
 # ==========================================
