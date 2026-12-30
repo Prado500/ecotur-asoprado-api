@@ -62,3 +62,21 @@ Sin hallazgos. Comprobado en esta auditoría, sobre `39b5565` con el árbol limp
   `booking` y `paying`, y ninguna aserción cambia.
 - **Orden:** el commit de la política (`6951dfc`) va antes que este, el primero que envía el número.
 - **Sin medir, como ya dice el plan:** que Wompi añada `?id=…&env=test` detrás del número. Lo mira la ronda de David, tras la fase E.
+
+## Auditoría Fase E — 2026-12-30
+**Veredicto Fase E: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Comprobado en esta auditoría, sobre `c1be102` con el árbol limpio:
+
+- **Compuerta:** código 0; 2000 passed (línea base, 1977; tras la fase D, 1997); cobertura 99,55 % (igual); 4 contratos KEPT; ruff y mypy, 0 errores,
+  también en los cinco archivos de la fase.
+- **Commit `984a65d`:** asunto y cuerpo iguales a los del plan; toca solo los cinco archivos de la fase.
+- **RED repetido** en una copia fuera del repositorio, con el servicio, el schema y el router de `46b874d`: 12 failed, 23 passed. Con los de `984a65d`: 35 passed.
+- **Cuatro cambios de prueba en la copia,** todos detectados: `pending` dentro de la lista, 2 failed; sin `error`, 1 failed; los rechazos también en
+  `payments`, 7 failed; la lista en orden inverso, 1 failed.
+- **`payments` y el detalle del admin:** el filtro de `payments` es el de antes; `platform_detail`, sus DTO y el repositorio no cambian; las claves del
+  admin en el test son las mismas de antes.
+- **Tests con otro nombre:** los tres renombrados conservan sus aserciones sobre `payments`, y los cuatro estados sin aprobar siguen cubiertos.
+- **"Verificación final" del plan, los puntos que ya aplican:** 4, tres archivos; 5, sin salida; 6, 21; 7, sin salida.
+- **Falta del criterio de aceptación, y no es un hallazgo:** la ronda de David, que el plan pone después de esta auditoría y antes de F. El detalle contra
+  PostgreSQL y la vuelta desde Wompi siguen sin medir.
