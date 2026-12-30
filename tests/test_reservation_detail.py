@@ -1,5 +1,7 @@
 """Tests of the two routes that serve the detail of one reservation (BE-95; ADR-0042).
 
+The payments that were not approved, in a list apart, are BE-105's (ADR-0046).
+
 GET /reservas/mias/{reservation_id} is for its tourist, and GET /reservas/{reservation_id} for an
 admin or a superadmin. The rules' clock is fixed at 15 Dec 2026, noon in Bogotá, and the gateway
 is the fake one, with the suite's events secret. The 401 and the 403 of the other roles are the
@@ -30,7 +32,7 @@ DAY = date(2027, 1, 20)
 LARGEST_ID = 2**31 - 1  # the largest an INTEGER column holds
 OWN, PLATFORM = "/reservas/mias", "/reservas"
 
-OWN_KEYS = {
+LISTED_KEYS = {
     "id",
     "service_id",
     "service_name",
@@ -40,9 +42,10 @@ OWN_KEYS = {
     "party_size_snapshot",
     "expires_at",
     "created_at",
-    "payments",
 }
-ADMIN_KEYS = OWN_KEYS | {
+OWN_KEYS = LISTED_KEYS | {"payments", "unapproved_payments"}
+ADMIN_KEYS = LISTED_KEYS | {
+    "payments",
     "cedula",
     "first_name",
     "last_name",
@@ -51,6 +54,7 @@ ADMIN_KEYS = OWN_KEYS | {
     "audit_trail",
 }
 OWN_PAYMENT_KEYS = {"reference", "gateway_transaction_id", "settled_at", "refund_due"}
+UNAPPROVED_PAYMENT_KEYS = {"gateway_transaction_id", "status"}
 ADMIN_PAYMENT_KEYS = OWN_PAYMENT_KEYS | {"id", "status", "amount", "payment_method", "created_at"}
 AUDIT_KEYS = {
     "id",
@@ -165,6 +169,9 @@ async def test_a_refusal_and_an_approval_read_by_the_tourist_and_by_an_admin(
         False,
     )
     assert datetime.fromisoformat(payment["settled_at"]).replace(tzinfo=UTC) == NOW
+    [unapproved] = mine["unapproved_payments"]
+    assert set(unapproved) == UNAPPROVED_PAYMENT_KEYS
+    assert (unapproved["gateway_transaction_id"], unapproved["status"]) == ("tx-1", "declined")
 
     assert set(anyones) == ADMIN_KEYS
     assert (anyones["id"], anyones["status"]) == (reservation_id, "confirmed")
@@ -231,7 +238,7 @@ async def test_an_expired_reservation_shows_the_payment_to_refund(
 async def test_an_attempt_without_a_result_shows_its_empty_fields_to_an_admin(
     client, db_session, booked, make_auth_headers, admin_headers
 ):
-    """Edge case: the three nullable fields go out as null, and the tourist gets no payment."""
+    """Edge case: the three nullable fields go out as null, and the tourist gets two empty lists."""
     tourist, reservation = booked
     db_session.add(
         PaymentAttempt(
@@ -246,7 +253,8 @@ async def test_an_attempt_without_a_result_shows_its_empty_fields_to_an_admin(
     own = await client.get(f"{OWN}/{reservation.id}", headers=make_auth_headers(tourist))
     platform = await client.get(f"{PLATFORM}/{reservation.id}", headers=admin_headers)
 
-    assert (own.status_code, own.json()["payments"]) == (200, [])
+    assert own.status_code == 200
+    assert (own.json()["payments"], own.json()["unapproved_payments"]) == ([], [])
     assert platform.status_code == 200
     [attempt] = platform.json()["payments"]
     assert (attempt["reference"], attempt["status"]) == ("ref-open", "pending")
@@ -259,6 +267,30 @@ async def test_an_attempt_without_a_result_shows_its_empty_fields_to_an_admin(
         None,
         None,
     )
+
+
+async def test_a_refusal_stored_without_its_transaction_goes_out_as_null(
+    client, db_session, booked, make_auth_headers
+):
+    """Edge case (BE-105, A9): the column admits null, so such a row is an answer and not a 500."""
+    tourist, reservation = booked
+    db_session.add(
+        PaymentAttempt(
+            reservation_id=reservation.id,
+            reference="ref-refused",
+            status=PaymentStatus.declined,
+            amount=Decimal("50000.00"),
+        )
+    )
+    await db_session.commit()
+
+    response = await client.get(f"{OWN}/{reservation.id}", headers=make_auth_headers(tourist))
+
+    assert response.status_code == 200
+    assert response.json()["payments"] == []
+    assert response.json()["unapproved_payments"] == [
+        {"gateway_transaction_id": None, "status": "declined"}
+    ]
 
 
 # ==========================================
@@ -382,7 +414,11 @@ def test_the_contract_requires_the_lists_and_bounds_the_id():
     schemas = spec["components"]["schemas"]
 
     for path, answer, lists in [
-        (f"{OWN}/{{reservation_id}}", "OwnReservationDetailResponse", {"payments"}),
+        (
+            f"{OWN}/{{reservation_id}}",
+            "OwnReservationDetailResponse",
+            {"payments", "unapproved_payments"},
+        ),
         (
             f"{PLATFORM}/{{reservation_id}}",
             "AdminReservationDetailResponse",
