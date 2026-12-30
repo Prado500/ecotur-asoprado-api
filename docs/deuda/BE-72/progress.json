@@ -1,10 +1,10 @@
 {
   "plan_file": "docs/deuda/BE-72/plan.md",
-  "current_target": "Fase_A",
+  "current_target": "Fase_B",
   "phases": {
     "Fase_A": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "e820812",
       "description": "Los términos pasan a borrador-2, con las reglas 2 y 4 y la huella de E1, y el 409 de quien ya tiene una reserva sin pagar dice que puede cancelarla."
     },
     "Fase_B": {
@@ -44,6 +44,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Estado inicial.",
+  "last_handoff": "Fase A en e820812: los términos son borrador-2, con las reglas 2 y 4 y la huella de E1; los dos README y el 409 de la reserva sin pagar, al día; compuerta en 0, 2000 tests, 99,55 %. Sigue la fase B.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
