@@ -43,3 +43,22 @@ Sin hallazgos. Comprobado en esta auditoría, sobre `92d5364` con el árbol limp
 - **Registro, en la misma copia,** con el cuerpo de ejemplo de cada README: 201; con `borrador-1` en la política: 409.
 - **Orden:** `"redirect-url"` no aparece en `app/`: nada envía el número todavía.
 - **`borrador-1` como versión vigente de la política** queda en `docs/para-el-cliente.md:63` y `docs/CONTEXT.md:251`: son los residuales 3 y 5 del plan, no un hallazgo.
+
+## Auditoría Fase D — 2026-12-30
+**Veredicto Fase D: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Comprobado en esta auditoría, sobre `39b5565` con el árbol limpio:
+
+- **Compuerta:** superada; 1997 passed (línea base, 1977; tras la fase C, 1990: los siete casos nuevos); cobertura 99,55 % (igual); 4 contratos KEPT;
+  ruff y mypy, 0 errores, también en los cuatro archivos de la fase.
+- **Commit `b55526f`:** asunto y cuerpo iguales a los del plan; toca solo los cuatro archivos de la fase. El puerto, el servicio de pagos y el
+  adaptador falso no cambian.
+- **RED repetido** en una copia fuera del repositorio, con el adaptador y `app/api/dependencies.py` de `162e3b8`: 3 failed, 4 errors, 92 passed (los
+  siete casos nuevos y solo ellos). Con los de `b55526f`: 99 passed.
+- **Dos cambios de prueba en la copia:** sin `return_url` en `get_payment_gateway`, 2 failed; con la referencia en lugar del id de la reserva, 3 failed.
+- **La dirección, ejecutada aparte:** con vuelta es la de sin vuelta, entera, más
+  `&redirect-url=https%3A%2F%2Ffront.example%2F%23%2Fmis-reservas%2F31` al final. La firma no cambia.
+- **Tests que ya existían:** `test_the_page_carries_the_attempt_signed` no cambia. En `tests/test_wompi_routes.py`, el fixture `paying` se parte en
+  `booking` y `paying`, y ninguna aserción cambia.
+- **Orden:** el commit de la política (`6951dfc`) va antes que este, el primero que envía el número.
+- **Sin medir, como ya dice el plan:** que Wompi añada `?id=…&env=test` detrás del número. Lo mira la ronda de David, tras la fase E.
