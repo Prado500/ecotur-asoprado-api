@@ -2,7 +2,7 @@
 
 > Fuente: `docs/deuda/BE-105/verificacion.md` (confirmada; **rige su adenda del 30 dic**, secciones A a G).
 > Base: `86ba71e`, rama `item/be-105` (en `app/` y `tests/`, el código de `4a19778`, la línea base).
-> **Estado: aprobado por David el 30 dic 2026 (11:12), con E1 y E2** (al final), ya recogidas en el cuerpo: cada cambio lleva la marca "(E1)" o "(E2)". Con él acepta ADR-0046: `{fecha}` es 30 dic 2026. Qué fases están ejecutadas lo dice `progress.json`.
+> **Estado: aprobado por David el 30 dic 2026 (11:12), con E1 y E2, y con E3 tras la ronda (14:13)** (al final), ya recogidas en el cuerpo: cada cambio lleva la marca "(E1)", "(E2)" o "(E3)"; en el texto literal del ADR no va ninguna. Con él acepta ADR-0046: `{fecha}` es 30 dic 2026. Qué fases están ejecutadas lo dice `progress.json`.
 > Calibre chico (adenda, F): el plan sale de leer el código; no se corrió la suite ni nada de lo que propone.
 
 ## Donde la adenda y el código no coinciden
@@ -435,8 +435,9 @@ añade a la vuelta el id de la transacción, no el de la reserva.
 - **Medido el 30 dic 2026 por la sesión Mentor,** con un `GET` a la página de pago por caso y llaves inventadas: 200 sin vuelta, con
   la del cliente de `develop`, con `#` y sin él, y con un dominio de túnel; 403 de CloudFront con `localhost` y con `127.0.0.1`.
   A las 11:00, con `/#/mis-reservas/31` del cliente de `develop`, también 200.
-- **Sin medir al escribir este texto:** que Wompi añada `?id=…&env=test` detrás del número de la reserva, como lo añadió detrás de
-  `mis-reservas`. Lo comprueba David en su ronda, con el resultado en la bitácora del día.
+- **Comprobado por David ese mismo día, en su ronda, con el código de la rama:** Wompi añade `?id=…&env=test` detrás del número de la reserva
+  (`…/#/mis-reservas/41?id=12178768-1798657815-23624&env=test`), y ese id es el de la transacción rechazada. Un solo pago, con tarjeta, y
+  sin que esa reserva se estuviera pagando de verdad.
 - **Dos pagos de David ese día, en el ambiente de pruebas,** sobre una misma referencia: uno rechazado
   (`12178768-1798643405-96278`) y uno aprobado (`12178768-1798643506-63575`). Los dos volvieron a
   `…/#/mis-reservas?id=<transacción>&env=test`, cada uno con su id: Wompi respeta el `#` y añade sus datos al final, dentro del
@@ -469,7 +470,7 @@ grep -nE "^(FRONTEND_URL|PAYMENT_RETURN_ENABLED)=" .env.example
 grep -rl "unapproved_payments" app --include=*.py
 # 5. Lo que no se toca → sin salida (E1: salen de la lista el puerto, el servicio y la política; entran los términos)
 git diff --name-only 86ba71e -- app/models app/repositories alembic app/adapters/fake_payment_gateway.py app/api/routers/user.py app/core/email.py app/core/terms.py tests/test_terms.py pyproject.toml constraints.txt
-# 6. Los archivos del ítem fuera de docs/ → 21 (los de A a E, sin repetir; los dos README ya van en C) (E1)
+# 6. Los archivos del ítem fuera de docs/ → 22 (los de A a E, sin repetir; los dos README ya van en C) (E1); con AGENTS.md (E3)
 git diff --name-only 86ba71e -- . ':!docs' | wc -l
 # 7. Ningún commit rompe el contrato → sin salida
 git log --format=%s 86ba71e..HEAD | grep -E "^[a-z]+(\([a-z0-9-]+\))?!:"
@@ -594,3 +595,15 @@ bien registrado. La condición de la ruta pasa a la promoción a `staging`. La o
 **Qué cambia en el cuerpo,** marcado con "(E2)": el punto 3 de lo que se confirma al aprobar, el punto 1 de "Lo que este ítem le pide al cliente" y la condición antes del
 merge. **No cambia ninguna fase, ningún mensaje de commit ni el texto de ADR-0046:** su consecuencia sobre la ruta del cliente ya dice qué pasa si falta.
 **La otra condición sigue:** la `FRONTEND_URL` de `develop`, que se mira antes del merge.
+
+### E3 — La ronda pasó, y ADR-0046 dice lo que midió (David, 30 dic 2026, 14:13; escrita por la sesión Mentor a las 14:14)
+
+**La ronda** (14:08 a 14:10, sobre `9b2ff29`): 24 comprobaciones, todas pasan `(docs/deuda/BE-105/ronda.md)`. Wompi añade `?id=…&env=test` detrás del número de la
+reserva: la dirección se queda como está.
+
+**Autorizado por David,** que leyó los tres textos en el mensaje. Literal: "autorizo ambos".
+1. **Un punto de la evidencia de ADR-0046.** El que empezaba "Sin medir al escribir este texto" lo sustituye el que empieza "Comprobado por David ese mismo día", ya
+   puesto en el texto literal de arriba. La fase F copia el texto con ese cambio. Lo demás del ADR no cambia.
+2. **Los dos textos de `AGENTS.md` §3** (residual 4), que coloca la sesión Mentor en un commit propio, antes de la fase F.
+
+**Consecuencia para la "Verificación final":** con `AGENTS.md`, el número 6 pasa de 21 archivos a 22.
