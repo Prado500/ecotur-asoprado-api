@@ -96,3 +96,23 @@ Sin hallazgos. Comprobado en esta auditoría, sobre `2157abd` con el árbol limp
   midió David coinciden; las frases que dice superar de ADR-0034 y ADR-0035 están en ellos.
 - **"Verificación final" del plan, los puntos que ya aplican:** 1, un archivo; 2, una línea cada uno; 5, sin salida; 6, 22; 7, sin salida; 8, cuatro
   archivos y ningún `{fecha}`. El 9 (los README) es de la fase G.
+
+## Auditoría Fase G — 2026-12-30
+**Veredicto Fase G: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Comprobado en esta auditoría, sobre `bdaef29` con el árbol limpio:
+
+- **Compuerta:** código 0; 2000 passed (línea base, 1977; los mismos que tras la fase F: esta fase es solo de documentos); cobertura 99,55 % (igual);
+  4 contratos KEPT; ruff y mypy, 0 errores.
+- **Commit `b2e0200`:** asunto y cuerpo iguales a los del plan, comparados por programa; toca solo los dos README.
+- **Los tres puntos de "Cambios exactos"** están en los dos README, que dicen lo mismo. El cuerpo de ejemplo del registro queda como lo dejó C.
+- **Lo que dicen los README, ejecutado con el código de la rama** (sin leer el `.env`): con Wompi no arranca sin `FRONTEND_URL` ni con `127.0.0.1`, y el error
+  nombra las dos variables sin sus valores; con un host público y sin configurar el interruptor, la vuelta es `https://client.example/#/mis-reservas/31`; con
+  el interruptor apagado y `localhost`, arranca y no hay vuelta.
+- **"Verificación final" del plan, los 15 puntos:** todos dan lo esperado. 1, un archivo; 2, una línea cada uno; 3, las dos líneas; 4, tres archivos;
+  5, sin salida; 6, 22; 7, sin salida; 8, cuatro ADR y ningún `{fecha}`; 9, los dos README las dos veces; 10, dos archivos; 11, `borrador-2`; 12, las dos
+  huellas y ninguna línea quitada; 13, dos líneas por README; 14, la política antes que la dirección; 15, la compuerta.
+- **La deuda en el resto del repositorio:** `docs/para-el-cliente.md:63`, `:119` y `:286`, y `docs/CONTEXT.md:251` siguen con lo de antes. Es el residual 3 del
+  plan, de la sesión Mentor al cerrar, y no un hallazgo.
+- **Fuera de esta auditoría, como dice el plan:** la `FRONTEND_URL` de `develop`, que David mira en Azure antes del merge, y el pago rechazado de punta a
+  punta en `develop`, después.
