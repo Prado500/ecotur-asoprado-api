@@ -1,0 +1,29 @@
+{
+  "plan_file": "docs/deuda/BE-105/plan.md",
+  "current_target": "Fase_A",
+  "phases": {
+    "Fase_A": {
+      "status": "pending",
+      "commit": null,
+      "description": "PAYMENT_RETURN_ENABLED y Settings.payment_return_url; con Wompi y FRONTEND_URL en localhost, la aplicación no arranca (C4)."
+    },
+    "Fase_B": {
+      "status": "pending",
+      "commit": null,
+      "description": "La dirección de pago de Wompi lleva redirect-url, y get_payment_gateway le da la vuelta al adaptador."
+    },
+    "Fase_C": {
+      "status": "pending",
+      "commit": null,
+      "description": "El detalle del turista gana unapproved_payments, con el id y el estado de cada pago no aprobado. Lleva parada de David."
+    },
+    "Fase_D": {
+      "status": "pending",
+      "commit": null,
+      "description": "ADR-0046, con el texto literal del plan, las líneas de estado de ADR-0035 y ADR-0042, y los dos README."
+    }
+  },
+  "allowed_statuses": ["pending", "partial", "completed"],
+  "last_handoff": "Estado inicial.",
+  "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
+}
