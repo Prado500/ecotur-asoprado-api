@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-105/plan.md",
-  "current_target": "Fase_D",
+  "current_target": "Fase_E",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -18,8 +18,8 @@
       "description": "La política de datos pasa a borrador-2, con la frase y la huella de E1, y los dos README llevan la versión nueva en el cuerpo de ejemplo."
     },
     "Fase_D": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "b55526f",
       "description": "La dirección de pago de Wompi lleva redirect-url con el id de la reserva, y get_payment_gateway le da la base al adaptador."
     },
     "Fase_E": {
@@ -39,6 +39,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase C en 6951dfc: la política de datos pasa a borrador-2 y dice que la pasarela recibe el número de la reserva, con la huella del plan; compuerta en 0, 1990 tests, 99,55 %. Nada envía el número todavía.",
+  "last_handoff": "Fase D en b55526f: con la vuelta encendida, la dirección de pago de Wompi lleva redirect-url con el id de la reserva; apagada, es la de antes; compuerta en 0, 1997 tests, 99,55 %. La fase E lleva parada de David al terminar.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
