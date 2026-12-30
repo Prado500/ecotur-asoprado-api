@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-105/plan.md",
-  "current_target": "Fase_B",
+  "current_target": "Fase_C",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -8,8 +8,8 @@
       "description": "PAYMENT_RETURN_ENABLED y Settings.payment_return_url; con Wompi y FRONTEND_URL en localhost, la aplicación no arranca (C4)."
     },
     "Fase_B": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "81738c3",
       "description": "El puerto: PaymentRequest lleva reservation_id, obligatorio, y el servicio de pagos lo pasa. Ninguna dirección cambia todavía."
     },
     "Fase_C": {
@@ -39,6 +39,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase A en b5178da: PAYMENT_RETURN_ENABLED, payment_return_url y el arranque que rechaza Wompi con FRONTEND_URL local; compuerta en 0, 1990 tests, 99,55 %. Nada usa la dirección todavía.",
+  "last_handoff": "Fase B en 81738c3: PaymentRequest lleva reservation_id, obligatorio, y el servicio lo pasa; compuerta en 0, 1990 tests, 99,55 %. Ninguna dirección de pago cambia todavía.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
