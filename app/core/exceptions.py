@@ -353,6 +353,27 @@ class ReservationNotPayableError(DomainError):
         super().__init__(detail)
 
 
+class CancellationConflictError(DomainError):
+    """Signals that a cancellation or its refund cannot proceed as the reservation stands (BE-72).
+
+    Raised when a tourist cancels a reservation that is no longer live or whose day has come,
+    or with an amount that is not the current one any more; and when an admin marks as done a
+    refund that is not owed or is already done (ADR-0047). The answer depends on the state, not
+    on what was sent, so the global handler maps it to an HTTP 409 Conflict response (ADR-0029).
+
+    Attributes:
+        detail (str): Human-readable explanation of the conflict.
+    """
+
+    def __init__(self, detail: str):
+        """Initializes the error with a human-readable failure explanation.
+
+        Args:
+            detail (str): Reason exposed to the API consumer.
+        """
+        super().__init__(detail)
+
+
 class InvalidPaymentEventError(DomainError):
     """Signals that a payment event was not signed by the gateway, or cannot be read.
 

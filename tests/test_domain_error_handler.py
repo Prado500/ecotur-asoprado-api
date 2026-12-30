@@ -10,6 +10,7 @@ from app.core.exceptions import (
     AlreadyExistsError,
     AuthorizationError,
     BusinessRuleViolationError,
+    CancellationConflictError,
     DateAlreadyReservedError,
     DomainError,
     InvalidCredentialsError,
@@ -59,6 +60,7 @@ class UnknownDomainError(DomainError):
         (TermsVersionNotCurrentError("terms"), 409),
         (PrivacyPolicyVersionNotCurrentError("privacy policy"), 409),
         (NoBookableDayLeftError("no day left"), 409),
+        (CancellationConflictError("cancellation"), 409),
     ],
 )
 async def test_known_domain_errors_map_to_documented_status(exc, expected_status):
