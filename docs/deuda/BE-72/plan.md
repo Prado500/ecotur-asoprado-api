@@ -1,7 +1,8 @@
 # PLAN — BE-72: Dejar que el turista cancele su reserva, y registrar la devolución que se le debe
 
 > Fuente: `docs/deuda/BE-72/verificacion.md` (confirmada; **rigen su adenda del 30 dic**, secciones A a H, **y la segunda adenda**).
-> Base: `a375f57`, rama `item/be-72` (en `app/` y `tests/`, el código de `ce29502`, la línea base). **Estado: propuesto, sin aprobar.**
+> Base: `a375f57`, rama `item/be-72` (en `app/` y `tests/`, el código de `ce29502`, la línea base). **Estado: aprobado por David el 30 dic 2026 (17:23), en esta versión, rehecha con E1.** Con él acepta ADR-0047: `{fecha}` es 30 dic 2026. Que el turista no vea el comprobante (punto 2 de "Lo que confirmas al aprobar") lo decidió aparte: "solo el admin" (17:22). Donde E1 dice que el plan está sin aprobar, rige esta línea. Qué fases están ejecutadas lo dice `progress.json`.
+> **(E1)** Rehecho con la enmienda E1, que está al final, sobre `a9a6532`. Lo que cambió por ella lleva "(E1)", salvo dentro del texto de ADR-0047.
 > Calibre medio (adenda, H): el plan sale de leer el código. No se corrió la suite ni nada de lo que propone; las cuatro comprobaciones sueltas que sí
 > se hicieron están en "Análisis del redactor".
 
@@ -21,32 +22,37 @@
    No sirve para una reserva que deba dos devoluciones, ni para el pago tardío de una vencida: C2 pide una sola devolución por reserva cancelada.
 6. **B4 deja un caso que la adenda no nombra:** quien reserva a las 23:50 para mañana no puede cancelar a las 00:05, porque el día ya llegó, aunque
    todavía pueda pagar. Su cupo queda libre al vencer, como hoy.
+7. **(E1) La consecuencia 5 de E1 dice que, borrada la cuenta, una reserva sin pagar ocupa su fecha "hasta que vence", y no es todo.** `_may_confirm`
+   (`app/services/payment_service.py:70`) no mira la cuenta del turista: si la página de pago quedó abierta y ese pago se aprueba después de borrarla, la reserva
+   queda `confirmed` y ocupa su fecha sin plazo. Es de lectura, sin ejecutar. ADR-0047 lo dice así; ningún código cambia por ello.
 
-Las demás consecuencias de C se sostienen. **La huella de la sección D coincide,** calculada sobre el texto del código con solo esa frase cambiada; con la
-misma cuenta, el texto de hoy da la de `borrador-1`.
+**(E1)** Las demás consecuencias de C y de E1 se sostienen. **Las dos huellas de E1 coinciden,** calculadas sobre los textos del código con solo esos cambios: la de los
+términos, con las reglas 2 y 4, y la de la política, con el punto 3. Con la misma cuenta, los textos de hoy dan las de `borrador-1` y `borrador-2`, que son las
+suyas. La huella de la sección D, que solo cambiaba la regla 2, ya no vale.
 
 ## Resumen para aprobación
 
 Un turista podrá cancelar una reserva suya, pagada o no, hasta las 23:59 del día anterior. Al cancelar, la fecha queda libre. Si estaba pagada y cancela hasta
 36 horas antes, la aplicación anota que se le debe el 80 %; si cancela después, cancela igual y no se le debe nada. ASOPRADO devuelve el dinero por fuera, y un
-admin encuentra lo pendiente en el listado y lo marca como hecho, con su comprobante. El turista lo ve en su reserva. Siete fases, 22 archivos fuera de
-`docs/`, una migración que solo añade columnas vacías, y ningún contrato se rompe. **Una parada tuya: después de la fase F,** la última de código.
+admin encuentra lo pendiente en el listado y lo marca como hecho, con su comprobante. El turista lo ve en su reserva. Los términos y la política de datos lo dicen
+antes de que nada se guarde (E1). Ocho fases y 24 archivos fuera de `docs/` (E1), una migración que solo añade columnas vacías, y ningún contrato se rompe. **Una
+parada tuya: después de la fase G (E1),** la última de código.
 **Riesgo principal:** una cancelación a la vez que un aviso de pago. SQLite no lo ve; lo muestra la ronda.
-**No se toca:** la pasarela, el servicio de pagos, `refund_due`, las métricas ni la política de datos.
+**No se toca:** la pasarela, el servicio de pagos, `refund_due`, las métricas ni el borrado de la cuenta (E1).
 
-**Las dos propuestas de la sesión, una línea cada una:**
+**Ya lo decidiste con el plan delante, y va dentro (E1):**
 
-- **C7, no cancelar en silencio con otro monto:** el turista envía el valor que leyó y, si ya cambió, recibe 409 y no se cancela. *Si la quitas,* quien leyó
-  "se le devuelven $40.000" a las 11:59 y confirma a las 12:00 queda cancelado, con cero y sin aviso.
-- **C9, una devolución marcada no se puede desmarcar:** quien se equivoque pide ayuda al equipo de desarrollo. *Si la quitas,* hace falta otra ruta de admin y
-  otra fase, y el turista podría ver hecha una devolución que después deja de estarlo.
+- **Avisar y no cancelar** (C7): el turista envía el valor que leyó y, si ya cambió, recibe 409 y no se cancela nada.
+- **Una devolución marcada no se desmarca** (C9): quien se equivoque pide ayuda al equipo de desarrollo.
+- **La política de datos nombra la devolución y su comprobante,** en su punto 3, con el texto que autorizaste. Pasa a `borrador-3`, en una fase propia.
+- **La regla 4 de los términos cambia,** con el texto que autorizaste, en el mismo `borrador-2` que la regla 2.
+- **Borrar la cuenta no cancela las reservas** `(backlog BE-85)`. Lo resuelve el cliente, y no cubre a quien llame directo a la API ni a un admin que borre la cuenta de
+  un turista.
 
-**Lo que confirmas además:**
+**Lo que confirmas al aprobar:**
 
-1. Las demás consecuencias de C, con lo que corrige la sección anterior; y el texto de ADR-0047 (abajo).
-2. **El turista no ve el comprobante,** solo el valor y la fecha: es lo que le promete la regla 2. El admin sí lo ve.
-3. **La política de datos no nombra la devolución ni su comprobante.** Su punto 3 habla de las reservas y de los pagos. No la toco, porque un texto nuevo lo
-   autorizas tú. Si quieres nombrarlos, dilo antes de aprobar: es una fase más (Residuales, 1).
+1. Las demás consecuencias de C y las ocho que E1 lee de tus decisiones (E1), con lo que corrige la sección anterior; y el texto de ADR-0047 (abajo).
+2. **El turista no ve el comprobante,** solo el valor y la fecha: es lo que le promete la regla 2. El admin sí lo ve. La política le dice que se guarda (E1).
 
 ## Objetivo y decisiones bloqueadas
 
@@ -64,6 +70,9 @@ Que un turista suelte una reserva suya sin ayuda, y que nadie pierda de vista el
 9. **Los nombres:** `PATCH /reservas/{reservation_id}/cancelar`, con `expected_refund`; `PATCH /reservas/{reservation_id}/devolucion`, con `refund_receipt`; las
    columnas `refund_amount`, `refunded_at` y `refund_receipt`; en el detalle del turista, `can_cancel` y `refund_if_cancelled`; en el filtro `status` del
    admin, `refund_pending`; y la excepción `CancellationConflictError`.
+10. (E1) Si el valor que envía el turista ya no es el de ahora, 409 y no se cancela.
+11. (E1) Los dos textos y sus dos huellas van literales, como están en E1. La política cambia antes de que nada guarde una devolución.
+12. (E1) Borrar la cuenta sigue sin soltar las reservas: `app/services/user_service.py` no se toca, y ni el código, ni un docstring, ni un commit dicen que llamará a la regla.
 
 ## Análisis del redactor
 
@@ -73,61 +82,103 @@ Que un turista suelte una reserva suya sin ayuda, y que nadie pierda de vista el
   que es ese precio congelado (`:169`), y nada lo cambia después. Es el valor que ya usa ADR-0043. Límite: una `confirmed` puesta a mano por SQL, sin pago, también
   diría que se debe el 80 %.
 - **La regla vive en `app/services/reservation_cancellation.py`,** con la forma de `reservation_expiry.py`: calcula, escribe y prepara la auditoría, y
-  confirma quien la llama. Es lo que BE-85 podrá llamar (C19).
+  confirma quien la llama. (E1) C19 pierde su razón y el diseño no cambia: quien podrá usar `stage_cancellation` es `(backlog BE-71)`.
 - **El dato va en el detalle, como prefiere el cliente** (segunda adenda, 3). No hay razón en el código para otra ruta.
 - **Encontrar es un valor más de `status`,** junto a `live`, que tampoco es un estado. El parámetro ya llega hasta la consulta: solo cambian el enum y
   `_in_status`. El filtro del turista usa otro enum y no lo ve.
-- **Orden.** A solo cambia textos. B da las columnas que C escribe; D usa C; E y F exponen lo de D; G lo describe. Los docstrings citan ADR-0047, que se
-  escribe en G: va en el mismo PR.
-- **Tests que congelan algo:** las huellas de `tests/test_terms.py`; las columnas y los `CHECK` de `tests/test_models_schema.py`; los valores de
+- **Orden (E1).** A y B solo cambian textos, y B va antes que C para que ningún commit guarde la devolución y su comprobante sin que la política lo diga. C da las
+  columnas que D escribe; E usa D; F y G exponen lo de E; H lo describe. Los docstrings citan ADR-0047, que se escribe en H: va en el mismo PR.
+- **Tests que congelan algo:** las huellas de `tests/test_terms.py` y de `tests/test_privacy_policy.py` (E1); las columnas y los `CHECK` de `tests/test_models_schema.py`; los valores de
   `ReservationStatusFilter` y las claves del listado, en `tests/test_reservation_listing.py`; las claves de los dos detalles, en `tests/test_reservation_detail.py`; y
   el inventario de rutas. Cambian a propósito. Ninguna otra aserción se debilita.
 - **Riesgos:** los bloqueos, que se ven en la ronda; y que alguien marque una devolución que no hizo: queda su cédula en la auditoría.
-- **Comprobado aparte, fuera del repositorio:** la huella; las décimas del 80 %; que un comprobante de solo espacios se rechaza una vez recortado; y que
+- **Comprobado aparte, fuera del repositorio:** las dos huellas de E1 (E1); las décimas del 80 %; que un comprobante de solo espacios se rechaza una vez recortado; y que
   `batch_alter_table` sobre `reservations` conserva en SQLite sus dos índices parciales, pero falla con `PRAGMA foreign_keys=ON` si la reserva tiene un pago.
 
 ## Regla de alcance
 
-**Sí:** lo que nombran las siete fases. **No:** lo que cancela ASOPRADO y devolver los `refund_due` `(backlog BE-71)`, borrar la cuenta `(backlog BE-85)`, frenar a
-quien reserva y cancela en bucle `(backlog BE-107)`, el plazo de la devolución `(backlog BE-93)`, avisar por correo, las métricas, la regla 3 de los
-términos, la política de datos, y `AGENTS.md`, `docs/CONTEXT.md`, `docs/PLAN.md`, `docs/backlog.md`, `docs/para-el-cliente.md` y `docs/ERS.md`.
+**Sí:** lo que nombran las ocho fases (E1). **No:** lo que cancela ASOPRADO y devolver los `refund_due` `(backlog BE-71)`; el borrado de la cuenta, que sigue sin soltar
+las reservas y cuyo código no se toca (E1; `(backlog BE-85)`, que no se hace); que un turista cambie su correo, que es el punto 8 de la política (E1; `(backlog BE-108)`);
+frenar a quien reserva y cancela en bucle `(backlog BE-107)`; el plazo de la devolución `(backlog BE-93)`; avisar por correo; las métricas; las reglas 1 y 3 de los
+términos (E1); los otros nueve puntos de la política (E1); y `AGENTS.md`, `docs/CONTEXT.md`, `docs/PLAN.md`, `docs/backlog.md`, `docs/para-el-cliente.md` y `docs/ERS.md`.
 
 ## Fases
 
 En orden, un commit por fase, con la compuerta en 0. A cada mensaje se le añade la línea `Co-Authored-By` que dicte el sistema.
 
-### Fase A — Los textos que lee el turista (la más pequeña)
+(E1) Entra la fase B, y las siguientes corren una letra. Cuando E1 dice que no cambian las fases D, E y F, habla de las que aquí son E, F y G.
+
+### Fase A — Los términos que lee el turista (E1: el título)
 - **Parada de David: no**
 - **Archivos (5):** `app/core/terms.py`, `tests/test_terms.py`, `README.md`, `README.es.md`, `app/services/reservation_service.py`
 - **Cambios exactos:**
   - En la regla 2, "El 80 % se devuelve por la pasarela de pagos." se reemplaza por esto, literal y en una sola línea de texto, separado por un espacio de la
-    frase anterior. Las reglas 1, 3 y 4 no cambian:
+    frase anterior. Las reglas 1 y 3 no cambian (E1):
     ```text
     Puede cancelar hasta las 23:59 del día anterior al de la reserva; todas las horas son las de Colombia. La devolución la hace ASOPRADO por fuera de la aplicación, y usted ve en su reserva cuándo quedó hecha.
     ```
-  - La versión, `borrador-2`. `PUBLISHED_TERMS` gana una línea, y la de `borrador-1` no se toca:
+  - (E1) La regla 4 entera se reemplaza por esta, literal y en una sola línea de texto:
+    ```text
+    4. Borrar su cuenta no cancela sus reservas. Antes de borrarla, cancele las que tenga activas: al cancelarlas se aplican las reglas 1 y 2.
+    ```
+  - La versión, `borrador-2`. `PUBLISHED_TERMS` gana una línea, con la huella del texto entero (E1), y la de `borrador-1` no se toca:
     ```python
-    "borrador-2": "a7d982620ea1fef952c6ddad7d7de44875b09844c1d3113c6e308ac1416c9954",
+    "borrador-2": "91fc5836aeba9ca2b8db5ab51248184eb53e556fef858a675b13dc9dc11238f9",
     ```
   - Los dos README: `borrador-2` en `accepted_terms_version` del cuerpo de ejemplo.
   - (C16) El 409 de quien ya tiene una reserva sin pagar dice también que puede cancelarla. Solo cambia el texto.
 - **Tests (RED primero):** `test_the_current_text_is_the_one_its_version_published` falla con el texto nuevo y la versión vieja, y pasa con la versión y la huella
   nuevas. No se escribe ninguno que afirme sobre el texto (AGENTS §5).
 - **Criterio de aceptación:** la huella es la de este plan y no se vuelve a calcular: si el test no pasa con ella, el texto no es el de arriba y la fase se detiene.
-- **Fuera de alcance de esta fase:** la regla 3, que también nombra la pasarela, y volver a pedir la aceptación.
-- **Commit:** `feat(users): tell tourists how a cancelled reservation is refunded`
+- **Fuera de alcance de esta fase:** la regla 3, que también nombra la pasarela; volver a pedir la aceptación; y la política de datos, que es la fase B (E1).
+- **Commit** (E1: el cuerpo)**:** `feat(users): tell tourists how a cancelled reservation is refunded`
   ```text
   Rule 2 of the terms promised the 80 % through the payment gateway, which
   cannot do it: Wompi refuses to void part of a payment (BE-72, ADR-0047).
   ASOPRADO refunds by hand, and the text also says until when a tourist
   may cancel.
 
+  Rule 4 promised that deleting the account with a paid reservation counts
+  as cancelling it, and nothing does that. It now says that deleting the
+  account cancels nothing, and asks to cancel first.
+
   A new text takes a new version and its fingerprint (ADR-0037): the terms
   are now borrador-2, also in the example body of both READMEs. The refusal
   of a second unpaid reservation now says the first one can be cancelled.
   ```
 
-### Fase B — La reserva guarda la devolución que se debe
+### Fase B — La política de datos nombra la devolución (E1: nueva)
+- **Parada de David: no**
+- **Archivos (4):** `app/core/privacy_policy.py`, `tests/test_privacy_policy.py`, `README.md`, `README.es.md`
+- **Cambios exactos:**
+  - El punto 3 entero se reemplaza por este, literal y en una sola línea de texto. Los otros nueve no cambian:
+    ```text
+    3. De su actividad se guardan sus reservas y los pagos de esas reservas, con su valor, sus fechas, su estado y el medio de pago. Si usted cancela una reserva pagada y se le debe una devolución, se guarda cuánto se le debe, cuándo quedó hecha y el comprobante que anota ASOPRADO, que puede llevar la cuenta o el celular al que le devolvió el dinero. También se guarda un historial de lo que pasa con su cuenta, sus reservas y sus pagos, que lleva su cédula y, cuando un dato cambia, el valor anterior y el nuevo.
+    ```
+  - La versión, `borrador-3`. `PUBLISHED_POLICIES` gana una línea, con la huella del texto entero, y las de `borrador-1` y `borrador-2` no se tocan:
+    ```python
+    "borrador-3": "9298bd1a650c5aad8f2172021fe77da36dfacb9a82480ff73cc9c552ad6f2c2f",
+    ```
+  - Los dos README: `borrador-3` en `accepted_privacy_policy_version` del cuerpo de ejemplo.
+- **Tests (RED primero):** `test_the_current_text_is_the_one_its_version_published`, de `tests/test_privacy_policy.py`, falla con el texto nuevo y la versión vieja, y pasa con
+  la versión y la huella nuevas. No se escribe ninguno que afirme sobre el texto (AGENTS §5).
+- **Criterio de aceptación:** la huella es la de este plan y no se vuelve a calcular: si el test no pasa con ella, el texto no es el de arriba y la fase se detiene. En este
+  commit la base todavía no guarda ninguna devolución.
+- **Fuera de alcance de esta fase:** el punto 8, que es de `(backlog BE-108)`, y volver a pedir la aceptación a quien aceptó `borrador-2`.
+- **Commit:** `feat(users): tell tourists what is stored about their refund`
+  ```text
+  The next commits store, with a cancelled reservation, how much is owed,
+  when it was paid back and the receipt ASOPRADO writes, which may hold the
+  account or the phone number of the tourist (BE-72, ADR-0047). Point 3 of
+  the data policy says so before any commit stores it.
+
+  A new text takes a new version and its fingerprint (ADR-0040): the policy
+  is now borrador-3, also in the example body of both READMEs. The accounts
+  that accepted borrador-2 keep it, and a registration that still sends it
+  gets the 409 a version that is not current always got.
+  ```
+
+### Fase C (E1: antes B) — La reserva guarda la devolución que se debe
 - **Parada de David: no**
 - **Archivos (4):** `app/models/reservation.py`, `alembic/versions/b72f1c9e4a60_reservations_refund.py` (nuevo),
   `tests/test_migration_reservation_refunds.py` (nuevo), `tests/test_models_schema.py`
@@ -165,7 +216,7 @@ En orden, un commit por fase, con la compuerta en 0. A cada mensaje se le añade
   positive, of a reservation not cancelled, or done without its receipt.
   ```
 
-### Fase C — La regla: cuándo se puede cancelar y cuánto se devuelve
+### Fase D (E1: antes C) — La regla: cuándo se puede cancelar y cuánto se devuelve
 - **Parada de David: no**
 - **Archivos (5):** `app/services/reservation_cancellation.py` (nuevo), `app/core/exceptions.py`, `app/main.py`, `tests/test_domain_error_handler.py`,
   `tests/test_reservation_cancellation.py` (nuevo)
@@ -185,7 +236,7 @@ En orden, un commit por fase, con la compuerta en 0. A cada mensaje se le añade
   - La excepción responde 409 en el manejador.
 - **Criterio de aceptación:** fuera del texto de los términos, el 80 % y las 36 horas se escriben una sola vez en `app/`, en este módulo; ningún test usa la hora real.
 - **Fuera de alcance de esta fase:** las rutas y quién llama a la regla.
-- **Commit:** `feat(reservations): decide when to cancel and how much to refund`
+- **Commit** (E1: el cuerpo)**:** `feat(reservations): decide when to cancel and how much to refund`
   ```text
   The terms promised 80 % up to 36 hours before, and no code computed it
   (BE-72, ADR-0047). One function gives the amount, or says the reservation
@@ -194,10 +245,10 @@ En orden, un commit por fase, con la compuerta en 0. A cada mensaje se le añade
   and every day and hour is Colombia's.
 
   stage_cancellation writes the change and its audit row and never commits,
-  as stage_expiries does, so the account deletion can call it (BE-85).
+  as stage_expiries does: whoever calls it ends the transaction.
   ```
 
-### Fase D — Cancelar, marcar y encontrar, en el servicio
+### Fase E (E1: antes D) — Cancelar, marcar y encontrar, en el servicio
 - **Parada de David: no**
 - **Archivos (5):** `app/services/reservation_service.py`, `app/models/reservation.py`, `app/repositories/reservation_repository.py`,
   `tests/test_reservation_cancellation.py`, `tests/test_reservation_listing.py`
@@ -232,7 +283,7 @@ En orden, un commit por fase, con la compuerta en 0. A cada mensaje se le añade
   knowing which reservations they are.
   ```
 
-### Fase E — El turista lo lee y cancela
+### Fase F (E1: antes E) — El turista lo lee y cancela
 - **Parada de David: no**
 - **Archivos (5):** `app/services/reservation_detail_service.py`, `app/schemas/reservation_detail.py`, `app/api/routers/reservation.py`,
   `tests/test_route_guards.py`, `tests/test_reservation_detail.py`
@@ -266,7 +317,7 @@ En orden, un commit por fase, con la compuerta en 0. A cada mensaje se le añade
   full (BE-71); a test now holds it. Additive: no key changes.
   ```
 
-### Fase F — El admin encuentra las devoluciones y las marca
+### Fase G (E1: antes F) — El admin encuentra las devoluciones y las marca
 - **Parada de David: sí** (la ronda, abajo)
 - **Archivos (5):** `app/schemas/reservation.py`, `app/api/routers/reservation.py`, `tests/test_route_guards.py`, `tests/test_reservation_listing.py`,
   `tests/test_reservation_detail.py`
@@ -295,7 +346,7 @@ En orden, un commit por fase, con la compuerta en 0. A cada mensaje se le añade
   listing gain three keys and lose none.
   ```
 
-### Fase G — ADR-0047 y los README
+### Fase H (E1: antes G) — ADR-0047 y los README
 - **Parada de David: no**
 - **Archivos (5):** `docs/adr/0047-el-turista-cancela-su-reserva-y-la-devolucion-se-hace-a-mano-con-registro.md` (nuevo), la línea "Estado" de
   `docs/adr/0031-las-consultas-de-reservas-solo-leen-y-muestran-el-estado-real.md` y de
@@ -320,7 +371,7 @@ En orden, un commit por fase, con la compuerta en 0. A cada mensaje se le añade
 
 ## Lo que tiene que mostrar la ronda
 
-Después de la auditoría de F y antes de G, contra el PostgreSQL local de David. El guion lo escribe la sesión Mentor.
+Después de la auditoría de G y antes de H (E1), contra el PostgreSQL local de David. El guion lo escribe la sesión Mentor.
 
 1. **La migración:** sube, `alembic check` no encuentra diferencias, los cuatro `CHECK` están en `pg_constraint`, y baja y vuelve a subir. Las reservas que ya
    existían no cambian.
@@ -332,7 +383,7 @@ Después de la auditoría de F y antes de G, contra el PostgreSQL local de David
    (`40P01`).
 5. **Dos admins marcan la misma a la vez:** una sola marca, un solo comprobante.
 
-Si 3, 4 o 5 no salen así, G no empieza. **No muestra** dinero de verdad, ni nada contra Wompi.
+Si 3, 4 o 5 no salen así, H no empieza (E1). **No muestra** dinero de verdad, ni nada contra Wompi.
 
 ## Lo que este ítem le pide al cliente
 
@@ -342,18 +393,23 @@ Si 3, 4 o 5 no salen así, G no empieza. **No muestra** dinero de verdad, ni nad
 4. Después de cancelar, mostrar `refund_amount` y, cuando llegue, `refunded_at`, en hora de Colombia. Si se canceló sin pagar, se puede reservar otra enseguida (A3).
 5. No llevar a pagar una reserva cancelada. Si una página de Wompi quedó abierta y se paga, ese pago sale con `refund_due`.
 6. Para el admin, lo nuevo: listar con `status=refund_pending` y marcar con el comprobante, pidiendo confirmación, porque no se deshace.
-7. Nada por los términos `borrador-2`, si lee la versión de su ruta: un registro abierto con la anterior recibe el 409 que ya trata.
+7. Nada por los términos `borrador-2` ni por la política `borrador-3` (E1), si lee cada versión de su ruta: un registro abierto con la anterior recibe el 409 que ya trata.
+8. (E1) **El aviso de borrar la cuenta** mira las reservas de `GET /reservas/mias` sin `group`, que da las activas de hoy en adelante, y no el estado: una pagada sigue
+   `confirmed` después de su día. Pide cancelar primero las que tengan `can_cancel`, que está en el detalle de cada una y no en la lista. Una para hoy no lo tiene, y el
+   aviso no puede pedir que la cancele.
 
 ## Texto de ADR-0047
 
-Literal, con un solo hueco: `{fecha}`. **No se escribe en `docs/adr/` hasta la fase G.**
+Literal, con un solo hueco: `{fecha}`. **No se escribe en `docs/adr/` hasta la fase H (E1).** Lo que E1 cambió aquí dentro no lleva
+marca: el punto 13, nuevo; el 12; tres consecuencias, sobre borrar la cuenta; la alternativa 1, corregida, la 8 y la 9, que ahora dicen que decidió David, y la 10, nueva; y
+las menciones a E1, a ADR-0040 y a `tests/test_privacy_policy.py`.
 
 ````markdown
 # ADR-0047 — El turista cancela su reserva, y la devolución se hace a mano y queda registrada
 
 - **Estado:** aceptado (David, {fecha}, al aprobar el plan de BE-72)
 - **Propuesta:** Claude, `plan-redactor` (30 dic 2026), sobre las decisiones de David del 30 nov, del 1 dic y del 30 dic (secciones A
-  y B de la adenda de la verificación de BE-72) y las consecuencias que leyó de ellas la sesión Mentor (sección C)
+  y B de la adenda de la verificación de BE-72, y la enmienda E1 de su plan) y las consecuencias que leyó de ellas la sesión Mentor
 - **Ubicación en el repo:**
   `docs/adr/0047-el-turista-cancela-su-reserva-y-la-devolucion-se-hace-a-mano-con-registro.md`
 - **Supersede parcialmente:**
@@ -365,7 +421,7 @@ Literal, con un solo hueco: `{fecha}`. **No se escribe en `docs/adr/` hasta la f
 - **Origen:** backlog BE-72; `docs/deuda/BE-72/verificacion.md`, con sus dos adendas, y `docs/deuda/BE-72/plan.md`. Relación: ADR-0002
   (ya preveía que el usuario cancela), ADR-0021 (la auditoría), ADR-0028 (la reserva viva y la espera), ADR-0029 (los códigos),
   ADR-0030 (la transacción), ADR-0034 (`refund_due` y el orden de los bloqueos), ADR-0035 (el adaptador sigue sin llamar a nadie),
-  ADR-0037 (los términos) y ADR-0043 (el redondeo y las métricas).
+  ADR-0037 (los términos), ADR-0040 (la política de datos) y ADR-0043 (el redondeo y las métricas).
 
 ## Contexto
 
@@ -405,7 +461,10 @@ cuenta. Quedaba devolver por fuera de la aplicación, y entonces nadie sabría d
 11. **Cancelar y marcar bloquean solo la reserva.** El aviso de la pasarela bloquea el intento y después la reserva (ADR-0034, punto 9):
     como la cancelación no toca `payment_attempts`, ninguno puede quedarse esperando al otro.
 12. **Los términos pasan a `borrador-2`:** su regla 2 dice hasta cuándo se cancela y que la devolución la hace ASOPRADO por fuera de la
-    aplicación. El texto lo autorizó David.
+    aplicación; y su regla 4, que borrar la cuenta no cancela las reservas, y que se cancelen antes. El texto lo autorizó David.
+13. **La política de datos pasa a `borrador-3`** (ADR-0040, punto 2): su punto 3 dice que se guarda cuánto se debe, cuándo quedó hecha la
+    devolución y el comprobante, que puede llevar la cuenta o el celular del turista. El texto lo autorizó David. Cambia antes de que
+    ningún commit guarde esos datos.
 
 ## Consecuencias
 
@@ -418,6 +477,13 @@ cuenta. Quedaba devolver por fuera de la aplicación, y entonces nadie sabría d
 - **Quien reserva cerca de la medianoche para el día siguiente** puede llegar a las 00:00 sin haber pagado: todavía puede pagar, y ya no
   puede cancelar. Su cupo queda libre al vencer.
 - **Quien dejó de ser turista no cancela,** como ya le ocurre al pagar.
+- **Borrar la cuenta no cancela las reservas** (David). El cliente pide cancelarlas antes. No cubre a quien llame directo a la API ni a un
+  admin que borre la cuenta de un turista. La reserva sigue ocupando su fecha: sin pagar, hasta que vence, salvo que un pago que quedó
+  abierto se apruebe y la confirme; pagada, sin plazo. Y desde una cuenta borrada no se puede cancelar, porque no se puede entrar
+  `(backlog BE-85)`.
+- **Una reserva para hoy sigue activa y ya no se puede cancelar:** esa cuenta se borra con la reserva puesta, o al día siguiente.
+- **Quien cancela una pagada y después borra su cuenta ya no puede leer cuándo quedó hecha su devolución.** A un admin le sigue saliendo
+  entre las pendientes, con el nombre, el correo y la fecha en que se borró la cuenta.
 - **Un pago que se aprueba después de cancelar** queda `approved` y `refund_due`, por el 100 %. Nadie lo devuelve hasta
   `(backlog BE-71)`.
 - **Una anulación hecha en el panel de Wompi no cambia nada en la aplicación.** Para ella, la devolución es la que marca un admin.
@@ -425,7 +491,8 @@ cuenta. Quedaba devolver por fuera de la aplicación, y entonces nadie sabría d
 - **No se promete un plazo para devolver.** Lo decide ASOPRADO `(backlog BE-93)`.
 - **Las métricas cambian solas:** una pagada que se cancela deja de sumar en `confirmed_amount` y baja la tasa. El 20 % que conserva
   ASOPRADO, o el 100 % de quien canceló tarde, no se cuenta en ningún sitio.
-- **Las cuentas que aceptaron `borrador-1` lo conservan;** volver a pedir la aceptación sigue sin decidir (ADR-0037).
+- **Las cuentas que aceptaron `borrador-1` de los términos o `borrador-2` de la política los conservan;** volver a pedir la aceptación
+  sigue sin decidir (ADR-0037, ADR-0040).
 - **Límite del registro:** cabe una devolución por reserva, y solo en una cancelada. Si `(backlog BE-71)` tiene que devolver dos pagos de
   una reserva, o el de una vencida, necesita otra cosa.
 - **Aditivo** (ADR-0025): dos rutas, un valor de un filtro y claves nuevas en tres respuestas. La migración no llena ninguna fila;
@@ -433,8 +500,8 @@ cuenta. Quedaba devolver por fuera de la aplicación, y entonces nadie sabría d
 
 ## Alternativas consideradas
 
-1. **Devolver por la API, con respaldo a mano.** Era la decisión de David del 30 nov; la cambió al ver las pruebas. Si algún día Wompi
-   habilita su API, se añade encima de este registro.
+1. **Devolver por la API, con respaldo a mano.** Devolver por la pasarela era la decisión de David del 30 nov; la cambió al ver las
+   pruebas. Si algún día Wompi habilita su API, se añade encima de este registro.
 2. **Esperar a Wompi.** No elegida por David: el turista seguiría sin poder cancelar.
 3. **Que solo un superadmin marque la devolución.** No elegida por David: nadie decide nada ahí. El turista ya canceló y la aplicación ya
    calculó el monto.
@@ -445,8 +512,11 @@ cuenta. Quedaba devolver por fuera de la aplicación, y entonces nadie sabría d
 6. **Una regla distinta para las cuentas que no aceptaron los términos.** No elegida: David respondió que la API no cambia por ellas.
 7. **Una tabla de devoluciones.** No elegida: con una por reserva repite la clave de la reserva y no añade nada; y si apuntara al intento
    de pago, insertarla lo bloquearía después de la reserva, al revés que el aviso.
-8. **Cancelar con el monto que haya en ese momento, sin preguntar.** No elegida: quien leyó 40.000 podría recibir cero sin saberlo.
-9. **Poder desmarcar una devolución.** No elegida: el turista ya la leyó como hecha.
+8. **Cancelar con el monto que haya en ese momento, sin preguntar.** No elegida por David: quien leyó 40.000 podría recibir cero sin
+   saberlo.
+9. **Poder desmarcar una devolución.** No elegida por David: el turista ya la leyó como hecha.
+10. **Que borrar la cuenta cancele sus reservas.** Era la decisión de David del 13 y del 14 dic. No elegida el 30: lo resuelve el cliente,
+    que pide cancelarlas antes.
 
 ## Evidencia
 
@@ -473,33 +543,34 @@ cuenta. Quedaba devolver por fuera de la aplicación, y entonces nadie sabría d
   - PostgreSQL 16, "Explicit Locking" (https://www.postgresql.org/docs/16/explicit-locking.html), en extracto (13.3.2), leída por quien
     redactó este ADR: `FOR KEY SHARE` choca con `FOR UPDATE`.
 - **La suite:** `tests/test_reservation_cancellation.py`, `tests/test_reservation_detail.py`, `tests/test_reservation_listing.py`,
-  `tests/test_migration_reservation_refunds.py` y `tests/test_terms.py`. Lo que SQLite no ve, los bloqueos, lo prueba David contra su
-  PostgreSQL, en la bitácora del día en que lo corre.
+  `tests/test_migration_reservation_refunds.py`, `tests/test_terms.py` y `tests/test_privacy_policy.py`. Lo que SQLite no ve, los
+  bloqueos, lo prueba David contra su PostgreSQL, en la bitácora del día en que lo corre.
 ````
 
 ## Verificación final
 
-Desde la raíz, en Git Bash. "Hoy" es `a375f57`.
+Desde la raíz, en Git Bash. "Hoy" es `a9a6532` (E1), con el mismo código que `ce29502`.
 
 ```bash
 # 1. Las dos rutas → 1 y 1 (hoy 0 y 0); y el inventario, en verde
 grep -cF '"/{reservation_id}/cancelar"' app/api/routers/reservation.py
 grep -cF '"/{reservation_id}/devolucion"' app/api/routers/reservation.py
-./venv/Scripts/python.exe -m pytest tests/test_route_guards.py tests/test_migration_chain.py tests/test_terms.py -q
+./venv/Scripts/python.exe -m pytest tests/test_route_guards.py tests/test_migration_chain.py tests/test_terms.py tests/test_privacy_policy.py -q
 # 2. Una sola fórmula → 1 línea, en app/services/reservation_cancellation.py (hoy ninguna)
 grep -rnF 'Decimal("0.80")' app --include=*.py
 # 3. Lectores que deciden por la columna → las mismas 2 líneas de hoy: payment_service.py y reservation_service.py
 grep -rn "ReservationStatus.pending" app --include=*.py | grep -v "app/repositories/reservation_repository.py"
 # 4. Nadie llama a la pasarela → sin salida
 grep -rnE "import (httpx|aiohttp|requests)|private_key|PRIVATE_KEY" app --include=*.py
-# 5. Lo que no se toca → sin salida
-git diff --name-only ce29502 -- app/adapters app/services/payment_gateway.py app/services/payment_service.py app/repositories/payment_repository.py app/models/payment.py app/models/audit.py app/core/config.py app/core/privacy_policy.py app/api/dependencies.py .env.example conftest.py pyproject.toml constraints.txt
-# 6. Los términos → 1 línea, la de la regla 3 (hoy 2); y borrador-2 en los dos README (2 líneas en cada uno: términos y política)
+# 5. Lo que no se toca → sin salida (E1: sale la política y entra user_service.py)
+git diff --name-only ce29502 -- app/adapters app/services/payment_gateway.py app/services/payment_service.py app/repositories/payment_repository.py app/models/payment.py app/models/audit.py app/core/config.py app/services/user_service.py app/api/dependencies.py .env.example conftest.py pyproject.toml constraints.txt
+# 6. (E1) Los términos → 1 línea, la de la regla 3 (hoy 2); y en cada README, 1 línea por versión: términos borrador-2 y política borrador-3 (hoy 0 y 0)
 grep -cF "pasarela" app/core/terms.py
-grep -cF '"borrador-2"' README.md README.es.md
-# 7. Ninguna huella cambia ni se quita → sin salida
-git diff ce29502 -- tests/test_terms.py | grep -E "^-[^-]"
-# 8. Los archivos del ítem fuera de docs/ → 22; 23 si AGENTS.md ya lleva su texto (Residuales, 8)
+grep -cF '"accepted_terms_version": "borrador-2"' README.md README.es.md
+grep -cF '"accepted_privacy_policy_version": "borrador-3"' README.md README.es.md
+# 7. (E1) Ninguna huella cambia ni se quita, en los términos ni en la política → sin salida
+git diff ce29502 -- tests/test_terms.py tests/test_privacy_policy.py | grep -E "^-[^-]"
+# 8. (E1) Los archivos del ítem fuera de docs/ → 24; 25 si AGENTS.md ya lleva su texto (Residuales, 8)
 git diff --name-only ce29502 -- . ':!docs' | wc -l
 # 9. Ningún commit rompe el contrato → sin salida
 git log --format=%s ce29502..HEAD | grep -E "^[a-z]+(\([a-z0-9-]+\))?!:"
@@ -508,16 +579,19 @@ grep -l "ADR-0047" docs/adr/*.md
 grep -n "{fecha}" docs/adr/0031-*.md docs/adr/0042-*.md docs/adr/0047-*.md
 # 11. La compuerta → salida 0, 2000 tests o más y 99,55 % o más
 ./venv/Scripts/python.exe scripts/check.py
+# 12. (E1) Ni el código ni los commits de las fases nombran BE-85 → las dos, sin salida (hoy, igual)
+grep -rnF "BE-85" app tests alembic --include=*.py
+git log --format=%B a9a6532..HEAD -- app tests alembic docs/adr README.md | grep -F "BE-85"
 ```
 
 ## Residuales
 
-1. **La política de datos no nombra la devolución ni su comprobante** (`app/core/privacy_policy.py`, punto 3), que es un texto libre. Destino: lo que David diga al
-   aprobar; si no, una nota en `(backlog BE-93)`.
+1. **Cerrado (E1).** La política de datos no nombraba la devolución ni su comprobante: lo hace la fase B.
 2. **El pago que se aprueba después de cancelar** (C14): nadie devuelve ese 100 %. Destino: `(backlog BE-71)`, con el límite del punto 5 de "Donde la adenda y el
    código no coinciden".
 3. **La anulación hecha en el panel de Wompi** no cambia nada aquí (C15; `app/services/payment_service.py:247`). Destino: nota en `(backlog BE-71)`.
-4. **En cuántos días devuelve ASOPRADO** (E2) y si se vuelve a pedir la aceptación a quien aceptó `borrador-1`. Destino: `(backlog BE-93)`.
+4. **En cuántos días devuelve ASOPRADO** (E2) y si se vuelve a pedir la aceptación a quien aceptó `borrador-1` de los términos o
+   `borrador-2` de la política (E1). Destino: `(backlog BE-93)`.
 5. **Reservar y cancelar en bucle.** Ya tiene fila: `(backlog BE-107)`.
 6. **La API de reembolsos de Wompi.** Fila sugerida, `Sale → B-FUTURO`: "Devolver por la API de Wompi encima del registro de BE-72. `/v1/refunds` existe y responde
    422 en pruebas; la versión 2 se pide a soporte. Un 201 no significa que lo haya hecho (ADR-0047)".
@@ -532,11 +606,15 @@ grep -n "{fecha}" docs/adr/0031-*.md docs/adr/0042-*.md docs/adr/0047-*.md
    >   `refund_receipt`, juntas, `PATCH /reservas/{reservation_id}/devolucion`, para un admin; marcada, no se desmarca. No es `refund_due`, que habla de un pago
    >   que no confirmó su reserva. Un admin encuentra lo pendiente con `status=refund_pending`, y al turista no se le muestra el comprobante. Una `cancelled` no
    >   cuenta para la espera de ADR-0028 (`(backlog BE-107)`).
-9. **Los documentos de la sesión Mentor,** al cerrar: `docs/CONTEXT.md`, `docs/PLAN.md`, `docs/backlog.md` y `docs/para-el-cliente.md` (`:301-302` y las claves nuevas).
+9. **Los documentos de la sesión Mentor,** al cerrar: `docs/CONTEXT.md`, `docs/PLAN.md`, `docs/backlog.md` y `docs/para-el-cliente.md`.
+   (E1) Este último tiene que decir: la ruta para cancelar; dónde lee el turista cuánto se le devuelve y si ya se hizo; cómo un admin encuentra las devoluciones que se deben y
+   las marca; y las versiones `borrador-2` y `borrador-3`. Hoy dice que cancelar no existe (`:301-302`).
+10. **(E1) Un pago puede confirmar la reserva de una cuenta ya borrada** (`app/services/payment_service.py:70`): punto 7 de "Donde la adenda y el código no coinciden". Destino: nota
+    en `(backlog BE-85)`.
 
 ## Referencias
 
-Context7 no respondió en esta sesión (tiempo agotado). Lo que sigue sale del código instalado en `venv/`; no se abrió la documentación en línea de esas librerías, así
+Context7 no respondió en la sesión que escribió el plan ni en la que aplicó E1 (tiempo agotado); E1 no añade ninguna API (E1). Lo que sigue sale del código instalado en `venv/`; no se abrió la documentación en línea de esas librerías, así
 que no se enlaza.
 
 - Alembic 1.18.4, `batch_alter_table` con `create_check_constraint`: probado en una base SQLite en memoria; ya lo usa `b74c5e1d8a30`.
