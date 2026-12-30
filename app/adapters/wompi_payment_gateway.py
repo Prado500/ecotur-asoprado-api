@@ -128,12 +128,23 @@ class WompiPaymentGateway:
         public_key: Identifies the business; it travels in the address of the page.
         integrity_secret: Signs what the page charges, so nobody changes it on the way.
         events_secret: Wompi signs its events with it; it is another secret.
+        return_url: The client's page the tourist comes back to, without the reservation; None if
+            the page offers no way back (ADR-0046). It comes from the settings, never from what
+            the tourist sends.
     """
 
-    def __init__(self, *, public_key: str, integrity_secret: str, events_secret: str) -> None:
+    def __init__(
+        self,
+        *,
+        public_key: str,
+        integrity_secret: str,
+        events_secret: str,
+        return_url: str | None = None,
+    ) -> None:
         self.public_key = public_key
         self.integrity_secret = integrity_secret
         self.events_secret = events_secret
+        self.return_url = return_url
 
     def start_payment(self, request: PaymentRequest) -> Checkout:
         """Builds the address of the page where an attempt is paid.
@@ -141,27 +152,33 @@ class WompiPaymentGateway:
         The same attempt gives the same address, since an open attempt is given back by asking
         for its page again (ADR-0034, point 6).
 
+        With a return_url, the page also carries the way back: that address and the id of the
+        reservation being paid, which is how the client knows which one it was. Wompi's signature
+        does not cover it. Coming back is not having paid: only the signed event says that
+        (ADR-0046).
+
         Args:
             request: The attempt to pay.
 
         Returns:
-            Wompi's page, with the attempt's data and their signature.
+            Wompi's page, with the attempt's data, their signature and, if there is one, the way
+            back.
         """
         cents = str(int(request.amount * 100))
         deadline = _deadline(request.expires_at)
-        query = urlencode(
-            {
-                "public-key": self.public_key,
-                "currency": CURRENCY,
-                "amount-in-cents": cents,
-                "reference": request.reference,
-                "expiration-time": deadline,
-                "signature:integrity": signature_of(
-                    request.reference, cents, CURRENCY, deadline, self.integrity_secret
-                ),
-            }
-        )
-        return Checkout(url=f"{CHECKOUT_PAGE}?{query}")
+        data = {
+            "public-key": self.public_key,
+            "currency": CURRENCY,
+            "amount-in-cents": cents,
+            "reference": request.reference,
+            "expiration-time": deadline,
+            "signature:integrity": signature_of(
+                request.reference, cents, CURRENCY, deadline, self.integrity_secret
+            ),
+        }
+        if self.return_url is not None:
+            data["redirect-url"] = f"{self.return_url}/{request.reservation_id}"
+        return Checkout(url=f"{CHECKOUT_PAGE}?{urlencode(data)}")
 
     def interpret_event(self, headers: Mapping[str, str], body: bytes) -> PaymentEvent | None:
         """Checks the signature of an event, and reads it.

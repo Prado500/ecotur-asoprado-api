@@ -183,10 +183,11 @@ def get_payment_gateway(settings: Settings = Depends(get_settings)) -> PaymentGa
 
     Settings has already refused, at startup, any other value and a Wompi without its keys. The
     secrets come from the injected settings, so overriding get_settings changes them (ADR-0013),
-    and each gateway has its own: with Wompi, an event of the fake one is refused.
+    and each gateway has its own: with Wompi, an event of the fake one is refused. Wompi also gets
+    the address its page brings the tourist back to, or none if the settings turn it off (ADR-0046).
 
     Args:
-        settings (Settings): Application settings; supplies the name and the secrets.
+        settings (Settings): Application settings; supplies the name, the secrets and that address.
 
     Returns:
         PaymentGateway: The adapter, behind the port the payment service knows.
@@ -196,6 +197,7 @@ def get_payment_gateway(settings: Settings = Depends(get_settings)) -> PaymentGa
             public_key=settings.wompi_public_key,
             integrity_secret=settings.wompi_integrity_secret,
             events_secret=settings.wompi_events_secret,
+            return_url=settings.payment_return_url,
         )
     return FakePaymentGateway(settings.payment_events_secret)
 
