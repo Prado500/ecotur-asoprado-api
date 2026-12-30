@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-72/plan.md",
-  "current_target": "Fase_G",
+  "current_target": "Fase_H",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -33,8 +33,8 @@
       "description": "PATCH /reservas/{reservation_id}/cancelar, y el detalle del turista dice si puede cancelar, cuánto se le devuelve y si ya se hizo."
     },
     "Fase_G": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "a09e473",
       "description": "PATCH /reservas/{reservation_id}/devolucion y los tres datos de la devolución en las respuestas del admin. Lleva parada de David."
     },
     "Fase_H": {
@@ -44,6 +44,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase F en 2eb4231: PATCH /reservas/{reservation_id}/cancelar cancela con el valor que el turista leyó, y su detalle gana can_cancel, refund_if_cancelled, refund_amount y refunded_at; compuerta en 0, 2067 tests, 99,57 %. Sigue la fase G, que lleva parada de David.",
+  "last_handoff": "Fase G en a09e473: PATCH /reservas/{reservation_id}/devolucion marca la devolución con su comprobante, y las respuestas del admin ganan refund_amount, refunded_at y refund_receipt; compuerta en 0, 2083 tests, 99,57 %. Sigue la parada de David: la ronda contra PostgreSQL, después de la auditoría de G y antes de la fase H.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
