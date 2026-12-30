@@ -134,3 +134,26 @@ Sin hallazgos. Comprobado en esta auditoría, sobre `31e96e8` con el árbol limp
 - **`progress.json`:** hash real, `current_target` en `Fase_G`, `last_handoff` al día y `edit_rules` intacto.
 - **Límite ya declarado, no es un hallazgo:** los bloqueos no se han visto actuar, porque SQLite ignora `FOR UPDATE`. Son los puntos 3 a 5 de la ronda, después
   de la fase G.
+
+## Auditoría Fase G — 2026-12-30
+**Veredicto Fase G: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Comprobado en esta auditoría, sobre `f25df28` con el árbol limpio:
+
+- **Compuerta:** código 0; 2083 passed (línea base, 2000; en la fase F, 2067: los 16 nuevos son de esta fase); cobertura 99,57 % (línea base, 99,55 %);
+  4 contratos KEPT; ruff y mypy, 0 errores, también por separado en los cinco `.py` de la fase.
+- **Commit `a09e473`:** asunto y cuerpo iguales a los del plan, comparados con `diff`; toca solo los cinco archivos de la fase.
+- **Las respuestas del admin:** cada fila de `GET /reservas/` gana `refund_amount`, `refunded_at` y `refund_receipt`, sin valor por defecto, y el detalle las hereda.
+- **`PATCH /reservas/{reservation_id}/devolucion`:** `AdminDep`, id acotado y `refund_receipt` obligatorio, recortado, de 1 a 100 caracteres y sin el carácter nulo;
+  responde las cuatro claves. Va antes de la ruta que se declara la última, y el router solo delega en `mark_refunded`, de la fase E.
+- **Docstrings e inventario:** el del filtro `status` y el del listado nombran `refund_pending`; la ruta está como `admin`, con cuerpo vacío.
+- **Tests:** están todos los que pide el plan, con un admin y con un superadmin. En los ya existentes no se quita ninguna aserción.
+- **RED repetido** en una copia fuera del repositorio, con `app/` de `2612fc4`: 22 failed, 176 passed. Con la fase: 198 passed. Y doce cambios a mano (el
+  guard, el límite del id, el comprobante que se pasa al servicio, las reglas del cuerpo, las tres claves de la fila y el valor de la respuesta) hacen fallar,
+  cada uno, al menos un test.
+- **Fuera de alcance:** el comprobante no sale en el detalle del turista; nada desmarca una devolución; ni los pagos ni las métricas cambian.
+- **"Verificación final" del plan:** no toca todavía (la última fase es la H). De sus puntos, los que se miraron dan lo esperado: 1, 1 y 1; 2, una línea; 3, las
+  dos líneas de hoy; 6, entero; 8, 24 archivos; 4, 5, 7, 9 y 12, sin salida.
+- **`progress.json`:** hash real, `current_target` en `Fase_H`, `last_handoff` al día y `edit_rules` intacto.
+- **Pendiente, y no es un hallazgo:** el criterio de aceptación pide también la ronda contra PostgreSQL, que no se ha corrido y esta auditoría no da por
+  cumplida. Es la parada de David: va ahora, antes de la fase H, y si sus puntos 3, 4 o 5 no salen como están escritos, H no empieza.
