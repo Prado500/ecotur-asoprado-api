@@ -1,6 +1,6 @@
 # Para el cliente: qué hace hoy el backend que el cliente debe usar
 
-> **Versión 1.1 — 29 dic 2026.** Bitácora `2026-12-29` (primera versión: nueve bloques, de BE-70 a BE-75; y, con BE-96 ejecutada entera, el bloque 10).
+> **Versión 1.1 — 29 dic 2026.** Bitácora `2026-12-29` (primera versión: nueve bloques, de BE-70 a BE-75; y, con BE-96 ejecutada entera, el bloque 10, en `develop` desde ese día).
 >
 > **Qué es.** El archivo de handoff del backend hacia el cliente, decidido por David el 28 dic `(CONTEXT §6)`. Dice, bloque
 > por bloque, qué hace ya la API en `develop` que el cliente tiene que usar, y cuál es urgente. Su espejo es
@@ -16,7 +16,7 @@
 
 ## Cómo se comprobó esta versión
 
-Los bloques 1 a 9, sobre el commit `1005c53` de `develop` (el merge del PR #134), en una copia, sin tocar el repositorio ni la base de nadie. El bloque 10 sale de su plan y de la ronda de David contra su PostgreSQL `(docs/deuda/BE-96/)`:
+Los bloques 1 a 9, sobre el commit `1005c53` de `develop` (el merge del PR #134), en una copia, sin tocar el repositorio ni la base de nadie. El bloque 10 sale de su plan y de la ronda de David contra su PostgreSQL `(docs/deuda/BE-96/)`; sus códigos, sus dos campos y el corte por período se comprobaron además, tras su merge, con peticiones a la aplicación sobre un PostgreSQL de la sesión Mentor. Los bloques 1 a 9 se comprobaron así:
 
 - **Contra el OpenAPI que genera la aplicación:** todas las rutas, los parámetros con sus límites, los cuerpos, los campos
   de cada respuesta y las listas cerradas de valores de este archivo.
@@ -28,8 +28,7 @@ Los bloques 1 a 9, sobre el commit `1005c53` de `develop` (el merge del PR #134)
 
 ## Dónde está cada cosa
 
-- **En `develop`, desplegado:** los bloques 1 a 9.
-- **Todavía no en `develop`:** el bloque 10 `(backlog BE-96)`. Su PR está por abrir; hasta que se mezcle, su ruta no existe en el backend desplegado y `por-paquete` no trae sus dos campos.
+- **En `develop`, desplegado:** los diez bloques. El 10, desde el 29 dic `(backlog BE-96)`.
 - **En `staging` y en `main`:** nada de lo de este archivo. Los dos cambios del registro (bloque 1) rompen el contrato y
   llegarán juntos: no conviene promover a `staging` sin un cliente que ya envíe las dos versiones `(docs/deuda/BE-98/)`.
 
@@ -94,9 +93,10 @@ cuentas.
   con `id`, `service_id`, `cedula`, `reservation_date`, `status`, `total_amount`, `party_size_snapshot` y `expires_at`,
   que es hasta cuándo se puede pagar.
 - **Solo reserva una cuenta de turista:** a un admin, 403.
-- **409:** la fecha ya está tomada, el paquete no se puede reservar ahora, el turista ya tiene una reserva sin pagar, o
-  está en espera por reservas que dejó vencer. El texto de la espera no dice cuándo podrá reservar de nuevo.
-- **400:** la fecha no cumple la antelación del paquete o cae fuera de lo que ofrece.
+- **409:** la fecha ya está tomada, el paquete no se ofrece ese día o no se puede reservar ahora, el turista ya tiene una
+  reserva sin pagar, o está en espera por reservas que dejó vencer. El texto de la espera no dice cuándo podrá reservar
+  de nuevo.
+- **400:** la fecha no cumple la antelación mínima del paquete o está a más de 365 días.
 
 ## Bloque 3. Un turista paga su reserva
 
@@ -252,7 +252,7 @@ cuentas.
 
 ## Bloque 10. El cliente avisa de cada vista de un paquete, y el panel la muestra
 
-**Origen:** `(backlog BE-96)`; ADR-0044. Rige cuando su PR esté en `develop`. Todo es nuevo; nada de lo que el cliente ya usa cambia. **Mientras el cliente no avise, no se cuenta nada.**
+**Origen:** `(backlog BE-96)`; ADR-0044. Todo es nuevo; nada de lo que el cliente ya usa cambia. **Mientras el cliente no avise, no se cuenta nada.**
 
 - **El aviso:** `POST /servicios/{service_id}/vistas`, sin cuerpo y sin sesión. **Códigos:** 204, contada, sin contenido que leer; 404 si el paquete no existe o está en la papelera; 409 si está inactivo; 422 si el id no es un entero de 1 a 2147483647.
 - **Cuándo se envía:** una vez por cada apertura de la pantalla de un paquete, y no cada vez que la pantalla se redibuja. Si la misma persona sale y vuelve a entrar, es otra apertura y otro aviso.

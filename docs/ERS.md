@@ -1,7 +1,7 @@
 # Documento de Elicitación y Especificación de Requisitos de Software (ERS)
 
 > **Qué es este archivo.** Copia en Markdown del PDF "Documento de Elicitación y Especificación de Requisitos de
-> Software v2" (17 páginas), que David entregó a la sesión Mentor el 24 dic 2026 y pidió calcar aquí. El original es
+> Software v2" (18 páginas), que David entregó a la sesión Mentor el 29 dic 2026 y pidió calcar aquí. El original es
 > el PDF; si divergen, gana el PDF. El texto se copia tal cual, con sus fechas y su redacción; solo se restauran las
 > tildes que la extracción del PDF separa. No se copian las tres figuras (se deja su pie) ni el índice.
 
@@ -11,18 +11,18 @@ Ecotur-ASOPRADO. Entregable perteneciente al desarrollo del objetivo 1.
 - **Universidad de Ibagué**
 - **Autores:** David Alejandro De los Reyes Ostos, María Paula Ramos Carrillo
 - **Stakeholder / Asesor Organizacional:** Ing. Juan Guillermo Bahamón Sánchez
-- **Fecha:** 28 de marzo de 2026
+- **Fecha:** 09 de marzo de 2026
 
 ## 1 Introducción
 
 ### 1.1 Propósito
 
 El presente documento tiene como propósito consolidar los requerimientos funcionales y no funcionales elicitados
-durante las sesiones de análisis de involucrados realizadas en abril de 2026 con la gerencia, las áreas internas,
-turistas potenciales y aliados locales de ASOPRADO. Los requisitos se derivan de los entregables de la Metodología de
-Marco Lógico (objetivo específico 1 del trabajo de grado), cuyos hallazgos se condensan en este documento. Este
-artefacto sirve como base formal (basada en lineamientos IEEE 830) para el diseño, desarrollo y construcción del
-Mínimo Producto Viable (MVP) del ecosistema digital turístico de la organización.
+durante las sesiones de análisis de involucrados realizadas entre febrero y marzo de 2026 con la gerencia, las áreas
+internas, turistas potenciales y aliados locales de ASOPRADO. Los requisitos se derivan de los entregables de la
+Metodología de Marco Lógico (objetivo específico 1 del trabajo de grado), cuyos hallazgos se condensan en este
+documento. Este artefacto sirve como base formal (basada en lineamientos IEEE 830) para el diseño, desarrollo y
+construcción del Mínimo Producto Viable (MVP) del ecosistema digital turístico de la organización.
 
 ### 1.2 Alcance del Proyecto
 
@@ -134,8 +134,8 @@ dispositivo móvil o computador, para asegurar mi lugar en la experiencia sin ac
 - Cada paquete se presta una sola vez por día: el sistema debe rechazar la reserva si el paquete ya tiene una reserva
   vigente ("Pendiente de Pago" o "Confirmada") para esa fecha. Esta regla debe garantizarla la base de datos y no
   solo el código, de modo que ante solicitudes simultáneas se registre una sola reserva.
-- Solo deben poder reservarse fechas que cumplan la antelación mínima configurada para el paquete (24 horas por
-  defecto).
+- Solo deben poder reservarse fechas que cumplan la antelación mínima configurada para el paquete (un día
+  calendario, por defecto).
 - Al crearse la reserva, el sistema debe registrar de forma automática, sin intervención del personal: turista,
   paquete, fecha del servicio, valor total, fecha de creación y estado "Pendiente de Pago". Toda reserva creada
   cuenta como reserva iniciada para la tasa de conversión (HU-08).
@@ -189,7 +189,7 @@ catálogo sin depender de registros dispersos entre las áreas.
 - Permitir programar y modificar las fechas en que el paquete está disponible.
 - Permitir configurar la antelación mínima con que puede reservarse el paquete (HU-04).
 - Permitir activar y desactivar un paquete: uno inactivo no aparece en el catálogo (HU-03) ni admite nuevas reservas,
-  pero conserva sus reservas y su histórico. Los paquetes no se eliminan.
+  pero conserva sus reservas y su histórico. Los paquetes solo se eliminan de forma lógica, mutando su estado.
 - Los cambios deben reflejarse en el catálogo de inmediato, sin intervención técnica.
 - Cada creación, modificación, activación o desactivación debe quedar en el registro de auditoría (HU-12).
 
@@ -228,7 +228,8 @@ tener que acudir ni comunicarme con las oficinas de ASOPRADO.
   próximas de las ya concluidas.
 - El Turista debe poder filtrar su historial por estado de la reserva y por rango de fechas del servicio.
 - El Backend debe entregar únicamente las reservas cuyo titular coincide con el usuario del token (JWT); la solicitud
-  del detalle de una reserva ajena debe responder con un error de autorización, sin revelar si la reserva existe.
+  del detalle de una reserva ajena debe responder con un error de autorización o de no encontrado, sin revelar si la
+  reserva existe.
 - Si el Turista no tiene reservas, o el filtro no arroja resultados, el sistema debe mostrar un mensaje informativo y
   un acceso directo al catálogo (HU-03).
 - La consulta es de solo lectura: no modifica el estado ni los datos de la reserva.
@@ -258,8 +259,9 @@ responder las solicitudes de clientes, aliados y demás áreas sin reunir inform
   reserva debe incluir además la fecha y la referencia del pago.
 - El Administrador debe poder buscar por nombre o correo del turista y filtrar por paquete, estado y rango de fechas,
   incluidas las reservas ya concluidas.
-- Los listados deben paginarse en el Backend y exponer únicamente los datos personales necesarios para la gestión del
-  servicio (RNF-01).
+- El Backend puede enviar la lista completa de paquetes para el alcance del mínimo producto viable, ya que no se
+  proyecta un número que supere los 15 paquetes y/o servicios turísticos dentro del horizonte del TdG. El backend debe
+  exponer únicamente los datos personales necesarios para la gestión del servicio (RNF-01).
 - La consulta es de solo lectura: no modifica paquetes, reservas ni usuarios.
 
 **Trazabilidad:** Componente 1 de la matriz de marco lógico (actividad 1.2, acción A3). Actas N.º 1 (puntos 3 y 6),
@@ -278,8 +280,9 @@ desactivar las cuentas de los usuarios sobre los que mi rol tiene privilegios, p
 - El sistema maneja tres roles: "Superadministrador", "Administrador" y "Turista". El registro público (HU-01) solo
   crea cuentas con rol "Turista"; las cuentas de los otros dos roles solo se crean desde el panel.
 - Respetar la jerarquía de roles: el Superadministrador puede crear, modificar, activar y desactivar cuentas de
-  Administradores y de Turistas; el Administrador, solo cuentas de Turistas; el Turista solo actúa sobre su propia
-  cuenta y sus propias reservas.
+  Administradores; el Administrador puede modificar, activar y desactivar cuentas de Turistas, pero no crearlas; el
+  Turista solo actúa sobre su propia cuenta y sus propias reservas. Los turistas nacen de dos formas: una persona crea
+  su cuenta o el equipo técnico crea turistas de prueba para fines de desarrollo.
 - Un Superadministrador puede crear o activar la cuenta de otro Superadministrador.
 - Ningún usuario puede modificar su propio rol; toda acción fuera de los privilegios del rol debe responder con un
   error de autorización.
@@ -361,6 +364,23 @@ tecnológicos y legales bajo los cuales debe operar el ecosistema digital.
   digital centrada en la "aventura y el agroturismo accesible", posicionando el portafolio turístico de la
   organización de manera atractiva.
 
+## 5 Definición de Terminado (DoD) – Versión 1.0 (Propuesta Inicial)
+
+A partir del levantamiento de información realizado, el equipo de desarrollo propone la siguiente Definición de
+Terminado (DoD v1) como estándar de calidad inicial para los incrementos del producto. Esta propuesta queda sujeta a
+revisión y aprobación formal con la gerencia durante la reunión de planificación de la Iteración 1 (Sprint Planning).
+
+Una historia de usuario se considera terminada únicamente cuando cumple todos los criterios de la Tabla 2.
+
+*Cuadro 2: Definición de Terminado, versión 1 (DoD v1), vigente desde la iteración 1. Fuente: propia.*
+
+| Criterio | Cómo se verifica |
+|---|---|
+| Código integrado en la rama de integración (`develop`) | Merge en `develop` con trazabilidad verificable en el historial de commits |
+| Endpoints nuevos documentados en Swagger, si la HU tiene backend | El endpoint aparece en Swagger |
+| Criterios de aceptación verificados por el equipo con prueba manual en local, antes de la revisión | Marca en la tarjeta del Backlog |
+| Al menos un integrante puede explicar qué hace el código asistido por IA y por qué se resolvió así | Una línea en la tarjeta o en el commit |
+
 ## Referencias
 
 [1] Object Management Group (OMG), *OMG Unified Modeling Language (OMG UML) Version 2.5.1*, Dic. 2017. [En línea].
@@ -371,4 +391,7 @@ en: https://resources.sei.cmu.edu/library/
 
 [3] D. A. De los Reyes Ostos y M. P. Ramos Carrillo, *Sesiones de Elicitación de Requisitos: Proyecto
 Ecotur-ASOPRADO*, Actas de reunión N.º 1 a N.º 6 (gerencia, áreas de Conservación, Operación y Contable, turistas
-potenciales y aliados locales), ASOPRADO, Prado, Tolima, Colombia, 15–24 abr. 2026.
+potenciales y aliados locales), ASOPRADO, Prado, Tolima, Colombia, 27 feb. – 06 mar. 2026.
+
+[4] K. Schwaber y J. Sutherland, *The Scrum Guide: The Definitive Guide to Scrum: The Rules of the Game*, Nov. 2020.
+[En línea]. Disponible en: https://scrumguides.org/scrum-guide.html

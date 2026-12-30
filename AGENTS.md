@@ -88,6 +88,14 @@ sobreingeniería. Explicas el trade-off de cada decisión no trivial. Dices las 
 - **Reenvío del enlace (ADR-0023):** solo lo recibe un turista no borrado con `email_verified_at` vacía, activo o no;
   entre dos enlaces pasan `VERIFICATION_RESEND_INTERVAL_SECONDS` (`users.verification_sent_at`, que escriben el
   registro y el reenvío, sin fila de auditoría); `POST /usuarios/reenviar-verificacion` responde siempre lo mismo.
+- **Claves y conexiones (ADR-0045):** en la web, una clave se calcula o se compara con `run_in_password_thread`
+  (`app/core/password_thread.py`), nunca dentro del bucle ni en los hilos por defecto de `asyncio`: es un hilo solo
+  para las claves, uno por proceso, y `PASSWORD_THREADS` no se sube sin volver a medir. Y nunca con una conexión
+  tomada: antes se llama a `UnitOfWork.release_connection()`, o se calcula antes de la primera consulta si nadie abrió
+  la sesión. `release_connection()` confirma una transacción que solo leyó: no va entre dos escrituras que tengan que
+  quedar juntas. El login de un correo que no existe compara contra `ABSENT_ACCOUNT_HASH`, con el costo de una clave
+  real, y falla siempre. El registro y el reenvío sueltan la conexión después de su última escritura, antes del
+  correo: una escritura nueva en ellos va antes de soltarla.
 - **Términos y condiciones (ADR-0037):** el texto vigente y su versión viven juntos en `app/core/terms.py` y los
   sirve `GET /usuarios/terminos`; un texto nuevo lleva una versión nueva, su huella en `tests/test_terms.py`, donde
   ninguna línea se cambia ni se quita (ese test y `tests/test_privacy_policy.py` son las dos únicas excepciones a la

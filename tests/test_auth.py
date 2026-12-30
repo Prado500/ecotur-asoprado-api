@@ -1,3 +1,4 @@
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from typing import Any
 from unittest.mock import ANY
@@ -5,6 +6,7 @@ from unittest.mock import ANY
 import jwt
 import pytest
 from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.routers import user as user_router
 from app.core.config import get_settings
@@ -14,6 +16,7 @@ from app.core.security import (
     get_password_hash,
 )
 from app.core.terms import CURRENT_TERMS
+from app.db.database import get_db
 from app.main import app
 from app.models.audit import AuditAction, AuditLog
 from app.models.user import User, UserRole
@@ -92,6 +95,89 @@ async def test_register_builds_the_verification_link_from_frontend_url(client, m
         token=ANY,
         base_url="https://front.example",
     )
+
+
+# ==========================================
+# BE-102: CREATING AN ACCOUNT WITHOUT HOLDING THE CONNECTION (ADR-0045)
+# ==========================================
+
+
+@pytest.fixture
+def request_sessions(client) -> list[AsyncSession]:
+    """Collects the session each request gets, so a test can look at it while the app runs."""
+    sessions: list[AsyncSession] = []
+    open_session = app.dependency_overrides[get_db]
+
+    async def spy_get_db() -> AsyncIterator[AsyncSession]:
+        async for session in open_session():
+            sessions.append(session)
+            yield session
+
+    app.dependency_overrides[get_db] = spy_get_db
+    return sessions
+
+
+async def test_the_registration_email_leaves_with_no_transaction_open(
+    client, request_sessions, db_session, mock_send_email
+):
+    """The connection is given back before the email, and what was written stays (ADR-0045)."""
+    open_transactions: list[bool] = []
+    mock_send_email.side_effect = lambda **_: open_transactions.append(
+        request_sessions[-1].in_transaction()
+    )
+
+    response = await client.post("/usuarios/registro", json=USER_PAYLOAD)
+
+    assert response.status_code == 201
+    assert len(request_sessions) == 1
+    assert open_transactions == [False]
+    user = (await db_session.execute(select(User))).scalar_one()
+    assert (user.cedula, user.is_active) == (USER_PAYLOAD["cedula"], False)
+    audit = (await db_session.execute(select(AuditLog))).scalar_one()
+    assert (audit.action, audit.entity_name, audit.entity_id) == (
+        AuditAction.CREATE,
+        "User",
+        user.cedula,
+    )
+
+
+async def test_a_repeated_registration_leaves_no_account_nor_audit_row(client, db_session):
+    """Unhappy path: the second registration is 400, and only the first one is on record."""
+    first = await client.post("/usuarios/registro", json=USER_PAYLOAD)
+    assert first.status_code == 201
+
+    response = await client.post("/usuarios/registro", json=USER_PAYLOAD)
+
+    assert response.status_code == 400
+    assert set(response.json()) == {"detail"}
+    assert (await db_session.execute(select(User.cedula))).scalars().all() == [
+        USER_PAYLOAD["cedula"]
+    ]
+    audits = (await db_session.execute(select(AuditLog))).scalars().all()
+    assert [(a.action, a.entity_id) for a in audits] == [
+        (AuditAction.CREATE, USER_PAYLOAD["cedula"])
+    ]
+
+
+async def test_a_superadmin_repeating_an_account_leaves_no_account_nor_audit_row(
+    client, db_session, persist_user, make_auth_headers
+):
+    """Unhappy path: an email already taken is 400 for a superadmin too, and writes nothing."""
+    superadmin = await persist_user(role=UserRole.superadmin)
+    existing = await persist_user(email=USER_PAYLOAD["email"])
+    payload = {k: v for k, v in USER_PAYLOAD.items() if not k.startswith("accepted_")}
+
+    response = await client.post(
+        "/usuarios/admin",
+        json={**payload, "data_consent": True, "role": "admin", "is_active": True},
+        headers=make_auth_headers(superadmin),
+    )
+
+    assert response.status_code == 400
+    assert set(response.json()) == {"detail"}
+    cedulas = (await db_session.execute(select(User.cedula))).scalars().all()
+    assert sorted(cedulas) == sorted([superadmin.cedula, existing.cedula])
+    assert (await db_session.execute(select(AuditLog))).scalars().all() == []
 
 
 # ==========================================

@@ -62,8 +62,23 @@ def get_user_service(
     user_repo: UserRepository = Depends(get_user_repository),
     audit_service: AuditService = Depends(get_audit_service),
     user_access_policy: UserAccessPolicy = Depends(get_user_access_policy),
+    db: AsyncSession = Depends(get_db),
 ) -> UserService:
-    return UserService(user_repo, audit_service, user_access_policy)
+    """Builds the user service over the request's session.
+
+    The unit of work wraps the same session its repositories use, because FastAPI resolves
+    get_db once per request: releasing its connection releases theirs (ADR-0030, ADR-0045).
+
+    Args:
+        user_repo (UserRepository): Accounts, over the request's session.
+        audit_service (AuditService): Audit trail, over the same session.
+        user_access_policy (UserAccessPolicy): Rules that depend on the account.
+        db (AsyncSession): The request's session.
+
+    Returns:
+        UserService: The service, ready for one request.
+    """
+    return UserService(user_repo, audit_service, user_access_policy, UnitOfWork(db))
 
 
 # --- AZURE BLOB STORAGE DEPENDENCY HANDLING --- #

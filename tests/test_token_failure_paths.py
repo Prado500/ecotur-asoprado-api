@@ -24,6 +24,7 @@ from app.core.exceptions import InvalidVerificationTokenError
 from app.core.security import create_access_token, create_verification_token
 from app.main import app
 from app.models.user import User
+from app.repositories.unit_of_work import UnitOfWork
 from app.repositories.user_repository import UserRepository
 from app.services.audit_service import AuditService
 from app.services.user_access_policy import UserAccessPolicy
@@ -84,6 +85,7 @@ def _user_service(user_repo: Any) -> UserService:
         user_repo=user_repo,
         audit_service=create_autospec(AuditService, instance=True),
         user_access_policy=UserAccessPolicy(),
+        unit_of_work=create_autospec(UnitOfWork, instance=True),
     )
 
 

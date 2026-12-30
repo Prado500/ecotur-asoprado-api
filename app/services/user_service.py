@@ -13,6 +13,7 @@ from app.core.exceptions import (
     PrivacyPolicyVersionNotCurrentError,
     TermsVersionNotCurrentError,
 )
+from app.core.password_thread import run_in_password_thread
 from app.core.privacy_policy import CURRENT_PRIVACY_POLICY
 from app.core.security import (
     EMAIL_VERIFICATION_SCOPE,
@@ -24,6 +25,7 @@ from app.core.security import (
 from app.core.terms import CURRENT_TERMS
 from app.models.audit import AuditAction
 from app.models.user import User, UserRole
+from app.repositories.unit_of_work import UnitOfWork
 from app.repositories.user_repository import UserRepository
 from app.schemas.token import TokenResponse
 from app.schemas.user import (
@@ -35,6 +37,12 @@ from app.schemas.user import (
 )
 from app.services.audit_service import AuditService, changed_fields
 from app.services.user_access_policy import UserAccessPolicy
+
+# What the login compares against when the email has no account, so that it takes as long as with
+# one (ADR-0045). It is not a secret: it is the hash of a random text nobody kept, and the login
+# fails without an account whatever the comparison says. Its cost has to be the one
+# get_password_hash uses, and a test fails if they stop matching.
+ABSENT_ACCOUNT_HASH = "$2b$12$4/4etyrDlDjdevFpph6Ri.ddz/sOoRsmLdJDGDV6xrDs72GnGgYY."
 
 
 class RegistrationResult(NamedTuple):
@@ -76,10 +84,12 @@ class UserService:
         user_repo: UserRepository,
         audit_service: AuditService,
         user_access_policy: UserAccessPolicy,
+        unit_of_work: UnitOfWork,
     ):
         self.user_repo = user_repo
         self.audit_service = audit_service
         self.user_access_policy = user_access_policy
+        self.unit_of_work = unit_of_work
 
     async def register_tourist(self, user_data: TouristRegistration) -> RegistrationResult:
         """Registers a new tourist account and produces its verification token.
@@ -94,6 +104,10 @@ class UserService:
         account. Sending the policy version is the consent, so data_consent is stored true.
         The CREATE audit row carries the two versions and nothing else of the account
         (ADR-0037, ADR-0040).
+        The order matters (ADR-0045). The password is computed in the thread reserved for
+        passwords, because bcrypt would hold the event loop, and before the first query, so no
+        connection is taken meanwhile. The connection is given back after the last write, so it
+        is not held while the email goes out: a new write goes before that.
 
         Args:
             user_data (TouristRegistration): Validated payload describing the new account.
@@ -120,6 +134,8 @@ class UserService:
                 "Léala de nuevo y acéptela para crear su cuenta."
             )
 
+        password_hash = await run_in_password_thread(get_password_hash, user_data.password)
+
         existing_user = await self.user_repo.get_user_by_email_or_cedula(
             email=user_data.email, cedula=user_data.cedula
         )
@@ -133,7 +149,7 @@ class UserService:
             first_name=user_data.first_name,
             last_name=user_data.last_name,
             phone=user_data.phone,
-            password_hash=get_password_hash(user_data.password),
+            password_hash=password_hash,
             role=UserRole.tourist,
             data_consent=True,
             is_active=False,
@@ -158,6 +174,7 @@ class UserService:
                 "accepted_privacy_policy_version": saved_user.accepted_privacy_policy_version,
             },
         )
+        await self.unit_of_work.release_connection()
 
         # 3. Generate the verification token (the transport decides when it is emailed)
         token = create_verification_token(saved_user.email)
@@ -239,6 +256,8 @@ class UserService:
         registration included. Any other address gets None, and the caller answers the same
         either way, so the answer does not tell whether an account exists (ADR-0023). The
         send time is operational data: stamping it writes no audit row.
+        The connection is given back after that write, so it is not held while the email goes
+        out (ADR-0045): a new write goes before that.
 
         Args:
             email (str): Lowercased address the link is asked for.
@@ -257,12 +276,22 @@ class UserService:
 
         user.verification_sent_at = now
         await self.user_repo.save_user(user)
+        await self.unit_of_work.release_connection()
         return VerificationResend(
             user=user, verification_token=create_verification_token(user.email)
         )
 
     async def authenticate_user(self, credentials: UserLogin) -> TokenResponse:
         """Authenticates credentials and issues an access token.
+
+        The order matters (ADR-0045). It reads the account, gives the connection back and only
+        then compares the password, in the thread reserved for passwords: bcrypt takes about
+        0.25 s, and inside the event loop nobody else would be answered meanwhile. The thread
+        alone would move that wait to the connection pool.
+        An email with no account, or with one in the recycle bin, goes through the same
+        comparison against ABSENT_ACCOUNT_HASH, so the time does not tell which emails exist,
+        and it always fails. That an account is inactive is told only to whoever knows its
+        password.
 
         Args:
             credentials (UserLogin): Validated email/password payload.
@@ -275,8 +304,14 @@ class UserService:
             AccountNotActiveError: Account pending email verification.
         """
         user = await self.user_repo.get_non_deleted_user_by_email(credentials.email)
+        password_hash = user.password_hash if user else ABSENT_ACCOUNT_HASH
 
-        if not user or not verify_password(credentials.password, user.password_hash):
+        await self.unit_of_work.release_connection()
+        password_matches = await run_in_password_thread(
+            verify_password, credentials.password, password_hash
+        )
+
+        if not user or not password_matches:
             raise InvalidCredentialsError("Revise su correo y contraseña")
 
         if not user.is_active:
@@ -513,6 +548,10 @@ class UserService:
         point 1), so the service checks no role. The account is created
         instantly without requiring email verification. It is created before its
         audit entry, so a failed insert leaves no CREATE row (ADR-0021).
+        The order matters (ADR-0045). It gives back the connection the guard took, computes the
+        password in the thread reserved for passwords, because bcrypt would hold the event loop,
+        and only then looks for a duplicate: that check stays next to the insert, with no 0.25 s
+        in between.
 
         Args:
             user_data (UserCreateByAdmin): DTO containing profile and explicit role definitions.
@@ -525,6 +564,9 @@ class UserService:
         Raises:
             AlreadyExistsError: 400 Bad Request if the cedula or email already exists.
         """
+        await self.unit_of_work.release_connection()
+        password_hash = await run_in_password_thread(get_password_hash, user_data.password)
+
         existing_user = await self.user_repo.get_user_by_email_or_cedula(
             email=user_data.email, cedula=user_data.cedula
         )
@@ -541,7 +583,7 @@ class UserService:
             first_name=user_data.first_name,
             last_name=user_data.last_name,
             phone=user_data.phone,
-            password_hash=get_password_hash(user_data.password),
+            password_hash=password_hash,
             role=user_data.role,
             data_consent=user_data.data_consent,
             is_active=user_data.is_active,

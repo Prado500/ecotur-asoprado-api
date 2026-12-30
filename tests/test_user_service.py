@@ -1,8 +1,11 @@
 """Unit and integration tests for the transport-agnostic UserService contract."""
 
+import asyncio
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from typing import Any
-from unittest.mock import create_autospec
+from unittest.mock import create_autospec, patch
 
 import jwt
 import pytest
@@ -24,10 +27,13 @@ from app.core.security import (
     create_access_token,
     create_verification_token,
     get_password_hash,
+    verify_password,
 )
 from app.core.terms import CURRENT_TERMS, Terms
 from app.models.audit import AuditAction
-from app.models.user import UserRole
+from app.models.user import User, UserRole
+from app.repositories.audit_repository import AuditRepository
+from app.repositories.unit_of_work import UnitOfWork
 from app.repositories.user_repository import UserRepository
 from app.schemas.user import (
     TouristRegistration,
@@ -38,7 +44,7 @@ from app.schemas.user import (
 from app.schemas.user import UserRole as SchemaUserRole
 from app.services.audit_service import AuditService
 from app.services.user_access_policy import UserAccessPolicy
-from app.services.user_service import RegistrationResult, UserService
+from app.services.user_service import ABSENT_ACCOUNT_HASH, RegistrationResult, UserService
 
 
 def _tourist_payload(**overrides) -> TouristRegistration:
@@ -85,13 +91,97 @@ def audit_service() -> Any:
 
 
 @pytest.fixture
-def user_service(user_repo, audit_service) -> UserService:
-    """Builds the real service over autospec'd repositories and the real policy."""
+def unit_of_work() -> Any:
+    """Provides a strict autospec'd UnitOfWork so signature drift fails tests."""
+    return create_autospec(UnitOfWork, instance=True)
+
+
+def _build_service(user_repo: Any, audit_service: Any, unit_of_work: Any) -> UserService:
+    """Builds the real service and the real policy over the given collaborators."""
     return UserService(
         user_repo=user_repo,
         audit_service=audit_service,
         user_access_policy=UserAccessPolicy(),
+        unit_of_work=unit_of_work,
     )
+
+
+@pytest.fixture
+def user_service(user_repo, audit_service, unit_of_work) -> UserService:
+    """Builds the real service over autospec'd repositories and the real policy."""
+    return _build_service(user_repo, audit_service, unit_of_work)
+
+
+@pytest.fixture
+def session_service(db_session) -> UserService:
+    """Builds the service over the test's own session, as get_user_service does with a request's."""
+    return _build_service(
+        UserRepository(db_session),
+        AuditService(AuditRepository(db_session)),
+        UnitOfWork(db_session),
+    )
+
+
+class LoopProbe:
+    """Stands in for a password computation and tells whether the loop attends meanwhile.
+
+    The computation says it started and then waits for a signal that only the event loop can
+    give after that. Off the loop it gets the signal at once; inside the loop nobody can give it
+    and the wait ends at its limit. So the outcome does not depend on how fast the machine is.
+
+    Attributes:
+        attended: One entry per computation: whether the signal arrived.
+    """
+
+    _LIMIT_SECONDS = 3
+
+    def __init__(self, result: Any) -> None:
+        self.attended: list[bool] = []
+        self._result = result
+        self._loop = asyncio.get_running_loop()
+        self._started = asyncio.Event()
+        self._signal = threading.Event()
+
+    def compute(self, *_args: Any) -> Any:
+        """Replaces the computation: announces itself, waits for the loop, gives the result."""
+        self._loop.call_soon_threadsafe(self._started.set)
+        self.attended.append(self._signal.wait(timeout=self._LIMIT_SECONDS))
+        return self._result
+
+    async def attend(self) -> None:
+        """Gives the signal from the loop, once the computation has announced itself."""
+        async with asyncio.timeout(self._LIMIT_SECONDS * 2):
+            await self._started.wait()
+        self._signal.set()
+
+
+class MeetingProbe:
+    """Stands in for the password computations and tells whether two of them ever overlap.
+
+    Each computation waits a moment, once inside, for another one to come in. When two overlap,
+    at least the last to arrive finds the other there; when they go one by one, nobody ever comes.
+
+    Attributes:
+        met: One entry per computation: whether it found another one inside.
+    """
+
+    _LIMIT_SECONDS = 0.3
+
+    def __init__(self) -> None:
+        self.met: list[bool] = []
+        self._inside = 0
+        self._changed = threading.Condition()
+
+    def compute(self, result: Any) -> Any:
+        """Goes in, waits for company up to the limit, notes whether it came and goes out."""
+        with self._changed:
+            self._inside += 1
+            self._changed.notify_all()
+            self.met.append(
+                self._changed.wait_for(lambda: self._inside > 1, timeout=self._LIMIT_SECONDS)
+            )
+            self._inside -= 1
+        return result
 
 
 # ==========================================
@@ -353,6 +443,142 @@ async def test_authenticate_inactive_account_raises_account_not_active(
         await user_service.authenticate_user(
             UserLogin(email=user.email, password="correctPassword1")
         )
+
+
+async def test_the_loop_attends_while_the_login_compares_the_password(
+    user_repo, user_service, make_user
+):
+    """The comparison runs off the event loop, so the server keeps answering (ADR-0045)."""
+    user = make_user()
+    user_repo.get_non_deleted_user_by_email.return_value = user
+    probe = LoopProbe(result=True)
+
+    with patch(
+        "app.services.user_service.verify_password", autospec=True, side_effect=probe.compute
+    ):
+        result, _ = await asyncio.gather(
+            user_service.authenticate_user(UserLogin(email=user.email, password="anyPassword1")),
+            probe.attend(),
+        )
+
+    assert probe.attended == [True]
+    assert result.token_type == "bearer"
+
+
+@pytest.mark.parametrize("account_exists", [True, False])
+async def test_the_login_compares_with_no_transaction_open(
+    db_session, session_service, persist_user, account_exists
+):
+    """The login gives its connection back before comparing, with an account or without one."""
+    user = await persist_user()
+    email = user.email if account_exists else "ghost@example.com"
+    open_transactions: list[bool] = []
+
+    def compare(_plain_password: str, _hashed_password: str) -> bool:
+        open_transactions.append(db_session.in_transaction())
+        return False
+
+    with (
+        patch("app.services.user_service.verify_password", autospec=True, side_effect=compare),
+        pytest.raises(InvalidCredentialsError),
+    ):
+        await session_service.authenticate_user(UserLogin(email=email, password="anyPassword1"))
+
+    assert open_transactions == [False]
+
+
+@pytest.mark.parametrize("in_recycle_bin", [False, True])
+async def test_a_login_without_an_account_compares_against_the_absent_hash(
+    session_service, persist_user, in_recycle_bin
+):
+    """An unknown email and an account in the recycle bin cost one comparison, as a real one."""
+    email = "ghost@example.com"
+    if in_recycle_bin:
+        email = (await persist_user(deleted_at=datetime.now(UTC))).email
+
+    with (
+        patch(
+            "app.services.user_service.verify_password", autospec=True, return_value=False
+        ) as compare,
+        pytest.raises(InvalidCredentialsError),
+    ):
+        await session_service.authenticate_user(UserLogin(email=email, password="sentPassword1"))
+
+    compare.assert_called_once_with("sentPassword1", ABSENT_ACCOUNT_HASH)
+
+
+def test_the_absent_hash_costs_as_much_as_a_new_one():
+    """Same algorithm and cost as get_password_hash today: if the cost changes, this fails."""
+    _, algorithm, cost, _ = get_password_hash("anyPassword1").split("$")
+
+    assert ABSENT_ACCOUNT_HASH.split("$")[1:3] == [algorithm, cost]
+    assert verify_password("anyPassword1", ABSENT_ACCOUNT_HASH) is False
+
+
+async def test_without_an_account_nobody_enters_even_if_the_comparison_matches(
+    user_repo, user_service
+):
+    """The absent hash never lets anyone in, whatever the comparison says."""
+    user_repo.get_non_deleted_user_by_email.return_value = None
+
+    with (
+        patch("app.services.user_service.verify_password", autospec=True, return_value=True),
+        pytest.raises(InvalidCredentialsError),
+    ):
+        await user_service.authenticate_user(
+            UserLogin(email="ghost@example.com", password="anyPassword1")
+        )
+
+
+async def test_a_wrong_password_and_an_unknown_email_get_the_same_answer(client, persist_user):
+    """Over HTTP nothing in the answer tells which emails have an account (HU-02)."""
+    user = await persist_user(password_hash=get_password_hash("correctPassword1"))
+
+    wrong_password = await client.post(
+        "/usuarios/login", json={"email": user.email, "password": "wrongPassword1"}
+    )
+    unknown_email = await client.post(
+        "/usuarios/login", json={"email": "ghost@example.com", "password": "wrongPassword1"}
+    )
+
+    assert wrong_password.status_code == unknown_email.status_code == 401
+    assert set(wrong_password.json()) == {"detail"}
+    assert wrong_password.json() == unknown_email.json()
+    assert wrong_password.headers["www-authenticate"] == "Bearer"
+    assert unknown_email.headers["www-authenticate"] == "Bearer"
+
+
+@pytest.mark.parametrize(
+    ("password", "expected_status"), [("wrongPassword1", 401), ("correctPassword1", 403)]
+)
+async def test_an_inactive_account_is_told_so_only_with_its_password(
+    client, persist_user, password, expected_status
+):
+    """Whoever does not know the password never learns that the account is inactive."""
+    user = await persist_user(password_hash=get_password_hash("correctPassword1"), is_active=False)
+
+    response = await client.post(
+        "/usuarios/login", json={"email": user.email, "password": password}
+    )
+
+    assert response.status_code == expected_status
+    assert set(response.json()) == {"detail"}
+
+
+async def test_the_token_of_a_login_opens_the_profile(client, persist_user):
+    """The whole path works: the token a login returns identifies its account."""
+    user = await persist_user(password_hash=get_password_hash("correctPassword1"))
+
+    login = await client.post(
+        "/usuarios/login", json={"email": user.email, "password": "correctPassword1"}
+    )
+    assert login.status_code == 200
+    profile = await client.get(
+        "/usuarios/mi-perfil", headers={"Authorization": f"Bearer {login.json()['access_token']}"}
+    )
+
+    assert profile.status_code == 200
+    assert profile.json()["cedula"] == user.cedula
 
 
 # ==========================================
@@ -683,6 +909,169 @@ async def test_create_administrative_account_insert_failure_writes_no_audit_row(
     assert created_user.cedula == "5555555555"
     user_repo.create_user.assert_awaited_once_with(created_user)
     audit_service.log_transaction.assert_not_awaited()
+
+
+# ==========================================
+# CREATING AN ACCOUNT: OFF THE LOOP AND WITH NO CONNECTION TAKEN (BE-102, ADR-0045)
+# ==========================================
+
+
+async def _register(service: UserService, _actor: User) -> User:
+    """Creates an account as the public registration does."""
+    return (await service.register_tourist(_tourist_payload())).user
+
+
+async def _provision(service: UserService, actor: User) -> User:
+    """Creates an account as a superadmin does."""
+    return await service.create_administrative_account(_admin_payload(), actor)
+
+
+BOTH_WAYS = pytest.mark.parametrize(
+    "create_account", [_register, _provision], ids=["registration", "by-a-superadmin"]
+)
+
+
+@BOTH_WAYS
+async def test_the_loop_attends_while_creating_an_account_computes_the_password(
+    user_repo, user_service, make_user, create_account
+):
+    """The hash is computed off the event loop, so the server keeps answering."""
+    user_repo.get_user_by_email_or_cedula.return_value = None
+    user_repo.create_user.side_effect = lambda user: user
+    probe = LoopProbe(result="computed-hash")
+
+    with patch(
+        "app.services.user_service.get_password_hash", autospec=True, side_effect=probe.compute
+    ) as compute:
+        created, _ = await asyncio.gather(
+            create_account(user_service, make_user(role=UserRole.superadmin)), probe.attend()
+        )
+
+    assert probe.attended == [True]
+    compute.assert_called_once()
+    assert created.password_hash == "computed-hash"
+
+
+@BOTH_WAYS
+async def test_creating_an_account_computes_before_its_first_query_with_no_transaction_open(
+    db_session, session_service, persist_user, create_account
+):
+    """No connection is held while computing, and the duplicate is looked up only afterwards.
+
+    The superadmin's guard reads their account on the same session, so that way starts with a
+    transaction open; the registration is public and starts with none.
+    """
+    superadmin = await persist_user(role=UserRole.superadmin)
+    await db_session.commit()
+    if create_account is _provision:
+        await UserRepository(db_session).get_non_deleted_user_by_email(superadmin.email)
+    assert db_session.in_transaction() is (create_account is _provision)
+    steps: list[tuple[str, bool]] = []
+    look_up = UserRepository.get_user_by_email_or_cedula
+
+    def compute(_password: str) -> str:
+        steps.append(("compute", db_session.in_transaction()))
+        return "computed-hash"
+
+    async def spy_look_up(repo: UserRepository, email: str, cedula: str) -> User | None:
+        found = await look_up(repo, email=email, cedula=cedula)
+        steps.append(("look up", db_session.in_transaction()))
+        return found
+
+    with (
+        patch("app.services.user_service.get_password_hash", autospec=True, side_effect=compute),
+        patch.object(
+            UserRepository, "get_user_by_email_or_cedula", autospec=True, side_effect=spy_look_up
+        ),
+    ):
+        created = await create_account(session_service, superadmin)
+
+    assert steps == [("compute", False), ("look up", True)]
+    await db_session.refresh(created)
+    assert created.password_hash == "computed-hash"
+
+
+@pytest.mark.parametrize(
+    ("outdated", "error"),
+    [
+        ("accepted_terms_version", TermsVersionNotCurrentError),
+        ("accepted_privacy_policy_version", PrivacyPolicyVersionNotCurrentError),
+    ],
+)
+async def test_an_outdated_version_is_refused_without_computing_a_password(
+    user_service, outdated, error
+):
+    """An acceptance that is not the current one costs no computation."""
+    with (
+        patch("app.services.user_service.get_password_hash", autospec=True) as compute,
+        pytest.raises(error),
+    ):
+        await user_service.register_tourist(_tourist_payload(**{outdated: "old"}))
+
+    compute.assert_not_called()
+
+
+# ==========================================
+# THE THREAD RESERVED FOR PASSWORDS (BE-102, ADR-0045)
+# ==========================================
+
+
+async def test_passwords_asked_for_at_once_are_never_computed_at_once(
+    user_repo, user_service, make_user
+):
+    """A login and both ways of creating an account share one thread, and all of them finish."""
+    user = make_user()
+    user_repo.get_non_deleted_user_by_email.return_value = user
+    user_repo.get_user_by_email_or_cedula.return_value = None
+    user_repo.create_user.side_effect = lambda new_user: new_user
+    probe = MeetingProbe()
+
+    with (
+        patch(
+            "app.services.user_service.verify_password",
+            autospec=True,
+            side_effect=lambda *_args: probe.compute(True),
+        ),
+        patch(
+            "app.services.user_service.get_password_hash",
+            autospec=True,
+            side_effect=lambda *_args: probe.compute("computed-hash"),
+        ),
+    ):
+        token, registered, provisioned = await asyncio.gather(
+            user_service.authenticate_user(UserLogin(email=user.email, password="anyPassword1")),
+            _register(user_service, user),
+            _provision(user_service, make_user(role=UserRole.superadmin)),
+        )
+
+    assert probe.met == [False, False, False]
+    assert token.token_type == "bearer"
+    assert registered.password_hash == provisioned.password_hash == "computed-hash"
+
+
+async def test_a_login_does_not_wait_behind_the_default_executor(
+    user_repo, user_service, make_user
+):
+    """The password is computed even if the loop's own threads are all taken."""
+    user = make_user()
+    user_repo.get_non_deleted_user_by_email.return_value = user
+    loop = asyncio.get_running_loop()
+    loop.set_default_executor(ThreadPoolExecutor(max_workers=1))
+    release = threading.Event()
+    occupant = loop.run_in_executor(None, release.wait)
+
+    try:
+        with patch("app.services.user_service.verify_password", autospec=True, return_value=True):
+            async with asyncio.timeout(3):
+                result = await user_service.authenticate_user(
+                    UserLogin(email=user.email, password="anyPassword1")
+                )
+        assert not occupant.done()
+    finally:
+        release.set()
+        await occupant
+
+    assert result.token_type == "bearer"
 
 
 # ==========================================
