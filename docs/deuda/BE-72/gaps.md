@@ -108,3 +108,29 @@ Sin hallazgos. Comprobado en esta auditoría, sobre `7104bfd` con el árbol limp
 - **`progress.json`:** hash real, `current_target` en `Fase_F`, `last_handoff` al día y `edit_rules` intacto.
 - **Límite ya declarado, no es un hallazgo:** los bloqueos no se han visto actuar, porque SQLite ignora `FOR UPDATE`; solo se comprobó el SQL compilado para
   PostgreSQL. Son los puntos 3 a 5 de la ronda, después de la fase G.
+
+## Auditoría Fase F — 2026-12-30
+**Veredicto Fase F: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Comprobado en esta auditoría, sobre `31e96e8` con el árbol limpio:
+
+- **Compuerta:** código 0; 2067 passed (línea base, 2000; en la fase E, 2050: los 17 nuevos son de esta fase); cobertura 99,57 % (línea base, 99,55 %);
+  4 contratos KEPT; ruff y mypy, 0 errores, también por separado en los cinco `.py` de la fase.
+- **Commit `2eb4231`:** asunto y cuerpo iguales a los del plan, comparados con `diff`; toca solo los cinco archivos de la fase.
+- **El detalle del turista:** gana las cuatro claves, sin valor por defecto. El valor sale de `refund_if_cancelled`, con la misma hora con que se decide el
+  estado real, y está viva si ese estado no es `cancelled` ni `expired`. Ninguna consulta nueva.
+- **`PATCH /reservas/{reservation_id}/cancelar`:** `TouristDep`, id acotado, `expected_refund` obligatorio, de cero en adelante y con dos decimales como mucho;
+  responde las tres claves, con `0.00` si no se devuelve nada. Va antes de la ruta que se declara la última, y el router solo delega en `cancel_own`.
+- **Inventario:** la ruta está como `tourist`, con cuerpo vacío y 422 pasado el guard.
+- **Tests:** están todos los que pide el plan, también el del pago aprobado después de cancelar (C14). En los ya existentes no se quita ninguna aserción.
+- **RED repetido** en una copia fuera del repositorio, con `app/` de `d360502`: 21 failed, 109 passed. Con la fase: 130 passed. Y trece cambios a mano (las
+  cuatro claves, el estado real, el cero de la respuesta, los límites del cuerpo y del id, el valor que se pasa al servicio y el guard) hacen fallar, cada uno,
+  al menos un test.
+- **Criterio de aceptación:** el código que arma `payments` y `unapproved_payments` no cambia, y sus aserciones siguen iguales; todas las lecturas del detalle
+  van después de `ReadSnapshot.begin()`, y el test que lo comprueba no se tocó.
+- **Fuera de alcance:** el comprobante no sale en el detalle del turista; el listado `mias` y el detalle del admin conservan sus claves.
+- **"Verificación final" del plan:** no toca todavía (la última fase es la H). De sus puntos, los que se miraron dan lo esperado: 1, `cancelar` 1 y
+  `devolucion` 0, que es de la fase G; 2, una línea; 3, las dos líneas de hoy; 4, 5, 7, 9 y 12, sin salida; 8, 23 archivos, y falta el que añade la fase G.
+- **`progress.json`:** hash real, `current_target` en `Fase_G`, `last_handoff` al día y `edit_rules` intacto.
+- **Límite ya declarado, no es un hallazgo:** los bloqueos no se han visto actuar, porque SQLite ignora `FOR UPDATE`. Son los puntos 3 a 5 de la ronda, después
+  de la fase G.
