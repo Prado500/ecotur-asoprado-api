@@ -241,8 +241,8 @@ class ReservationService:
             if await self.reservation_repo.has_unpaid(tourist_id, now):
                 raise PendingReservationExistsError(
                     detail=(
-                        "Ya tiene una reserva sin pagar: páguela o espere a que venza "
-                        "antes de hacer otra."
+                        "Ya tiene una reserva sin pagar: páguela, cancélela o espere a que "
+                        "venza antes de hacer otra."
                     )
                 ) from None
             if await self.reservation_repo.holds_date(package_id, day, now):

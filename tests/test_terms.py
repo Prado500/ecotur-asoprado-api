@@ -19,6 +19,7 @@ from app.models.user import User
 # already here never changes and never leaves: an account may have accepted that version.
 PUBLISHED_TERMS = {
     "borrador-1": "0b0044bfb068ef4b4b1a5f23bdfcf4f8d4770275881d0880a66bf6972f74eb79",
+    "borrador-2": "91fc5836aeba9ca2b8db5ab51248184eb53e556fef858a675b13dc9dc11238f9",
 }
 
 
