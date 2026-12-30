@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-72/plan.md",
-  "current_target": "Fase_C",
+  "current_target": "Fase_D",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -13,8 +13,8 @@
       "description": "La política de datos pasa a borrador-3: su punto 3 nombra la devolución y su comprobante, con el texto y la huella de E1."
     },
     "Fase_C": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "1c9661b",
       "description": "reservations gana refund_amount, refunded_at y refund_receipt, con cuatro CHECK y la migración b72f1c9e4a60."
     },
     "Fase_D": {
@@ -44,6 +44,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase B en 5b19538: la política de datos es borrador-3, con el punto 3 y la huella de E1; los dos README, al día; compuerta en 0, 2000 tests, 99,55 %. Sigue la fase C.",
+  "last_handoff": "Fase C en 1c9661b: reservations tiene refund_amount, refunded_at y refund_receipt, con cuatro CHECK y la migración b72f1c9e4a60; nadie las escribe todavía; compuerta en 0, 2014 tests, 99,55 %. Sigue la fase D.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
