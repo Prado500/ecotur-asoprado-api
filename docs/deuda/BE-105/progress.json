@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-105/plan.md",
-  "current_target": "Fase_E",
+  "current_target": "Fase_F",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -23,8 +23,8 @@
       "description": "La dirección de pago de Wompi lleva redirect-url con el id de la reserva, y get_payment_gateway le da la base al adaptador."
     },
     "Fase_E": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "984a65d",
       "description": "El detalle del turista gana unapproved_payments, con el id y el estado de cada pago no aprobado. Lleva parada de David."
     },
     "Fase_F": {
@@ -39,6 +39,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase D en b55526f: con la vuelta encendida, la dirección de pago de Wompi lleva redirect-url con el id de la reserva; apagada, es la de antes; compuerta en 0, 1997 tests, 99,55 %. La fase E lleva parada de David al terminar.",
+  "last_handoff": "Fase E en 984a65d: el detalle del turista lleva unapproved_payments, con el id y el estado de cada pago no aprobado; payments y el detalle del admin no cambian; compuerta en 0, 2000 tests, 99,55 %. Parada de David: la fase F no empieza hasta su ronda.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
