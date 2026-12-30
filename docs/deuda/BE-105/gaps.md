@@ -27,3 +27,19 @@ Sin hallazgos. Comprobado en esta auditoría, sobre `ba2ec2c` con el árbol limp
 - **`attempt.id` en lugar de `attempt.reservation_id`, en la copia:** 1 failed, 131 passed. Lo detecta el test del primer pago, gracias a la reserva
   anterior que el ejecutor añadió. El del intento abierto no lo detecta, porque ahí los dos ids valen 1; los dos caminos pasan por el mismo `_checkout`.
 - **Criterio de aceptación:** las aserciones de los dos archivos de los adaptadores no cambian, y ninguna dirección de pago cambia.
+
+## Auditoría Fase C — 2026-12-30
+**Veredicto Fase C: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Comprobado en esta auditoría, sobre `92d5364` con el árbol limpio:
+
+- **Compuerta:** superada; 1990 passed (línea base, 1977; los mismos que tras la fase B: el plan no pide tests nuevos); cobertura 99,55 % (igual);
+  4 contratos KEPT; ruff y mypy, 0 errores, también en los dos `.py` de la fase.
+- **Commit `6951dfc`:** asunto y cuerpo iguales a los del plan; toca solo los cuatro archivos de la fase; en `tests/test_privacy_policy.py` no se quita ninguna línea.
+- **Texto, comparado por programa con el del plan:** el punto 6 es igual letra por letra, y es el único de los diez que cambia. Huella calculada
+  aparte: `a5a6ebab…` para `borrador-2` y `a0a2200f…` para el texto anterior.
+- **RED repetido** en una copia fuera del repositorio, con el texto nuevo, la versión vieja y la tabla sin `borrador-2`: 1 failed, 3 passed, en
+  `test_the_current_text_is_the_one_its_version_published`. Con la fase entera: 4 passed.
+- **Registro, en la misma copia,** con el cuerpo de ejemplo de cada README: 201; con `borrador-1` en la política: 409.
+- **Orden:** `"redirect-url"` no aparece en `app/`: nada envía el número todavía.
+- **`borrador-1` como versión vigente de la política** queda en `docs/para-el-cliente.md:63` y `docs/CONTEXT.md:251`: son los residuales 3 y 5 del plan, no un hallazgo.
