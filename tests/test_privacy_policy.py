@@ -20,6 +20,7 @@ from app.models.user import User
 PUBLISHED_POLICIES = {
     "borrador-1": "a0a2200f3c3a00a98481cea74f14fc7f6790f214b108318c5f6bb6a49ce35480",
     "borrador-2": "a5a6ebab0dcb600b2219086e68ec66c52c279d8e880da266b24ca4c7925ad4cb",
+    "borrador-3": "9298bd1a650c5aad8f2172021fe77da36dfacb9a82480ff73cc9c552ad6f2c2f",
 }
 
 

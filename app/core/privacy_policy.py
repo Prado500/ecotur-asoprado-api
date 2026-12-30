@@ -27,7 +27,7 @@ class PrivacyPolicy(NamedTuple):
 
 
 CURRENT_PRIVACY_POLICY = PrivacyPolicy(
-    version="borrador-2",
+    version="borrador-3",
     text="\n\n".join(
         (
             "1. El responsable del tratamiento de sus datos personales es la Asociación de "
@@ -40,9 +40,12 @@ CURRENT_PRIVACY_POLICY = PrivacyPolicy(
             "contraseña, no la contraseña. También se guarda qué versión de esta política y de "
             "los términos y condiciones aceptó, y cuándo.",
             "3. De su actividad se guardan sus reservas y los pagos de esas reservas, con su "
-            "valor, sus fechas, su estado y el medio de pago. También se guarda un historial de "
-            "lo que pasa con su cuenta, sus reservas y sus pagos, que lleva su cédula y, cuando "
-            "un dato cambia, el valor anterior y el nuevo.",
+            "valor, sus fechas, su estado y el medio de pago. Si usted cancela una reserva "
+            "pagada y se le debe una devolución, se guarda cuánto se le debe, cuándo quedó hecha "
+            "y el comprobante que anota ASOPRADO, que puede llevar la cuenta o el celular al que "
+            "le devolvió el dinero. También se guarda un historial de lo que pasa con su cuenta, "
+            "sus reservas y sus pagos, que lleva su cédula y, cuando un dato cambia, el valor "
+            "anterior y el nuevo.",
             "4. Esos datos se usan para crear su cuenta, para que usted inicie sesión, para "
             "enviarle a su correo el enlace que la verifica y para gestionar sus reservas y sus "
             "pagos. El enlace se envía por un servicio de correo externo, que recibe su "
