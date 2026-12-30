@@ -80,3 +80,19 @@ Sin hallazgos. Comprobado en esta auditoría, sobre `c1be102` con el árbol limp
 - **"Verificación final" del plan, los puntos que ya aplican:** 4, tres archivos; 5, sin salida; 6, 21; 7, sin salida.
 - **Falta del criterio de aceptación, y no es un hallazgo:** la ronda de David, que el plan pone después de esta auditoría y antes de F. El detalle contra
   PostgreSQL y la vuelta desde Wompi siguen sin medir.
+
+## Auditoría Fase F — 2026-12-30
+**Veredicto Fase F: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Comprobado en esta auditoría, sobre `2157abd` con el árbol limpio:
+
+- **Compuerta:** superada; 2000 passed (línea base, 1977; los mismos que tras la fase E: esta fase es solo de documentos); cobertura 99,55 % (igual);
+  4 contratos KEPT; ruff y mypy, en verde.
+- **Commit `e5f13d4`:** asunto y cuerpo iguales a los del plan; toca solo los cuatro ADR de la fase.
+- **ADR-0046, comparado por programa con el texto del plan** (con el cambio de E3) y `30 dic 2026` en su hueco: igual, letra por letra.
+- **ADR-0034, ADR-0035 y ADR-0042:** cada "Estado" gana la frase del plan y ninguna otra, y "El resto sigue vigente." queda al final, una sola vez. Fuera
+  de "Estado" no cambia nada.
+- **El ADR contra el código y la ronda, de lectura:** la vuelta, el interruptor, el arranque con `localhost`, las dos listas, `borrador-2` y la dirección que
+  midió David coinciden; las frases que dice superar de ADR-0034 y ADR-0035 están en ellos.
+- **"Verificación final" del plan, los puntos que ya aplican:** 1, un archivo; 2, una línea cada uno; 5, sin salida; 6, 22; 7, sin salida; 8, cuatro
+  archivos y ningún `{fecha}`. El 9 (los README) es de la fase G.
