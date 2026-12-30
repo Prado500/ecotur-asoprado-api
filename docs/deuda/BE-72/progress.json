@@ -1,0 +1,44 @@
+{
+  "plan_file": "docs/deuda/BE-72/plan.md",
+  "current_target": "Fase_A",
+  "phases": {
+    "Fase_A": {
+      "status": "pending",
+      "commit": null,
+      "description": "Los términos pasan a borrador-2, con el texto y la huella de la adenda, y el 409 de quien ya tiene una reserva sin pagar dice que puede cancelarla."
+    },
+    "Fase_B": {
+      "status": "pending",
+      "commit": null,
+      "description": "reservations gana refund_amount, refunded_at y refund_receipt, con cuatro CHECK y la migración b72f1c9e4a60."
+    },
+    "Fase_C": {
+      "status": "pending",
+      "commit": null,
+      "description": "reservation_cancellation.py: el límite, el corte, el 80 % y la escritura sin confirmar; CancellationConflictError, 409."
+    },
+    "Fase_D": {
+      "status": "pending",
+      "commit": null,
+      "description": "ReservationService cancela y marca la devolución, y el filtro refund_pending encuentra las que se deben."
+    },
+    "Fase_E": {
+      "status": "pending",
+      "commit": null,
+      "description": "PATCH /reservas/{reservation_id}/cancelar, y el detalle del turista dice si puede cancelar, cuánto se le devuelve y si ya se hizo."
+    },
+    "Fase_F": {
+      "status": "pending",
+      "commit": null,
+      "description": "PATCH /reservas/{reservation_id}/devolucion y los tres datos de la devolución en las respuestas del admin. Lleva parada de David."
+    },
+    "Fase_G": {
+      "status": "pending",
+      "commit": null,
+      "description": "ADR-0047, con el texto literal del plan, las líneas de estado de ADR-0031 y ADR-0042, y los dos README."
+    }
+  },
+  "allowed_statuses": ["pending", "partial", "completed"],
+  "last_handoff": "Estado inicial.",
+  "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
+}
