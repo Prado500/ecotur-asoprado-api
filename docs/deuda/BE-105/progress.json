@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-105/plan.md",
-  "current_target": "Fase_G",
+  "current_target": null,
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -33,12 +33,12 @@
       "description": "ADR-0046, con el texto literal del plan, y las líneas de estado de ADR-0034, ADR-0035 y ADR-0042."
     },
     "Fase_G": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "b2e0200",
       "description": "Los dos README: FRONTEND_URL, el interruptor, la vuelta a la reserva y unapproved_payments."
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase F en e5f13d4: ADR-0046 con el texto literal del plan (30 dic 2026) y las líneas de Estado de ADR-0034, ADR-0035 y ADR-0042; solo documentos; compuerta en 0, 2000 tests, 99,55 %. Sigue la fase G, sin parada de David.",
+  "last_handoff": "Fase G en b2e0200: los dos README dicen qué es FRONTEND_URL con Wompi, el interruptor, cuándo no arranca, la vuelta a la reserva y unapproved_payments; solo documentos; compuerta en 0, 2000 tests, 99,55 %. No quedan fases.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
