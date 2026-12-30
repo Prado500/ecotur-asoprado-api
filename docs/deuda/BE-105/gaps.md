@@ -13,3 +13,17 @@ Sin hallazgos. Comprobado en esta auditoría, sobre `1caa88c` con el árbol limp
 - **Límite ya declarado, no es un hallazgo:** con Wompi y el interruptor encendido sí arranca con `localhost:3000` (sin esquema), con
   `FRONTEND_URL` vacía y con `http://[::1]:3000` o `http://0.0.0.0:3000`. El plan deja fuera validar más que los dos hosts de C4, y el texto
   de ADR-0046 dice que el punto 8 solo detecta esos dos, y ninguno si falta el esquema.
+
+## Auditoría Fase B — 2026-12-30
+**Veredicto Fase B: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Comprobado en esta auditoría, sobre `ba2ec2c` con el árbol limpio:
+
+- **Compuerta:** código 0; 1990 passed (línea base, 1977; los mismos que tras la fase A: esta fase no añade tests); cobertura 99,55 % (igual);
+  4 contratos KEPT; ruff y mypy, 0 errores, también en los cinco archivos de la fase.
+- **Commit `81738c3`:** asunto y cuerpo iguales a los del plan; toca solo los cinco archivos de la fase; `app/adapters/` no cambia desde `86ba71e`.
+- **RED repetido** en una copia fuera del repositorio, con el puerto y el servicio de `e415a0f`: 3 failed, 45 passed, y
+  `tests/test_wompi_payment_gateway.py` no se importa (`TypeError`). Con los de `81738c3`: 132 passed.
+- **`attempt.id` en lugar de `attempt.reservation_id`, en la copia:** 1 failed, 131 passed. Lo detecta el test del primer pago, gracias a la reserva
+  anterior que el ejecutor añadió. El del intento abierto no lo detecta, porque ahí los dos ids valen 1; los dos caminos pasan por el mismo `_checkout`.
+- **Criterio de aceptación:** las aserciones de los dos archivos de los adaptadores no cambian, y ninguna dirección de pago cambia.
