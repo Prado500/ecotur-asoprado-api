@@ -60,3 +60,26 @@ Sin hallazgos. Comprobado en esta auditoría, sobre `278ce19` con el árbol limp
 - **`progress.json`:** hash real, `current_target` en `Fase_D`, `last_handoff` al día y `edit_rules` intacto.
 - **Límite ya declarado, no es un hallazgo:** la migración no se ha corrido contra PostgreSQL, tampoco en esta auditoría; solo se comprobó el SQL que Alembic
   escribe para él. Es el punto 1 de la ronda, después de la fase G.
+
+## Auditoría Fase D — 2026-12-30
+**Veredicto Fase D: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Comprobado en esta auditoría, sobre `c197dfe` con el árbol limpio:
+
+- **Compuerta:** código 0; 2030 passed (línea base, 2000; en la fase C, 2014: los 16 nuevos son de esta fase); cobertura 99,56 % (línea base, 99,55 %);
+  4 contratos KEPT; ruff y mypy, 0 errores, también por separado en los cinco `.py` de la fase.
+- **Commit `5992edc`:** asunto y cuerpo iguales a los del plan; toca solo los cinco archivos de la fase.
+- **La regla:** `refund_if_cancelled` es pura y da lo que dicta el plan, y coincide con la regla 2 de los términos. `stage_cancellation` guarda el cero como
+  vacío, audita con `changed_fields` antes de escribir, y no bloquea ni confirma.
+- **La excepción:** `CancellationConflictError` está en `_DOMAIN_ERROR_STATUS`, con 409, y las dos etiquetas del 422 llevan el texto del plan.
+- **Tests:** están todos los que pide el plan, con los instantes en UTC. Uno más comprueba que la escritura no confirma.
+- **RED repetido** en una copia fuera del repositorio, sin el módulo y con `exceptions.py` y `main.py` de `5af4165`: los dos archivos de tests fallan al
+  importar. Con la fase: 38 passed. Y seis cambios a mano en la regla (el límite, el corte, la zona horaria, `live`, el cero y el estado pagado) hacen
+  fallar, cada uno, al menos un test.
+- **Criterio de aceptación:** en `app/`, fuera de los términos, el 80 % y las 36 horas salen una vez cada uno, en este módulo; ningún test usa la hora real.
+- **Fuera de alcance:** nadie llama a la regla en `app/`, y no hay rutas nuevas.
+- **"Verificación final" del plan:** no toca todavía (la última fase es la H). De sus puntos, los que se miraron dan lo esperado: 2, una línea; 3, las dos
+  líneas de hoy; 4, 5, 7, 9 y 12, sin salida.
+- **`progress.json`:** hash real, `current_target` en `Fase_E`, `last_handoff` al día y `edit_rules` intacto.
+- **Límite ya declarado, no es un hallazgo:** las dos etiquetas del 422 no tienen test, porque ninguna ruta recibe esos campos hasta las fases F y G. El plan
+  no pide uno.
