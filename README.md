@@ -257,7 +257,7 @@ Run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once per clone, so 
   "cedula": "1002345678",
   "password": "Ciscocisco123",
   "accepted_terms_version": "borrador-1",
-  "accepted_privacy_policy_version": "borrador-1"
+  "accepted_privacy_policy_version": "borrador-2"
 }
 
 ```
