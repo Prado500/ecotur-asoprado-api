@@ -56,6 +56,7 @@ PROTECTED_ROUTES: tuple[ProtectedRoute, ...] = (
     ProtectedRoute("GET", "/reservas/por-estado", "admin"),
     ProtectedRoute("GET", "/reservas/por-paquete", "admin"),
     ProtectedRoute("GET", "/reservas/{reservation_id}", "admin"),
+    ProtectedRoute("PATCH", "/reservas/{reservation_id}/devolucion", "admin", _EMPTY_BODY),
     ProtectedRoute("GET", "/usuarios/mi-perfil", "user"),
     ProtectedRoute("DELETE", "/usuarios/{cedula}", "user"),
     ProtectedRoute("PATCH", "/usuarios/{cedula}", "user", _EMPTY_BODY),

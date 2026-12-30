@@ -1,4 +1,7 @@
-"""Reservation routes: a tourist books (BE-70), reads (BE-17), pays (BE-16) and cancels (BE-72)."""
+"""Reservation routes: a tourist books (BE-70), reads (BE-17), pays (BE-16) and cancels (BE-72).
+
+An admin reads everyone's (BE-17, BE-95) and marks as done the refunds owed (BE-72).
+"""
 
 from decimal import Decimal
 from typing import Annotated
@@ -24,6 +27,8 @@ from app.schemas.reservation import (
     OwnReservationsQuery,
     PackageMetricsResponse,
     PlatformMetricsResponse,
+    RefundedReservationResponse,
+    RefundMark,
     ReservationCountsResponse,
     ReservationCreate,
     ReservationFiguresResponse,
@@ -248,6 +253,31 @@ async def cancel_reservation(
     )
 
 
+@router.patch("/{reservation_id}/devolucion", response_model=RefundedReservationResponse)
+async def mark_reservation_refunded(
+    reservation_id: _ReservationId,
+    mark: RefundMark,
+    admin: AdminDep,
+    reservation_service: ReservationService = Depends(get_reservation_service),
+) -> Reservation:
+    """Protected endpoint: an admin marks as done the refund of a cancelled reservation (BE-72).
+
+    For an admin or a superadmin; the route's admin guard is its only role check. ASOPRADO pays
+    the refund outside the app, and the receipt is its proof. It cannot be undone: 409 if it is
+    already marked, and also if the reservation is owed nothing (ADR-0047).
+
+    Args:
+        reservation_id (int): The reservation whose refund was paid.
+        mark (RefundMark): The receipt.
+        admin (User): The admin or superadmin who marks it, resolved by the admin guard.
+        reservation_service (ReservationService): Injected business-logic service.
+
+    Returns:
+        RefundedReservationResponse: The refund, with when it was marked and its receipt.
+    """
+    return await reservation_service.mark_refunded(reservation_id, mark.refund_receipt, admin)
+
+
 @router.get(
     "/",
     response_model=list[AdminReservationResponse],
@@ -261,10 +291,11 @@ async def list_reservations(
 
     For an admin or a superadmin; the route's admin guard is its only role check (ADR-0012,
     point 3). Six optional filters that combine: the tourist's cedula, the package, the real
-    status or live, the days of the service, the days of creation in Colombia and a search by the
-    tourist's name or email (BE-95). Each reservation shows its real status, its tourist's cedula,
-    name and email, and whether that account is in the recycle bin; a filter that matches nothing
-    answers an empty list.
+    status, live or refund_pending, the days of the service, the days of creation in Colombia and
+    a search by the tourist's name or email (BE-95). refund_pending finds the refunds that wait to
+    be marked as done (ADR-0047). Each reservation shows its real status, its refund, its
+    tourist's cedula, name and email, and whether that account is in the recycle bin; a filter
+    that matches nothing answers an empty list.
 
     Args:
         query (ReservationFilters): The filters, the order and the page.

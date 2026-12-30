@@ -1,8 +1,9 @@
 """Tests of the two routes that serve the detail of one reservation (BE-95; ADR-0042).
 
 The payments that were not approved, in a list apart, are BE-105's (ADR-0046). What a tourist
-reads before cancelling, the route that cancels and what they read afterwards are BE-72's
-(ADR-0047); every rule of the cancellation is tests/test_reservation_cancellation.py's.
+reads before cancelling, the route that cancels, the one where an admin marks the refund as done
+and what each reads afterwards are BE-72's (ADR-0047); every rule of the cancellation and of its
+refund is tests/test_reservation_cancellation.py's.
 
 GET /reservas/mias/{reservation_id} is for its tourist, and GET /reservas/{reservation_id} for an
 admin or a superadmin. The rules' clock is fixed at 15 Dec 2026, noon in Bogotá, and the gateway
@@ -32,6 +33,7 @@ NOW = datetime(2026, 12, 15, 17, 0, tzinfo=UTC)  # noon in Bogotá
 WINDOW_ENDS = NOW + timedelta(minutes=20)
 DAY = date(2027, 1, 20)
 LARGEST_ID = 2**31 - 1  # the largest an INTEGER column holds
+RECEIPT = "Transfer 000123"
 OWN, PLATFORM = "/reservas/mias", "/reservas"
 
 LISTED_KEYS = {
@@ -48,6 +50,8 @@ LISTED_KEYS = {
 CANCELLATION_KEYS = {"can_cancel", "refund_if_cancelled", "refund_amount", "refunded_at"}
 OWN_KEYS = LISTED_KEYS | {"payments", "unapproved_payments"} | CANCELLATION_KEYS
 CANCELLED_KEYS = {"id", "status", "refund_amount"}
+REFUND_KEYS = {"refund_amount", "refunded_at", "refund_receipt"}
+REFUNDED_KEYS = {"id"} | REFUND_KEYS
 ADMIN_KEYS = LISTED_KEYS | {
     "payments",
     "cedula",
@@ -56,6 +60,7 @@ ADMIN_KEYS = LISTED_KEYS | {
     "email",
     "tourist_deleted_at",
     "audit_trail",
+    *REFUND_KEYS,
 }
 OWN_PAYMENT_KEYS = {"reference", "gateway_transaction_id", "settled_at", "refund_due"}
 UNAPPROVED_PAYMENT_KEYS = {"gateway_transaction_id", "status"}
@@ -153,6 +158,18 @@ async def _cancel(client, reservation_id: int, headers: dict[str, str], expected
     )
 
 
+async def _mark(client, reservation_id: int, headers: dict[str, str], receipt: str = RECEIPT):
+    """Marks the refund of a reservation as done, with its receipt; returns the whole response."""
+    return await client.patch(
+        f"{PLATFORM}/{reservation_id}/devolucion", json={"refund_receipt": receipt}, headers=headers
+    )
+
+
+def _refund(row: dict[str, Any]) -> tuple[Any, ...]:
+    """Picks from an admin's answer the refund of the reservation, in the order of the DTO."""
+    return row["refund_amount"], row["refunded_at"], row["refund_receipt"]
+
+
 def _cancellation(detail: dict[str, Any]) -> tuple[Any, ...]:
     """Picks from a detail what the tourist reads about cancelling, in the order of the DTO."""
     return (
@@ -217,6 +234,7 @@ async def test_a_refusal_and_an_approval_read_by_the_tourist_and_by_an_admin(
         tourist.email,
     )
     assert anyones["tourist_deleted_at"] is None
+    assert _refund(anyones) == (None, None, None)
     assert all(set(attempt) == ADMIN_PAYMENT_KEYS for attempt in anyones["payments"])
     assert [
         (p["reference"], p["status"], p["gateway_transaction_id"], p["payment_method"])
@@ -394,7 +412,7 @@ async def test_the_tourist_reads_when_the_refund_was_done_and_never_its_receipt(
     reservation.status = ReservationStatus.cancelled
     reservation.refund_amount = Decimal("40000.00")
     reservation.refunded_at = NOW
-    reservation.refund_receipt = "Transfer 000123"
+    reservation.refund_receipt = RECEIPT
     await db_session.commit()
 
     response = await client.get(f"{OWN}/{reservation.id}", headers=make_auth_headers(tourist))
@@ -512,6 +530,178 @@ async def test_cancelling_an_id_outside_its_column_answers_422(
         )
         assert response.status_code == 422, malformed
         assert [e["raw_field"] for e in response.json()["detalle"]] == ["reservation_id"]
+
+
+# ==========================================
+# MARKING THE REFUND AS DONE (BE-72, ADR-0047)
+# ==========================================
+
+
+@pytest.fixture
+async def owed(db_session, booked) -> tuple[User, Reservation]:
+    """A tourist and their cancelled reservation, whose refund is still owed."""
+    tourist, reservation = booked
+    reservation.status = ReservationStatus.cancelled
+    reservation.refund_amount = Decimal("40000.00")
+    await db_session.commit()
+    return tourist, reservation
+
+
+@pytest.mark.parametrize("role", [UserRole.admin, UserRole.superadmin])
+async def test_a_refund_owed_is_found_marked_and_read_by_its_tourist(
+    client, db_session, booked, persist_user, make_auth_headers, role: UserRole
+):
+    """Happy path: paid and cancelled through the API, then listed, marked and no longer owed."""
+    tourist, reservation = booked
+    reader = await persist_user(role=role)
+    own_headers, headers = make_auth_headers(tourist), make_auth_headers(reader)
+    await _pay(client, reservation.id, own_headers, PaymentStatus.approved, "tx-1")
+    cancelled = await _cancel(client, reservation.id, own_headers, "40000.00")
+    assert cancelled.status_code == 200
+    pending = {"status": "refund_pending"}
+
+    listed = await client.get(f"{PLATFORM}/", params=pending, headers=headers)
+    marked = await _mark(client, reservation.id, headers)
+    listed_after = await client.get(f"{PLATFORM}/", params=pending, headers=headers)
+    platform = await client.get(f"{PLATFORM}/{reservation.id}", headers=headers)
+    own = await client.get(f"{OWN}/{reservation.id}", headers=own_headers)
+
+    assert [(row["id"], *_refund(row)) for row in listed.json()] == [
+        (reservation.id, "40000.00", None, None)
+    ]
+    assert marked.status_code == 200
+    answer = marked.json()
+    assert set(answer) == REFUNDED_KEYS
+    assert (answer["id"], answer["refund_amount"], answer["refund_receipt"]) == (
+        reservation.id,
+        "40000.00",
+        RECEIPT,
+    )
+    assert datetime.fromisoformat(answer["refunded_at"]) == NOW
+    assert (listed_after.status_code, listed_after.json()) == (200, [])
+
+    detail = platform.json()
+    assert set(detail) == ADMIN_KEYS
+    assert (detail["refund_amount"], detail["refund_receipt"]) == ("40000.00", RECEIPT)
+    assert datetime.fromisoformat(detail["refunded_at"]).replace(tzinfo=UTC) == NOW
+    assert [
+        (row["entity_name"], row["entity_id"], row["action"], row["performed_by"], row["changes"])
+        for row in detail["audit_trail"][-2:]
+    ] == [
+        (
+            "Reservation",
+            str(reservation.id),
+            "UPDATE",
+            tourist.cedula,
+            {
+                "status": {"old": "confirmed", "new": "cancelled"},
+                "refund_amount": {"old": None, "new": "40000.00"},
+            },
+        ),
+        (
+            "Reservation",
+            str(reservation.id),
+            "UPDATE",
+            reader.cedula,
+            {
+                "refunded_at": {"old": None, "new": "2026-12-15T17:00:00Z"},
+                "refund_receipt": {"old": None, "new": RECEIPT},
+            },
+        ),
+    ]
+
+    mine = own.json()
+    assert set(mine) == OWN_KEYS
+    assert datetime.fromisoformat(mine["refunded_at"]).replace(tzinfo=UTC) == NOW
+    assert RECEIPT not in own.text
+    await db_session.refresh(reservation)
+    assert reservation.refund_receipt == RECEIPT
+
+
+async def test_the_receipt_is_stored_without_the_spaces_around_it(
+    client, db_session, owed, admin_headers
+):
+    """Edge case: the longest receipt, 100 characters once trimmed, is accepted."""
+    _, reservation = owed
+
+    response = await _mark(client, reservation.id, admin_headers, f"  {'x' * 100} ")
+
+    assert response.status_code == 200
+    assert response.json()["refund_receipt"] == "x" * 100
+    await db_session.refresh(reservation)
+    assert reservation.refund_receipt == "x" * 100
+
+
+async def test_marking_twice_answers_409_and_keeps_the_first_receipt(
+    client, db_session, owed, admin_headers
+):
+    """Unhappy path: a refund already done is not marked again, and it cannot be undone."""
+    _, reservation = owed
+
+    first = await _mark(client, reservation.id, admin_headers)
+    second = await _mark(client, reservation.id, admin_headers, "Transfer 000999")
+
+    assert first.status_code == 200
+    assert (second.status_code, set(second.json())) == (409, {"detail"})
+    await db_session.refresh(reservation)
+    assert reservation.refund_receipt == RECEIPT
+
+
+async def test_marking_a_reservation_owed_nothing_answers_409(
+    client, db_session, booked, make_auth_headers, admin_headers
+):
+    """Unhappy path: a live reservation, and the same one cancelled without paying."""
+    tourist, reservation = booked
+
+    live = await _mark(client, reservation.id, admin_headers)
+    cancelled = await _cancel(client, reservation.id, make_auth_headers(tourist), "0.00")
+    unpaid = await _mark(client, reservation.id, admin_headers)
+
+    assert cancelled.status_code == 200
+    for refused in (live, unpaid):
+        assert (refused.status_code, set(refused.json())) == (409, {"detail"})
+    await db_session.refresh(reservation)
+    assert (reservation.refunded_at, reservation.refund_receipt) == (None, None)
+
+
+async def test_marking_no_reservation_answers_404_and_an_id_outside_its_column_422(
+    client, admin_headers
+):
+    """Unhappy path: the largest id is looked for; PostgreSQL would refuse a larger one."""
+    missing = await _mark(client, LARGEST_ID, admin_headers)
+
+    assert (missing.status_code, set(missing.json())) == (404, {"detail"})
+    for malformed in (0, -1, LARGEST_ID + 1):
+        response = await _mark(client, malformed, admin_headers)
+        assert response.status_code == 422, malformed
+        assert [e["raw_field"] for e in response.json()["detalle"]] == ["reservation_id"]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        pytest.param({}, id="missing"),
+        pytest.param({"refund_receipt": None}, id="null"),
+        pytest.param({"refund_receipt": ""}, id="empty"),
+        pytest.param({"refund_receipt": "   "}, id="only-spaces"),
+        pytest.param({"refund_receipt": "x" * 101}, id="101-characters"),
+        pytest.param({"refund_receipt": "Transfer\x00123"}, id="nul-character"),
+    ],
+)
+async def test_a_malformed_receipt_answers_422_and_marks_nothing(
+    client, db_session, owed, admin_headers, body: dict[str, Any]
+):
+    """Unhappy path: the receipt is required, and has from 1 to 100 characters once trimmed."""
+    _, reservation = owed
+
+    response = await client.patch(
+        f"{PLATFORM}/{reservation.id}/devolucion", json=body, headers=admin_headers
+    )
+
+    assert response.status_code == 422
+    assert [e["raw_field"] for e in response.json()["detalle"]] == ["refund_receipt"]
+    await db_session.refresh(reservation)
+    assert (reservation.refunded_at, reservation.refund_receipt) == (None, None)
 
 
 # ==========================================
@@ -643,7 +833,7 @@ def test_the_contract_requires_the_keys_of_a_detail_and_bounds_the_id():
         (
             f"{PLATFORM}/{{reservation_id}}",
             "AdminReservationDetailResponse",
-            {"payments", "audit_trail"},
+            {"payments", "audit_trail"} | REFUND_KEYS,
         ),
     ]:
         operation: dict[str, Any] = spec["paths"][path]["get"]

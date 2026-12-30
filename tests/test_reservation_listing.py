@@ -275,6 +275,9 @@ ANSWER_KEYS = {
     "last_name",
     "email",
     "tourist_deleted_at",
+    "refund_amount",
+    "refunded_at",
+    "refund_receipt",
 }
 
 
@@ -300,6 +303,39 @@ async def test_an_admin_or_a_superadmin_lists_every_reservation(
         platform["ana"].cedula,
         None,
     )
+
+
+async def test_each_row_shows_the_refund_of_its_own_reservation(
+    client, platform, db_session, persist_reservation, persist_user, make_auth_headers
+):
+    """Happy path and edges (BE-72): one owed, one paid back, and null where there is none."""
+    reader = await persist_user(role=UserRole.admin)
+    refunds = []
+    for day, refunded_at, receipt in [
+        (date(2027, 1, 11), None, None),
+        (date(2027, 1, 12), NOW, "Transfer 000123"),
+    ]:
+        row = await persist_reservation(
+            platform["first"], platform["ana"], day=day, status=CANCELLED, expires_at=PAST_WINDOW
+        )
+        row.refund_amount = Decimal("40000.00")
+        row.refunded_at, row.refund_receipt = refunded_at, receipt
+        refunds.append(row.id)
+    await db_session.commit()
+    owed, paid_back = refunds
+
+    response = await client.get("/reservas/", headers=make_auth_headers(reader))
+
+    assert response.status_code == 200
+    shown = {
+        item["id"]: (item["refund_amount"], item["refunded_at"], item["refund_receipt"])
+        for item in response.json()
+    }
+    amount, refunded_at, receipt = shown.pop(paid_back)
+    assert (amount, receipt) == ("40000.00", "Transfer 000123")
+    assert datetime.fromisoformat(refunded_at).replace(tzinfo=UTC) == NOW
+    assert shown.pop(owed) == ("40000.00", None, None)
+    assert shown == dict.fromkeys(platform["ids"].values(), (None, None, None))
 
 
 async def test_each_row_shows_the_name_of_its_own_package(
