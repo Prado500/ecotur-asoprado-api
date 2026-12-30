@@ -12,6 +12,9 @@ from app.repositories.reservation_repository import ListedReservation, Reservati
 from app.services import availability_rules
 from app.services.audit_service import AuditService
 
+# The results that are not an approval. pending is not one of them: it is having no result yet.
+_NOT_APPROVED = frozenset({PaymentStatus.declined, PaymentStatus.voided, PaymentStatus.error})
+
 
 class OwnReservationDetail(NamedTuple):
     """A reservation as its tourist reads it.
@@ -20,10 +23,14 @@ class OwnReservationDetail(NamedTuple):
         listed: The reservation and its real status.
         payments: Its approved payments, by id: the one that confirmed it, and those that wait
             to be refunded (refund_due).
+        unapproved_payments: Its declined, voided and failed payments, by id. Apart, because
+            their refund_due is false too, which in payments means "this one confirmed the
+            reservation" (ADR-0046).
     """
 
     listed: ListedReservation
     payments: list[PaymentAttempt]
+    unapproved_payments: list[PaymentAttempt]
 
 
 class PlatformReservationDetail(NamedTuple):
@@ -61,17 +68,20 @@ class ReservationDetailService:
         self.audit_service = audit_service
 
     async def own_detail(self, tourist: User, reservation_id: int) -> OwnReservationDetail:
-        """Returns one of a tourist's own reservations with its approved payments.
+        """Returns one of a tourist's own reservations with its payments that have a result.
 
         A payment is chosen by its result, never by being the last one nor by its reference:
-        after an approval, the gateway may still bring another transaction (ADR-0036).
+        after an approval, the gateway may still bring another transaction (ADR-0036). The
+        approved ones and the ones that were not go in two lists, and the attempt that waits for
+        its result, in neither (ADR-0046).
 
         Args:
             tourist: The tourist who asks, as the tourist guard resolved them.
             reservation_id: The reservation's id.
 
         Returns:
-            The reservation with its real status, and its approved payments.
+            The reservation with its real status, its approved payments and those that were not
+            approved.
 
         Raises:
             NotFoundError: If no reservation has that id, or it is another tourist's: both get
@@ -81,7 +91,11 @@ class ReservationDetailService:
         listed = await self._find(reservation_id, tourist_id=tourist.id)
         payments = await self.payment_repo.list_of_reservation(reservation_id)
         return OwnReservationDetail(
-            listed, [payment for payment in payments if payment.status is PaymentStatus.approved]
+            listed,
+            payments=[payment for payment in payments if payment.status is PaymentStatus.approved],
+            unapproved_payments=[
+                payment for payment in payments if payment.status in _NOT_APPROVED
+            ],
         )
 
     async def platform_detail(self, viewer: User, reservation_id: int) -> PlatformReservationDetail:

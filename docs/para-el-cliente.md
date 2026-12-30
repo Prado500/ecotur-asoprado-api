@@ -1,6 +1,7 @@
 # Para el cliente: qué hace hoy el backend que el cliente debe usar
 
-> **Versión 1.1 — 29 dic 2026.** Bitácora `2026-12-29` (primera versión: nueve bloques, de BE-70 a BE-75; y, con BE-96 ejecutada entera, el bloque 10, en `develop` desde ese día).
+> **Versión 1.2 — 30 dic 2026.** Bitácora `2026-12-30` (el bloque 11, con BE-105 ejecutada entera; la versión de la política, en el bloque 1; y la ruta de vuelta de Wompi, respondida).
+> Versiones anteriores: 1.1 — 29 dic 2026, bitácora `2026-12-29` (primera versión: nueve bloques, de BE-70 a BE-75; y, con BE-96 ejecutada entera, el bloque 10, en `develop` desde ese día).
 >
 > **Qué es.** El archivo de handoff del backend hacia el cliente, decidido por David el 28 dic `(CONTEXT §6)`. Dice, bloque
 > por bloque, qué hace ya la API en `develop` que el cliente tiene que usar, y cuál es urgente. Su espejo es
@@ -28,7 +29,8 @@ Los bloques 1 a 9, sobre el commit `1005c53` de `develop` (el merge del PR #134)
 
 ## Dónde está cada cosa
 
-- **En `develop`, desplegado:** los diez bloques. El 10, desde el 29 dic `(backlog BE-96)`.
+- **En `develop`, desplegado:** los bloques 1 a 10. El 10, desde el 29 dic `(backlog BE-96)`.
+- **Todavía no en `develop`:** el bloque 11 `(backlog BE-105)`, con la versión `borrador-2` de la política. Su PR está por abrir.
 - **En `staging` y en `main`:** nada de lo de este archivo. Los dos cambios del registro (bloque 1) rompen el contrato y
   llegarán juntos: no conviene promover a `staging` sin un cliente que ya envíe las dos versiones `(docs/deuda/BE-98/)`.
 
@@ -60,7 +62,7 @@ Los bloques 1 a 9, sobre el commit `1005c53` de `develop` (el merge del PR #134)
 cuentas.
 
 - **Dos rutas públicas, sin token, con la misma forma:** `GET /usuarios/terminos` y `GET /usuarios/politica-de-datos`
-  responden `200 {"version": "borrador-1", "text": "…"}`. `text` es texto plano (ni Markdown ni HTML), con una línea en
+  responden `200 {"version": "borrador-N", "text": "…"}`, cada una con la suya. `text` es texto plano (ni Markdown ni HTML), con una línea en
   blanco entre párrafos.
 - **El cuerpo de `POST /usuarios/registro`:** `cedula`, `email`, `first_name`, `last_name`, `phone` (opcional),
   `password`, `accepted_terms_version` y `accepted_privacy_policy_version`. Cada versión es la `version` del texto que
@@ -115,8 +117,7 @@ cuentas.
   de un rechazo, puede ser que el pago hecho en la página vieja ya confirmó la reserva: se lee la reserva antes de
   mostrar un error.
 - **404:** la reserva no existe o no es suya. **422** con `raw_field` `reservation_id`: el id no es un entero.
-- **Hoy la página de Wompi termina en su propio resumen y no vuelve a la aplicación:** el backend no envía
-  `redirect-url` porque no sabe a qué ruta del cliente volver. Es un pedido para el archivo del cliente (abajo).
+- **Hoy la página de Wompi termina en su propio resumen y no vuelve a la aplicación.** Cambia con el bloque 11, cuando esté en `develop`.
 - **Nada del webhook:** es de la pasarela al servidor.
 
 ## Bloque 4. Un turista ve sus reservas y el detalle de una
@@ -133,7 +134,7 @@ cuentas.
   `{reference, gateway_transaction_id, settled_at, refund_due}`.
 - **`payments` trae solo los pagos aprobados,** y puede venir vacía, también en una reserva `confirmed`. `refund_due`
   en `false` es el pago que confirmó la reserva; en `true` es dinero que llegó y está por devolver, y puede aparecer
-  con la reserva en `expired`.
+  con la reserva en `expired`. Los que no se aprobaron van aparte: bloque 11.
 - **Cuidado con el texto de "por devolver":** la plataforma todavía no devuelve pagos; la devolución la hace ASOPRADO
   por fuera.
 - **Códigos del detalle:** 404 para una reserva ajena y para una que no existe, sin distinguirlas; 403 a un admin; 422
@@ -266,6 +267,32 @@ cuentas.
 
 ---
 
+## Bloque 11. El turista vuelve de Wompi a su reserva, y ve los pagos que no se aprobaron
+
+**Origen:** `(backlog BE-105)`; ADR-0046. Lo pidió la sesión del cliente (A1 y A2 de su archivo). **Todavía no está en `develop`:** su PR está por abrir.
+Todo es nuevo; nada de lo que el cliente ya usa cambia.
+
+- **La vuelta:** `<cliente>/#/mis-reservas/<id de la reserva>?id=<id de la transacción>&env=test`. El número es la reserva; `id`, la transacción de Wompi. Los
+  dos llegan dentro de la ruta, detrás del `#`, y no en la consulta de la página. `env` no se usa: en producción puede ser otro, o no venir.
+- **Vuelve también tras un rechazo,** con el id de esa transacción. **No vuelve solo:** Wompi muestra el botón "Volver al comercio", y quien cierra la pestaña no
+  vuelve.
+- **Qué se pide al volver:** `GET /reservas/mias/{reservation_id}`, y se busca ese `id` en las dos listas: en `payments`, aprobado; en `unapproved_payments`, no se
+  aprobó. **Si no está en ninguna,** el aviso no ha llegado: se sigue diciendo "estamos confirmando tu pago" y se vuelve a preguntar.
+- **`unapproved_payments`:** una lista de `{gateway_transaction_id, status}`, por orden, con `status` `declined`, `voided` o `error`. Llega siempre, vacía si no hay
+  ninguno. Un pago que espera su resultado no sale en ninguna de las dos listas. `payments` no cambia: solo los aprobados.
+- **Volver no es haber pagado:** sigue valiendo lo del bloque 3.
+- **La ruta se conserva mientras se pide iniciar sesión:** quien paga desde Android vuelve al navegador, quizá sin sesión `(backlog BE-106)`. Un 404 es una
+  reserva de otra cuenta, o que no existe.
+- **`develop` recibe esto sin esperar a que el cliente tenga la ruta** (David, 30 dic); `staging`, no: su cliente tiene que tenerla antes.
+- **En local no hay vuelta:** Wompi no admite volver a `localhost`. El backend la apaga con `PAYMENT_RETURN_ENABLED=false`, y la página de Wompi termina en su
+  resumen, como antes.
+- **La política de datos pasa a `borrador-2`** (bloque 1): su punto 6 dice que a la pasarela va también el número de la reserva. Si la versión se lee de su ruta, no
+  hay nada que hacer.
+- **Comprobado** en una ronda de David contra Wompi, con un pago rechazado `(docs/deuda/BE-105/)`. Sin ver todavía: el id de la vuelta dentro de la lista, que
+  pide un rechazo de punta a punta en `develop`.
+
+---
+
 ## Lo que el backend todavía no tiene
 
 Para no diseñar pantallas contra ello.
@@ -282,8 +309,7 @@ Para no diseñar pantallas contra ello.
 
 Para que la sesión del cliente lo anote en su archivo; el backend no lo puede leer en su código.
 
-1. **A qué ruta del cliente vuelve el turista después de pagar en Wompi,** en cada entorno. Con ella el backend añade
-   `redirect-url` a la página de pago (bloque 3). Hoy no tiene fila en el backlog.
+1. **A qué ruta del cliente vuelve el turista después de pagar en Wompi:** respondida el 30 dic, `/#/mis-reservas/<id de la reserva>` (bloque 11).
 2. **Si el cliente tiene las pantallas para que un turista corrija sus datos y borre su cuenta** (bloque 1).
 3. **Qué bloques de este archivo usa ya el cliente y cuáles no:** es el acuse de recibo, una línea por bloque.
 

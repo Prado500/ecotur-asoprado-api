@@ -1,0 +1,44 @@
+{
+  "plan_file": "docs/deuda/BE-105/plan.md",
+  "current_target": null,
+  "phases": {
+    "Fase_A": {
+      "status": "completed",
+      "commit": "b5178da",
+      "description": "PAYMENT_RETURN_ENABLED y Settings.payment_return_url; con Wompi y FRONTEND_URL en localhost, la aplicación no arranca (C4)."
+    },
+    "Fase_B": {
+      "status": "completed",
+      "commit": "81738c3",
+      "description": "El puerto: PaymentRequest lleva reservation_id, obligatorio, y el servicio de pagos lo pasa. Ninguna dirección cambia todavía."
+    },
+    "Fase_C": {
+      "status": "completed",
+      "commit": "6951dfc",
+      "description": "La política de datos pasa a borrador-2, con la frase y la huella de E1, y los dos README llevan la versión nueva en el cuerpo de ejemplo."
+    },
+    "Fase_D": {
+      "status": "completed",
+      "commit": "b55526f",
+      "description": "La dirección de pago de Wompi lleva redirect-url con el id de la reserva, y get_payment_gateway le da la base al adaptador."
+    },
+    "Fase_E": {
+      "status": "completed",
+      "commit": "984a65d",
+      "description": "El detalle del turista gana unapproved_payments, con el id y el estado de cada pago no aprobado. Lleva parada de David."
+    },
+    "Fase_F": {
+      "status": "completed",
+      "commit": "e5f13d4",
+      "description": "ADR-0046, con el texto literal del plan, y las líneas de estado de ADR-0034, ADR-0035 y ADR-0042."
+    },
+    "Fase_G": {
+      "status": "completed",
+      "commit": "b2e0200",
+      "description": "Los dos README: FRONTEND_URL, el interruptor, la vuelta a la reserva y unapproved_payments."
+    }
+  },
+  "allowed_statuses": ["pending", "partial", "completed"],
+  "last_handoff": "Fase G en b2e0200: los dos README dicen qué es FRONTEND_URL con Wompi, el interruptor, cuándo no arranca, la vuelta a la reserva y unapproved_payments; solo documentos; compuerta en 0, 2000 tests, 99,55 %. No quedan fases.",
+  "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
+}

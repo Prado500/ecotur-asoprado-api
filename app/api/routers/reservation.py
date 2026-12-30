@@ -34,6 +34,7 @@ from app.schemas.reservation_detail import (
     AdminReservationDetailResponse,
     OwnPaymentResponse,
     OwnReservationDetailResponse,
+    UnapprovedPaymentResponse,
 )
 from app.services.payment_service import PaymentService
 from app.services.reservation_detail_service import ReservationDetailService
@@ -179,8 +180,10 @@ async def get_own_reservation(
     """Protected endpoint: one of the caller's own reservations with its payments (BE-95).
 
     The payments are the approved ones: the one that confirmed the reservation and those that
-    wait to be refunded. Another tourist's reservation answers 404, with the body of one that
-    does not exist, so nobody learns which reservations exist (ADR-0042).
+    wait to be refunded. The declined, voided and failed ones come apart, in unapproved_payments,
+    with the gateway's id and the status; an attempt that waits for its result is in neither list
+    (ADR-0046). Another tourist's reservation answers 404, with the body of one that does not
+    exist, so nobody learns which reservations exist (ADR-0042).
 
     Args:
         reservation_id (int): The reservation to read.
@@ -188,12 +191,16 @@ async def get_own_reservation(
         detail_service (ReservationDetailService): Injected business-logic service.
 
     Returns:
-        OwnReservationDetailResponse: The row of the listing and the payments.
+        OwnReservationDetailResponse: The row of the listing and the two lists of payments.
     """
     detail = await detail_service.own_detail(tourist, reservation_id)
     return OwnReservationDetailResponse.model_construct(
         **dict(_shown(OwnReservationResponse, detail.listed)),
         payments=[OwnPaymentResponse.model_validate(payment) for payment in detail.payments],
+        unapproved_payments=[
+            UnapprovedPaymentResponse.model_validate(payment)
+            for payment in detail.unapproved_payments
+        ],
     )
 
 

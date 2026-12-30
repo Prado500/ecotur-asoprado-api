@@ -23,9 +23,10 @@ from app.services.payment_gateway import PaymentEvent, PaymentGateway, PaymentRe
 PUBLIC_KEY = "unit-test-public-key"
 INTEGRITY_SECRET = "unit-test-integrity-secret"
 EVENTS_SECRET = "unit-test-events-secret"
+RETURN_URL = "https://front.example/#/mis-reservas"
 REFERENCE = "a" * 32
 REQUEST = PaymentRequest(
-    REFERENCE, Decimal("50000.00"), datetime(2026, 12, 15, 17, 20, 0, 123456, tzinfo=UTC)
+    REFERENCE, Decimal("50000.00"), datetime(2026, 12, 15, 17, 20, 0, 123456, tzinfo=UTC), 31
 )
 
 EventFactory = Callable[..., dict[str, Any]]
@@ -35,6 +36,17 @@ EventFactory = Callable[..., dict[str, Any]]
 def gateway() -> WompiPaymentGateway:
     return WompiPaymentGateway(
         public_key=PUBLIC_KEY, integrity_secret=INTEGRITY_SECRET, events_secret=EVENTS_SECRET
+    )
+
+
+@pytest.fixture
+def returning_gateway() -> WompiPaymentGateway:
+    """The same gateway, with an address the tourist returns to."""
+    return WompiPaymentGateway(
+        public_key=PUBLIC_KEY,
+        integrity_secret=INTEGRITY_SECRET,
+        events_secret=EVENTS_SECRET,
+        return_url=RETURN_URL,
     )
 
 
@@ -129,6 +141,52 @@ def test_pesos_become_cents_exactly(gateway: WompiPaymentGateway, amount: str, c
     url = gateway.start_payment(REQUEST._replace(amount=Decimal(amount))).url
 
     assert _query(url)["amount-in-cents"] == cents
+
+
+# --- The way back from that page (BE-105, ADR-0046) ---
+
+
+def test_the_page_brings_the_tourist_back_to_the_reservation(
+    gateway: WompiPaymentGateway, returning_gateway: WompiPaymentGateway
+) -> None:
+    """Happy path: the address given plus the reservation's id, its # included; the other data,
+    and their signature, are the ones of a page with no way back."""
+    url = returning_gateway.start_payment(REQUEST).url
+
+    assert _query(url) == {
+        **_query(gateway.start_payment(REQUEST).url),
+        "redirect-url": "https://front.example/#/mis-reservas/31",
+    }
+
+
+def test_another_reservation_changes_only_the_way_back(
+    returning_gateway: WompiPaymentGateway,
+) -> None:
+    """Edge case: the id goes nowhere else in the page, nor in what is signed."""
+    page = _query(returning_gateway.start_payment(REQUEST).url)
+
+    other = _query(returning_gateway.start_payment(REQUEST._replace(reservation_id=32)).url)
+
+    assert other == {**page, "redirect-url": "https://front.example/#/mis-reservas/32"}
+
+
+def test_the_same_attempt_gives_the_same_page_with_a_way_back(
+    returning_gateway: WompiPaymentGateway,
+) -> None:
+    """Edge case: an open attempt is given back by asking again, also with a way back."""
+    again = returning_gateway.start_payment(REQUEST)
+
+    assert again == returning_gateway.start_payment(REQUEST)
+
+
+def test_the_page_with_a_way_back_never_carries_a_secret(
+    returning_gateway: WompiPaymentGateway,
+) -> None:
+    """Unhappy path guarded: one more datum in the address, and still no secret."""
+    url = returning_gateway.start_payment(REQUEST).url
+
+    assert INTEGRITY_SECRET not in url
+    assert EVENTS_SECRET not in url
 
 
 # --- The events Wompi sends ---

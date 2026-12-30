@@ -1,6 +1,8 @@
 # ADR-0042 — El detalle de una reserva lleva sus pagos, y las consultas de reservas ganan datos y filtros
 
-- **Estado:** aceptado (David, 28 dic 2026, al aprobar el plan de BE-95)
+- **Estado:** aceptado (David, 28 dic 2026, al aprobar el plan de BE-95). **Superado parcialmente por ADR-0046**
+  (30 dic 2026): el turista ve además, en una lista aparte, el id y el estado de los pagos que no se aprobaron. El resto
+  sigue vigente.
 - **Propuesta:** Claude, `plan-redactor` (27 dic 2026; enmendada el 28 dic), sobre las decisiones de David del 27 dic (la
   adenda de la verificación de BE-95) y del 28 dic (la enmienda E1 del plan)
 - **Ubicación en el repo:**

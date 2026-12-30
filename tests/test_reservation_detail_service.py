@@ -1,5 +1,7 @@
 """Tests of the detail of one reservation, its snapshot and its reads (BE-95; ADR-0042).
 
+The payments that were not approved, in a list apart, are BE-105's (ADR-0046).
+
 The service runs over the real repositories and the test's own session, which stands for the
 request's. The rules' clock is fixed at 15 Dec 2026, noon in Bogotá. A payment notice that lands
 between two reads cannot be tried here, since the suite has one connection: PostgreSQL showed it
@@ -139,7 +141,7 @@ async def test_a_tourist_reads_their_reservation_with_its_package_and_themselves
     assert detail.listed.status is PENDING
     assert detail.listed.reservation.user.cedula == tourist.cedula
     assert detail.listed.reservation.service.id == reservation.service_id
-    assert detail.payments == []
+    assert (detail.payments, detail.unapproved_payments) == ([], [])
 
 
 async def test_another_tourist_reservation_is_not_found_like_one_that_does_not_exist(
@@ -174,7 +176,7 @@ async def test_a_pending_reservation_past_its_window_reads_as_expired(
     assert reservation.status is PENDING
 
 
-async def test_a_confirmed_reservation_without_payments_has_an_empty_list(
+async def test_a_confirmed_reservation_without_payments_has_both_lists_empty(
     detail_service, persist_package, persist_reservation, persist_user
 ):
     """Edge case: a confirmed reservation with no payment row is answered all the same."""
@@ -185,20 +187,22 @@ async def test_a_confirmed_reservation_without_payments_has_an_empty_list(
 
     detail = await detail_service.own_detail(tourist, reservation.id)
 
-    assert (detail.listed.status, detail.payments) == (CONFIRMED, [])
+    assert detail.listed.status is CONFIRMED
+    assert (detail.payments, detail.unapproved_payments) == ([], [])
 
 
-async def test_a_tourist_sees_the_approval_and_not_the_refusal_of_the_same_reference(
+async def test_a_refusal_and_an_approval_of_the_same_reference_go_each_to_its_list(
     detail_service, booked, persist_attempt
 ):
     """Edge case (C3): a reference may have several rows; the result chooses, not the reference."""
     tourist, reservation = booked
-    await persist_attempt(reservation, PaymentStatus.declined)
+    declined = await persist_attempt(reservation, PaymentStatus.declined)
     approved = await persist_attempt(reservation, PaymentStatus.approved)
 
     detail = await detail_service.own_detail(tourist, reservation.id)
 
     assert [payment.id for payment in detail.payments] == [approved.id]
+    assert [payment.id for payment in detail.unapproved_payments] == [declined.id]
 
 
 async def test_a_tourist_sees_both_approvals_and_which_one_did_not_confirm(
@@ -236,16 +240,49 @@ async def test_a_tourist_sees_the_payment_to_refund_of_an_expired_reservation(
 
 
 @pytest.mark.parametrize(
-    "status", [PaymentStatus.pending, PaymentStatus.voided, PaymentStatus.error]
+    "status", [PaymentStatus.declined, PaymentStatus.voided, PaymentStatus.error]
 )
-async def test_a_tourist_sees_no_payment_that_was_not_approved(
+async def test_a_payment_that_was_not_approved_is_only_in_its_own_list(
     detail_service, booked, persist_attempt, status: PaymentStatus
 ):
-    """Unhappy path (P1): an attempt that took no money is not shown to the tourist."""
+    """Unhappy path (BE-105): its refund_due is false too, so payments must not carry it."""
     tourist, reservation = booked
-    await persist_attempt(reservation, status)
+    attempt = await persist_attempt(reservation, status)
 
-    assert (await detail_service.own_detail(tourist, reservation.id)).payments == []
+    detail = await detail_service.own_detail(tourist, reservation.id)
+
+    assert detail.payments == []
+    assert [(payment.id, payment.status) for payment in detail.unapproved_payments] == [
+        (attempt.id, status)
+    ]
+
+
+async def test_an_attempt_without_a_result_is_in_neither_list(
+    detail_service, booked, persist_attempt
+):
+    """Edge case (BE-105): the gateway has not refused it, and it has no transaction to look for."""
+    tourist, reservation = booked
+    await persist_attempt(reservation, PaymentStatus.pending)
+
+    detail = await detail_service.own_detail(tourist, reservation.id)
+
+    assert (detail.payments, detail.unapproved_payments) == ([], [])
+
+
+async def test_the_payments_not_approved_come_by_id(detail_service, booked, persist_attempt):
+    """Edge case (BE-105): two refusals stored out of order, with the approval between them."""
+    tourist, reservation = booked
+    for attempt_id, status in [
+        (13, PaymentStatus.declined),
+        (12, PaymentStatus.approved),
+        (11, PaymentStatus.declined),
+    ]:
+        await persist_attempt(reservation, status, id=attempt_id)
+
+    detail = await detail_service.own_detail(tourist, reservation.id)
+
+    assert [payment.id for payment in detail.unapproved_payments] == [11, 13]
+    assert [payment.id for payment in detail.payments] == [12]
 
 
 # ==========================================

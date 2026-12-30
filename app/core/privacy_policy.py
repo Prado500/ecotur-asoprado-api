@@ -27,7 +27,7 @@ class PrivacyPolicy(NamedTuple):
 
 
 CURRENT_PRIVACY_POLICY = PrivacyPolicy(
-    version="borrador-1",
+    version="borrador-2",
     text="\n\n".join(
         (
             "1. El responsable del tratamiento de sus datos personales es la Asociación de "
@@ -51,8 +51,9 @@ CURRENT_PRIVACY_POLICY = PrivacyPolicy(
             "cuenta, y pueden ver sus reservas, con su cédula, y el historial. No ven su "
             "contraseña.",
             "6. Los pagos se hacen en la página de la pasarela de pagos. La aplicación envía a "
-            "la pasarela la referencia, el valor y el plazo del pago, y ningún dato personal "
-            "suyo. Lo que usted escriba en esa página lo recibe la pasarela.",
+            "la pasarela la referencia, el valor y el plazo del pago y el número de su reserva, "
+            "y ningún dato personal suyo. Lo que usted escriba en esa página lo recibe la "
+            "pasarela.",
             "7. Usted tiene derecho a conocer, actualizar, rectificar y suprimir sus datos "
             "personales, y a revocar la autorización que da al aceptar esta política. También "
             "tiene derecho a pedir prueba de esa autorización, a saber qué uso se les ha dado a "

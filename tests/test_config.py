@@ -45,6 +45,7 @@ OPTIONAL_DEFAULTS = {
     "wompi_public_key": "",
     "wompi_integrity_secret": "",
     "wompi_events_secret": "",
+    "payment_return_enabled": True,
     "mail_from": None,
     "mail_port": 465,
     "mail_server": "smtp.gmail.com",
@@ -323,6 +324,104 @@ def test_wompi_does_not_start_without_any_key(monkeypatch: pytest.MonkeyPatch) -
         Settings(_env_file=None)
 
     assert all(name.upper() in str(exc_info.value) for name in WOMPI_KEYS)
+
+
+@pytest.mark.parametrize(
+    ("frontend_url", "expected"),
+    [
+        ("https://front.example/#", "https://front.example/#/mis-reservas"),
+        ("https://front.example/#/", "https://front.example/#/mis-reservas"),
+        ("https://front.example", "https://front.example/mis-reservas"),
+    ],
+    ids=["hash", "hash-and-slash", "no-hash"],
+)
+def test_payment_return_url_is_the_reservations_page_of_the_client(
+    monkeypatch: pytest.MonkeyPatch, frontend_url: str, expected: str
+) -> None:
+    """Happy path: the return is built on FRONTEND_URL, which is the one that brings the /#."""
+    _set_required(monkeypatch)
+    monkeypatch.setenv("PAYMENT_RETURN_ENABLED", "true")
+    monkeypatch.setenv("FRONTEND_URL", frontend_url)
+
+    assert Settings(_env_file=None).payment_return_url == expected
+
+
+def test_there_is_no_payment_return_url_with_the_return_off(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Edge case: with the return off there is no address, whatever FRONTEND_URL says."""
+    _set_required(monkeypatch)
+    monkeypatch.setenv("PAYMENT_RETURN_ENABLED", "false")
+    monkeypatch.setenv("FRONTEND_URL", "https://front.example/#")
+
+    assert Settings(_env_file=None).payment_return_url is None
+
+
+@pytest.mark.parametrize("value", ["local", ""])
+def test_payment_return_rejects_a_value_that_is_not_a_boolean(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    """Unhappy path: a switch that is neither on nor off stops the app, naming the field."""
+    _set_required(monkeypatch)
+    monkeypatch.setenv("PAYMENT_RETURN_ENABLED", value)
+
+    with pytest.raises(ValidationError) as exc_info:
+        Settings(_env_file=None)
+
+    assert [(e["type"], e["loc"]) for e in exc_info.value.errors()] == [
+        ("bool_parsing", ("payment_return_enabled",))
+    ]
+
+
+@pytest.mark.parametrize("path", ["", "/#"], ids=["no-hash", "hash"])
+@pytest.mark.parametrize("host", ["localhost", "127.0.0.1"])
+def test_wompi_does_not_start_with_a_return_to_a_local_client(
+    monkeypatch: pytest.MonkeyPatch, host: str, path: str
+) -> None:
+    """Unhappy path (BE-105): Wompi refuses a page that returns to this machine, so the app does
+    not start: one error that names the two variables and not the address."""
+    _set_required(monkeypatch)
+    _set_wompi_keys(monkeypatch)
+    monkeypatch.setenv("PAYMENT_GATEWAY", "wompi")
+    monkeypatch.setenv("PAYMENT_RETURN_ENABLED", "true")
+    monkeypatch.setenv("FRONTEND_URL", f"http://{host}:3000{path}")
+
+    with pytest.raises(ValidationError) as exc_info:
+        Settings(_env_file=None)
+
+    [error] = exc_info.value.errors()
+    assert (error["type"], error["loc"]) == ("value_error", ())
+    assert "PAYMENT_RETURN_ENABLED" in error["msg"]
+    assert "FRONTEND_URL" in error["msg"]
+    assert host not in str(exc_info.value)
+
+
+@pytest.mark.parametrize(
+    ("gateway", "return_enabled", "frontend_url"),
+    [
+        ("fake", "true", "http://localhost:3000/#"),
+        ("wompi", "false", "http://localhost:3000/#"),
+        ("wompi", "true", "https://front.example/#"),
+    ],
+    ids=["fake-gateway", "return-off", "public-client"],
+)
+def test_the_app_starts_when_wompi_gets_no_local_return(
+    monkeypatch: pytest.MonkeyPatch, gateway: str, return_enabled: str, frontend_url: str
+) -> None:
+    """Edge case: only Wompi, with the return on and a local client, stops the app."""
+    _set_required(monkeypatch)
+    _set_wompi_keys(monkeypatch)
+    monkeypatch.setenv("PAYMENT_GATEWAY", gateway)
+    monkeypatch.setenv("PAYMENT_RETURN_ENABLED", return_enabled)
+    monkeypatch.setenv("FRONTEND_URL", frontend_url)
+
+    settings = Settings(_env_file=None)
+
+    assert (settings.payment_gateway, settings.payment_return_enabled, settings.frontend_url) == (
+        gateway,
+        return_enabled == "true",
+        frontend_url,
+    )
 
 
 def test_mail_sender_defaults_to_mail_username(monkeypatch: pytest.MonkeyPatch) -> None:

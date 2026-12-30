@@ -36,6 +36,23 @@ class OwnPaymentResponse(BaseModel):
     refund_due: bool
 
 
+class UnapprovedPaymentResponse(BaseModel):
+    """A payment of a reservation that was not approved, as its tourist reads it (ADR-0046).
+
+    An output DTO on BaseModel, with no input rule (backlog A9). It carries what a client needs
+    to recognize the transaction the tourist came back with, and nothing else.
+
+    Attributes:
+        gateway_transaction_id: The id the gateway gave the transaction; null if none.
+        status: Why it is here: declined, voided or error.
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    gateway_transaction_id: str | None
+    status: PaymentStatus
+
+
 class AdminPaymentResponse(OwnPaymentResponse):
     """A payment row of a reservation, whatever its result, as an admin reads it.
 
@@ -59,15 +76,18 @@ class AdminPaymentResponse(OwnPaymentResponse):
 class OwnReservationDetailResponse(OwnReservationResponse):
     """One reservation of the tourist who reads it: the row of the listing and its payments.
 
-    The list has no default on purpose: an answer built without it lacks the key, and cannot
+    Neither list has a default on purpose: an answer built without one lacks the key, and cannot
     pass for a reservation with no payments.
 
     Attributes:
         payments: Its approved payments, by id. Empty if there is none, also in a confirmed
             reservation.
+        unapproved_payments: Its declined, voided and failed payments, by id; empty if there is
+            none. An attempt that waits for its result is in neither list (ADR-0046).
     """
 
     payments: list[OwnPaymentResponse]
+    unapproved_payments: list[UnapprovedPaymentResponse]
 
 
 class AdminReservationDetailResponse(AdminReservationResponse):

@@ -6,6 +6,7 @@ any gateway and is tested with the fake one (test_payment_start_route, test_paym
 The clock is fixed at 15 Dec 2026, noon in Bogotá.
 """
 
+from collections.abc import Callable
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from urllib.parse import parse_qsl, urlsplit
@@ -32,6 +33,13 @@ def _wompi_settings() -> Settings:
     return get_settings().model_copy(update={"payment_gateway": "wompi"})
 
 
+def _returning_settings() -> Settings:
+    """Wompi's settings, with the way back on and a client whose routes need /#."""
+    return _wompi_settings().model_copy(
+        update={"payment_return_enabled": True, "frontend_url": "https://front.example/#"}
+    )
+
+
 @pytest.fixture(autouse=True)
 def now_is_december_15_noon_in_bogota(monkeypatch: pytest.MonkeyPatch) -> None:
     """Fixes the rules' clock, the one the reservation and payment services read."""
@@ -46,9 +54,8 @@ def wompi_client(client):
 
 
 @pytest.fixture
-async def paying(wompi_client, persist_package, persist_user, make_auth_headers):
-    """A tourist books a package and starts paying it: their headers, the reservation's id and
-    the answer of the start."""
+async def booking(wompi_client, persist_package, persist_user, make_auth_headers):
+    """A tourist books a package: their headers and the reservation's id."""
     headers = make_auth_headers(await persist_user())
     package = await persist_package()
     booked = await wompi_client.post(
@@ -56,7 +63,14 @@ async def paying(wompi_client, persist_package, persist_user, make_auth_headers)
         json={"service_id": package.id, "reservation_date": DAY.isoformat()},
         headers=headers,
     )
-    reservation_id = booked.json()["id"]
+    return headers, booked.json()["id"]
+
+
+@pytest.fixture
+async def paying(wompi_client, booking):
+    """That tourist starts paying: their headers, the reservation's id and the answer of the
+    start."""
+    headers, reservation_id = booking
     started = await wompi_client.post(f"/reservas/{reservation_id}/pagos", headers=headers)
     return headers, reservation_id, started
 
@@ -107,6 +121,24 @@ def test_the_settings_choose_wompi_with_its_own_keys() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("settings", "return_url"),
+    [
+        (_returning_settings, "https://front.example/#/mis-reservas"),
+        (_wompi_settings, None),
+    ],
+    ids=["return-on", "return-off"],
+)
+def test_the_settings_give_wompi_the_way_back(
+    settings: Callable[[], Settings], return_url: str | None
+) -> None:
+    """Happy path and its switch: the address of the settings; none with the return off."""
+    gateway = get_payment_gateway(settings())
+
+    assert isinstance(gateway, WompiPaymentGateway)
+    assert gateway.return_url == return_url
+
+
 async def test_starting_a_payment_gives_wompis_page_and_again_the_same(wompi_client, paying):
     """Happy path: 201 with Wompi's page for the attempt; the open one is given back, 200, with
     the same address, though the database wrote its deadline."""
@@ -122,6 +154,21 @@ async def test_starting_a_payment_gives_wompis_page_and_again_the_same(wompi_cli
     assert carried["reference"] == started.json()["reference"]
     assert carried["amount-in-cents"] == "5000000"
     assert carried["expiration-time"] == "2026-12-15T17:30:00.000Z"
+
+
+async def test_wompis_page_brings_the_tourist_back_to_that_reservation(wompi_client, booking):
+    """Happy path (ADR-0046): 201 with a page whose way back names the reservation being paid;
+    the open attempt is given back, 200, with the same address."""
+    app.dependency_overrides[get_settings] = _returning_settings
+    headers, reservation_id = booking
+
+    started = await wompi_client.post(f"/reservas/{reservation_id}/pagos", headers=headers)
+    again = await wompi_client.post(f"/reservas/{reservation_id}/pagos", headers=headers)
+
+    assert (started.status_code, again.status_code) == (201, 200)
+    assert again.json() == started.json()
+    carried = dict(parse_qsl(urlsplit(started.json()["checkout_url"]).query))
+    assert carried["redirect-url"] == f"https://front.example/#/mis-reservas/{reservation_id}"
 
 
 async def test_an_approved_event_confirms_the_reservation(

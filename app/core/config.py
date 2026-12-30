@@ -9,6 +9,7 @@ HTTP layer injects them with ``Depends(get_settings)``; code with no request cal
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal, Self
+from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -23,6 +24,9 @@ WOMPI_KEY_PREFIXES = {
     "wompi_integrity_secret": "{}_integrity_",
     "wompi_events_secret": "{}_events_",
 }
+
+# Hosts Wompi refuses to return to: its payment page answers 403 (BE-105, ADR-0046).
+LOCAL_HOSTS = ("localhost", "127.0.0.1")
 
 
 class DatabaseSettings(BaseSettings):
@@ -78,6 +82,9 @@ class Settings(DatabaseSettings):
     wompi_public_key: str = ""
     wompi_integrity_secret: str = ""
     wompi_events_secret: str = ""
+    # Whether Wompi's page brings the tourist back to the client (BE-105, ADR-0046). Turned off
+    # only where the client runs on localhost.
+    payment_return_enabled: bool = True
 
     mail_username: str = Field(min_length=1)
     mail_password: str = Field(min_length=1)
@@ -100,6 +107,20 @@ class Settings(DatabaseSettings):
             str: The address the verification email is sent from.
         """
         return self.mail_from or self.mail_username
+
+    @property
+    def payment_return_url(self) -> str | None:
+        """Address of the client's reservations page, where a tourist returns after paying.
+
+        It follows the rule of the link sent by email: when the client's routes need ``/#``,
+        frontend_url brings it and nothing adds it here (BE-105, ADR-0046).
+
+        Returns:
+            str | None: The address, with no final slash; None when the return is off.
+        """
+        if not self.payment_return_enabled:
+            return None
+        return f"{self.frontend_url.rstrip('/')}/mis-reservas"
 
     @model_validator(mode="after")
     def _wompi_has_the_keys_of_one_environment(self) -> Self:
@@ -130,6 +151,29 @@ class Settings(DatabaseSettings):
             raise ValueError(
                 "PAYMENT_GATEWAY=wompi needs Wompi's three keys, of one environment. "
                 f"Missing or with another prefix: {', '.join(wrong)}"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _wompi_does_not_return_to_a_local_client(self) -> Self:
+        """Refuses to start with Wompi when the tourist would return to a client on localhost.
+
+        Wompi answers 403 to a payment page with that return, without saying why, so no tourist
+        could pay. It also stops an environment that forgot FRONTEND_URL, whose default is
+        localhost (BE-105, ADR-0046).
+
+        Returns:
+            Self: The same settings.
+
+        Raises:
+            ValueError: Naming the two variables and never their values.
+        """
+        if self.payment_gateway != "wompi" or not self.payment_return_enabled:
+            return self
+        if urlsplit(self.frontend_url).hostname in LOCAL_HOSTS:
+            raise ValueError(
+                "PAYMENT_GATEWAY=wompi cannot return the tourist to a client on this machine. "
+                "Set FRONTEND_URL to a public address, or turn PAYMENT_RETURN_ENABLED off"
             )
         return self
 

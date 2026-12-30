@@ -191,7 +191,7 @@ class PaymentService:
             The gateway's page for the attempt.
         """
         return self.gateway.start_payment(
-            PaymentRequest(attempt.reference, attempt.amount, expires_at)
+            PaymentRequest(attempt.reference, attempt.amount, expires_at, attempt.reservation_id)
         )
 
     async def handle_event(self, headers: Mapping[str, str], body: bytes) -> None:

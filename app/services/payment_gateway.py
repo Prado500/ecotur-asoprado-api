@@ -23,11 +23,14 @@ class PaymentRequest(NamedTuple):
         expires_at: When the reservation's payment window ends, in UTC. A gateway that admits a
             deadline for a payment receives it; what it does with a payment tried after that
             deadline is for its adapter to check (ADR-0034, point 1).
+        reservation_id: The reservation the attempt pays. A gateway that brings the tourist back
+            to the client takes them to that reservation (ADR-0046, point 2).
     """
 
     reference: str
     amount: Decimal
     expires_at: datetime
+    reservation_id: int
 
 
 class Checkout(NamedTuple):
