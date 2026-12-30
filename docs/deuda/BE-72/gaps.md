@@ -36,3 +36,27 @@ Sin hallazgos. Comprobado en esta auditoría, sobre `2588a93` con el árbol limp
 - **"Verificación final" del plan:** no toca todavía (la última fase es la H). De sus puntos, los que ya se pueden mirar dan lo esperado: 3, las dos líneas
   de hoy; 4, 5, 7, 9 y 12, sin salida; y el 6, entero.
 - **`progress.json`:** hash real, `current_target` en `Fase_C`, `last_handoff` al día y `edit_rules` intacto.
+
+## Auditoría Fase C — 2026-12-30
+**Veredicto Fase C: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Comprobado en esta auditoría, sobre `278ce19` con el árbol limpio:
+
+- **Compuerta:** código 0; 2014 passed (línea base, 2000: los 14 nuevos son los de la migración); cobertura 99,55 % (igual); 4 contratos KEPT; ruff y
+  mypy, 0 errores, también por separado en los cuatro `.py` de la fase.
+- **Commit `1c9661b`:** asunto y cuerpo iguales a los del plan; toca solo los cuatro archivos de la fase.
+- **Columnas y `CHECK`:** las tres columnas, con el tipo del plan y sin `nullable=` en el modelo; los cuatro `CHECK`, con el nombre y la condición de la tabla
+  del plan, iguales en el modelo y en la migración. El docstring dice que no son `refund_due`. Ningún índice nuevo.
+- **Migración:** detrás de `b96e4a2d7c15`, con `batch_alter_table`; no llena ninguna fila; `downgrade` quita los cuatro `CHECK` y las tres columnas.
+  `alembic heads`: `b72f1c9e4a60`, una sola cabeza.
+- **Tests:** están todos los que pide el plan: columnas vacías y filas iguales, los dos índices parciales con su `WHERE` al subir y al bajar, el SQL para
+  PostgreSQL sin rehacer la tabla, los seis rechazos (cada uno por el nombre de su `CHECK`) y los tres casos admitidos. En `tests/test_models_schema.py` solo
+  se añaden líneas.
+- **RED repetido** en una copia fuera del repositorio, con el modelo de `069cc91` y sin la migración: 4 failed, 23 passed, 12 errors. Con la fase, y
+  `tests/test_migration_chain.py` añadido: 40 passed.
+- **Fuera de alcance:** nadie escribe ni lee las columnas en `app/`, fuera del modelo.
+- **"Verificación final" del plan:** no toca todavía (la última fase es la H). De sus puntos, los que se miraron dan lo esperado: 3, las dos líneas de hoy;
+  4, 5, 7, 9 y 12, sin salida.
+- **`progress.json`:** hash real, `current_target` en `Fase_D`, `last_handoff` al día y `edit_rules` intacto.
+- **Límite ya declarado, no es un hallazgo:** la migración no se ha corrido contra PostgreSQL, tampoco en esta auditoría; solo se comprobó el SQL que Alembic
+  escribe para él. Es el punto 1 de la ronda, después de la fase G.
