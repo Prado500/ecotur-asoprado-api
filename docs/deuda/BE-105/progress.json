@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-105/plan.md",
-  "current_target": "Fase_C",
+  "current_target": "Fase_D",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -13,8 +13,8 @@
       "description": "El puerto: PaymentRequest lleva reservation_id, obligatorio, y el servicio de pagos lo pasa. Ninguna dirección cambia todavía."
     },
     "Fase_C": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "6951dfc",
       "description": "La política de datos pasa a borrador-2, con la frase y la huella de E1, y los dos README llevan la versión nueva en el cuerpo de ejemplo."
     },
     "Fase_D": {
@@ -39,6 +39,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase B en 81738c3: PaymentRequest lleva reservation_id, obligatorio, y el servicio lo pasa; compuerta en 0, 1990 tests, 99,55 %. Ninguna dirección de pago cambia todavía.",
+  "last_handoff": "Fase C en 6951dfc: la política de datos pasa a borrador-2 y dice que la pasarela recibe el número de la reserva, con la huella del plan; compuerta en 0, 1990 tests, 99,55 %. Nada envía el número todavía.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
