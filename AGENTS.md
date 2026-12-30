@@ -146,8 +146,11 @@ sobreingeniería. Explicas el trade-off de cada decisión no trivial. Dices las 
   cambia; la forma de una consulta (rangos, grupos, estados, página) es del DTO de parámetros, 422.
   El detalle son dos rutas (ADR-0042): `GET /reservas/mias/{reservation_id}`, donde una reserva ajena es 404,
   igual que una que no existe, y `GET /reservas/{reservation_id}`, para un admin, que se declara la última del
-  router. El turista ve sus pagos `approved` (`refund_due` dice cuáles se deben); el admin, todos, y las filas
-  de auditoría de la reserva y de sus pagos, que lee con `AuditService.trail_of`, nunca por el id sin su tipo.
+  router. El turista ve sus pagos `approved` en `payments` (`refund_due` dice cuáles se deben) y, en
+  `unapproved_payments`, el `gateway_transaction_id` y el `status` de cada transacción `declined`, `voided` o `error`
+  (ADR-0046); el intento `pending`, en ninguna. Nunca se mezclan: un rechazo lleva `refund_due` en falso, que en
+  `payments` significa que confirmó la reserva. El admin los ve todos, y las filas de auditoría de la reserva y de
+  sus pagos, que lee con `AuditService.trail_of`, nunca por el id sin su tipo.
   El pago que confirmó se elige por `approved` y sin `refund_due`, no por el último `id`. La fila del admin
   lleva además el nombre, el apellido y el correo, nunca el teléfono. Las lecturas de cada detalle ven un solo
   instante de la base: `ReadSnapshot.begin()` (`app/repositories/read_snapshot.py`) va antes de la primera,
@@ -189,7 +192,12 @@ sobreingeniería. Explicas el trade-off de cada decisión no trivial. Dices las 
   cada transacción de la pasarela, también la que llega sobre un intento que ya tiene resultado. Un pago aprobado
   confirma la reserva solo si todavía se puede pagar, o si venció con la fecha libre y su día por delante; si no,
   queda `refund_due`, y nadie lo devuelve hasta `(backlog BE-71)`. Quien bloquee las dos filas lo hace en orden:
-  intento (la primera fila de su referencia), después reserva.
+  intento (la primera fila de su referencia), después reserva. La vuelta de Wompi (ADR-0046) es
+  `Settings.payment_return_url`, que es `FRONTEND_URL` sin su `/` final más `/mis-reservas`, y detrás `/` y el id de
+  la reserva, que une el adaptador; el `/#` lo trae la variable. `PaymentRequest` lleva `reservation_id`,
+  obligatorio. La base sale de la configuración y nunca de la petición del turista; `PAYMENT_RETURN_ENABLED`,
+  encendido por defecto, la quita en local, y con `wompi`, encendido y `FRONTEND_URL` en `localhost` o `127.0.0.1`,
+  la aplicación no arranca. Volver no es haber pagado.
 - Invariantes de negocio críticas viven también en la base de datos (índices únicos, FK, CHECK), no solo
   en Python (ADR-0002).
 - SOLID, KISS, DRY, YAGNI. Código aburrido y predecible. Nada de generalidad especulativa.
