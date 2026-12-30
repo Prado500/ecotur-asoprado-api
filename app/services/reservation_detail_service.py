@@ -1,19 +1,26 @@
 """The detail of one reservation, for its tourist and for an admin (BE-95, ADR-0042)."""
 
+from datetime import datetime
+from decimal import Decimal
 from typing import NamedTuple
 
 from app.core.exceptions import NotFoundError
 from app.models.audit import AuditedEntity, AuditLog
 from app.models.payment import PaymentAttempt, PaymentStatus
+from app.models.reservation import ReservationStatus
 from app.models.user import User
 from app.repositories.payment_repository import PaymentRepository
 from app.repositories.read_snapshot import ReadSnapshot
 from app.repositories.reservation_repository import ListedReservation, ReservationRepository
 from app.services import availability_rules
 from app.services.audit_service import AuditService
+from app.services.reservation_cancellation import refund_if_cancelled
 
 # The results that are not an approval. pending is not one of them: it is having no result yet.
 _NOT_APPROVED = frozenset({PaymentStatus.declined, PaymentStatus.voided, PaymentStatus.error})
+
+# The real statuses of a reservation that no longer holds its date; any other is live.
+_NOT_LIVE = frozenset({ReservationStatus.cancelled, ReservationStatus.expired})
 
 
 class OwnReservationDetail(NamedTuple):
@@ -26,11 +33,14 @@ class OwnReservationDetail(NamedTuple):
         unapproved_payments: Its declined, voided and failed payments, by id. Apart, because
             their refund_due is false too, which in payments means "this one confirmed the
             reservation" (ADR-0046).
+        refund_if_cancelled: What cancelling it now gives back, zero included; None if it
+            cannot be cancelled (ADR-0047).
     """
 
     listed: ListedReservation
     payments: list[PaymentAttempt]
     unapproved_payments: list[PaymentAttempt]
+    refund_if_cancelled: Decimal | None
 
 
 class PlatformReservationDetail(NamedTuple):
@@ -73,22 +83,24 @@ class ReservationDetailService:
         A payment is chosen by its result, never by being the last one nor by its reference:
         after an approval, the gateway may still bring another transaction (ADR-0036). The
         approved ones and the ones that were not go in two lists, and the attempt that waits for
-        its result, in neither (ADR-0046).
+        its result, in neither (ADR-0046). The refund comes from the function the cancellation
+        applies, at the instant the real status was read at (ADR-0047).
 
         Args:
             tourist: The tourist who asks, as the tourist guard resolved them.
             reservation_id: The reservation's id.
 
         Returns:
-            The reservation with its real status, its approved payments and those that were not
-            approved.
+            The reservation with its real status, its approved payments, those that were not
+            approved, and what cancelling it now gives back.
 
         Raises:
             NotFoundError: If no reservation has that id, or it is another tourist's: both get
                 the same answer, so nobody learns which reservations exist.
         """
         await self.snapshot.begin()
-        listed = await self._find(reservation_id, tourist_id=tourist.id)
+        now = availability_rules.utc_now()
+        listed = await self._find(reservation_id, now, tourist_id=tourist.id)
         payments = await self.payment_repo.list_of_reservation(reservation_id)
         return OwnReservationDetail(
             listed,
@@ -96,6 +108,9 @@ class ReservationDetailService:
             unapproved_payments=[
                 payment for payment in payments if payment.status in _NOT_APPROVED
             ],
+            refund_if_cancelled=refund_if_cancelled(
+                listed.reservation, listed.status not in _NOT_LIVE, now
+            ),
         )
 
     async def platform_detail(self, viewer: User, reservation_id: int) -> PlatformReservationDetail:
@@ -115,7 +130,7 @@ class ReservationDetailService:
             NotFoundError: If no reservation has that id.
         """
         await self.snapshot.begin()
-        listed = await self._find(reservation_id, tourist_id=None)
+        listed = await self._find(reservation_id, availability_rules.utc_now(), tourist_id=None)
         payments = await self.payment_repo.list_of_reservation(reservation_id)
         audit_trail = await self.audit_service.trail_of(
             viewer,
@@ -126,11 +141,14 @@ class ReservationDetailService:
         )
         return PlatformReservationDetail(listed, payments, audit_trail)
 
-    async def _find(self, reservation_id: int, *, tourist_id: int | None) -> ListedReservation:
+    async def _find(
+        self, reservation_id: int, now: datetime, *, tourist_id: int | None
+    ) -> ListedReservation:
         """Reads the reservation, or says it does not exist.
 
         Args:
             reservation_id: The reservation's id.
+            now: The instant its real status is decided at, in UTC.
             tourist_id: The only tourist whose reservation may be found; None for anyone's.
 
         Returns:
@@ -139,9 +157,7 @@ class ReservationDetailService:
         Raises:
             NotFoundError: If the repository finds none.
         """
-        listed = await self.reservation_repo.find(
-            reservation_id, availability_rules.utc_now(), tourist_id=tourist_id
-        )
+        listed = await self.reservation_repo.find(reservation_id, now, tourist_id=tourist_id)
         if listed is None:
             raise NotFoundError(detail="Reserva no encontrada.")
         return listed
