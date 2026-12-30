@@ -83,3 +83,28 @@ Sin hallazgos. Comprobado en esta auditoría, sobre `c197dfe` con el árbol limp
 - **`progress.json`:** hash real, `current_target` en `Fase_E`, `last_handoff` al día y `edit_rules` intacto.
 - **Límite ya declarado, no es un hallazgo:** las dos etiquetas del 422 no tienen test, porque ninguna ruta recibe esos campos hasta las fases F y G. El plan
   no pide uno.
+
+## Auditoría Fase E — 2026-12-30
+**Veredicto Fase E: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Comprobado en esta auditoría, sobre `7104bfd` con el árbol limpio:
+
+- **Compuerta:** código 0; 2050 passed (línea base, 2000; en la fase D, 2030: los 20 nuevos son de esta fase); cobertura 99,57 % (línea base, 99,55 %);
+  4 contratos KEPT; ruff y mypy, 0 errores, también por separado en los cinco `.py` de la fase.
+- **Commit `d9bfa45`:** asunto y cuerpo iguales a los del plan; toca solo los cinco archivos de la fase.
+- **`cancel_own`:** toma la hora una vez, bloquea con `lock` y comprueba en el orden del plan: existe y es suya, se puede cancelar, y el valor es el que leyó.
+  Usa `refund_if_cancelled` y `stage_cancellation` de la fase D, y confirma con `UnitOfWork`.
+- **`mark_refunded`:** bloquea, rechaza lo que pide el plan, escribe la hora y el comprobante con una fila `UPDATE` del admin, y confirma.
+- **`refund_pending`:** se resuelve en la consulta, dentro de `_in_status`: cancelada, con `refund_amount` y sin `refunded_at`.
+- **Tests:** están todos los que pide el plan. En los ya existentes, solo cambia la lista de valores del contrato, que gana `refund_pending`.
+- **RED repetido** en una copia fuera del repositorio, con `app/` de `ae22543`: 21 failed, 65 passed. Con la fase: 86 passed. Y diez cambios a mano (la
+  propiedad, el estado real, el valor esperado, el `commit()` al cancelar, las dos condiciones de marcar, el autor, las dos del filtro y el `FOR UPDATE`)
+  hacen fallar, cada uno, al menos un test.
+- **Criterio de aceptación:** un test registra todas las sentencias de cancelar y de marcar, y ninguna nombra `payment_attempts`; `reservation_expiry.py` y
+  `payment_service.py` no cambian desde `ce29502`.
+- **Fuera de alcance:** no hay rutas ni campos de respuesta nuevos; nadie llama todavía a los dos métodos en `app/`.
+- **"Verificación final" del plan:** no toca todavía (la última fase es la H). De sus puntos, los que se miraron dan lo esperado: 2, una línea; 3, las dos
+  líneas de hoy; 4, 5, 7, 9 y 12, sin salida.
+- **`progress.json`:** hash real, `current_target` en `Fase_F`, `last_handoff` al día y `edit_rules` intacto.
+- **Límite ya declarado, no es un hallazgo:** los bloqueos no se han visto actuar, porque SQLite ignora `FOR UPDATE`; solo se comprobó el SQL compilado para
+  PostgreSQL. Son los puntos 3 a 5 de la ronda, después de la fase G.
