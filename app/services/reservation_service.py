@@ -1,4 +1,7 @@
-"""Reservations: booked by a tourist (BE-70; ADR-0028 to ADR-0030) and read (BE-17; ADR-0031)."""
+"""Reservations: booked (BE-70; ADR-0028 to ADR-0030), read (BE-17; ADR-0031) and cancelled.
+
+A tourist cancels their own, and an admin marks as done the refund it is owed (BE-72; ADR-0047).
+"""
 
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import ROUND_HALF_UP, Decimal
@@ -8,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.core.config import Settings
 from app.core.exceptions import (
+    CancellationConflictError,
     DateAlreadyReservedError,
     NotFoundError,
     PackageNotBookableError,
@@ -34,7 +38,8 @@ from app.repositories.service_repository import ServiceRepository
 from app.repositories.unit_of_work import UnitOfWork
 from app.schemas.reservation import ReservationCreate
 from app.services import availability_rules
-from app.services.audit_service import AuditService, audit_value
+from app.services.audit_service import AuditService, audit_value, changed_fields
+from app.services.reservation_cancellation import refund_if_cancelled, stage_cancellation
 from app.services.reservation_expiry import stage_expiries
 
 # The columns the CREATE row records: the reservation as stored (ADR-0021, point 6).
@@ -263,6 +268,96 @@ class ReservationService:
         await self.unit_of_work.commit()
         return reservation
 
+    async def cancel_own(
+        self, reservation_id: int, tourist: User, expected_refund: Decimal
+    ) -> Reservation:
+        """Cancels a reservation of the tourist, paid or not, and records what it is owed.
+
+        It locks the reservation and checks, in this order: it exists and is the tourist's; it
+        can be cancelled, by its real status and its day (refund_if_cancelled); and the refund
+        is still the one the tourist read, so nobody cancels expecting another amount. The
+        cancellation and its audit row are stored together (ADR-0030). It neither reads nor
+        writes the payments: a gateway notice locks the payment first and then the reservation,
+        so touching them here could leave both waiting (ADR-0047, point 11).
+
+        Args:
+            reservation_id: The reservation's id.
+            tourist: The tourist who cancels, as the tourist guard resolved them.
+            expected_refund: The amount the tourist read before confirming.
+
+        Returns:
+            The cancelled reservation; its refund_amount is None when nothing is owed.
+
+        Raises:
+            NotFoundError: If no reservation has that id, or it is another tourist's: both get
+                the same answer, so nobody learns which reservations exist (ADR-0029).
+            CancellationConflictError: If it is already cancelled, its payment window ended or
+                its day has come; or if the refund is no longer the expected one.
+        """
+        now = availability_rules.utc_now()
+        locked = await self.reservation_repo.lock(reservation_id, now)
+        if locked is None or locked.reservation.user_id != tourist.id:
+            raise NotFoundError(detail="Reserva no encontrada.")
+        reservation = locked.reservation
+        refund = refund_if_cancelled(reservation, locked.live, now)
+        if refund is None:
+            raise CancellationConflictError(
+                detail=(
+                    "La reserva ya no se puede cancelar: ya fue cancelada, venció o llegó su día."
+                )
+            )
+        if refund != expected_refund:
+            raise CancellationConflictError(
+                detail=(
+                    "El valor de la devolución cambió y la reserva no se canceló: "
+                    "revísela de nuevo antes de confirmar."
+                )
+            )
+        stage_cancellation(self.audit_service, reservation, refund, tourist.cedula)
+        await self.unit_of_work.commit()
+        return reservation
+
+    async def mark_refunded(self, reservation_id: int, receipt: str, admin: User) -> Reservation:
+        """Marks as done the refund of a cancelled reservation, which ASOPRADO paid outside.
+
+        It locks only the reservation, as cancel_own does, so of two admins at once only one
+        marks it. The mark and its audit row are stored together (ADR-0030). It cannot be
+        undone: the tourist already reads the refund as done (ADR-0047, point 8).
+
+        Args:
+            reservation_id: The reservation's id.
+            receipt: The proof of the refund, validated by the DTO.
+            admin: The admin or superadmin who marks it, as the admin guard resolved them.
+
+        Returns:
+            The reservation, with when its refund was done and its receipt.
+
+        Raises:
+            NotFoundError: If no reservation has that id.
+            CancellationConflictError: If it is owed nothing, or its refund is already done.
+        """
+        now = availability_rules.utc_now()
+        locked = await self.reservation_repo.lock(reservation_id, now)
+        if locked is None:
+            raise NotFoundError(detail="Reserva no encontrada.")
+        reservation = locked.reservation
+        if reservation.refund_amount is None or reservation.refunded_at is not None:
+            raise CancellationConflictError(
+                detail="La reserva no tiene una devolución pendiente: no se le debe o ya se hizo."
+            )
+        changes = changed_fields(reservation, {"refunded_at": now, "refund_receipt": receipt})
+        reservation.refunded_at = now
+        reservation.refund_receipt = receipt
+        self.audit_service.stage_transaction(
+            entity_name="Reservation",
+            entity_id=str(reservation.id),
+            action=AuditAction.UPDATE,
+            performed_by=admin.cedula,
+            changes=changes,
+        )
+        await self.unit_of_work.commit()
+        return reservation
+
     async def reservations_left_outside(self, package: TouristService) -> list[Reservation]:
         """Returns a package's live reservations, from today on, on dates it does not offer.
 
@@ -388,15 +483,16 @@ class ReservationService:
         """Returns a page of the platform's reservations, filtered, for an admin (BE-17).
 
         Six optional filters, combined (decision B9): the tourist's cedula, also of an account
-        in the recycle bin (B8); the package; the real status, or live (B14); a range of days
-        of the service; a range of days of creation, each a day in Colombia (B15); and a search
-        by the tourist's name or email, among every account (BE-95). With no filter, every
-        reservation. A filter that matches nothing gives an empty page (B12).
+        in the recycle bin (B8); the package; the real status, live (B14) or refund_pending, the
+        refunds still owed (ADR-0047); a range of days of the service; a range of days of
+        creation, each a day in Colombia (B15); and a search by the tourist's name or email,
+        among every account (BE-95). With no filter, every reservation. A filter that matches
+        nothing gives an empty page (B12).
 
         Args:
             cedula: The cedula of the tourist.
             service_id: The package.
-            status: The real status, or live.
+            status: The real status, live or refund_pending.
             date_from: The first day of the service, included.
             date_to: The last day of the service, included.
             created_from: The first day of creation in Colombia, included.

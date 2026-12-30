@@ -68,10 +68,11 @@ class ReservationGroup(str, enum.Enum):  # noqa: UP042 (backlog D2)
 
 
 class ReservationStatusFilter(str, enum.Enum):  # noqa: UP042 (backlog D2)
-    """What an admin filters the platform's reservations by (BE-17).
+    """What an admin filters the platform's reservations by (BE-17, BE-72).
 
     Not stored: it is how the admin's listing asks. The four statuses are the real ones
-    (ADR-0028, point 7), and live is either of the two that hold a date.
+    (ADR-0028, point 7), live is either of the two that hold a date, and refund_pending is part
+    of the cancelled ones (ADR-0047).
 
     Attributes:
         pending: Pending, within its payment window.
@@ -79,6 +80,7 @@ class ReservationStatusFilter(str, enum.Enum):  # noqa: UP042 (backlog D2)
         cancelled: Cancelled.
         expired: Its payment window ended unpaid, marked expired or not.
         live: Confirmed, or pending within its payment window.
+        refund_pending: Cancelled, with a refund that ASOPRADO has not marked as done.
     """
 
     pending = "pending"
@@ -86,6 +88,7 @@ class ReservationStatusFilter(str, enum.Enum):  # noqa: UP042 (backlog D2)
     cancelled = "cancelled"
     expired = "expired"
     live = "live"
+    refund_pending = "refund_pending"
 
 
 class ReservationSort(str, enum.Enum):  # noqa: UP042 (backlog D2)

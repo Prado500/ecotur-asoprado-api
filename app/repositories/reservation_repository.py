@@ -178,10 +178,10 @@ def _in_group(group: ReservationGroup, today: date, now: datetime) -> ColumnElem
 
 
 def _in_status(status: ReservationStatusFilter, now: datetime) -> ColumnElement[bool]:
-    """Selects the reservations whose real status is the one asked for, or the live ones.
+    """Selects the reservations of a real status, the live ones, or those with a refund owed.
 
     Args:
-        status: The status asked for, or live.
+        status: The status asked for, live or refund_pending.
         now: The current instant, in UTC.
 
     Returns:
@@ -193,6 +193,12 @@ def _in_status(status: ReservationStatusFilter, now: datetime) -> ColumnElement[
         return and_(Reservation.status == _PENDING, _holds_its_date(now))
     if status is ReservationStatusFilter.expired:
         return _expired_in_fact(now)
+    if status is ReservationStatusFilter.refund_pending:
+        return and_(
+            Reservation.status == ReservationStatus.cancelled,
+            Reservation.refund_amount.is_not(None),
+            Reservation.refunded_at.is_(None),
+        )
     return Reservation.status == ReservationStatus(status.value)
 
 

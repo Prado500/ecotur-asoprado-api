@@ -1,12 +1,13 @@
 """Tests of the platform's reservations as an admin lists them (BE-17; ADR-0028, point 7).
 
 Six optional filters that combine (decision B9): the tourist's cedula, the package, the real
-status or live (B14), the day of the service, the day of creation in Colombia (B15) and a search
-by the tourist's name or email (BE-95); and the order, newest or by the day of the service. The
-rules' clock is fixed at 15 Dec 2026, noon in Bogotá.
+status, live (B14) or refund_pending (BE-72), the day of the service, the day of creation in
+Colombia (B15) and a search by the tourist's name or email (BE-95); and the order, newest or by
+the day of the service. The rules' clock is fixed at 15 Dec 2026, noon in Bogotá.
 """
 
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from typing import Any
 
 import pytest
@@ -143,6 +144,30 @@ async def test_the_status_filter_reads_the_real_status(
 ):
     """Edge case (B9.3, B14): b1 is pending in the column and expired by the clock."""
     assert await _names(reservation_service, platform, status=status) == names
+
+
+async def test_refund_pending_finds_only_the_refunds_still_owed(
+    reservation_service, platform, db_session, persist_reservation
+):
+    """Happy path (BE-72): not the one paid back, nor b2, cancelled with nothing owed, nor a1."""
+    for name, day, refunded_at, receipt in [
+        ("owed", date(2027, 1, 11), None, None),
+        ("paid-back", date(2027, 1, 12), NOW, "Transfer 000123"),
+    ]:
+        row = await persist_reservation(
+            platform["first"], platform["ana"], day=day, status=CANCELLED, expires_at=PAST_WINDOW
+        )
+        row.refund_amount = Decimal("40000.00")
+        row.refunded_at, row.refund_receipt = refunded_at, receipt
+        platform["ids"][name] = row.id
+    await db_session.commit()
+
+    assert await _names(
+        reservation_service, platform, status=ReservationStatusFilter.refund_pending
+    ) == ["owed"]
+    assert await _names(
+        reservation_service, platform, status=ReservationStatusFilter.cancelled
+    ) == ["paid-back", "owed", "b2"]
 
 
 async def test_each_row_shows_the_real_status_and_its_tourist(
@@ -537,7 +562,7 @@ async def test_the_order_is_the_one_asked_for_page_after_page(
 
 
 def test_the_contract_publishes_the_optional_filters_and_live() -> None:
-    """The OpenAPI of the route: eleven optional query parameters; live among the statuses."""
+    """The OpenAPI: eleven optional query parameters; live and refund_pending as statuses."""
     operation = app.openapi()["paths"]["/reservas/"]["get"]
 
     query = {p["name"]: p["required"] for p in operation["parameters"] if p["in"] == "query"}
@@ -564,5 +589,6 @@ def test_the_contract_publishes_the_optional_filters_and_live() -> None:
         "cancelled",
         "expired",
         "live",
+        "refund_pending",
     ]
     assert schemas["ReservationSort"]["enum"] == ["newest", "service_day"]
