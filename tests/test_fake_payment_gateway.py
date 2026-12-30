@@ -59,7 +59,7 @@ def test_the_fake_gateway_implements_the_port() -> None:
 
 def test_start_payment_gives_a_page_that_never_resolves(gateway: FakePaymentGateway) -> None:
     """Happy path: the fake page is named by the reference, under the .invalid domain."""
-    request = PaymentRequest("b" * 32, Decimal("50000.00"), datetime(2026, 12, 18, tzinfo=UTC))
+    request = PaymentRequest("b" * 32, Decimal("50000.00"), datetime(2026, 12, 18, tzinfo=UTC), 31)
 
     checkout = gateway.start_payment(request)
 

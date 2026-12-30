@@ -82,6 +82,10 @@ async def test_a_tourist_starts_an_attempt_to_pay_a_pending_reservation(
     """Happy path: a pending attempt with a new reference and the frozen price, audited."""
     tourist = await persist_user()
     package = await persist_package()
+    # An earlier reservation, so the paid one's id is not also the attempt's or the tourist's.
+    await persist_reservation(
+        package, tourist, day=DAY, expires_at=NOW, status=ReservationStatus.expired
+    )
     reservation = await persist_reservation(package, tourist, day=DAY, expires_at=WINDOW_ENDS)
 
     started = await payment_service.start_payment(reservation.id, tourist)
@@ -104,7 +108,9 @@ async def test_a_tourist_starts_an_attempt_to_pay_a_pending_reservation(
     assert started.checkout == Checkout(f"https://pasarela-falsa.invalid/pagar/{stored.reference}")
     assert _utc(started.expires_at) == WINDOW_ENDS
     [request] = [call.args[0] for call in gateway.start_payment.call_args_list]
-    assert request == PaymentRequest(stored.reference, Decimal("50000.00"), started.expires_at)
+    assert request == PaymentRequest(
+        stored.reference, Decimal("50000.00"), started.expires_at, reservation.id
+    )
     [log] = (await db_session.execute(select(AuditLog))).scalars().all()
     assert (log.entity_name, log.entity_id, log.action, log.performed_by) == (
         "PaymentAttempt",
@@ -141,7 +147,10 @@ async def test_a_second_call_gives_back_the_attempt_that_waits_for_its_result(
     assert second.checkout == first.checkout
     assert _utc(second.expires_at) == WINDOW_ENDS
     requests = [call.args[0] for call in gateway.start_payment.call_args_list]
-    assert requests == [PaymentRequest(stored.reference, Decimal("50000.00"), first.expires_at)] * 2
+    expected = PaymentRequest(
+        stored.reference, Decimal("50000.00"), first.expires_at, reservation.id
+    )
+    assert requests == [expected] * 2
     assert await _audit_rows(db_session) == 1
 
 

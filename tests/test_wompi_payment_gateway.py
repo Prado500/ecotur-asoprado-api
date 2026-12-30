@@ -25,7 +25,7 @@ INTEGRITY_SECRET = "unit-test-integrity-secret"
 EVENTS_SECRET = "unit-test-events-secret"
 REFERENCE = "a" * 32
 REQUEST = PaymentRequest(
-    REFERENCE, Decimal("50000.00"), datetime(2026, 12, 15, 17, 20, 0, 123456, tzinfo=UTC)
+    REFERENCE, Decimal("50000.00"), datetime(2026, 12, 15, 17, 20, 0, 123456, tzinfo=UTC), 31
 )
 
 EventFactory = Callable[..., dict[str, Any]]
