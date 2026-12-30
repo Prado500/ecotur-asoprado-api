@@ -23,6 +23,8 @@ TEST_ENVIRONMENT = {
     "WOMPI_PUBLIC_KEY": "pub_test_invented-for-the-suite",
     "WOMPI_INTEGRITY_SECRET": "test_integrity_invented-for-the-suite",
     "WOMPI_EVENTS_SECRET": "test_events_invented-for-the-suite",
+    # Off because FRONTEND_URL is localhost here: with Wompi, the app would not start (ADR-0046).
+    "PAYMENT_RETURN_ENABLED": "false",
     "MAIL_USERNAME": "smtp-account@test.com",
     "MAIL_PASSWORD": "test-mail-password",
     "MAIL_FROM": "sender@test.com",
