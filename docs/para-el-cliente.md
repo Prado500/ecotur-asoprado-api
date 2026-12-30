@@ -1,6 +1,6 @@
 # Para el cliente: qué hace hoy el backend que el cliente debe usar
 
-> **Versión 1.2 — 30 dic 2026.** Bitácora `2026-12-30` (el bloque 11, con BE-105 ejecutada entera; la versión de la política, en el bloque 1; y la ruta de vuelta de Wompi, respondida).
+> **Versión 1.2 — 30 dic 2026.** Bitácora `2026-12-30` (el bloque 11, con BE-105 ejecutada entera; la versión de la política, en el bloque 1; y la ruta de vuelta de Wompi, respondida; y, tras su merge, el bloque 11, en `develop`).
 > Versiones anteriores: 1.1 — 29 dic 2026, bitácora `2026-12-29` (primera versión: nueve bloques, de BE-70 a BE-75; y, con BE-96 ejecutada entera, el bloque 10, en `develop` desde ese día).
 >
 > **Qué es.** El archivo de handoff del backend hacia el cliente, decidido por David el 28 dic `(CONTEXT §6)`. Dice, bloque
@@ -30,7 +30,8 @@ Los bloques 1 a 9, sobre el commit `1005c53` de `develop` (el merge del PR #134)
 ## Dónde está cada cosa
 
 - **En `develop`, desplegado:** los bloques 1 a 10. El 10, desde el 29 dic `(backlog BE-96)`.
-- **Todavía no en `develop`:** el bloque 11 `(backlog BE-105)`, con la versión `borrador-2` de la política. Su PR está por abrir.
+- **En `develop` desde el 30 dic (PR #137), con el despliegue sin confirmar al escribir esto:** el bloque 11 `(backlog BE-105)`, con la versión `borrador-2` de
+  la política.
 - **En `staging` y en `main`:** nada de lo de este archivo. Los dos cambios del registro (bloque 1) rompen el contrato y
   llegarán juntos: no conviene promover a `staging` sin un cliente que ya envíe las dos versiones `(docs/deuda/BE-98/)`.
 
@@ -269,7 +270,7 @@ cuentas.
 
 ## Bloque 11. El turista vuelve de Wompi a su reserva, y ve los pagos que no se aprobaron
 
-**Origen:** `(backlog BE-105)`; ADR-0046. Lo pidió la sesión del cliente (A1 y A2 de su archivo). **Todavía no está en `develop`:** su PR está por abrir.
+**Origen:** `(backlog BE-105)`; ADR-0046. Lo pidió la sesión del cliente (A1 y A2 de su archivo). En `develop` desde el 30 dic (PR #137).
 Todo es nuevo; nada de lo que el cliente ya usa cambia.
 
 - **La vuelta:** `<cliente>/#/mis-reservas/<id de la reserva>?id=<id de la transacción>&env=test`. El número es la reserva; `id`, la transacción de Wompi. Los
