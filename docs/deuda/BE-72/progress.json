@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-72/plan.md",
-  "current_target": "Fase_D",
+  "current_target": "Fase_E",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -18,8 +18,8 @@
       "description": "reservations gana refund_amount, refunded_at y refund_receipt, con cuatro CHECK y la migración b72f1c9e4a60."
     },
     "Fase_D": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "5992edc",
       "description": "reservation_cancellation.py: el límite, el corte, el 80 % y la escritura sin confirmar; CancellationConflictError, 409."
     },
     "Fase_E": {
@@ -44,6 +44,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase C en 1c9661b: reservations tiene refund_amount, refunded_at y refund_receipt, con cuatro CHECK y la migración b72f1c9e4a60; nadie las escribe todavía; compuerta en 0, 2014 tests, 99,55 %. Sigue la fase D.",
+  "last_handoff": "Fase D en 5992edc: reservation_cancellation.py dice cuánto se devuelve o que no se puede cancelar, y escribe la cancelación con su auditoría sin confirmar; CancellationConflictError responde 409; nadie llama a la regla todavía; compuerta en 0, 2030 tests, 99,56 %. Sigue la fase E.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
