@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-105/plan.md",
-  "current_target": "Fase_F",
+  "current_target": "Fase_G",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -28,8 +28,8 @@
       "description": "El detalle del turista gana unapproved_payments, con el id y el estado de cada pago no aprobado. Lleva parada de David."
     },
     "Fase_F": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "e5f13d4",
       "description": "ADR-0046, con el texto literal del plan, y las líneas de estado de ADR-0034, ADR-0035 y ADR-0042."
     },
     "Fase_G": {
@@ -39,6 +39,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase E en 984a65d: el detalle del turista lleva unapproved_payments, con el id y el estado de cada pago no aprobado; payments y el detalle del admin no cambian; compuerta en 0, 2000 tests, 99,55 %. Parada de David: la fase F no empieza hasta su ronda.",
+  "last_handoff": "Fase F en e5f13d4: ADR-0046 con el texto literal del plan (30 dic 2026) y las líneas de Estado de ADR-0034, ADR-0035 y ADR-0042; solo documentos; compuerta en 0, 2000 tests, 99,55 %. Sigue la fase G, sin parada de David.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
