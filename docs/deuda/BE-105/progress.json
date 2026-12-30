@@ -10,17 +10,32 @@
     "Fase_B": {
       "status": "pending",
       "commit": null,
-      "description": "La dirección de pago de Wompi lleva redirect-url, y get_payment_gateway le da la vuelta al adaptador."
+      "description": "El puerto: PaymentRequest lleva reservation_id, obligatorio, y el servicio de pagos lo pasa. Ninguna dirección cambia todavía."
     },
     "Fase_C": {
       "status": "pending",
       "commit": null,
-      "description": "El detalle del turista gana unapproved_payments, con el id y el estado de cada pago no aprobado. Lleva parada de David."
+      "description": "La política de datos pasa a borrador-2, con la frase y la huella de E1, y los dos README llevan la versión nueva en el cuerpo de ejemplo."
     },
     "Fase_D": {
       "status": "pending",
       "commit": null,
-      "description": "ADR-0046, con el texto literal del plan, las líneas de estado de ADR-0035 y ADR-0042, y los dos README."
+      "description": "La dirección de pago de Wompi lleva redirect-url con el id de la reserva, y get_payment_gateway le da la base al adaptador."
+    },
+    "Fase_E": {
+      "status": "pending",
+      "commit": null,
+      "description": "El detalle del turista gana unapproved_payments, con el id y el estado de cada pago no aprobado. Lleva parada de David."
+    },
+    "Fase_F": {
+      "status": "pending",
+      "commit": null,
+      "description": "ADR-0046, con el texto literal del plan, y las líneas de estado de ADR-0034, ADR-0035 y ADR-0042."
+    },
+    "Fase_G": {
+      "status": "pending",
+      "commit": null,
+      "description": "Los dos README: FRONTEND_URL, el interruptor, la vuelta a la reserva y unapproved_payments."
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
