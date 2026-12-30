@@ -297,3 +297,17 @@ Trae migración, dinero y dos escrituras que pueden chocar; no trae pasarela. Pa
   de B. Y, como residual, el texto para `AGENTS.md` §3, que David lee y coloca la sesión Mentor. `docs/para-el-cliente.md` lo escribe la sesión Mentor al cerrar.
 - **Lo que este ítem le pide al cliente,** en una sección corta.
 - **Residuales:** los de C14, C15 y E2, la fila BE-107 y la API de reembolsos de Wompi.
+
+## Segunda adenda — lo que pide el cliente (30 dic 2026; escrita por la sesión Mentor a las 16:31)
+
+Responde el punto E1 de la adenda anterior. David trajo a las 16:30 `docs/para-el-backend.md`, del repositorio del cliente. **Nada de las secciones B, C, D y H cambia.**
+
+1. **A3 (cancelar sin pagar) y A6 (cancelar pagada) no piden ninguna forma:** ni ruta, ni campos, ni códigos. Los nombres siguen siendo tuyos.
+2. **Lo que A3 quiere resolver:** hoy, quien reserva y se arrepiente no puede reservar otra cosa hasta que pasan 30 minutos. Es el caso de la sección H, que el cupo de
+   "una sin pagar" quede libre al cancelar.
+3. **El cliente no distingue las causas de un 409:** en `POST /reservas/`, ante un 409, vuelve a pedir las reservas del turista. De ahí sale una preferencia para C7: que lo que el
+   turista tiene que saber (si puede cancelar y cuánto se le devuelve) esté en el detalle de su reserva, que el cliente ya pinta. Así, ante cualquier 409 al
+   cancelar, vuelve a pedir el detalle y muestra el dato nuevo. Si al leer el código ves una razón para otra cosa, dila.
+4. **A6 dice todavía que el dinero vuelve por la pasarela.** Ya no (B1): va lo primero en "Lo que este ítem le pide al cliente".
+5. El archivo confirma que ningún documento de requisitos pide estas cancelaciones, y que el administrador no necesita pantallas nuevas para ver una reserva `cancelled`. Lo que sí
+   es nuevo para él es encontrar las devoluciones que se deben y marcarlas (C9 y C10).
