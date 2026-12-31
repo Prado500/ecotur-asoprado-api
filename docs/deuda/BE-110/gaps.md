@@ -58,3 +58,24 @@ Sin hallazgos. Comprobado en esta auditoría, sobre `e953f1d` con el árbol limp
 - **`progress.json`:** hash real, `current_target` en `Fase_D`, `last_handoff` al día y `edit_rules` intacto.
 - **Límites ya declarados, no son hallazgos:** la migración no se ha corrido contra PostgreSQL ni con `alembic check` (punto 1 de la ronda, después de la fase I); y los comentarios
   citan ADR-0048, que se escribe en la fase J, en el mismo PR.
+
+## Auditoría Fase D — 2026-12-31
+**Veredicto Fase D: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Comprobado en esta auditoría, sobre `5732151` con el árbol limpio:
+
+- **Compuerta:** código 0; 2100 passed (línea base, 2083); cobertura 99,57 % (igual); 4 contratos KEPT; ruff y mypy, 0 errores, también por separado en los
+  tres `.py` de la fase.
+- **Commit `ee11a09`:** asunto y cuerpo iguales a los del plan; toca solo los cuatro archivos de la fase.
+- **Cambios exactos:** los dos campos son `int`, como sus vecinas de verificación, con 15 y 60 por defecto. En `app/core/config.py` y en `.env.example`, el comentario de cada
+  una avisa de su texto: "15 minutos" en el correo y "un minuto" en la respuesta. El `conftest.py` de la raíz lleva su valor de prueba (ADR-0013, punto 6).
+- **Tests del plan:** están todos y pasan (84 en `tests/test_config.py`): se leen del entorno, `1m`, `1.5` y vacío se rechazan nombrando el campo, y `OPTIONAL_DEFAULTS` y el
+  test de `.env.example` ganan las dos.
+- **RED repetido** en una copia fuera del repositorio, con el `config.py` de `5658f49`: 10 failed, 74 passed; son los ocho casos nuevos y los dos tests ampliados.
+- **Tres mutaciones en esa copia,** y los tests ven las tres: 30 minutos por defecto (1 failed), la espera como `float` (3 failed) y `.env.example` sin la espera (1 failed).
+- **Criterio de aceptación:** en esa copia, sin `.env` y con solo las seis variables obligatorias, `app.main` se importa, su ciclo de arranque corre y la configuración da 15 y 60.
+  No se abrió un puerto ni se conectó a una base.
+- **"Verificación final" del plan:** no toca todavía (la última fase es la J). De sus puntos, el 8 da lo esperado: sin salida.
+- **`progress.json`:** hash real, `current_target` en `Fase_E`, `last_handoff` al día y `edit_rules` intacto.
+- **Límites ya declarados, no son hallazgos:** nadie usa todavía las dos variables, y los textos que citan los comentarios llegan en las fases E y G; aceptan cero y negativos, como
+  sus vecinas, cuya forma pide el plan; y los comentarios citan ADR-0048, que se escribe en la fase J, en el mismo PR.
