@@ -1,6 +1,7 @@
 # ADR-0022 — Una marca de correo verificado decide el enlace de verificación
 
-- **Estado:** aceptado (David, 19 nov 2026, al aprobar el plan de BE-50)
+- **Estado:** aceptado (David, 19 nov 2026, al aprobar el plan de BE-50). **Superado parcialmente por ADR-0048**
+  (31 dic 2026): un administrador que cambia el correo de un turista vacía la marca (punto 1). El resto sigue vigente.
 - **Propuesta:** Claude, `plan-redactor` (19 nov 2026), sobre la adenda de David a la verificación (19 nov, 10:34 a
   11:24)
 - **Ubicación en el repo:** `docs/adr/0022-la-marca-de-correo-verificado-decide-el-enlace.md`

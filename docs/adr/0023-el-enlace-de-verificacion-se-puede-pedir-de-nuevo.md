@@ -1,6 +1,8 @@
 # ADR-0023 — El enlace de verificación se puede pedir de nuevo: a un turista sin verificar, con un mínimo entre envíos y la misma respuesta siempre
 
-- **Estado:** aceptado (David, 19 nov 2026, al aprobar el plan de BE-64)
+- **Estado:** aceptado (David, 19 nov 2026, al aprobar el plan de BE-64). **Superado parcialmente por ADR-0048**
+  (31 dic 2026): también escribe `verification_sent_at` el cambio de correo de un turista por un administrador (punto 3).
+  El resto sigue vigente.
 - **Propuesta:** Claude, `plan-redactor` (19 nov 2026), sobre la adenda de David a la verificación (19 nov, 17:13 a
   17:44)
 - **Ubicación en el repo:** `docs/adr/0023-el-enlace-de-verificacion-se-puede-pedir-de-nuevo.md`
