@@ -175,3 +175,34 @@ Comprobado en esta auditoría, sobre `4012724` con el árbol limpio:
 - **"Verificación final" del plan:** no toca todavía (la última fase es la J). De sus puntos, los de esta fase dan lo esperado: 5, dos líneas; 8, sin salida; 10, `2`.
 - **`progress.json`:** hash real, `current_target` en `Fase_I`, `last_handoff` al día y `edit_rules` intacto.
 - **Límites ya declarados, no son hallazgos:** los docstrings citan ADR-0048, y los README no dicen todavía este 403: los dos son de la fase J, en el mismo PR.
+
+## Auditoría Fase I — 2026-12-31
+**Veredicto Fase I: PASS (0 bloqueantes, 1 opcionales).**
+
+[OPCIONAL] — Fase I — El enlace de verificación del correo viejo, abierto en el mismo instante en que el admin guarda el correo nuevo, deja la cuenta en un estado que la tabla no tiene — `app/services/user_service.py:570-605`
+(el cambio) y `:270-292` (el enlace): ninguno bloquea la fila ni vuelve a mirarla al guardar. Solo le pasa a una cuenta con la marca vacía y un enlace vigente. El plan no nombra esta carrera; la decide David antes de la ronda. Medido
+con una sonda en una copia, contra SQLite, intercalando las dos peticiones; contra PostgreSQL no se probó:
+- **El enlace entra entre la lectura y el guardado del cambio** (la que declara el handoff), con la cuenta inactiva: queda con el correo nuevo, activa y verificada, sin que nadie comprobara ese correo.
+- **El cambio entra entre la lectura y el guardado del enlace,** con la cuenta inactiva: el mismo resultado, y la respuesta del admin había dicho `is_active: false`.
+- **Lo mismo, con una cuenta activa que nunca verificó:** queda inactiva y con la marca llena. El enlace nuevo ya no hace nada y el reenvío no le llega: solo la activa un administrador.
+- **De las dos salidas que propone el handoff,** escribir siempre las dos columnas en `update_user_account` cierra solo el primer caso: en los otros dos, el enlace guarda después. Cerrarlos pide tocar también `verify_email_account`.
+  Esto último sale de leer el código, no de probar un arreglo.
+
+Comprobado en esta auditoría, sobre `33090c5` con el árbol limpio:
+
+- **Compuerta:** código 0; 2254 passed (línea base, 2083); cobertura 99,66 % (línea base, 99,57 %); 4 contratos KEPT; ruff y mypy, 0 errores, también por separado en los
+  cuatro archivos de la fase.
+- **Commit `a828614`:** asunto y cuerpo iguales a los del plan (comparados con `diff`); toca solo los cuatro archivos de la fase.
+- **Cambios exactos:** `_must_verify_new_email` dice, leída fila por fila, lo mismo que la tabla del plan, con el correo por valor, el rol con que queda y la papelera. Con enlace, escribe `verification_sent_at` y suelta la
+  conexión después de guardar. La auditoría sale de lo que queda. D3 sale en segundo plano, y la respuesta tiene los mismos campos.
+- **Tests del plan:** están todos y pasan (42 en `tests/test_tourist_email_change.py`), con el caso de E1 de los 59 y los 61 segundos.
+- **Criterio de aceptación:** el commit no toca ningún test anterior, y la suite entera pasa.
+- **RED repetido** en una copia fuera del repositorio: con el servicio y el router de `83e9c1d`, 42 errors, porque el router no importaba el correo que se dobla; con el router nuevo y el servicio sin la regla, 21 failed, 21 passed.
+- **Diecisiete mutaciones en esa copia,** y los tests ven las diecisiete: cinco de cuándo aplica (sin el rol, con el rol de antes, sin la papelera, el correo por clave, siempre con la cuenta inactiva); cuatro de `is_active` y la marca;
+  no vaciar la marca, no escribir la hora, no desactivar, auditar lo enviado y no soltar la conexión; el token de otra dirección; otro correo; y la dirección del cliente con su `/` final.
+- **"Verificación final" del plan:** no toca todavía (la última fase es la J). De sus puntos: 8, sin salida; 9, `33`; 10, `2`.
+- **`progress.json`:** hash real, `current_target` en `Fase_J`, `last_handoff` al día y `edit_rules` intacto.
+- **Sigue abierto** el hallazgo opcional de la fase H (el docstring de `update_user_account`), que decide David: esta fase no lo tenía en su plan.
+- **Límites ya declarados, no son hallazgos:** una cuenta activa sin verificar que la misma petición desactiva conserva la marca vacía, como dice la tabla, y puede pedir el reenvío `(backlog BE-63)`. Los docstrings citan
+  ADR-0048, que se escribe en la fase J, en el mismo PR.
+- **Parada de David:** ahora viene la ronda. J no empieza antes.
