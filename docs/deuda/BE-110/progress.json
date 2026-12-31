@@ -1,0 +1,59 @@
+{
+  "plan_file": "docs/deuda/BE-110/plan.md",
+  "current_target": "Fase_A",
+  "phases": {
+    "Fase_A": {
+      "status": "pending",
+      "commit": null,
+      "description": "La política de datos pasa a borrador-4: sus puntos 2, 4 y 8, con el texto y la huella de D4."
+    },
+    "Fase_B": {
+      "status": "pending",
+      "commit": null,
+      "description": "password_mark: el token de sesión lleva la marca de la contraseña y el guard la compara; sin ella, 401."
+    },
+    "Fase_C": {
+      "status": "pending",
+      "commit": null,
+      "description": "users gana password_reset_sent_at, vacía, con la migración b110d7a3f258."
+    },
+    "Fase_D": {
+      "status": "pending",
+      "commit": null,
+      "description": "PASSWORD_RESET_TOKEN_EXPIRE_MINUTES (15) y PASSWORD_RESET_INTERVAL_SECONDS (60)."
+    },
+    "Fase_E": {
+      "status": "pending",
+      "commit": null,
+      "description": "Los tres correos de D1 a D3 sobre una plantilla escrita una vez, y el doble del cliente SMTP para toda la suite."
+    },
+    "Fase_F": {
+      "status": "pending",
+      "commit": null,
+      "description": "UserService emite el enlace y cambia la contraseña con él, una sola vez, con su fila de auditoría."
+    },
+    "Fase_G": {
+      "status": "pending",
+      "commit": null,
+      "description": "POST /usuarios/recuperar-contrasena y POST /usuarios/restablecer-contrasena, con la regla de la contraseña compartida y el tope de 72 bytes."
+    },
+    "Fase_H": {
+      "status": "pending",
+      "commit": null,
+      "description": "Un turista y un admin no cambian su propio correo: 403, por valor (BE-108)."
+    },
+    "Fase_I": {
+      "status": "pending",
+      "commit": null,
+      "description": "El correo que un administrador le cambia a un turista deja la cuenta inactiva hasta verificar el nuevo. Lleva parada de David."
+    },
+    "Fase_J": {
+      "status": "pending",
+      "commit": null,
+      "description": "ADR-0048, con el texto literal del plan, las líneas de estado de ADR-0022 y ADR-0023, y los dos README."
+    }
+  },
+  "allowed_statuses": ["pending", "partial", "completed"],
+  "last_handoff": "Estado inicial.",
+  "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
+}
