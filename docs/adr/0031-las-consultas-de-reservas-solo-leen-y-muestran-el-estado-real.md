@@ -3,7 +3,8 @@
 - **Estado:** aceptado (David, 14 dic 2026, al aprobar el plan de BE-17). **Superado parcialmente por ADR-0042**
   (28 dic 2026): un turista tiene un quinto grupo, `all`, y filtra también por estado y por día del servicio (punto 4);
   y el listado del admin gana un sexto filtro, un orden que se elige y el nombre, el apellido y el correo del turista
-  (punto 5). El resto sigue vigente.
+  (punto 5). **Y por ADR-0047** (30 dic 2026): el filtro `status` del admin admite además `refund_pending`, las
+  devoluciones que se deben (punto 5). El resto sigue vigente.
 - **Propuesta:** Claude, `plan-redactor` (13 dic 2026; enmendada el 14 dic), sobre las decisiones de David en las
   filas BE-17 y BE-18 del backlog (30 nov a 12 dic), en la adenda de la verificación (13 dic, de las 11:36 a las
   13:41), en las propuestas P1 a P9 del plan y en su enmienda E1 (14 dic)

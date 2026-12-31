@@ -1,5 +1,7 @@
 """Answers of the two routes that serve the detail of one reservation (BE-95, ADR-0042).
 
+And the body and the answer of the route that cancels it, with the refund the detail says (BE-72).
+
 A module of its own: the audit schemas already import the reservation ones, so naming
 AuditLogResponse in app/schemas/reservation.py would close a cycle.
 """
@@ -7,9 +9,10 @@ AuditLogResponse in app/schemas/reservation.py would close a cycle.
 from datetime import datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.payment import PaymentStatus
+from app.models.reservation import ReservationStatus
 from app.schemas.audit import AuditLogResponse
 from app.schemas.reservation import AdminReservationResponse, OwnReservationResponse
 
@@ -74,20 +77,57 @@ class AdminPaymentResponse(OwnPaymentResponse):
 
 
 class OwnReservationDetailResponse(OwnReservationResponse):
-    """One reservation of the tourist who reads it: the row of the listing and its payments.
+    """One reservation of its tourist: the row of the listing, its payments and its cancellation.
 
-    Neither list has a default on purpose: an answer built without one lacks the key, and cannot
-    pass for a reservation with no payments.
+    No key has a default on purpose: an answer built without a list lacks the key, and cannot
+    pass for a reservation with no payments. The receipt of a refund is not shown (ADR-0047).
 
     Attributes:
         payments: Its approved payments, by id. Empty if there is none, also in a confirmed
             reservation.
         unapproved_payments: Its declined, voided and failed payments, by id; empty if there is
             none. An attempt that waits for its result is in neither list (ADR-0046).
+        can_cancel: Whether it can be cancelled now.
+        refund_if_cancelled: What cancelling it now gives back, zero included; null if it cannot
+            be cancelled. The client sends it back as expected_refund.
+        refund_amount: What its tourist is owed for having cancelled it; null if nothing. It is
+            not refund_due, which is about a payment.
+        refunded_at: When that refund was done, in UTC; null while it is not.
     """
 
     payments: list[OwnPaymentResponse]
     unapproved_payments: list[UnapprovedPaymentResponse]
+    can_cancel: bool
+    refund_if_cancelled: Decimal | None
+    refund_amount: Decimal | None
+    refunded_at: datetime | None
+
+
+class ReservationCancellation(BaseModel):
+    """What a tourist sends to cancel one of their own reservations (BE-72, ADR-0047).
+
+    Attributes:
+        expected_refund: The refund_if_cancelled they read, zero included. If it is no longer
+            that one, nothing is cancelled.
+    """
+
+    expected_refund: Decimal = Field(..., ge=0, decimal_places=2)
+
+
+class CancelledReservationResponse(BaseModel):
+    """A reservation just cancelled by its tourist (BE-72, ADR-0047).
+
+    An output DTO on BaseModel, with no input rule (backlog A9).
+
+    Attributes:
+        id: The reservation's id.
+        status: cancelled.
+        refund_amount: What is owed for it; zero, and never null, if nothing is.
+    """
+
+    id: int
+    status: ReservationStatus
+    refund_amount: Decimal
 
 
 class AdminReservationDetailResponse(AdminReservationResponse):

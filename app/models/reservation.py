@@ -2,7 +2,16 @@ import enum
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import DateTime, Enum, ForeignKey, Index, Numeric, text
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    Enum,
+    ForeignKey,
+    Index,
+    Numeric,
+    String,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
@@ -59,10 +68,11 @@ class ReservationGroup(str, enum.Enum):  # noqa: UP042 (backlog D2)
 
 
 class ReservationStatusFilter(str, enum.Enum):  # noqa: UP042 (backlog D2)
-    """What an admin filters the platform's reservations by (BE-17).
+    """What an admin filters the platform's reservations by (BE-17, BE-72).
 
     Not stored: it is how the admin's listing asks. The four statuses are the real ones
-    (ADR-0028, point 7), and live is either of the two that hold a date.
+    (ADR-0028, point 7), live is either of the two that hold a date, and refund_pending is part
+    of the cancelled ones (ADR-0047).
 
     Attributes:
         pending: Pending, within its payment window.
@@ -70,6 +80,7 @@ class ReservationStatusFilter(str, enum.Enum):  # noqa: UP042 (backlog D2)
         cancelled: Cancelled.
         expired: Its payment window ended unpaid, marked expired or not.
         live: Confirmed, or pending within its payment window.
+        refund_pending: Cancelled, with a refund that ASOPRADO has not marked as done.
     """
 
     pending = "pending"
@@ -77,6 +88,7 @@ class ReservationStatusFilter(str, enum.Enum):  # noqa: UP042 (backlog D2)
     cancelled = "cancelled"
     expired = "expired"
     live = "live"
+    refund_pending = "refund_pending"
 
 
 class ReservationSort(str, enum.Enum):  # noqa: UP042 (backlog D2)
@@ -106,6 +118,11 @@ class Reservation(Base):
     ``ON DELETE RESTRICT`` (BE-19). ``user`` is its tourist, read to show the cedula and never
     the id (BE-70). ``service`` is its package, read to show its current name, also of a
     package that is inactive or in the recycle bin (BE-17).
+
+    ``refund_amount`` is what the tourist is owed for cancelling, NULL when nothing is owed;
+    ``refunded_at`` and ``refund_receipt`` say when ASOPRADO paid it back, outside the app, and
+    with which receipt (ADR-0047). None of them is ``PaymentAttempt.refund_due``, which marks
+    an approved payment that did not confirm its reservation and is owed in full.
     """
 
     __tablename__ = "reservations"
@@ -125,6 +142,19 @@ class Reservation(Base):
             postgresql_where=text(_UNPAID),
             sqlite_where=text(_UNPAID),
         ),
+        CheckConstraint("refund_amount > 0", name="ck_reservations_refund_amount_positive"),
+        CheckConstraint(
+            "refund_amount IS NULL OR status = 'cancelled'",
+            name="ck_reservations_refund_only_if_cancelled",
+        ),
+        CheckConstraint(
+            "(refunded_at IS NULL) = (refund_receipt IS NULL)",
+            name="ck_reservations_refunded_with_receipt",
+        ),
+        CheckConstraint(
+            "refunded_at IS NULL OR refund_amount IS NOT NULL",
+            name="ck_reservations_refunded_only_if_due",
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -141,6 +171,9 @@ class Reservation(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+    refund_amount: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
+    refunded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    refund_receipt: Mapped[str | None] = mapped_column(String(100))
 
     user: Mapped[User] = relationship()
     service: Mapped[TouristService] = relationship()

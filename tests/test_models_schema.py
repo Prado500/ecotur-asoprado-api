@@ -134,6 +134,9 @@ EXPECTED: dict[str, dict[str, FrozenColumn]] = {
         "expires_at": FrozenColumn(TZ),
         "created_at": FrozenColumn(TZ, server_default="now()"),
         "updated_at": FrozenColumn(TZ, server_default="now()", onupdate="now()"),
+        "refund_amount": FrozenColumn("NUMERIC(10, 2)", nullable=True),
+        "refunded_at": FrozenColumn(TZ, nullable=True),
+        "refund_receipt": FrozenColumn("VARCHAR(100)", nullable=True),
     },
     "payment_attempts": {
         "id": FrozenColumn("INTEGER", primary_key=True),
@@ -184,6 +187,18 @@ EXPECTED_CHECKS: dict[str, dict[str, str]] = {
     "tourist_services": {"ck_tourist_services_min_lead_days_at_least_one": "min_lead_days >= 1"},
     "service_availability_windows": {
         "ck_service_availability_windows_end_not_before_start": "end_date >= start_date"
+    },
+    "reservations": {
+        "ck_reservations_refund_amount_positive": "refund_amount > 0",
+        "ck_reservations_refund_only_if_cancelled": (
+            "refund_amount IS NULL OR status = 'cancelled'"
+        ),
+        "ck_reservations_refunded_with_receipt": (
+            "(refunded_at IS NULL) = (refund_receipt IS NULL)"
+        ),
+        "ck_reservations_refunded_only_if_due": (
+            "refunded_at IS NULL OR refund_amount IS NOT NULL"
+        ),
     },
     "payment_attempts": {
         "ck_payment_attempts_amount_positive": "amount > 0",

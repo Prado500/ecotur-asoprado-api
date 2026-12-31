@@ -26,7 +26,7 @@ class Terms(NamedTuple):
 
 
 CURRENT_TERMS = Terms(
-    version="borrador-1",
+    version="borrador-2",
     text="\n\n".join(
         (
             "1. Si usted cancela una reserva que no ha pagado, no hay dinero que devolver ni "
@@ -34,12 +34,14 @@ CURRENT_TERMS = Terms(
             "2. Si usted cancela una reserva que ya pagó, se le devuelve el 80 % de lo que pagó "
             "si cancela hasta 36 horas antes, y nada si cancela después. Las 36 horas se cuentan "
             "hacia atrás desde las 23:59 del día anterior al de la reserva. Por ejemplo: para "
-            "una reserva del día 3 de un mes, el límite es el día 1 a las 11:59. El 80 % se "
-            "devuelve por la pasarela de pagos.",
+            "una reserva del día 3 de un mes, el límite es el día 1 a las 11:59. Puede cancelar "
+            "hasta las 23:59 del día anterior al de la reserva; todas las horas son las de "
+            "Colombia. La devolución la hace ASOPRADO por fuera de la aplicación, y usted ve en "
+            "su reserva cuándo quedó hecha.",
             "3. Si ASOPRADO cancela una reserva que usted ya pagó, se le devuelve el 100 % de lo "
             "que pagó, por la pasarela de pagos, y se le avisa por correo electrónico.",
-            "4. Si usted borra su cuenta y tiene una reserva pagada, se trata como una "
-            "cancelación suya: se aplica la regla 2.",
+            "4. Borrar su cuenta no cancela sus reservas. Antes de borrarla, cancele las que "
+            "tenga activas: al cancelarlas se aplican las reglas 1 y 2.",
         )
     ),
 )

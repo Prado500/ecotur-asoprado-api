@@ -1,7 +1,7 @@
 # Para el cliente: qué hace hoy el backend que el cliente debe usar
 
-> **Versión 1.2 — 30 dic 2026.** Bitácora `2026-12-30` (el bloque 11, con BE-105 ejecutada entera; la versión de la política, en el bloque 1; y la ruta de vuelta de Wompi, respondida).
-> Versiones anteriores: 1.1 — 29 dic 2026, bitácora `2026-12-29` (primera versión: nueve bloques, de BE-70 a BE-75; y, con BE-96 ejecutada entera, el bloque 10, en `develop` desde ese día).
+> **Versión 1.3 — 31 dic 2026.** Bitácora `2026-12-31` (el bloque 12, con BE-72 ejecutada entera; lo que el backend todavía no tiene; y una línea del bloque 3 que el bloque 11 ya había cambiado).
+> Versiones anteriores: 1.2 — 30 dic 2026, bitácora `2026-12-30` (el bloque 11, con BE-105 ejecutada entera; la versión de la política, en el bloque 1; y la ruta de vuelta de Wompi, respondida; y, tras su merge, el bloque 11, en `develop`); 1.1 — 29 dic 2026, bitácora `2026-12-29` (primera versión: nueve bloques, de BE-70 a BE-75; y, con BE-96 ejecutada entera, el bloque 10, en `develop` desde ese día).
 >
 > **Qué es.** El archivo de handoff del backend hacia el cliente, decidido por David el 28 dic `(CONTEXT §6)`. Dice, bloque
 > por bloque, qué hace ya la API en `develop` que el cliente tiene que usar, y cuál es urgente. Su espejo es
@@ -30,7 +30,9 @@ Los bloques 1 a 9, sobre el commit `1005c53` de `develop` (el merge del PR #134)
 ## Dónde está cada cosa
 
 - **En `develop`, desplegado:** los bloques 1 a 10. El 10, desde el 29 dic `(backlog BE-96)`.
-- **Todavía no en `develop`:** el bloque 11 `(backlog BE-105)`, con la versión `borrador-2` de la política. Su PR está por abrir.
+- **En `develop` desde el 30 dic (PR #137), con el despliegue sin confirmar al escribir esto:** el bloque 11 `(backlog BE-105)`, con la versión `borrador-2` de
+  la política.
+- **Todavía no en `develop`:** el bloque 12 `(backlog BE-72)`, con la versión `borrador-2` de los términos y `borrador-3` de la política. Su PR está por abrir.
 - **En `staging` y en `main`:** nada de lo de este archivo. Los dos cambios del registro (bloque 1) rompen el contrato y
   llegarán juntos: no conviene promover a `staging` sin un cliente que ya envíe las dos versiones `(docs/deuda/BE-98/)`.
 
@@ -117,7 +119,7 @@ cuentas.
   de un rechazo, puede ser que el pago hecho en la página vieja ya confirmó la reserva: se lee la reserva antes de
   mostrar un error.
 - **404:** la reserva no existe o no es suya. **422** con `raw_field` `reservation_id`: el id no es un entero.
-- **Hoy la página de Wompi termina en su propio resumen y no vuelve a la aplicación.** Cambia con el bloque 11, cuando esté en `develop`.
+- **La página de Wompi ofrece volver a la reserva,** con un botón: bloque 11. En local no lo ofrece, y termina en su propio resumen.
 - **Nada del webhook:** es de la pasarela al servidor.
 
 ## Bloque 4. Un turista ve sus reservas y el detalle de una
@@ -269,7 +271,7 @@ cuentas.
 
 ## Bloque 11. El turista vuelve de Wompi a su reserva, y ve los pagos que no se aprobaron
 
-**Origen:** `(backlog BE-105)`; ADR-0046. Lo pidió la sesión del cliente (A1 y A2 de su archivo). **Todavía no está en `develop`:** su PR está por abrir.
+**Origen:** `(backlog BE-105)`; ADR-0046. Lo pidió la sesión del cliente (A1 y A2 de su archivo). En `develop` desde el 30 dic (PR #137).
 Todo es nuevo; nada de lo que el cliente ya usa cambia.
 
 - **La vuelta:** `<cliente>/#/mis-reservas/<id de la reserva>?id=<id de la transacción>&env=test`. El número es la reserva; `id`, la transacción de Wompi. Los
@@ -293,12 +295,60 @@ Todo es nuevo; nada de lo que el cliente ya usa cambia.
 
 ---
 
+## Bloque 12. El turista cancela su reserva, y ASOPRADO marca la devolución
+
+**Origen:** `(backlog BE-72)`; ADR-0047. Lo pidió la sesión del cliente (A3 y A6 de su archivo). **Todavía no está en `develop`:** su PR está por abrir.
+Todo es nuevo; nada de lo que el cliente ya usa cambia.
+
+**El turista**
+
+- **Dónde lee si puede cancelar y cuánto se le devuelve:** en `GET /reservas/mias/{reservation_id}`, que gana cuatro claves:
+  - `can_cancel`: si hoy se puede cancelar. Con ella se pinta el botón "Cancelar". No está en la lista, solo en el detalle.
+  - `refund_if_cancelled`: cuánto se le devolvería si cancela ahora (`"40000.00"`, `"0.00"`), o `null` si no se puede cancelar. **Se muestra antes de confirmar, también cuando es cero.**
+  - `refund_amount`: cuánto se le debe por haber cancelado; `null` si nada.
+  - `refunded_at`: cuándo quedó hecha la devolución, en UTC; `null` mientras no.
+- **El cliente no calcula ni el 80 % ni las 36 horas:** muestra lo que llega.
+- **Cancelar:** `PATCH /reservas/{reservation_id}/cancelar`, con `{"expected_refund": "40000.00"}`, el mismo valor que mostró. Responde 200 con `id`, `status` y `refund_amount`, que aquí es `"0.00"` si no se
+  le debe nada.
+- **409:** ya no se puede cancelar, o el valor cambió desde que lo leyó (pasó el límite, o entró un pago). No se canceló nada. El `detail` se puede mostrar. **Ante cualquier 409 se vuelve a pedir el
+  detalle** y se muestra el dato nuevo.
+- **404:** no existe o no es suya. **403** a un admin. **422** con `raw_field` `expected_refund`: falta, o no es un valor con dos decimales como mucho.
+- **Hasta cuándo:** las 23:59 de Colombia del día anterior al de la reserva. Una para hoy ya no se puede cancelar.
+- **Si canceló sin pagar,** puede reservar otra enseguida.
+- **El dinero lo devuelve ASOPRADO, por fuera de la aplicación.** El texto de la pantalla no dice que vuelve por la pasarela, ni promete un plazo.
+- **Una reserva cancelada no se lleva a pagar.** Si una página de Wompi quedó abierta y se paga, ese pago sale en `payments` con `refund_due` en `true`: se le debe entero.
+
+**El admin**
+
+- **Encontrar lo que se debe:** `GET /reservas/?status=refund_pending`. Se combina con los demás filtros, y pagina igual.
+- **Cada fila de `GET /reservas/`, y el detalle del admin,** ganan `refund_amount`, `refunded_at` y `refund_receipt`; `null` si no hay devolución.
+- **Marcarla como hecha:** `PATCH /reservas/{reservation_id}/devolucion`, con `{"refund_receipt": "Nequi M-48213"}`, de 1 a 100 caracteres. Responde 200 con `id`, `refund_amount`, `refunded_at` y
+  `refund_receipt`.
+- **No se puede desmarcar ni corregir:** la pantalla pide confirmación antes. Si se equivoca, lo arregla el equipo de desarrollo.
+- **409:** no se le debe nada, o ya estaba marcada; se vuelve a leer. **404:** no existe. **422** con `raw_field` `refund_receipt`: falta, está en blanco o es muy largo.
+- **El turista no ve el comprobante.** Si pregunta, se lo dice ASOPRADO.
+
+**Borrar la cuenta**
+
+- **No cancela las reservas:** siguen ocupando su fecha, y desde una cuenta borrada ya no se pueden cancelar. El aviso de borrar la cuenta pide cancelarlas primero (David, 30 dic). **El backend no lo exige.**
+- **Qué mira ese aviso:** `GET /reservas/mias` sin `group`, que da las activas de hoy en adelante. No se mira el estado: una pagada sigue `confirmed` después de su día, y esa cuenta no se podría borrar nunca.
+- **Una para hoy sale en esa lista y ya no se puede cancelar:** el aviso no puede pedir que la cancele. `can_cancel`, en su detalle, lo dice.
+- **Quien cancela una pagada y borra su cuenta ya no puede ver cuándo se le devolvió.** Conviene decírselo antes. Un admin la sigue viendo entre las pendientes.
+
+**Los textos legales:** los términos pasan a `borrador-2` y la política de datos a `borrador-3`. Si cada versión se lee de su ruta (bloque 1), no hay nada que hacer.
+
+**Comprobado** en una ronda de David contra PostgreSQL, con dos cancelaciones, una cancelación y un pago, y dos admins a la vez `(docs/deuda/BE-72/)`. No comprobado: el cliente contra esto.
+
+---
+
 ## Lo que el backend todavía no tiene
 
 Para no diseñar pantallas contra ello.
 
-- **Cancelar una reserva,** saber quién la canceló y por qué, y **devolver un pago:** `(backlog BE-71)` y
-  `(backlog BE-72)`.
+- **Que ASOPRADO cancele una reserva,** y que se diga por qué se canceló `(backlog BE-71)`. La del turista está en el bloque 12.
+- **Devolver dinero desde la aplicación:** lo hace ASOPRADO por fuera. La aplicación anota y muestra el 80 % de una cancelada (bloque 12). Un pago que llegó tarde (`refund_due` en
+  `true`) solo se muestra: nada permite marcarlo como devuelto `(backlog BE-71)`.
+- **Que borrar la cuenta cancele sus reservas:** no se hará `(backlog BE-85)`. Lo pide el aviso del cliente (bloque 12).
 - **Un límite de peticiones** `(backlog BE-100)` y **los visitantes distintos de un paquete** `(backlog BE-101)`: el bloque 10 cuenta aperturas, sin freno.
 - **Simular el resultado de un pago** donde la pasarela es la falsa: ahí `checkout_url` no abre ninguna página
   `(backlog BE-88)`.

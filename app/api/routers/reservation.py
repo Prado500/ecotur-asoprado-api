@@ -1,5 +1,9 @@
-"""Reservation routes: a tourist books (BE-70), reads (BE-17) and pays (BE-16) reservations."""
+"""Reservation routes: a tourist books (BE-70), reads (BE-17), pays (BE-16) and cancels (BE-72).
 
+An admin reads everyone's (BE-17, BE-95) and marks as done the refunds owed (BE-72).
+"""
+
+from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query, Response, status
@@ -23,6 +27,8 @@ from app.schemas.reservation import (
     OwnReservationsQuery,
     PackageMetricsResponse,
     PlatformMetricsResponse,
+    RefundedReservationResponse,
+    RefundMark,
     ReservationCountsResponse,
     ReservationCreate,
     ReservationFiguresResponse,
@@ -32,8 +38,10 @@ from app.schemas.reservation import (
 from app.schemas.reservation_detail import (
     AdminPaymentResponse,
     AdminReservationDetailResponse,
+    CancelledReservationResponse,
     OwnPaymentResponse,
     OwnReservationDetailResponse,
+    ReservationCancellation,
     UnapprovedPaymentResponse,
 )
 from app.services.payment_service import PaymentService
@@ -42,8 +50,8 @@ from app.services.reservation_service import ReservationFigures, ReservationServ
 
 router = APIRouter()
 
-# The id of the two detail routes, bounded to its INTEGER column: PostgreSQL refuses a larger one.
-_DetailId = Annotated[int, Path(gt=0, le=2**31 - 1)]
+# The id of a reservation, bounded to its INTEGER column: PostgreSQL refuses a larger one.
+_ReservationId = Annotated[int, Path(gt=0, le=2**31 - 1)]
 
 
 def _shown[T: OwnReservationResponse](answer: type[T], row: ListedReservation) -> T:
@@ -173,7 +181,7 @@ async def list_own_reservations(
 
 @router.get("/mias/{reservation_id}", response_model=OwnReservationDetailResponse)
 async def get_own_reservation(
-    reservation_id: _DetailId,
+    reservation_id: _ReservationId,
     tourist: TouristDep,
     detail_service: ReservationDetailService = Depends(get_reservation_detail_service),
 ) -> OwnReservationDetailResponse:
@@ -183,7 +191,9 @@ async def get_own_reservation(
     wait to be refunded. The declined, voided and failed ones come apart, in unapproved_payments,
     with the gateway's id and the status; an attempt that waits for its result is in neither list
     (ADR-0046). Another tourist's reservation answers 404, with the body of one that does not
-    exist, so nobody learns which reservations exist (ADR-0042).
+    exist, so nobody learns which reservations exist (ADR-0042). It also says whether it can be
+    cancelled now and how much that gives back, and, once cancelled, what is owed and when it was
+    paid back (ADR-0047).
 
     Args:
         reservation_id (int): The reservation to read.
@@ -191,9 +201,11 @@ async def get_own_reservation(
         detail_service (ReservationDetailService): Injected business-logic service.
 
     Returns:
-        OwnReservationDetailResponse: The row of the listing and the two lists of payments.
+        OwnReservationDetailResponse: The row of the listing, the two lists of payments and the
+            cancellation.
     """
     detail = await detail_service.own_detail(tourist, reservation_id)
+    reservation = detail.listed.reservation
     return OwnReservationDetailResponse.model_construct(
         **dict(_shown(OwnReservationResponse, detail.listed)),
         payments=[OwnPaymentResponse.model_validate(payment) for payment in detail.payments],
@@ -201,7 +213,69 @@ async def get_own_reservation(
             UnapprovedPaymentResponse.model_validate(payment)
             for payment in detail.unapproved_payments
         ],
+        can_cancel=detail.refund_if_cancelled is not None,
+        refund_if_cancelled=detail.refund_if_cancelled,
+        refund_amount=reservation.refund_amount,
+        refunded_at=reservation.refunded_at,
     )
+
+
+@router.patch("/{reservation_id}/cancelar", response_model=CancelledReservationResponse)
+async def cancel_reservation(
+    reservation_id: _ReservationId,
+    cancellation: ReservationCancellation,
+    tourist: TouristDep,
+    reservation_service: ReservationService = Depends(get_reservation_service),
+) -> CancelledReservationResponse:
+    """Protected endpoint: a tourist cancels one of their own reservations, paid or not (BE-72).
+
+    Until the day before the service, in Colombia. The caller sends the refund they read in the
+    detail: if it is no longer that one, 409 and nothing is cancelled. Also 409 if it is already
+    cancelled, its payment window ended or its day has come; another tourist's answers 404, with
+    the body of one that does not exist (ADR-0047).
+
+    Args:
+        reservation_id (int): The reservation to cancel.
+        cancellation (ReservationCancellation): The refund the tourist read.
+        tourist (User): The tourist who cancels, resolved by the tourist guard.
+        reservation_service (ReservationService): Injected business-logic service.
+
+    Returns:
+        CancelledReservationResponse: The reservation, cancelled, and what is owed for it.
+    """
+    reservation = await reservation_service.cancel_own(
+        reservation_id, tourist, cancellation.expected_refund
+    )
+    return CancelledReservationResponse(
+        id=reservation.id,
+        status=reservation.status,
+        refund_amount=reservation.refund_amount or Decimal("0.00"),
+    )
+
+
+@router.patch("/{reservation_id}/devolucion", response_model=RefundedReservationResponse)
+async def mark_reservation_refunded(
+    reservation_id: _ReservationId,
+    mark: RefundMark,
+    admin: AdminDep,
+    reservation_service: ReservationService = Depends(get_reservation_service),
+) -> Reservation:
+    """Protected endpoint: an admin marks as done the refund of a cancelled reservation (BE-72).
+
+    For an admin or a superadmin; the route's admin guard is its only role check. ASOPRADO pays
+    the refund outside the app, and the receipt is its proof. It cannot be undone: 409 if it is
+    already marked, and also if the reservation is owed nothing (ADR-0047).
+
+    Args:
+        reservation_id (int): The reservation whose refund was paid.
+        mark (RefundMark): The receipt.
+        admin (User): The admin or superadmin who marks it, resolved by the admin guard.
+        reservation_service (ReservationService): Injected business-logic service.
+
+    Returns:
+        RefundedReservationResponse: The refund, with when it was marked and its receipt.
+    """
+    return await reservation_service.mark_refunded(reservation_id, mark.refund_receipt, admin)
 
 
 @router.get(
@@ -217,10 +291,11 @@ async def list_reservations(
 
     For an admin or a superadmin; the route's admin guard is its only role check (ADR-0012,
     point 3). Six optional filters that combine: the tourist's cedula, the package, the real
-    status or live, the days of the service, the days of creation in Colombia and a search by the
-    tourist's name or email (BE-95). Each reservation shows its real status, its tourist's cedula,
-    name and email, and whether that account is in the recycle bin; a filter that matches nothing
-    answers an empty list.
+    status, live or refund_pending, the days of the service, the days of creation in Colombia and
+    a search by the tourist's name or email (BE-95). refund_pending finds the refunds that wait to
+    be marked as done (ADR-0047). Each reservation shows its real status, its refund, its
+    tourist's cedula, name and email, and whether that account is in the recycle bin; a filter
+    that matches nothing answers an empty list.
 
     Args:
         query (ReservationFilters): The filters, the order and the page.
@@ -319,7 +394,7 @@ async def get_metrics_by_package(
 # Declared last on purpose: before /mias, /por-estado and /por-paquete it would take their requests.
 @router.get("/{reservation_id}", response_model=AdminReservationDetailResponse)
 async def get_reservation(
-    reservation_id: _DetailId,
+    reservation_id: _ReservationId,
     viewer: AdminDep,
     detail_service: ReservationDetailService = Depends(get_reservation_detail_service),
 ) -> AdminReservationDetailResponse:

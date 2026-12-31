@@ -1,10 +1,17 @@
-"""Bodies and query strings of the reservation routes (BE-70, BE-17)."""
+"""Bodies and query strings of the reservation routes (BE-70, BE-17, BE-72)."""
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Self
+from typing import Annotated, Self
 
-from pydantic import AliasPath, BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    AliasPath,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 
 from app.models.reservation import (
     ReservationGroup,
@@ -177,7 +184,8 @@ class ReservationFilters(PageQuery):
     Attributes:
         cedula: The cedula of the tourist, also of an account in the recycle bin.
         service_id: The package.
-        status: A real status, or live: confirmed, or pending within its window (B14).
+        status: A real status; live: confirmed, or pending within its window (B14); or
+            refund_pending: cancelled, with a refund not marked as done (ADR-0047).
         date_from: The first day of the service.
         date_to: The last day of the service.
         created_from: The first day of creation, a day in Colombia.
@@ -210,7 +218,8 @@ class AdminReservationResponse(OwnReservationResponse):
 
     Extends OwnReservationResponse, another output DTO (backlog A9). The tourist is shown by
     the cedula, the name and the email (BE-95) and never by the id (ADR-0028, point 13), read
-    from the reservation's tourist, which the repository loads. The phone is not shown.
+    from the reservation's tourist, which the repository loads. The phone is not shown. The
+    refund is what the tourist is owed for having cancelled, not a payment's refund_due.
 
     Attributes:
         cedula: The cedula of the tourist who booked it.
@@ -219,6 +228,9 @@ class AdminReservationResponse(OwnReservationResponse):
         email: The email of that account.
         tourist_deleted_at: When that account went to the recycle bin; null while it is not
             there (decision B13).
+        refund_amount: What the tourist is owed for having cancelled it; null if nothing.
+        refunded_at: When that refund was marked as done, in UTC; null while it is not.
+        refund_receipt: The receipt it was marked with; null while it is not (ADR-0047).
     """
 
     cedula: str = Field(validation_alias=AliasPath("user", "cedula"))
@@ -226,6 +238,48 @@ class AdminReservationResponse(OwnReservationResponse):
     last_name: str = Field(validation_alias=AliasPath("user", "last_name"))
     email: str = Field(validation_alias=AliasPath("user", "email"))
     tourist_deleted_at: datetime | None = Field(validation_alias=AliasPath("user", "deleted_at"))
+    refund_amount: Decimal | None
+    refunded_at: datetime | None
+    refund_receipt: str | None
+
+
+class RefundMark(BaseModel):
+    """What an admin sends to mark a refund as done (BE-72, ADR-0047).
+
+    Attributes:
+        refund_receipt: The proof that ASOPRADO paid it back, outside the app: from 1 to 100
+            characters once trimmed, as many as its column holds.
+    """
+
+    refund_receipt: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True,
+            min_length=1,
+            max_length=100,
+            pattern=r"^[^\x00]*$",  # no NUL, which PostgreSQL refuses
+        ),
+    ]
+
+
+class RefundedReservationResponse(BaseModel):
+    """A reservation whose refund was just marked as done (BE-72, ADR-0047).
+
+    An output DTO on BaseModel, with no input rule (backlog A9).
+
+    Attributes:
+        id: The reservation's id.
+        refund_amount: What was owed.
+        refunded_at: When it was marked, in UTC.
+        refund_receipt: The receipt it was marked with.
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    refund_amount: Decimal
+    refunded_at: datetime
+    refund_receipt: str
 
 
 class CreationPeriod(BaseModel):

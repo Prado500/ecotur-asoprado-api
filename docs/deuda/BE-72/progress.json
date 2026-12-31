@@ -1,0 +1,49 @@
+{
+  "plan_file": "docs/deuda/BE-72/plan.md",
+  "current_target": null,
+  "phases": {
+    "Fase_A": {
+      "status": "completed",
+      "commit": "e820812",
+      "description": "Los términos pasan a borrador-2, con las reglas 2 y 4 y la huella de E1, y el 409 de quien ya tiene una reserva sin pagar dice que puede cancelarla."
+    },
+    "Fase_B": {
+      "status": "completed",
+      "commit": "5b19538",
+      "description": "La política de datos pasa a borrador-3: su punto 3 nombra la devolución y su comprobante, con el texto y la huella de E1."
+    },
+    "Fase_C": {
+      "status": "completed",
+      "commit": "1c9661b",
+      "description": "reservations gana refund_amount, refunded_at y refund_receipt, con cuatro CHECK y la migración b72f1c9e4a60."
+    },
+    "Fase_D": {
+      "status": "completed",
+      "commit": "5992edc",
+      "description": "reservation_cancellation.py: el límite, el corte, el 80 % y la escritura sin confirmar; CancellationConflictError, 409."
+    },
+    "Fase_E": {
+      "status": "completed",
+      "commit": "d9bfa45",
+      "description": "ReservationService cancela y marca la devolución, y el filtro refund_pending encuentra las que se deben."
+    },
+    "Fase_F": {
+      "status": "completed",
+      "commit": "2eb4231",
+      "description": "PATCH /reservas/{reservation_id}/cancelar, y el detalle del turista dice si puede cancelar, cuánto se le devuelve y si ya se hizo."
+    },
+    "Fase_G": {
+      "status": "completed",
+      "commit": "a09e473",
+      "description": "PATCH /reservas/{reservation_id}/devolucion y los tres datos de la devolución en las respuestas del admin. Lleva parada de David."
+    },
+    "Fase_H": {
+      "status": "completed",
+      "commit": "4e277b0",
+      "description": "ADR-0047, con el texto literal del plan, las líneas de estado de ADR-0031 y ADR-0042, y los dos README."
+    }
+  },
+  "allowed_statuses": ["pending", "partial", "completed"],
+  "last_handoff": "Fase H en 4e277b0: ADR-0047 con el texto literal del plan, las líneas de estado de ADR-0031 y ADR-0042, y los dos README con las dos rutas, las claves nuevas y refund_pending; solo documentos; compuerta en 0, 2083 tests, 99,57 %. No quedan fases.",
+  "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
+}
