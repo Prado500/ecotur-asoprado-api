@@ -125,3 +125,30 @@ Sin hallazgos. Comprobado en esta auditoría, sobre `97f1647` con el árbol limp
 - **Límites ya declarados, no son hallazgos:** `InvalidPasswordResetTokenError` no está todavía en `_DOMAIN_ERROR_STATUS`: el plan la registra en la fase G, en el mismo PR, y hasta
   entonces ninguna ruta llama al servicio. **La auditoría de G tiene que comprobarlo,** igual que el `min_length=1` del token, sin el que un carácter que no pasa a UTF-8 sería un 500. Dos usos a
   la vez del mismo enlace no los ve la suite: los muestra el punto 3 de la ronda. Y los docstrings citan ADR-0048, que se escribe en la fase J, en el mismo PR.
+
+## Auditoría Fase G — 2026-12-31
+**Veredicto Fase G: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Comprobado en esta auditoría, sobre `d8875e6` con el árbol limpio:
+
+- **Compuerta:** código 0; 2191 passed (línea base, 2083); cobertura 99,66 % (línea base, 99,57 %); 4 contratos KEPT; ruff y mypy, 0 errores, también por separado en los
+  cinco archivos de la fase.
+- **Commit `a354c65`:** asunto y cuerpo iguales a los del plan (comparados con `diff`); toca solo los cinco archivos de la fase.
+- **Lo que dejó pendiente la auditoría de F:** `InvalidPasswordResetTokenError` está en `_DOMAIN_ERROR_STATUS`, con 400, y el token lleva `min_length=1`.
+- **Cambios exactos:** las dos rutas son públicas, están en el inventario con 422 y arman su respuesta en el router, con `MessageResponse`. El enlace y el aviso salen en segundo plano; el aviso,
+  solo después de que el servicio cambió la contraseña. El cuerpo nuevo no recorta espacios. T1 a T4 son, carácter a carácter, los del plan (comparados con un guion).
+- **Tests del plan:** están todos y pasan (37 en `tests/test_password_reset.py`), con el caso de E1: con una cabecera de sesión válida, vencida o corrupta, la respuesta no cambia.
+- **Criterio de aceptación:** ningún test del registro ni del alta por un superadmin se toca. `UserCreate` da lo mismo antes y después con 17 valores de contraseña y sin el campo, y el resto
+  del OpenAPI, sin contar lo que nace en esta fase, sale idéntico al de `62f3f28`.
+- **RED repetido** en una copia fuera del repositorio, con los tres archivos de `app/` de `62f3f28`: 3 failed, 108 passed, 37 errors. Los errores son de los dobles de los dos correos, que el router
+  no importaba.
+- **Diecisiete mutaciones en esa copia,** y los tests ven las diecisiete: la excepción sin registrar o como 401; el tope ausente, en caracteres, de 73 o de 71; el token sin largo mínimo; recortar
+  espacios; cada una de las cuatro reglas de la contraseña relajada; sin aviso, o con el aviso antes de cambiar; otro texto cuando no sale enlace; el token en la respuesta; y la dirección del
+  cliente con su `/` final.
+- **Sondas aparte:** nueve tokens raros (con `ñ`, con el carácter nulo, de 200 000 caracteres, uno bueno alterado, entre otros) y cinco cuerpos que no son el esperado dan 400 o 422, nunca 401 ni 500.
+- **"Verificación final" del plan:** no toca todavía (la última fase es la J). De sus puntos, los de esta fase dan lo esperado: 1, 1 y 1, con el inventario en verde; 2, dos líneas; 3, dos; 4,
+  una; 8, sin salida.
+- **`progress.json`:** hash real, `current_target` en `Fase_H`, `last_handoff` al día y `edit_rules` intacto.
+- **Límites ya declarados, no son hallazgos:** `token` en el diccionario de campos, que pide el plan, cambia también el texto del 422 de `GET /usuarios/verificar-email` sin su parámetro ("enlace"
+  donde decía "token"), y no su `raw_field`. Dos usos a la vez del mismo enlace y los correos de verdad son de la ronda. Los README nombran las rutas en la fase J, y los docstrings citan
+  ADR-0048, que se escribe en ella, en el mismo PR.
