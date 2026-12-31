@@ -38,6 +38,8 @@ OPTIONAL_DEFAULTS = {
     "access_token_expire_minutes": 30,
     "verification_token_expire_minutes": 15,
     "verification_resend_interval_seconds": 60,
+    "password_reset_token_expire_minutes": 15,
+    "password_reset_interval_seconds": 60,
     "reservation_payment_minutes": 30,
     "unpaid_reservations_limit": 3,
     "unpaid_reservations_window_hours": 24,
@@ -172,6 +174,39 @@ def test_verification_resend_interval_rejects_a_non_integer(
     assert [(e["type"], e["loc"]) for e in exc_info.value.errors()] == [
         ("int_parsing", ("verification_resend_interval_seconds",))
     ]
+
+
+# The two settings of the password link (BE-110, ADR-0048): the variable and the field it fills.
+PASSWORD_RESET_SETTINGS = [
+    ("PASSWORD_RESET_TOKEN_EXPIRE_MINUTES", "password_reset_token_expire_minutes"),
+    ("PASSWORD_RESET_INTERVAL_SECONDS", "password_reset_interval_seconds"),
+]
+
+
+@pytest.mark.parametrize(("variable", "field"), PASSWORD_RESET_SETTINGS)
+def test_password_reset_settings_are_read_from_the_environment(
+    monkeypatch: pytest.MonkeyPatch, variable: str, field: str
+) -> None:
+    """Happy path: each setting of the password link comes from its own variable."""
+    _set_required(monkeypatch)
+    monkeypatch.setenv(variable, "7")
+
+    assert getattr(Settings(_env_file=None), field) == 7
+
+
+@pytest.mark.parametrize("value", ["1m", "1.5", ""])
+@pytest.mark.parametrize(("variable", "field"), PASSWORD_RESET_SETTINGS)
+def test_password_reset_settings_reject_a_non_integer(
+    monkeypatch: pytest.MonkeyPatch, variable: str, field: str, value: str
+) -> None:
+    """Unhappy path: a value that is not a whole number stops the app, naming the field."""
+    _set_required(monkeypatch)
+    monkeypatch.setenv(variable, value)
+
+    with pytest.raises(ValidationError) as exc_info:
+        Settings(_env_file=None)
+
+    assert [(e["type"], e["loc"]) for e in exc_info.value.errors()] == [("int_parsing", (field,))]
 
 
 # The three reservation settings (BE-70, ADR-0028): the variable and the field it fills.
@@ -530,7 +565,9 @@ def test_env_example_is_a_valid_configuration(monkeypatch: pytest.MonkeyPatch) -
         settings.access_token_expire_minutes,
         settings.verification_token_expire_minutes,
         settings.verification_resend_interval_seconds,
-    ) == ("HS256", 30, 15, 60)
+        settings.password_reset_token_expire_minutes,
+        settings.password_reset_interval_seconds,
+    ) == ("HS256", 30, 15, 60, 15, 60)
 
 
 def test_env_example_documents_every_setting() -> None:
