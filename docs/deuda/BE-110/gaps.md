@@ -38,3 +38,23 @@ Sin hallazgos. Comprobado en esta auditoría, sobre `44abdf0` con el árbol limp
   (falta el commit de H).
 - **`progress.json`:** hash real, `current_target` en `Fase_C`, `last_handoff` al día y `edit_rules` intacto.
 - **Límite ya declarado, no es un hallazgo:** los docstrings citan ADR-0048, que se escribe en la fase J, en el mismo PR.
+
+## Auditoría Fase C — 2026-12-31
+**Veredicto Fase C: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Comprobado en esta auditoría, sobre `e953f1d` con el árbol limpio:
+
+- **Compuerta:** código 0; 2092 passed (línea base, 2083); cobertura 99,57 % (igual); 4 contratos KEPT; ruff y mypy, 0 errores, también por separado en los
+  cuatro archivos de la fase.
+- **Commit `1adc589`:** asunto y cuerpo iguales a los del plan; toca solo los cuatro archivos de la fase.
+- **Cambios exactos:** la columna es `DateTime(timezone=True)` y admite vacío. La migración va detrás de `b72f1c9e4a60`, con `batch_alter_table`, no llena ninguna fila y
+  `downgrade` quita solo esa columna. El SQL que emite para PostgreSQL, sin conexión: `ADD COLUMN password_reset_sent_at TIMESTAMP WITH TIME ZONE` y `DROP COLUMN password_reset_sent_at`.
+- **Tests del plan:** están los dos de la migración y la línea de `EXPECTED`, y pasan.
+- **RED repetido** en una copia fuera del repositorio, sin la migración y con el modelo de `0debb55`: 1 failed, 25 passed, 2 errors; los tres son los de la columna.
+- **Cuatro mutaciones en esa copia,** y los tests ven las cuatro: `upgrade` copia `verification_sent_at` (1 failed), `downgrade` quita también esa columna (2 failed), la migración
+  cuelga de `b98d4f1a7c63` (1 failed) y el modelo pierde la zona horaria (1 failed).
+- **Criterio de aceptación:** una sola cabeza, `b110d7a3f258`; en `app/` el nombre sale solo en `app/models/user.py:97`: ningún DTO la lleva.
+- **"Verificación final" del plan:** no toca todavía (la última fase es la J). De sus puntos, el 8 da lo esperado: sin salida.
+- **`progress.json`:** hash real, `current_target` en `Fase_D`, `last_handoff` al día y `edit_rules` intacto.
+- **Límites ya declarados, no son hallazgos:** la migración no se ha corrido contra PostgreSQL ni con `alembic check` (punto 1 de la ronda, después de la fase I); y los comentarios
+  citan ADR-0048, que se escribe en la fase J, en el mismo PR.
