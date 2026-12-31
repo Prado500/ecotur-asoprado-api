@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-110/plan.md",
-  "current_target": "Fase_J",
+  "current_target": null,
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -48,12 +48,12 @@
       "description": "El correo que un administrador le cambia a un turista deja la cuenta inactiva hasta verificar el nuevo. Lleva parada de David."
     },
     "Fase_J": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "1a9da28",
       "description": "ADR-0048, con el texto literal del plan, las líneas de estado de ADR-0022 y ADR-0023, y los dos README."
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase I en a828614: el correo que un administrador le cambia a un turista deja la cuenta inactiva y con la marca vacía hasta que abra el enlace que llega al nuevo; compuerta en 0, 2254 tests, 99,66 %. Parada de David después de su auditoría: la ronda va antes de la fase J. Una duda para él en handoff-I.md: el enlace viejo abierto en el mismo instante del cambio.",
+  "last_handoff": "Fase J en 1a9da28, la última: ADR-0048 con el texto del plan y fecha 31 dic 2026, las líneas de estado de ADR-0022 y ADR-0023, y las tres rutas en los dos README; compuerta en 0, 2254 tests, 99,66 %. No quedan fases: siguen la auditoría de J y los documentos de la sesión Mentor (Residuales del plan).",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
