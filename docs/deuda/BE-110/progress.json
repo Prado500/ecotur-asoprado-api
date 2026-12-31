@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-110/plan.md",
-  "current_target": "Fase_B",
+  "current_target": "Fase_C",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -8,8 +8,8 @@
       "description": "La política de datos pasa a borrador-4: sus puntos 2, 4 y 8, con el texto y la huella de D4."
     },
     "Fase_B": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "786d7d3",
       "description": "password_mark: el token de sesión lleva la marca de la contraseña y el guard la compara; sin ella, 401."
     },
     "Fase_C": {
@@ -54,6 +54,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase A en d4586dc: la política de datos pasa a borrador-4, con los puntos 2, 4 y 8 de D4 y la huella del plan, y los dos README llevan esa versión; compuerta en 0, 2083 tests, 99,57 %. Sigue la fase B, sin parada de David.",
+  "last_handoff": "Fase B en 786d7d3: el token de sesión lleva la marca de la contraseña guardada (password_mark, dato pwd) y el guard la compara; sin ella, o si no coincide, 401 como un token corrupto; compuerta en 0, 2090 tests, 99,57 %. Sigue la fase C, sin parada de David.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
