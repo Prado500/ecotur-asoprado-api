@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-110/plan.md",
-  "current_target": "Fase_H",
+  "current_target": "Fase_I",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -38,8 +38,8 @@
       "description": "POST /usuarios/recuperar-contrasena y POST /usuarios/restablecer-contrasena, con la regla de la contraseña compartida y el tope de 72 bytes."
     },
     "Fase_H": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "b8d4542",
       "description": "Un turista y un admin no cambian su propio correo: 403, por valor (BE-108)."
     },
     "Fase_I": {
@@ -54,6 +54,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase G en a354c65: las dos rutas públicas, POST /usuarios/recuperar-contrasena y POST /usuarios/restablecer-contrasena, con la regla de la contraseña escrita una vez (StrongPassword) y el tope de 72 bytes solo en la nueva; compuerta en 0, 2191 tests, 99,66 %. Sigue la fase H, sin parada de David.",
+  "last_handoff": "Fase H en b8d4542: sobre la propia cuenta, un correo distinto del guardado es 403 para un turista y para un admin, por valor, y no se guarda nada; un superadmin sí cambia el suyo; compuerta en 0, 2212 tests, 99,66 %. Sigue la fase I, con parada de David después de su auditoría.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
