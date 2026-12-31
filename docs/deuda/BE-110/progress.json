@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-110/plan.md",
-  "current_target": "Fase_F",
+  "current_target": "Fase_G",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -28,8 +28,8 @@
       "description": "Los tres correos de D1 a D3 sobre una plantilla escrita una vez, y el doble del cliente SMTP para toda la suite."
     },
     "Fase_F": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "6f749c5",
       "description": "UserService emite el enlace y cambia la contraseña con él, una sola vez, con su fila de auditoría."
     },
     "Fase_G": {
@@ -54,6 +54,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase E en 75a159f: los tres correos (D1 a D3) sobre una plantilla escrita una vez, sin nadie que los envíe todavía, y send_message, el doble del cliente SMTP para toda la suite; compuerta en 0, 2114 tests, 99,58 %. Sigue la fase F, sin parada de David.",
+  "last_handoff": "Fase F en 6f749c5: UserService emite el enlace (request_password_reset) y cambia la contraseña con él una sola vez (reset_password), con su fila de auditoría; sin rutas todavía, y la excepción se registra en main.py en G; compuerta en 0, 2152 tests, 99,58 %. Sigue la fase G, sin parada de David.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
