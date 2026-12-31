@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-110/plan.md",
-  "current_target": "Fase_I",
+  "current_target": "Fase_J",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -43,8 +43,8 @@
       "description": "Un turista y un admin no cambian su propio correo: 403, por valor (BE-108)."
     },
     "Fase_I": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "a828614",
       "description": "El correo que un administrador le cambia a un turista deja la cuenta inactiva hasta verificar el nuevo. Lleva parada de David."
     },
     "Fase_J": {
@@ -54,6 +54,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase H en b8d4542: sobre la propia cuenta, un correo distinto del guardado es 403 para un turista y para un admin, por valor, y no se guarda nada; un superadmin sí cambia el suyo; compuerta en 0, 2212 tests, 99,66 %. Sigue la fase I, con parada de David después de su auditoría.",
+  "last_handoff": "Fase I en a828614: el correo que un administrador le cambia a un turista deja la cuenta inactiva y con la marca vacía hasta que abra el enlace que llega al nuevo; compuerta en 0, 2254 tests, 99,66 %. Parada de David después de su auditoría: la ronda va antes de la fase J. Una duda para él en handoff-I.md: el enlace viejo abierto en el mismo instante del cambio.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
