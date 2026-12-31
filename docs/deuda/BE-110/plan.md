@@ -597,3 +597,12 @@ contarlos. No corrió nada de sus fases.
 1. **El enlace viejo abierto en el mismo instante: "declararlo"** (15:05). Es el hallazgo opcional de la auditoría de la fase I. La que no eligió: "cerrarlo", con una fase más. "Consecuencias" gana una línea, con `(backlog BE-111)`.
 2. **El aviso puede caer en spam** (15:07), visto en la prueba con correos de verdad. La sesión propuso probar otros textos, y David lo dejó como está: "algunos llegan a span y ya, es un mvp". "Consecuencias" gana otra línea.
 3. **"Evidencia"** dice el resultado de la ronda, que ya existe.
+
+### E3 — Los dos opcionales que quedaban, y el texto de `AGENTS.md`, que no se coloca (David, 31 dic 2026, de 15:34 a 15:51; escrita por la sesión Mentor a las 15:50)
+
+**Con las diez fases en PASS.** Ninguna línea de código cambia: una frase de cada README y un docstring.
+
+1. **Opcional de la fase J, autorizado** (15:34): la última frase de `PATCH /usuarios/{cedula}`, en los dos README, dice que no recibe enlace la cuenta que esa misma petición desactiva, "verificada o no".
+2. **Opcional de la fase H, autorizado** (15:38): el docstring de `update_user_account` nombra la regla del correo propio.
+3. **El residual 6 no se hace:** el texto para `AGENTS.md` §3 no se coloca. Literal (15:46): "no, agents.md debe ser para cosas de los agentes, no para pasar contexto de una tarea e item a aotra". Lo que decía está en sus dueños: ADR-0048, `(CONTEXT §4)`, la fila
+   `(backlog BE-52)` y `docs/para-el-cliente.md`. **De ese archivo solo se corrigen dos frases que BE-110 volvió falsas** (autorizado a las 15:51), sin nombrar el ítem.
