@@ -152,3 +152,26 @@ Sin hallazgos. Comprobado en esta auditoría, sobre `d8875e6` con el árbol limp
 - **Límites ya declarados, no son hallazgos:** `token` en el diccionario de campos, que pide el plan, cambia también el texto del 422 de `GET /usuarios/verificar-email` sin su parámetro ("enlace"
   donde decía "token"), y no su `raw_field`. Dos usos a la vez del mismo enlace y los correos de verdad son de la ronda. Los README nombran las rutas en la fase J, y los docstrings citan
   ADR-0048, que se escribe en ella, en el mismo PR.
+
+## Auditoría Fase H — 2026-12-31
+**Veredicto Fase H: PASS (0 bloqueantes, 1 opcionales).**
+
+[OPCIONAL] — Fase H — El docstring de `UserService.update_user_account` enumera las reglas de la política sobre la propia cuenta (el rol, `is_active`) y no nombra la del correo — `app/services/user_service.py:517-523`.
+Ese archivo no es de esta fase; la I lo toca, pero su plan no pide este cambio.
+
+Comprobado en esta auditoría, sobre `4012724` con el árbol limpio:
+
+- **Compuerta:** código 0; 2212 passed (línea base, 2083); cobertura 99,66 % (línea base, 99,57 %); 4 contratos KEPT; ruff y mypy, 0 errores, también por separado en los
+  cuatro archivos de la fase.
+- **Commit `b8d4542`:** asunto y cuerpo iguales a los del plan (comparados con un guion); toca solo los cuatro archivos de la fase.
+- **Cambios exactos:** `assert_can_update` rechaza, sobre la propia cuenta y para quien no es superadmin, un `email` distinto del guardado, y su docstring dice que mira el valor. T5 y T6 son,
+  carácter a carácter, los del plan. La excepción es `AuthorizationError`, ya registrada con 403.
+- **Tests del plan:** están todos y pasan: los tres roles con el mismo correo, en mayúsculas y con otro; un admin sobre un turista; y un superadmin sobre un admin. Los dos tests que cambian de rol
+  conservan sus aserciones.
+- **Criterio de aceptación:** `test_patch_changing_only_the_case_keeps_the_email` y `test_be38_email_in_another_case_is_unchanged` pasan, y el commit no los toca.
+- **RED repetido** en una copia fuera del repositorio, sin la regla: 8 failed, 165 passed; los ocho son los rechazos, cuatro de la política sola y cuatro por la ruta.
+- **Ocho mutaciones en esa copia:** los tests ven siete (por clave en vez de por valor; solo turistas; solo admins; también el superadmin; también a terceros; las dos anteriores juntas; y comparar por
+  identidad de objeto en vez de por cédula). La octava, T5 y T6 cruzados, no la ven, y es lo esperado: AGENTS §5 prohíbe afirmar sobre texto en español.
+- **"Verificación final" del plan:** no toca todavía (la última fase es la J). De sus puntos, los de esta fase dan lo esperado: 5, dos líneas; 8, sin salida; 10, `2`.
+- **`progress.json`:** hash real, `current_target` en `Fase_I`, `last_handoff` al día y `edit_rules` intacto.
+- **Límites ya declarados, no son hallazgos:** los docstrings citan ADR-0048, y los README no dicen todavía este 403: los dos son de la fase J, en el mismo PR.
