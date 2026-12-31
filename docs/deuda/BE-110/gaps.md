@@ -206,3 +206,45 @@ Comprobado en esta auditoría, sobre `33090c5` con el árbol limpio:
 - **Límites ya declarados, no son hallazgos:** una cuenta activa sin verificar que la misma petición desactiva conserva la marca vacía, como dice la tabla, y puede pedir el reenvío `(backlog BE-63)`. Los docstrings citan
   ADR-0048, que se escribe en la fase J, en el mismo PR.
 - **Parada de David:** ahora viene la ronda. J no empieza antes.
+
+## Auditoría Fase J — 2026-12-31
+**Veredicto Fase J: PASS (0 bloqueantes, 1 opcionales).**
+
+[OPCIONAL] — Fase J — La línea de `PATCH /usuarios/{cedula}` de los dos README dice "una cuenta verificada que un administrador […] desactiva en la misma petición" no recibe enlace; tampoco lo recibe una activa sin verificar
+— `README.md:282`, `README.es.md:279`, contra `app/services/user_service.py:640-643` (sonda sobre `_must_verify_new_email`: activa, sin verificar y con `is_active: false`, sin enlace). La tabla de la fase I y el punto 9 de ADR-0048
+lo dicen bien: "activa", sin mirar la marca. El plan no pedía ese detalle en los README, y lo que sí pedía está y es correcto.
+
+Comprobado en esta auditoría, sobre `aeea2dc` con el árbol limpio:
+
+- **Compuerta:** código 0; 2254 passed (línea base, 2083); cobertura 99,66 % (línea base, 99,57 %); 4 contratos KEPT; ruff y mypy, 0 errores. La fase no toca ningún `.py`.
+- **Commit `1a9da28`:** asunto y cuerpo iguales a los del plan (comparados con `diff`); toca solo los cinco archivos de la fase.
+- **ADR-0048:** comparado con `diff` contra el bloque del plan, que ya lleva E1 y E2, cambia una sola línea: "Estado", con `31 dic 2026` donde decía `{fecha}`, el día en que David aprobó el plan.
+- **ADR-0022 y ADR-0023:** cambia solo "Estado", con el texto del plan, partido en renglones como en los demás ADR superados.
+- **README:** las dos rutas en la lista pública; en la privada, quién cambia el correo de quién y que el turista queda inactivo. Los dos dicen lo mismo, y ninguno nombra la página del cliente. Lo que dicen de las rutas (200 siempre,
+  15 minutos, 60 segundos, 400 y 422) coincide con el código, de lectura.
+- **Tests del plan:** ninguno; es documentación. `check_docs`, dentro de la compuerta, en verde.
+- **Criterio de aceptación:** ningún `{fecha}` en `docs/adr/`.
+- **La ronda, antes de J,** como pide el plan: `ronda.md` dice 121 de 121, con los puntos 3 y 4 en verde (`bc20c45`, anterior a `1a9da28`). Esta auditoría la leyó; no la repitió.
+- **`progress.json`:** hash real, `current_target` en `null` (no quedan fases), `last_handoff` al día y `edit_rules` intacto.
+
+"Verificación final" del plan, los doce puntos con lo esperado:
+
+| | Esperado | Salió |
+|---|---|---|
+| 1 | 1 y 1; tests en verde | 1 y 1; `116 passed` |
+| 2 | 2 líneas | `app/core/email.py:9` y `app/api/routers/user.py:261` |
+| 3 | 2 líneas | `app/core/security.py:81` y `app/adapters/fake_payment_gateway.py:98` |
+| 4 | 1 línea | `app/repositories/user_repository.py:117` |
+| 5 | alguna línea | `app/services/user_access_policy.py:128` y `:129` |
+| 6 | sin salida | sin salida |
+| 7 | 1 y 1; sin salida | 1 y 1; sin salida |
+| 8 | sin salida | sin salida |
+| 9 | 33, sin el texto de `AGENTS.md` | 33 |
+| 10 | 2 | 2 |
+| 11 | 3 archivos; sin salida | 0022, 0023 y 0048; sin salida |
+| 12 | código 0, 2083 tests o más, 99,57 % o más | código 0, 2254, 99,66 % |
+
+- **Opcionales anteriores:** el de la fase I lo decidió David ("declararlo", E2): está en "Consecuencias" de ADR-0048 y en `(backlog BE-111)`. El de la fase H sigue abierto: el docstring de `update_user_account`
+  (`app/services/user_service.py:538-541`) no nombra la regla del correo propio; lo decide David.
+- **Límites ya declarados, no son hallazgos:** `docs/para-el-cliente.md:346` dice todavía "sin rutas todavía", y `docs/CONTEXT.md`, `docs/PLAN.md`, `docs/backlog.md` y el texto de `AGENTS.md` §3 siguen pendientes: son de la
+  sesión Mentor, al cerrar (Residuales 5 y 6 del plan).
