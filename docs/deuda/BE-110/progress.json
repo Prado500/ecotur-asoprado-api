@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-110/plan.md",
-  "current_target": "Fase_G",
+  "current_target": "Fase_H",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -33,8 +33,8 @@
       "description": "UserService emite el enlace y cambia la contraseña con él, una sola vez, con su fila de auditoría."
     },
     "Fase_G": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "a354c65",
       "description": "POST /usuarios/recuperar-contrasena y POST /usuarios/restablecer-contrasena, con la regla de la contraseña compartida y el tope de 72 bytes."
     },
     "Fase_H": {
@@ -54,6 +54,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase F en 6f749c5: UserService emite el enlace (request_password_reset) y cambia la contraseña con él una sola vez (reset_password), con su fila de auditoría; sin rutas todavía, y la excepción se registra en main.py en G; compuerta en 0, 2152 tests, 99,58 %. Sigue la fase G, sin parada de David.",
+  "last_handoff": "Fase G en a354c65: las dos rutas públicas, POST /usuarios/recuperar-contrasena y POST /usuarios/restablecer-contrasena, con la regla de la contraseña escrita una vez (StrongPassword) y el tope de 72 bytes solo en la nueva; compuerta en 0, 2191 tests, 99,66 %. Sigue la fase H, sin parada de David.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
