@@ -84,6 +84,7 @@ EXPECTED: dict[str, dict[str, FrozenColumn]] = {
         "deleted_at": FrozenColumn(TZ, nullable=True),
         "email_verified_at": FrozenColumn(TZ, nullable=True),
         "verification_sent_at": FrozenColumn(TZ, nullable=True),
+        "password_reset_sent_at": FrozenColumn(TZ, nullable=True),
         "terms_accepted_at": FrozenColumn(TZ, nullable=True),
         "accepted_terms_version": FrozenColumn("VARCHAR(40)", nullable=True),
         "privacy_policy_accepted_at": FrozenColumn(TZ, nullable=True),

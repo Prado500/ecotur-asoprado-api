@@ -91,6 +91,10 @@ class User(Base):
     # When the last verification link was issued: registration and every resend write it, so
     # a new link waits the configured interval (BE-64, ADR-0023). Empty: no link on record.
     verification_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # When the last password recovery link was issued, so a new one waits its own interval
+    # (BE-110, ADR-0048). Apart from verification_sent_at: sharing it would make one link hold
+    # back the other. Empty: no recovery link on record.
+    password_reset_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # When the account accepted the terms, and which version: only registration writes them.
     # They are not data_consent, which is the Ley 1581 one (BE-74, ADR-0037). Empty: no
     # acceptance on record, as in older accounts and in those a superadmin creates.
