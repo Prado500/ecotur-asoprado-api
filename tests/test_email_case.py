@@ -217,8 +217,11 @@ async def test_verification_token_in_another_case_is_rejected(client, db_session
 async def test_patch_stores_a_new_email_in_lowercase(
     client, db_session, persist_user, make_auth_headers
 ):
-    """Happy path: 200; the response and the row carry the new email lowercased."""
-    user = await persist_user()
+    """Happy path: 200; the response and the row carry the new email lowercased.
+
+    A superadmin, the only role that changes its own email (BE-108).
+    """
+    user = await persist_user(role=UserRole.superadmin)
 
     response = await client.patch(
         f"/usuarios/{user.cedula}", json={"email": TYPED}, headers=make_auth_headers(user)

@@ -110,21 +110,24 @@ async def test_be97_bootstrap_fills_the_search_text(db_session):
 
 
 @pytest.mark.parametrize(
-    ("payload", "changes", "expected"),
+    ("role", "payload", "changes", "expected"),
     [
         pytest.param(
+            UserRole.tourist,
             {"first_name": "Ángela"},
             {"first_name": {"old": "José", "new": "Ángela"}},
             "angela nunez perez jose.nunez@correo.com",
             id="first-name",
         ),
         pytest.param(
+            UserRole.superadmin,  # the only role that changes its own email (BE-108)
             {"email": "Otro@correo.com"},
             {"email": {"old": "jose.nunez@correo.com", "new": "otro@correo.com"}},
             "jose nunez perez otro@correo.com",
             id="email",
         ),
         pytest.param(
+            UserRole.tourist,
             {"phone": "3001234567"},
             {"phone": {"old": None, "new": "3001234567"}},
             SEARCH_TEXT,
@@ -133,20 +136,20 @@ async def test_be97_bootstrap_fills_the_search_text(db_session):
     ],
 )
 async def test_be97_update_keeps_the_search_text_current(
-    client, db_session, persist_user, make_auth_headers, payload, changes, expected
+    client, db_session, persist_user, make_auth_headers, role, payload, changes, expected
 ):
     """An edit rewrites the text from the whole account; response and audit never carry it."""
-    tourist = await persist_user(
-        first_name="José", last_name="Núñez Pérez", email="jose.nunez@correo.com"
+    user = await persist_user(
+        role=role, first_name="José", last_name="Núñez Pérez", email="jose.nunez@correo.com"
     )
 
     response = await client.patch(
-        f"/usuarios/{tourist.cedula}", json=payload, headers=make_auth_headers(tourist)
+        f"/usuarios/{user.cedula}", json=payload, headers=make_auth_headers(user)
     )
 
     assert response.status_code == 200
     assert "search_text" not in response.json()
-    assert (await _stored(db_session, tourist.cedula)).search_text == expected
+    assert (await _stored(db_session, user.cedula)).search_text == expected
     audits = (await db_session.execute(select(AuditLog))).scalars().all()
     assert [(audit.action, audit.changes) for audit in audits] == [(AuditAction.UPDATE, changes)]
 
