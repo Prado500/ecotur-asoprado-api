@@ -1,6 +1,6 @@
 # Para el cliente: qué hace hoy el backend que el cliente debe usar
 
-> **Versión 1.3 — 31 dic 2026.** Bitácora `2026-12-31` (el bloque 12, con BE-72 ejecutada entera; lo que el backend todavía no tiene; y una línea del bloque 3 que el bloque 11 ya había cambiado).
+> **Versión 1.3 — 31 dic 2026.** Bitácora `2026-12-31` (el bloque 12, con BE-72 ejecutada entera; lo que el backend todavía no tiene; y una línea del bloque 3 que el bloque 11 ya había cambiado; y, tras el merge de BE-72, los bloques 11 y 12, desplegados en `develop`; y seis preguntas para recuperar la contraseña).
 > Versiones anteriores: 1.2 — 30 dic 2026, bitácora `2026-12-30` (el bloque 11, con BE-105 ejecutada entera; la versión de la política, en el bloque 1; y la ruta de vuelta de Wompi, respondida; y, tras su merge, el bloque 11, en `develop`); 1.1 — 29 dic 2026, bitácora `2026-12-29` (primera versión: nueve bloques, de BE-70 a BE-75; y, con BE-96 ejecutada entera, el bloque 10, en `develop` desde ese día).
 >
 > **Qué es.** El archivo de handoff del backend hacia el cliente, decidido por David el 28 dic `(CONTEXT §6)`. Dice, bloque
@@ -29,10 +29,8 @@ Los bloques 1 a 9, sobre el commit `1005c53` de `develop` (el merge del PR #134)
 
 ## Dónde está cada cosa
 
-- **En `develop`, desplegado:** los bloques 1 a 10. El 10, desde el 29 dic `(backlog BE-96)`.
-- **En `develop` desde el 30 dic (PR #137), con el despliegue sin confirmar al escribir esto:** el bloque 11 `(backlog BE-105)`, con la versión `borrador-2` de
-  la política.
-- **Todavía no en `develop`:** el bloque 12 `(backlog BE-72)`, con la versión `borrador-2` de los términos y `borrador-3` de la política. Su PR está por abrir.
+- **En `develop`, desplegado:** los bloques 1 a 12. El 11, desde el 30 dic (PR #137) `(backlog BE-105)`; el 12, desde el 31 dic (PR #138) `(backlog BE-72)`. Las versiones
+  que sirve son `borrador-2` de los términos y `borrador-3` de la política, comprobadas ese día en la API.
 - **En `staging` y en `main`:** nada de lo de este archivo. Los dos cambios del registro (bloque 1) rompen el contrato y
   llegarán juntos: no conviene promover a `staging` sin un cliente que ya envíe las dos versiones `(docs/deuda/BE-98/)`.
 
@@ -297,7 +295,7 @@ Todo es nuevo; nada de lo que el cliente ya usa cambia.
 
 ## Bloque 12. El turista cancela su reserva, y ASOPRADO marca la devolución
 
-**Origen:** `(backlog BE-72)`; ADR-0047. Lo pidió la sesión del cliente (A3 y A6 de su archivo). **Todavía no está en `develop`:** su PR está por abrir.
+**Origen:** `(backlog BE-72)`; ADR-0047. Lo pidió la sesión del cliente (A3 y A6 de su archivo). En `develop` desde el 31 dic (PR #138).
 Todo es nuevo; nada de lo que el cliente ya usa cambia.
 
 **El turista**
@@ -345,6 +343,7 @@ Todo es nuevo; nada de lo que el cliente ya usa cambia.
 
 Para no diseñar pantallas contra ello.
 
+- **Recuperar una contraseña olvidada** `(backlog BE-110)`: en curso desde el 31 dic, sin rutas todavía. Antes de decidirlo hacen falta las respuestas del punto 4 de la sección siguiente.
 - **Que ASOPRADO cancele una reserva,** y que se diga por qué se canceló `(backlog BE-71)`. La del turista está en el bloque 12.
 - **Devolver dinero desde la aplicación:** lo hace ASOPRADO por fuera. La aplicación anota y muestra el 80 % de una cancelada (bloque 12). Un pago que llegó tarde (`refund_due` en
   `true`) solo se muestra: nada permite marcarlo como devuelto `(backlog BE-71)`.
@@ -362,6 +361,13 @@ Para que la sesión del cliente lo anote en su archivo; el backend no lo puede l
 1. **A qué ruta del cliente vuelve el turista después de pagar en Wompi:** respondida el 30 dic, `/#/mis-reservas/<id de la reserva>` (bloque 11).
 2. **Si el cliente tiene las pantallas para que un turista corrija sus datos y borre su cuenta** (bloque 1).
 3. **Qué bloques de este archivo usa ya el cliente y cuáles no:** es el acuse de recibo, una línea por bloque.
+4. **Para recuperar la contraseña `(backlog BE-110)`, seis respuestas antes de decidir su diseño** (31 dic):
+   1. La ruta exacta que abrirá el enlace del correo. El backend arma `FRONTEND_URL` + ruta + `?token=…`, como en `/usuarios/verificar-email`. Propuesta: `/restablecer-contrasena`.
+   2. Si esa ruta se abre sin sesión, y también con la sesión de otra persona abierta en ese navegador, sin que el cliente la mande al login o al inicio y pierda el token.
+   3. Si la página del cliente envía la política de referente `no-referrer` `(backlog FE-17)`, y qué recursos carga de otros sitios.
+   4. Qué hace el cliente ante un 401 a mitad de uso: si borra el token y lleva al login, o muestra un error.
+   5. Qué claves envía la pantalla donde el turista edita su perfil en `PATCH /usuarios/{cedula}`: solo las que cambió, o siempre `email` aunque no cambie. El 28 nov, en `543598c`, el formulario de edición enviaba siempre `first_name`, `last_name`, `phone` y `email`. Con `(backlog BE-108)`, enviar `email` podría ser 403.
+   6. Si un admin tiene hoy una pantalla donde cambiarle el correo a un turista.
 
 ## Lo que este archivo no cubre
 
