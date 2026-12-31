@@ -598,7 +598,7 @@ contarlos. No corrió nada de sus fases.
 2. **El aviso puede caer en spam** (15:07), visto en la prueba con correos de verdad. La sesión propuso probar otros textos, y David lo dejó como está: "algunos llegan a span y ya, es un mvp". "Consecuencias" gana otra línea.
 3. **"Evidencia"** dice el resultado de la ronda, que ya existe.
 
-### E3 — Los dos opcionales que quedaban, y el texto de `AGENTS.md`, que no se coloca (David, 31 dic 2026, de 15:34 a 15:51; escrita por la sesión Mentor a las 15:50)
+### E3 — Los dos opcionales que quedaban, y el texto de `AGENTS.md`, que no se coloca (David, 31 dic 2026, de 15:34 a 15:51; escrita por la sesión Mentor a las 15:52)
 
 **Con las diez fases en PASS.** Ninguna línea de código cambia: una frase de cada README y un docstring.
 
