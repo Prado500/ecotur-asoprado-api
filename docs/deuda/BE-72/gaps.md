@@ -157,3 +157,35 @@ Sin hallazgos. Comprobado en esta auditoría, sobre `f25df28` con el árbol limp
 - **`progress.json`:** hash real, `current_target` en `Fase_H`, `last_handoff` al día y `edit_rules` intacto.
 - **Pendiente, y no es un hallazgo:** el criterio de aceptación pide también la ronda contra PostgreSQL, que no se ha corrido y esta auditoría no da por
   cumplida. Es la parada de David: va ahora, antes de la fase H, y si sus puntos 3, 4 o 5 no salen como están escritos, H no empieza.
+
+## Auditoría Fase H — 2026-12-31
+**Veredicto Fase H: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Comprobado en esta auditoría, sobre `fc7dea6` con el árbol limpio:
+
+- **Compuerta:** código 0; 2083 passed (línea base, 2000; en la fase G, 2083: esta fase solo toca documentos); cobertura 99,57 % (línea base, 99,55 %);
+  4 contratos KEPT; ruff y mypy, 0 errores.
+- **Commit `4e277b0`:** asunto y cuerpo iguales a los del plan, comparados con `diff`; toca solo los cinco archivos de la fase.
+- **ADR-0047:** comparado con el bloque del plan, una sola línea distinta, la de `{fecha}`, puesta en 30 dic 2026, el día en que David aprobó el plan.
+- **ADR-0031 y ADR-0042:** solo cambia la línea "Estado", con el texto del plan antes de "El resto sigue vigente.".
+- **Los dos README:** llevan las dos rutas con su cuerpo y sus códigos, las cuatro claves del detalle del turista, las tres del admin y `refund_pending`, lo mismo en
+  cada idioma. Contrastado, leyendo, con el router, los DTO, `refund_if_cancelled`, `cancel_own`, `mark_refunded` y `_in_status`: dicen lo que hace el código.
+- **La ronda, condición para empezar H:** `ronda.md` (`1b91567`, anterior a la fase) registra 90 comprobaciones y 0 fallos, con los puntos 3, 4 y 5 en PASA. Esta
+  auditoría la leyó y no la repitió.
+- **`progress.json`:** hash real, `current_target` en `null`, las ocho fases en `completed`, `last_handoff` al día y `edit_rules` intacto.
+
+**"Verificación final" del plan,** ejecutada entera en esta auditoría:
+
+| # | Resultado |
+|---|---|
+| 1 | 1 y 1; `118 passed` |
+| 2 | 1 línea, `app/services/reservation_cancellation.py:16` |
+| 3 | 2 líneas, `app/services/payment_service.py:92` y `app/services/reservation_service.py:237` |
+| 4, 5, 7, 9 y 12 | sin salida |
+| 6 | `pasarela`, 1; `borrador-2` y `borrador-3`, 1 en cada README |
+| 8 | 25: los 24 del ítem y `AGENTS.md`, que ya lleva su texto (`9162d6f`) |
+| 10 | ADR-0031, ADR-0042 y ADR-0047; `{fecha}`, sin salida |
+| 11 | código 0, 2083 tests y 99,57 % |
+
+- **Pendiente, y no es un hallazgo:** los documentos de la sesión Mentor (Residuales, 9). `docs/para-el-cliente.md:301-302` todavía dice que cancelar no existe; el plan lo
+  deja para el cierre, fuera de esta fase.
