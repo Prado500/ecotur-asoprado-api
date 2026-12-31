@@ -79,3 +79,25 @@ Sin hallazgos. Comprobado en esta auditoría, sobre `5732151` con el árbol limp
 - **`progress.json`:** hash real, `current_target` en `Fase_E`, `last_handoff` al día y `edit_rules` intacto.
 - **Límites ya declarados, no son hallazgos:** nadie usa todavía las dos variables, y los textos que citan los comentarios llegan en las fases E y G; aceptan cero y negativos, como
   sus vecinas, cuya forma pide el plan; y los comentarios citan ADR-0048, que se escribe en la fase J, en el mismo PR.
+
+## Auditoría Fase E — 2026-12-31
+**Veredicto Fase E: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Comprobado en esta auditoría, sobre `1bf4b7b` con el árbol limpio:
+
+- **Compuerta:** código 0; 2114 passed (línea base, 2083); cobertura 99,58 % (línea base, 99,57 %); 4 contratos KEPT; ruff y mypy, 0 errores, también por separado en los
+  cuatro archivos de la fase.
+- **Commit `75a159f`:** asunto y cuerpo iguales a los del plan; toca solo los cuatro archivos de la fase.
+- **Textos (la comparación que el plan deja a la auditoría):** con un guion propio, los asuntos y los textos de D1, D2 y D3 son los de la sección D de la adenda, con la frase de D3 que
+  dicta E1, sin contar etiquetas ni saltos de línea. Lo único que añaden es lo que ya traía la plantilla: el encabezado y la línea de derechos del pie.
+- **Correo de verificación:** el mensaje entero (asunto, destinatario y cuerpo, byte a byte) es igual al que arma el `email.py` de `0a6e6e5`.
+- **Cambios exactos:** la plantilla está escrita una vez, con el botón y la línea del pie opcionales; D2 no lleva ningún enlace; D3 usa el enlace de verificación de siempre.
+- **Tests del plan:** están todos y pasan (34 en los dos archivos). Ninguna aserción que ya existía se quita ni se edita. El doble del cliente SMTP es automático y con `autospec`.
+- **RED repetido** en una copia fuera del repositorio: con el `email.py` de `0a6e6e5`, `test_email.py` no se importa; con tres funciones que no envían nada, 12 failed, 22 passed, y
+  son los doce casos nuevos, uno por uno.
+- **Ocho mutaciones en esa copia,** y los tests ven las ocho: D1 sin token, D1 con la ruta de verificación, el enlace sin su texto, un "None" en el pie, el error de SMTP tragado, texto
+  plano, el doble sin `autouse` y el doble sin `autospec`.
+- **"Verificación final" del plan:** no toca todavía (la última fase es la J). De sus puntos, el 2 da la línea de esta fase, en `app/core/email.py` (la otra nace en G), y el 8, sin salida.
+- **`progress.json`:** hash real, `current_target` en `Fase_F`, `last_handoff` al día y `edit_rules` intacto.
+- **Límites ya declarados, no son hallazgos:** nadie envía todavía los tres correos (fases G e I); ninguno se ha visto en un buzón de verdad (la ronda); y los docstrings citan ADR-0048,
+  que se escribe en la fase J, en el mismo PR.
