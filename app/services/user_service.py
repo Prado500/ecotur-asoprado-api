@@ -17,9 +17,11 @@ from app.core.password_thread import run_in_password_thread
 from app.core.privacy_policy import CURRENT_PRIVACY_POLICY
 from app.core.security import (
     EMAIL_VERIFICATION_SCOPE,
+    PASSWORD_MARK_CLAIM,
     create_access_token,
     create_verification_token,
     get_password_hash,
+    password_mark,
     verify_password,
 )
 from app.core.terms import CURRENT_TERMS
@@ -292,6 +294,8 @@ class UserService:
         comparison against ABSENT_ACCOUNT_HASH, so the time does not tell which emails exist,
         and it always fails. That an account is inactive is told only to whoever knows its
         password.
+        The token carries the mark of the hash it compared, not of one read again: if the password
+        changes meanwhile, the token does not work (ADR-0048).
 
         Args:
             credentials (UserLogin): Validated email/password payload.
@@ -317,7 +321,11 @@ class UserService:
         if not user.is_active:
             raise AccountNotActiveError("Debe verificar su cuenta. Revise su correo electrónico.")
 
-        token_payload = {"sub": user.email, "role": user.role.value}
+        token_payload = {
+            "sub": user.email,
+            "role": user.role.value,
+            PASSWORD_MARK_CLAIM: password_mark(password_hash, get_settings().jwt_secret_key),
+        }
 
         generated_token = create_access_token(data=token_payload)
         return TokenResponse(access_token=generated_token, token_type="bearer")

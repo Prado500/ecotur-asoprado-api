@@ -1,3 +1,4 @@
+import hmac
 from typing import Annotated
 
 import jwt
@@ -8,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.adapters.fake_payment_gateway import FakePaymentGateway
 from app.adapters.wompi_payment_gateway import WompiPaymentGateway
 from app.core.config import Settings, get_settings
-from app.core.security import ACCESS_TOKEN_SCOPE
+from app.core.security import ACCESS_TOKEN_SCOPE, PASSWORD_MARK_CLAIM, password_mark
 from app.core.storage import AzureStorageClient
 from app.db.database import get_db
 from app.models.user import User, UserRole
@@ -245,6 +246,11 @@ async def get_current_user(
     verification token, signed with the same key, or a token with no scope gets the same 401
     as a corrupt one, as verify_email_account refuses an access token.
 
+    The token also carries the mark of the password it was issued with, and it has to be the one
+    of the account (ADR-0048). So changing the password closes every session, and a token whose
+    email belongs to another account by now does not open it. A token with no mark gets that same
+    401.
+
     Args:
         token (str): Bearer token extracted by the OAuth2 scheme.
         user_repo (UserRepository): Repository used to consult the user state.
@@ -255,7 +261,8 @@ async def get_current_user(
 
     Raises:
         HTTPException: 401 when the token is expired, corrupt, wrongly signed, has no
-            subject, is not an access token, or names no active user.
+            subject, is not an access token, names no active user, or does not carry the mark
+            of that user's current password.
     """
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -267,6 +274,7 @@ async def get_current_user(
         payload = jwt.decode(token, settings.jwt_secret_key, algorithms=[settings.algorithm])
         email: str | None = payload.get("sub")
         scope: str | None = payload.get("scope")
+        mark: str = payload.get(PASSWORD_MARK_CLAIM, "")
         if email is None or scope != ACCESS_TOKEN_SCOPE:
             raise credentials_exception
 
@@ -284,6 +292,10 @@ async def get_current_user(
     user = await user_repo.get_non_deleted_user_by_email(token_data.email)
 
     if user is None or not user.is_active:
+        raise credentials_exception
+
+    current_mark = password_mark(user.password_hash, settings.jwt_secret_key)
+    if not hmac.compare_digest(mark, current_mark):
         raise credentials_exception
 
     return user

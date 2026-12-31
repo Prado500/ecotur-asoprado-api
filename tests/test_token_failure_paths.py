@@ -21,7 +21,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.dependencies import get_current_user
 from app.core.config import get_settings
 from app.core.exceptions import InvalidVerificationTokenError
-from app.core.security import create_access_token, create_verification_token
+from app.core.security import (
+    ACCESS_TOKEN_SCOPE,
+    PASSWORD_MARK_CLAIM,
+    create_access_token,
+    create_verification_token,
+    get_password_hash,
+    password_mark,
+)
 from app.main import app
 from app.models.user import User
 from app.repositories.unit_of_work import UnitOfWork
@@ -31,8 +38,10 @@ from app.services.user_access_policy import UserAccessPolicy
 from app.services.user_service import UserService
 
 PROTECTED_ROUTE = "/usuarios/mi-perfil"
+LOGIN_ROUTE = "/usuarios/login"
 VERIFY_ROUTE = "/usuarios/verificar-email"
 FOREIGN_KEY = "foreign-signing-key-known-only-to-these-tests"
+PASSWORD = "SecurePassword1"
 ENV_EXAMPLE = Path(__file__).resolve().parents[1] / ".env.example"
 
 PersistUser = Callable[..., Awaitable[User]]
@@ -174,17 +183,113 @@ async def test_access_token_without_scope_returns_401(
 ) -> None:
     """Unhappy path: a token like those signed before BE-42, with no scope, opens nothing.
 
-    Same subject, role and lifespan as a login token, for an active user: only the missing
-    scope stands between it and the route.
+    Same subject, role, password mark and lifespan as a login token, for an active user: only
+    the missing scope stands between it and the route.
     """
     user = await persist_user()
     token = sign_claims(
-        {"sub": user.email, "role": user.role.value}, expires_delta=timedelta(minutes=30)
+        {
+            "sub": user.email,
+            "role": user.role.value,
+            PASSWORD_MARK_CLAIM: password_mark(user.password_hash, get_settings().jwt_secret_key),
+        },
+        expires_delta=timedelta(minutes=30),
     )
 
     response = await client.get(PROTECTED_ROUTE, headers=_bearer(token))
 
     _assert_bearer_401(response)
+
+
+async def test_access_token_without_password_mark_gets_the_same_detail_as_a_corrupt_token(
+    client: AsyncClient, persist_user: PersistUser, sign_claims: SignClaims
+) -> None:
+    """Unhappy path: a session issued before BE-110, with no mark, is answered as a corrupt one."""
+    user = await persist_user()
+    token = sign_claims(
+        {"sub": user.email, "role": user.role.value, "scope": ACCESS_TOKEN_SCOPE},
+        expires_delta=timedelta(minutes=30),
+    )
+
+    unmarked = await client.get(PROTECTED_ROUTE, headers=_bearer(token))
+    corrupt = await client.get(PROTECTED_ROUTE, headers=_bearer(_corrupt_token()))
+
+    _assert_bearer_401(unmarked)
+    assert unmarked.json() == corrupt.json()
+
+
+async def test_login_token_stops_working_when_the_stored_password_changes(
+    client: AsyncClient, db_session: AsyncSession, persist_user: PersistUser
+) -> None:
+    """Unhappy path: saving a password closes the open sessions, even if it is the same one.
+
+    Every hash carries a new salt, so the mark changes although the password does not.
+    """
+    user = await persist_user(password_hash=get_password_hash(PASSWORD))
+    credentials = {"email": user.email, "password": PASSWORD}
+    old_session = _bearer((await client.post(LOGIN_ROUTE, json=credentials)).json()["access_token"])
+    before = await client.get(PROTECTED_ROUTE, headers=old_session)
+
+    user.password_hash = get_password_hash(PASSWORD)
+    await db_session.commit()
+    after = await client.get(PROTECTED_ROUTE, headers=old_session)
+    new_session = _bearer((await client.post(LOGIN_ROUTE, json=credentials)).json()["access_token"])
+    again = await client.get(PROTECTED_ROUTE, headers=new_session)
+
+    assert before.status_code == 200
+    _assert_bearer_401(after)
+    assert again.status_code == 200
+    assert again.json()["cedula"] == user.cedula
+
+
+async def test_token_does_not_open_the_account_that_took_its_old_email(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    persist_user: PersistUser,
+    make_token: MakeToken,
+) -> None:
+    """Edge case: a session names an email, and that email may belong to someone else by now."""
+    first = await persist_user(email="shared@test.com", password_hash="first-hash")
+    first_session = _bearer(make_token(first))
+    first.email = "moved@test.com"
+    await db_session.commit()
+    second = await persist_user(email="shared@test.com", password_hash="second-hash")
+
+    stale = await client.get(PROTECTED_ROUTE, headers=first_session)
+    own = await client.get(PROTECTED_ROUTE, headers=_bearer(make_token(second)))
+
+    _assert_bearer_401(stale)
+    assert own.status_code == 200
+    assert own.json()["cedula"] == second.cedula
+
+
+async def test_login_token_carries_the_mark_and_never_the_hash(
+    client: AsyncClient, persist_user: PersistUser
+) -> None:
+    """Edge case: anyone can read a JWT, so neither the hash nor its digest may travel in it."""
+    user = await persist_user(password_hash=get_password_hash(PASSWORD))
+
+    response = await client.post(LOGIN_ROUTE, json={"email": user.email, "password": PASSWORD})
+
+    assert response.status_code == 200
+    settings = get_settings()
+    claims = jwt.decode(
+        response.json()["access_token"], settings.jwt_secret_key, algorithms=[settings.algorithm]
+    )
+    assert set(claims) == {"sub", "role", "scope", "exp", PASSWORD_MARK_CLAIM}
+    assert claims[PASSWORD_MARK_CLAIM] == password_mark(user.password_hash, settings.jwt_secret_key)
+    # A bcrypt hash ends in its 31-character digest; before it go the cost and the salt.
+    assert user.password_hash not in str(claims)
+    assert user.password_hash[-31:] not in str(claims)
+
+
+def test_password_mark_depends_on_the_hash_and_on_the_application_key() -> None:
+    """Edge case: the same pair gives the same mark, and changing either one gives another."""
+    mark = password_mark("first-hash", "first-key")
+
+    assert mark == password_mark("first-hash", "first-key")
+    assert mark != password_mark("second-hash", "first-key")
+    assert mark != password_mark("first-hash", "second-key")
 
 
 async def test_verification_token_gets_the_same_detail_as_a_corrupt_token(
@@ -283,6 +388,38 @@ async def test_protected_route_verifies_with_the_injected_settings(
     response = await client.get(PROTECTED_ROUTE, headers=make_auth_headers(user))
 
     _assert_bearer_401(response)
+
+
+@pytest.mark.parametrize(
+    ("mark_key", "expected_status"),
+    [(FOREIGN_KEY, 200), (None, 401)],
+    ids=["mark-of-the-injected-key", "mark-of-the-cached-key"],
+)
+async def test_protected_route_checks_the_mark_with_the_injected_settings(
+    client: AsyncClient,
+    persist_user: PersistUser,
+    sign_claims: SignClaims,
+    mark_key: str | None,
+    expected_status: int,
+) -> None:
+    """Edge case: the mark is compared with the injected key too, not only the signature."""
+    user = await persist_user()
+    own_key = get_settings().jwt_secret_key
+    rotated = get_settings().model_copy(update={"jwt_secret_key": FOREIGN_KEY})
+    app.dependency_overrides[get_settings] = lambda: rotated
+    token = sign_claims(
+        {
+            "sub": user.email,
+            "role": user.role.value,
+            "scope": ACCESS_TOKEN_SCOPE,
+            PASSWORD_MARK_CLAIM: password_mark(user.password_hash, mark_key or own_key),
+        },
+        expires_delta=timedelta(minutes=30),
+    )
+
+    response = await client.get(PROTECTED_ROUTE, headers=_bearer(_resign(token, FOREIGN_KEY)))
+
+    assert response.status_code == expected_status
 
 
 @pytest.mark.parametrize(
