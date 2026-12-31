@@ -1,7 +1,7 @@
 # PLAN — BE-110: Recuperar una contraseña olvidada, y que solo ASOPRADO cambie el correo de una cuenta (BE-108)
 
 > Fuente: `docs/deuda/BE-110/verificacion.md` (confirmada; **rige su adenda del 31 dic**, secciones A a G). Base: `e8e9614`, rama `item/be-110`.
-> **Estado: aprobado por David el 31 dic 2026 (11:49), en esta versión, con E1,** que está al final; lo que cambió por ella lleva "(E1)". Con él acepta ADR-0048: `{fecha}` es 31 dic 2026. Calibre medio: el plan sale de leer el código. No se corrió la suite ni nada de lo que propone; las comprobaciones
+> **Estado: aprobado por David el 31 dic 2026 (11:49), con E1,** que está al final, junto con E2, posterior y solo sobre el texto de ADR-0048; lo que cambió por ella lleva "(E1)". Con él acepta ADR-0048: `{fecha}` es 31 dic 2026. Calibre medio: el plan sale de leer el código. No se corrió la suite ni nada de lo que propone; las comprobaciones
 > sueltas que sí se hicieron están en "Análisis del redactor".
 
 ## Donde la adenda y el código no coinciden
@@ -439,6 +439,11 @@ abierta se quedaba con la cuenta. Además, un token que solo nombra el correo ab
   lo aceptó, sin código.
 - **Un administrador puede activar a mano la cuenta que espera su correo nuevo,** sin que el turista abra el enlace, como ya podía con quien
   nunca verificó (ADR-0022; `(backlog BE-63)`). Es la salida si el correo no llega.
+- **El enlace de verificación del correo viejo, abierto en el mismo instante en que un administrador guarda el nuevo,** puede dejar la
+  cuenta activa y verificada con un correo que nadie probó o, si estaba activa sin haber verificado nunca, inactiva y con la marca llena.
+  Pide un enlace vigente y milésimas de segundo, y la arregla un administrador. David lo aceptó, sin código `(backlog BE-111)`.
+- **El aviso puede caer en el correo no deseado.** En la ronda llegaron los tres a un Gmail, y este cayó ahí. Salen de una cuenta de Gmail, sin
+  dominio propio. David lo aceptó.
 - **A una cuenta desactivada el login le sigue diciendo que verifique,** también después de cambiar su contraseña `(backlog BE-56)`.
 - **Dos peticiones a la vez pueden enviar dos enlaces,** como en ADR-0023: vale el primero que se use. Y pedir el enlace puede tardar algo
   más cuando la cuenta existe, como el reenvío.
@@ -481,7 +486,8 @@ abierta se quedaba con la cuenta. Además, un token que solo nombra el correo ab
 - OWASP, Forgot Password Cheat Sheet (`https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html`): cerrar las
   sesiones; no iniciar una después del cambio; avisar por correo, sin la contraseña; un token de un solo uso y con plazo, sin dar una
   cifra; y un límite de envíos por cuenta. La leyó la sesión Mentor el 31 dic con una herramienta que la resume; quien redactó este ADR no la abrió.
-- Dos cambios a la vez no los ve la suite, que usa una sola conexión: los muestra la ronda contra PostgreSQL de `docs/deuda/BE-110/`.
+- Dos cambios a la vez no los ve la suite, que usa una sola conexión: los mostró la ronda de David contra PostgreSQL, 121 comprobaciones sin
+  fallos (`docs/deuda/BE-110/ronda.md`), con los tres correos en un buzón de verdad.
 ```
 
 ## Verificación final
@@ -583,3 +589,11 @@ instalado en `venv/` y del que ya las usa aquí.
 
 **Contraste de la sesión con el código,** de lectura: el plan se sostiene. Su `UPDATE` tiene un modelo ya en uso (`ReservationRepository.expire_overdue`); el único test que llama a `update_user_account` sin pasar por la ruta (`tests/test_user_service.py:332`) no lee lo que devuelve; y sus 33 archivos salen al
 contarlos. No corrió nada de sus fases.
+
+### E2 — Dos cosas que la parada mostró y que ADR-0048 declara (David, 31 dic 2026, 15:05 y 15:07; escrita por la sesión Mentor a las 15:08)
+
+**Solo cambia el texto de ADR-0048,** que está arriba y ya lleva estos retoques, sin marca. Ninguna fase, archivo ni línea de código cambia. La ronda pasó: `docs/deuda/BE-110/ronda.md`.
+
+1. **El enlace viejo abierto en el mismo instante: "declararlo"** (15:05). Es el hallazgo opcional de la auditoría de la fase I. La que no eligió: "cerrarlo", con una fase más. "Consecuencias" gana una línea, con `(backlog BE-111)`.
+2. **El aviso puede caer en spam** (15:07), visto en la prueba con correos de verdad. La sesión propuso probar otros textos, y David lo dejó como está: "algunos llegan a span y ya, es un mvp". "Consecuencias" gana otra línea.
+3. **"Evidencia"** dice el resultado de la ronda, que ya existe.
