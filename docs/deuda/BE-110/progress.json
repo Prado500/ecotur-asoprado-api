@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-110/plan.md",
-  "current_target": "Fase_E",
+  "current_target": "Fase_F",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -23,8 +23,8 @@
       "description": "PASSWORD_RESET_TOKEN_EXPIRE_MINUTES (15) y PASSWORD_RESET_INTERVAL_SECONDS (60)."
     },
     "Fase_E": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "75a159f",
       "description": "Los tres correos de D1 a D3 sobre una plantilla escrita una vez, y el doble del cliente SMTP para toda la suite."
     },
     "Fase_F": {
@@ -54,6 +54,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase D en ee11a09: PASSWORD_RESET_TOKEN_EXPIRE_MINUTES (15) y PASSWORD_RESET_INTERVAL_SECONDS (60), con valor por defecto y sin nadie que las use todavía; compuerta en 0, 2100 tests, 99,57 %. Sigue la fase E, sin parada de David.",
+  "last_handoff": "Fase E en 75a159f: los tres correos (D1 a D3) sobre una plantilla escrita una vez, sin nadie que los envíe todavía, y send_message, el doble del cliente SMTP para toda la suite; compuerta en 0, 2114 tests, 99,58 %. Sigue la fase F, sin parada de David.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
