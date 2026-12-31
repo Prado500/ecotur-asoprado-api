@@ -13,6 +13,7 @@ from app.api.dependencies import (
 )
 from app.core.config import Settings, get_settings
 from app.core.email import (
+    send_email_change_email,
     send_password_changed_email,
     send_password_reset_email,
     send_verification_email,
@@ -353,25 +354,42 @@ async def actualizar_usuario(
     cedula: str,
     update_data: UserUpdate,
     usuario_actual: UserDep,
+    background_tasks: BackgroundTasks,
     user_service: UserService = Depends(get_user_service),
+    settings: Settings = Depends(get_settings),
 ):
     """Protected endpoint: Updates a specific user's profile information.
 
     Tourist users may self-update certain fields. Strict RBAC precedence and
     self-service rules are delegated to UserService.
+    When an administrator changes the email of a tourist, the service says whether the new
+    address has to be verified, and the link leaves as a background task (ADR-0048). The answer
+    has the same fields either way: is_active tells that the account waits.
 
     Args:
         cedula (str): Primary identifier of the account to update.
         update_data (UserUpdate): Partial JSON payload (PATCH behavior).
         usuario_actual (User): Authenticated user executing the update.
+        background_tasks (BackgroundTasks): Starlette task queue for email dispatch.
         user_service (UserService): Injected business-logic service.
+        settings (Settings): Injected configuration; frontend_url is the base of the emailed link.
 
     Returns:
         UserResponse: JSON representation of the refreshed user.
     """
-    return await user_service.update_user_account(
+    update = await user_service.update_user_account(
         target_cedula=cedula, update_data=update_data, current_user=usuario_actual
     )
+    if update.verification_token is not None:
+        background_tasks.add_task(
+            send_email_change_email,
+            email_to=update.user.email,
+            first_name=update.user.first_name,
+            token=update.verification_token,
+            base_url=settings.frontend_url.rstrip("/"),
+        )
+
+    return update.user
 
 
 # -------------------------------------------------------------------

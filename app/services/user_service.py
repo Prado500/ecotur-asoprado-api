@@ -1,6 +1,6 @@
 import hmac
 from datetime import UTC, datetime, timedelta
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 import jwt
 
@@ -102,6 +102,22 @@ class PasswordResetLink(NamedTuple):
 
     user: User
     reset_token: str
+
+
+class AccountUpdate(NamedTuple):
+    """An updated account and, when its new email has to be verified, the link for it (BE-108).
+
+    The service decides whether a link is due and signs the token; the transport layer
+    schedules the email, as it does after a registration.
+
+    Attributes:
+        user (User): The account as it was stored.
+        verification_token (str | None): The signed email-verification JWT for the new email,
+            or None when no link is due.
+    """
+
+    user: User
+    verification_token: str | None
 
 
 class UserService:
@@ -217,7 +233,8 @@ class UserService:
         activates the account if it is inactive, whatever happened in between: an account
         that never used its link finishes its registration, also after a recovery. With
         the mark filled, the link changes nothing, so it never undoes a deactivation by an
-        admin (ADR-0022).
+        admin (ADR-0022). An admin who changes the email of a tourist empties the mark, so the
+        link sent to the new address has its effect (ADR-0048).
         The activation is audited as the same UPDATE of is_active an admin would write,
         with the account as its own author. The mark is not audited, so filling it on an
         account already active writes no row; a soft-deleted account is never reached
@@ -280,10 +297,11 @@ class UserService:
         """Issues a new email-verification link when the account may receive one now.
 
         Only a non-deleted tourist whose email is not verified yet receives it, active or
-        inactive, and only once the resend interval has passed since its last link,
-        registration included. Any other address gets None, and the caller answers the same
-        either way, so the answer does not tell whether an account exists (ADR-0023). The
-        send time is operational data: stamping it writes no audit row.
+        inactive, and only once the resend interval has passed since its last link: the one of
+        the registration and the one of an email an admin changed count too (ADR-0048). Any
+        other address gets None, and the caller answers the same either way, so the answer does
+        not tell whether an account exists (ADR-0023). The send time is operational data:
+        stamping it writes no audit row.
         The connection is given back after that write, so it is not held while the email goes
         out (ADR-0045): a new write goes before that.
 
@@ -511,7 +529,7 @@ class UserService:
 
     async def update_user_account(
         self, target_cedula: str, update_data: UserUpdate, current_user: User
-    ) -> User:
+    ) -> AccountUpdate:
         """Executes a partial update on a user entity enforcing hierarchical ABAC.
 
         Authorization follows the same mathematical dominance rule used by
@@ -526,6 +544,12 @@ class UserService:
         else (ADR-0018).
         Only the fields whose value changes are audited, as old and new values;
         a request that changes nothing writes no audit row (ADR-0021).
+        When the email of a tourist changes, the account may have to wait inactive until
+        the new one is verified: _must_verify_new_email says when (ADR-0048). Its mark is
+        then emptied and the link counts as sent now, whatever is_active the request
+        brought; the audit row says what the account ends with, not what was sent. The
+        connection is given back after saving, so it is not held while the email goes out
+        (ADR-0045).
 
         Args:
             target_cedula (str): The primary identifier of the account to update.
@@ -533,7 +557,8 @@ class UserService:
             current_user (User): The authenticated user attempting the mutation.
 
         Returns:
-            User: The refreshed User ORM entity after persistence.
+            AccountUpdate: The refreshed account, and the token of the link to its new email
+                when it has to be verified.
 
         Raises:
             NotFoundError: 404 Not Found if target doesn't exist.
@@ -551,14 +576,23 @@ class UserService:
         # 2. ABAC Hierarchical + Fail-Safe Invariants delegated to the access policy
         self.user_access_policy.assert_can_update(current_user, target_user, update_dict)
 
-        # 3. What actually changes, compared with the stored values before any setattr
-        changes = changed_fields(target_user, update_data.model_dump(exclude_unset=True))
+        # 3. What the account ends with: one that waits for its new email is inactive
+        new_values = update_data.model_dump(exclude_unset=True)
+        must_verify = self._must_verify_new_email(target_user, update_dict)
+        if must_verify:
+            update_dict["is_active"] = new_values["is_active"] = False
 
-        # 4. Apply Scalar Mutations
+        # 4. What actually changes, compared with the stored values before any setattr
+        changes = changed_fields(target_user, new_values)
+
+        # 5. Apply Scalar Mutations
         for key, value in update_dict.items():
             setattr(target_user, key, value)
+        if must_verify:
+            target_user.email_verified_at = None
+            target_user.verification_sent_at = datetime.now(UTC)
 
-        # 5. Log Registry
+        # 6. Log Registry
         if changes:
             await self.audit_service.log_transaction(
                 entity_name="User",
@@ -568,7 +602,45 @@ class UserService:
                 changes=changes,
             )
 
-        return await self.user_repo.save_user(target_user)
+        saved_user = await self.user_repo.save_user(target_user)
+        if not must_verify:
+            return AccountUpdate(user=saved_user, verification_token=None)
+
+        await self.unit_of_work.release_connection()
+        return AccountUpdate(
+            user=saved_user, verification_token=create_verification_token(saved_user.email)
+        )
+
+    @staticmethod
+    def _must_verify_new_email(target: User, update_dict: dict[str, Any]) -> bool:
+        """Says whether an update leaves the account waiting for its new email (ADR-0048).
+
+        Only an email of another value counts, on an account outside the recycle bin that ends
+        as a tourist: the role it ends with decides. The access policy has already refused a
+        tourist their own email, so whoever changes it here is an administrator.
+        Two accounts do not wait, because an administrator decided they stay out: one this same
+        request deactivates, and one deactivated before, unless the request asks to activate
+        it. Their mark stays as it was: with it empty, the tourist could ask for a link and
+        reactivate the account alone (ADR-0022).
+
+        Args:
+            target (User): The account as it is stored, before any change.
+            update_dict (dict[str, Any]): The fields sent, already accepted by the policy.
+
+        Returns:
+            bool: True when the account has to end inactive, with its mark empty and a link.
+        """
+        if (
+            update_dict.get("email", target.email) == target.email
+            or update_dict.get("role", target.role) != UserRole.tourist
+            or target.deleted_at is not None
+        ):
+            return False
+
+        sent_is_active = update_dict.get("is_active")
+        if target.is_active:
+            return sent_is_active is not False
+        return target.email_verified_at is None or sent_is_active is True
 
     async def get_deleted_users(self, current_user: User, query: UserDirectoryQuery) -> list[User]:
         """Retrieves a page of the logically deleted users (Recycle Bin).

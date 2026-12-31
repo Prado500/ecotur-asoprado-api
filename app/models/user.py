@@ -85,11 +85,13 @@ class User(Base):
         DateTime(timezone=True), server_default=func.now()
     )
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # Filled once, only by the email-verification link; no admin action writes or clears it
-    # (BE-50, ADR-0022). Empty means the link was never used, not that the account is inactive.
+    # Filled only by the email-verification link (BE-50, ADR-0022), and emptied only when an
+    # admin changes the email of a tourist, who has to verify the new one (BE-108, ADR-0048).
+    # Empty means the current email was not verified, not that the account is inactive.
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # When the last verification link was issued: registration and every resend write it, so
-    # a new link waits the configured interval (BE-64, ADR-0023). Empty: no link on record.
+    # When the last verification link was issued: registration, every resend and the email an
+    # admin changes to a tourist write it, so a new link waits the configured interval (BE-64,
+    # ADR-0023, ADR-0048). Empty: no link on record.
     verification_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # When the last password recovery link was issued, so a new one waits its own interval
     # (BE-110, ADR-0048). Apart from verification_sent_at: sharing it would make one link hold
