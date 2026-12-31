@@ -4,12 +4,14 @@ from decimal import Decimal
 from typing import Any
 
 import pytest
+from fastapi_mail import FastMail
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_storage_client
 from app.api.routers import user as user_router
+from app.core import email as email_module
 from app.core.email import send_verification_email as real_send_verification_email
 from app.core.storage import AzureStorageClient
 from app.db.database import get_db
@@ -69,6 +71,24 @@ async def test_email_dispatch_double_is_autouse_and_autospecced(mock_send_email:
 def test_email_dispatch_is_patched_without_requesting_the_fixture():
     """The autouse email double is active in a test that does not request it."""
     assert user_router.send_verification_email is not real_send_verification_email
+
+
+async def test_smtp_client_double_is_autouse_and_autospecced(send_message: Any):
+    """The SMTP client's send_message is the autouse double, and it keeps the real signature."""
+    double: Any = email_module.fast_mail.send_message
+    assert double is send_message
+
+    with pytest.raises(TypeError):
+        await double(recipient="x")
+
+    double.assert_not_called()
+
+
+def test_smtp_client_is_doubled_without_requesting_the_fixture():
+    """In a test that requests no double, the SMTP client is still the suite's (BE-110)."""
+    send_message: Any = email_module.fast_mail.send_message
+
+    assert getattr(send_message, "__func__", None) is not FastMail.send_message
 
 
 async def test_each_request_gets_its_own_session(client, db_session):
