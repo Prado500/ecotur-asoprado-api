@@ -536,9 +536,10 @@ class UserService:
         account deletion: an actor may edit their own account, while third-party
         updates require the actor's role rank to be strictly greater than the
         target's role rank. Fail-safe invariants additionally block the role key
-        for non-superadmins and on any self-update, is_active for tourists, and
+        for non-superadmins and on any self-update, is_active for tourists,
         is_active set to false on their own account by any other actor
-        (ADR-0017, ADR-0019).
+        (ADR-0017, ADR-0019), and another email on their own account by anyone
+        but a superadmin (ADR-0048).
         One exception to the rank rule: a superadmin may reactivate another
         superadmin outside the recycle bin, sending is_active true and nothing
         else (ADR-0018).

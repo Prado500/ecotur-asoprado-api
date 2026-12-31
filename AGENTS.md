@@ -82,12 +82,12 @@ sobreingeniería. Explicas el trade-off de cada decisión no trivial. Dices las 
   y el repositorio lo aplica en la consulta, antes de cortar la página; `entity_id` se compara con `users.cedula` solo en
   las filas de `User`. Un tipo de elemento nuevo se añade a `AuditedEntity` (`app/models/audit.py`), o la suite falla, y
   quien lo añade decide si lo ve un admin.
-- **Verificación de correo (ADR-0022):** `users.email_verified_at` solo la escribe `verify_email_account` y ningún
+- **Verificación de correo (ADR-0022):** `users.email_verified_at` solo la llena `verify_email_account` y ningún
   DTO la lleva. Con la marca vacía el enlace la llena y activa la cuenta; con la marca llena no cambia nada.
   Después del enlace, `is_active` es solo del administrador.
 - **Reenvío del enlace (ADR-0023):** solo lo recibe un turista no borrado con `email_verified_at` vacía, activo o no;
-  entre dos enlaces pasan `VERIFICATION_RESEND_INTERVAL_SECONDS` (`users.verification_sent_at`, que escriben el
-  registro y el reenvío, sin fila de auditoría); `POST /usuarios/reenviar-verificacion` responde siempre lo mismo.
+  entre dos enlaces pasan `VERIFICATION_RESEND_INTERVAL_SECONDS` (`users.verification_sent_at`, sin fila de
+  auditoría); `POST /usuarios/reenviar-verificacion` responde siempre lo mismo.
 - **Claves y conexiones (ADR-0045):** en la web, una clave se calcula o se compara con `run_in_password_thread`
   (`app/core/password_thread.py`), nunca dentro del bucle ni en los hilos por defecto de `asyncio`: es un hilo solo
   para las claves, uno por proceso, y `PASSWORD_THREADS` no se sube sin volver a medir. Y nunca con una conexión
