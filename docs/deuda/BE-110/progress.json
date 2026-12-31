@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-110/plan.md",
-  "current_target": "Fase_C",
+  "current_target": "Fase_D",
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -13,8 +13,8 @@
       "description": "password_mark: el token de sesión lleva la marca de la contraseña y el guard la compara; sin ella, 401."
     },
     "Fase_C": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "1adc589",
       "description": "users gana password_reset_sent_at, vacía, con la migración b110d7a3f258."
     },
     "Fase_D": {
@@ -54,6 +54,6 @@
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase B en 786d7d3: el token de sesión lleva la marca de la contraseña guardada (password_mark, dato pwd) y el guard la compara; sin ella, o si no coincide, 401 como un token corrupto; compuerta en 0, 2090 tests, 99,57 %. Sigue la fase C, sin parada de David.",
+  "last_handoff": "Fase C en 1adc589: users gana password_reset_sent_at, vacía en todas las filas, con la migración b110d7a3f258 detrás de b72f1c9e4a60; una sola cabeza y ningún DTO la lleva; compuerta en 0, 2092 tests, 99,57 %. Sigue la fase D, sin parada de David.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
