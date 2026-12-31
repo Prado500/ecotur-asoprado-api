@@ -18,3 +18,23 @@ Sin hallazgos. Comprobado en esta auditoría, sobre `aa3aa11` con el árbol limp
 - **`progress.json`:** hash real, `current_target` en `Fase_B`, `last_handoff` al día y `edit_rules` intacto.
 - **Límite ya declarado, no es un hallazgo:** hasta la fase I, la política habla de enlaces, de un aviso y de un cambio de correo que el código todavía no
   hace. Es el orden que aprobó el plan (C14), y las diez fases van en el mismo PR.
+
+## Auditoría Fase B — 2026-12-31
+**Veredicto Fase B: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Comprobado en esta auditoría, sobre `44abdf0` con el árbol limpio:
+
+- **Compuerta:** código 0; 2090 passed (línea base, 2083); cobertura 99,57 % (igual); 4 contratos KEPT; ruff y mypy, 0 errores, también por separado en los
+  cinco archivos de la fase.
+- **Commit `786d7d3`:** asunto, con su `!`, y cuerpo iguales a los del plan; toca solo los cinco archivos de la fase.
+- **Cambios exactos:** `password_mark` es HMAC-SHA256 con la clave de la aplicación y un prefijo fijo. El login pone `pwd` con el hash que comparó, no con uno releído. El
+  guard compara con `hmac.compare_digest` y la clave de los `settings` inyectados, y responde con la misma excepción que a un token corrupto. `make_token` la pone.
+- **Tests del plan:** están todos y pasan (27 en `tests/test_token_failure_paths.py`). El del `scope` que falta lleva la marca. El de la clave inyectada no está en la
+  lista del plan, pero prueba una frase de sus "Cambios exactos".
+- **RED repetido** en una copia fuera del repositorio, con el guard de `6b44dea` y lo demás de la fase: 4 failed, 23 passed; los cuatro son los que miran el guard.
+- **Dos mutaciones en esa copia:** con la clave de la caché en vez de la inyectada, 2 failed; con el hash en claro como marca, 3 failed. Los tests ven los dos errores.
+- **Criterio de aceptación:** ningún otro archivo de tests cambia, y ninguna aserción que ya existía se quita ni se edita.
+- **"Verificación final" del plan:** no toca todavía (la última fase es la J). De sus puntos, los de esta fase dan lo esperado: 3, dos líneas; 8, sin salida; 10, 1
+  (falta el commit de H).
+- **`progress.json`:** hash real, `current_target` en `Fase_C`, `last_handoff` al día y `edit_rules` intacto.
+- **Límite ya declarado, no es un hallazgo:** los docstrings citan ADR-0048, que se escribe en la fase J, en el mismo PR.
