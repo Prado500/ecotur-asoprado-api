@@ -1,3 +1,4 @@
+import hmac
 from datetime import UTC, datetime, timedelta
 from typing import NamedTuple
 
@@ -8,6 +9,7 @@ from app.core.exceptions import (
     AccountNotActiveError,
     AlreadyExistsError,
     InvalidCredentialsError,
+    InvalidPasswordResetTokenError,
     InvalidVerificationTokenError,
     NotFoundError,
     PrivacyPolicyVersionNotCurrentError,
@@ -18,7 +20,9 @@ from app.core.privacy_policy import CURRENT_PRIVACY_POLICY
 from app.core.security import (
     EMAIL_VERIFICATION_SCOPE,
     PASSWORD_MARK_CLAIM,
+    PASSWORD_RESET_SCOPE,
     create_access_token,
+    create_password_reset_token,
     create_verification_token,
     get_password_hash,
     password_mark,
@@ -45,6 +49,13 @@ from app.services.user_access_policy import UserAccessPolicy
 # fails without an account whatever the comparison says. Its cost has to be the one
 # get_password_hash uses, and a test fails if they stop matching.
 ABSENT_ACCOUNT_HASH = "$2b$12$4/4etyrDlDjdevFpph6Ri.ddz/sOoRsmLdJDGDV6xrDs72GnGgYY."
+
+# One text for an expired, a used and a false link, so it does not tell whether the account exists
+# (ADR-0048).
+_INVALID_PASSWORD_RESET_LINK = (
+    "Este enlace para cambiar la contraseña no sirve: venció, ya se usó o no es válido. "
+    "Pida uno nuevo."
+)
 
 
 class RegistrationResult(NamedTuple):
@@ -76,6 +87,21 @@ class VerificationResend(NamedTuple):
 
     user: User
     verification_token: str
+
+
+class PasswordResetLink(NamedTuple):
+    """A link to replace a forgotten password, for an account that may receive one (BE-110).
+
+    The service picks the account and signs the token; the transport layer schedules the
+    email, as it does with the verification link.
+
+    Attributes:
+        user (User): The account the link is for.
+        reset_token (str): The signed password-reset JWT.
+    """
+
+    user: User
+    reset_token: str
 
 
 class UserService:
@@ -329,6 +355,95 @@ class UserService:
 
         generated_token = create_access_token(data=token_payload)
         return TokenResponse(access_token=generated_token, token_type="bearer")
+
+    async def request_password_reset(self, email: str) -> PasswordResetLink | None:
+        """Issues a link to replace a forgotten password when the account may receive one now.
+
+        Any account that is not soft-deleted receives it, whatever its role and active or not,
+        once the interval has passed since its last link. Any other address gets None, and the
+        caller answers the same either way, so the answer does not tell whether an account
+        exists (ADR-0048). The send time is operational data: stamping it writes no audit row.
+        The connection is given back after that write, so it is not held while the email goes
+        out (ADR-0045): a new write goes before that.
+
+        Args:
+            email (str): Lowercased address the link is asked for.
+
+        Returns:
+            PasswordResetLink | None: The account and its token, or None when no link is due.
+        """
+        now = datetime.now(UTC)
+        interval = timedelta(seconds=get_settings().password_reset_interval_seconds)
+        user = await self.user_repo.get_user_due_a_password_reset_link(
+            email, sent_before=now - interval
+        )
+        if user is None:
+            return None
+
+        user.password_reset_sent_at = now
+        await self.user_repo.save_user(user)
+        await self.unit_of_work.release_connection()
+        return PasswordResetLink(
+            user=user, reset_token=create_password_reset_token(user.email, user.password_hash)
+        )
+
+    async def reset_password(self, token: str, new_password: str) -> User:
+        """Replaces the password of the account a link was issued for, once.
+
+        It changes the password and nothing else: an inactive account stays inactive, and no
+        session is opened. The new hash changes the mark, so this link, any other pending one and
+        every open session stop working (ADR-0048).
+        The order matters (ADR-0045). The link is checked before computing anything, so a false
+        one costs no computation. The connection is given back while the password is computed, and
+        the account may change meanwhile: the UPDATE asks again for the hash and the email that
+        were read, and that the account is not soft-deleted.
+        The audit row is stored with the password or not at all. It says that the password
+        changed, with the account as its own author, and never carries the password, a hash or
+        the token.
+
+        Args:
+            token (str): Password-reset JWT, as the link carries it.
+            new_password (str): The new password, already validated by the caller.
+
+        Returns:
+            User: The account whose password changed, for the caller to send the notice to.
+
+        Raises:
+            InvalidPasswordResetTokenError: The link is expired, used, corrupt or of another
+                kind, or the account changed or was deleted since it was issued.
+        """
+        settings = get_settings()
+        try:
+            payload = jwt.decode(token, settings.jwt_secret_key, algorithms=[settings.algorithm])
+        except jwt.InvalidTokenError as err:
+            raise InvalidPasswordResetTokenError(_INVALID_PASSWORD_RESET_LINK) from err
+
+        email: str | None = payload.get("sub")
+        mark: str = payload.get(PASSWORD_MARK_CLAIM, "")
+        if email is None or payload.get("scope") != PASSWORD_RESET_SCOPE:
+            raise InvalidPasswordResetTokenError(_INVALID_PASSWORD_RESET_LINK)
+
+        user = await self.user_repo.get_non_deleted_user_by_email(email)
+        if user is None or not hmac.compare_digest(
+            mark, password_mark(user.password_hash, settings.jwt_secret_key)
+        ):
+            raise InvalidPasswordResetTokenError(_INVALID_PASSWORD_RESET_LINK)
+
+        await self.unit_of_work.release_connection()
+        password_hash = await run_in_password_thread(get_password_hash, new_password)
+
+        if not await self.user_repo.replace_password(user, password_hash):
+            raise InvalidPasswordResetTokenError(_INVALID_PASSWORD_RESET_LINK)
+
+        self.audit_service.stage_transaction(
+            entity_name="User",
+            entity_id=user.cedula,
+            action=AuditAction.UPDATE,
+            performed_by=user.cedula,
+            changes={"password_changed": {"old": False, "new": True}},
+        )
+        await self.unit_of_work.commit()
+        return user
 
     async def delete_user_account(self, target_cedula: str, current_user: User) -> User:
         """Orchestrates the soft deletion of a user account enforcing hierarchical ABAC.

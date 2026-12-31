@@ -52,6 +52,7 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 # changing one invalidates them.
 ACCESS_TOKEN_SCOPE = "access"
 EMAIL_VERIFICATION_SCOPE = "email_verification"
+PASSWORD_RESET_SCOPE = "password_reset"
 
 # Claim that carries the password mark. Renaming it closes every open session.
 PASSWORD_MARK_CLAIM = "pwd"
@@ -141,3 +142,30 @@ def create_verification_token(email: str) -> str:
     )
 
     return encoded_jwt
+
+
+def create_password_reset_token(email: str, password_hash: str) -> str:
+    """Generates the JWT of the link that replaces a forgotten password (ADR-0048).
+
+    Its own scope keeps it from opening a session or verifying an email. Its lifespan is the
+    settings' password_reset_token_expire_minutes. It is never stored: it carries the mark of
+    the current password, so using it once ends it, and any other pending link with it.
+
+    Args:
+        email (str): Address of the account; becomes the sub claim.
+        password_hash (str): The hash stored in the account when the link is issued.
+
+    Returns:
+        str: The encoded and signed JWT.
+    """
+    settings = get_settings()
+    expire = datetime.now(UTC) + timedelta(minutes=settings.password_reset_token_expire_minutes)
+
+    to_encode = {
+        "sub": email,
+        "scope": PASSWORD_RESET_SCOPE,
+        PASSWORD_MARK_CLAIM: password_mark(password_hash, settings.jwt_secret_key),
+        "exp": expire,
+    }
+
+    return jwt.encode(payload=to_encode, key=settings.jwt_secret_key, algorithm=settings.algorithm)

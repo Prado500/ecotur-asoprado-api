@@ -147,6 +147,26 @@ class InvalidVerificationTokenError(DomainError):
         super().__init__(detail)
 
 
+class InvalidPasswordResetTokenError(DomainError):
+    """Signals that a link to replace a forgotten password does not work (BE-110, ADR-0048).
+
+    Raised for an expired, a used and a false link alike, with one same detail, so the answer
+    does not tell whether the account exists. The global handler maps it to an HTTP 400 Bad
+    Request response, never to a 401: the client ends its session on a 401.
+
+    Attributes:
+        detail (str): Human-readable explanation of the refused link.
+    """
+
+    def __init__(self, detail: str):
+        """Initializes the error with a human-readable failure explanation.
+
+        Args:
+            detail (str): Reason exposed to the API consumer.
+        """
+        super().__init__(detail)
+
+
 class BusinessRuleViolationError(DomainError):
     """Signals that an operation violates an explicit business rule.
 
