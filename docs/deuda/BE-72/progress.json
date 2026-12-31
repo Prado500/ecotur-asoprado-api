@@ -1,6 +1,6 @@
 {
   "plan_file": "docs/deuda/BE-72/plan.md",
-  "current_target": "Fase_H",
+  "current_target": null,
   "phases": {
     "Fase_A": {
       "status": "completed",
@@ -38,12 +38,12 @@
       "description": "PATCH /reservas/{reservation_id}/devolucion y los tres datos de la devolución en las respuestas del admin. Lleva parada de David."
     },
     "Fase_H": {
-      "status": "pending",
-      "commit": null,
+      "status": "completed",
+      "commit": "4e277b0",
       "description": "ADR-0047, con el texto literal del plan, las líneas de estado de ADR-0031 y ADR-0042, y los dos README."
     }
   },
   "allowed_statuses": ["pending", "partial", "completed"],
-  "last_handoff": "Fase G en a09e473: PATCH /reservas/{reservation_id}/devolucion marca la devolución con su comprobante, y las respuestas del admin ganan refund_amount, refunded_at y refund_receipt; compuerta en 0, 2083 tests, 99,57 %. Sigue la parada de David: la ronda contra PostgreSQL, después de la auditoría de G y antes de la fase H.",
+  "last_handoff": "Fase H en 4e277b0: ADR-0047 con el texto literal del plan, las líneas de estado de ADR-0031 y ADR-0042, y los dos README con las dos rutas, las claves nuevas y refund_pending; solo documentos; compuerta en 0, 2083 tests, 99,57 %. No quedan fases.",
   "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
 }
