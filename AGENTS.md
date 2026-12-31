@@ -198,6 +198,17 @@ sobreingeniería. Explicas el trade-off de cada decisión no trivial. Dices las 
   obligatorio. La base sale de la configuración y nunca de la petición del turista; `PAYMENT_RETURN_ENABLED`,
   encendido por defecto, la quita en local, y con `wompi`, encendido y `FRONTEND_URL` en `localhost` o `127.0.0.1`,
   la aplicación no arranca. Volver no es haber pagado.
+- **Cancelación del turista (ADR-0047):** `PATCH /reservas/{reservation_id}/cancelar` cancela una reserva viva de quien
+  llama mientras hoy, en Colombia, sea anterior a su día. Cuánto se devuelve lo dice solo `refund_if_cancelled`
+  (`app/services/reservation_cancellation.py`): el 80 % de `total_amount` si está pagada y no pasó el límite de las 36
+  horas, y si no, cero. El turista lo lee en su detalle (`can_cancel`, `refund_if_cancelled`) y lo envía en
+  `expected_refund`: si ya no es ese, 409 y no se cancela. `stage_cancellation` escribe y audita sin confirmar;
+  confirma quien la llama. Cancelar y marcar bloquean solo la reserva y no tocan `payment_attempts`. La devolución la
+  hace ASOPRADO por fuera: `reservations.refund_amount` la escribe solo la cancelación, y `refunded_at` y
+  `refund_receipt`, juntas, `PATCH /reservas/{reservation_id}/devolucion`, para un admin; marcada, no se desmarca. No es
+  `refund_due`, que habla de un pago que no confirmó su reserva. Un admin encuentra lo pendiente con
+  `status=refund_pending`, y al turista no se le muestra el comprobante. Una `cancelled` no cuenta para la espera de
+  ADR-0028 (`(backlog BE-107)`). Borrar una cuenta no cancela sus reservas (`(backlog BE-85)`).
 - Invariantes de negocio críticas viven también en la base de datos (índices únicos, FK, CHECK), no solo
   en Python (ADR-0002).
 - SOLID, KISS, DRY, YAGNI. Código aburrido y predecible. Nada de generalidad especulativa.
