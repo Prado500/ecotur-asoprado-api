@@ -101,3 +101,27 @@ Sin hallazgos. Comprobado en esta auditoría, sobre `1bf4b7b` con el árbol limp
 - **`progress.json`:** hash real, `current_target` en `Fase_F`, `last_handoff` al día y `edit_rules` intacto.
 - **Límites ya declarados, no son hallazgos:** nadie envía todavía los tres correos (fases G e I); ninguno se ha visto en un buzón de verdad (la ronda); y los docstrings citan ADR-0048,
   que se escribe en la fase J, en el mismo PR.
+
+## Auditoría Fase F — 2026-12-31
+**Veredicto Fase F: PASS (0 bloqueantes, 0 opcionales).**
+
+Sin hallazgos. Comprobado en esta auditoría, sobre `97f1647` con el árbol limpio:
+
+- **Compuerta:** código 0; 2152 passed (línea base, 2083); cobertura 99,58 % (línea base, 99,57 %); 4 contratos KEPT; ruff y mypy, 0 errores, también por separado en los
+  cinco archivos de la fase.
+- **Commit `6f749c5`:** asunto y cuerpo iguales a los del plan (comparados con `diff`); toca solo los cinco archivos de la fase.
+- **Cambios exactos:** el enlace lleva `sub`, `scope` propio, `pwd` y `exp`, y no se guarda. El `UPDATE` exige el mismo id, correo y hash y que la cuenta no esté borrada, y dice si cambió
+  algo. Pedir escribe solo `password_reset_sent_at`, sin auditoría, y suelta la conexión. Usar sigue el orden del análisis: firma, plazo y `scope`; cuenta; marca; soltar; calcular en su
+  hilo; `UPDATE`; auditoría y `commit()` juntos. La fila es la de C13. T3 es, carácter a carácter, el del plan, en una sola constante.
+- **Tests del plan:** están todos y pasan (38 en `tests/test_password_reset_service.py`).
+- **RED repetido** en una copia fuera del repositorio, con los dos métodos del servicio sin implementar: 36 failed, 2 passed; los dos que pasan prueban solo el token.
+- **Catorce mutaciones en esa copia,** y los tests ven las catorce: el `UPDATE` sin el hash, sin el correo o sin mirar el borrado, y su resultado ignorado; pedir para borradas o solo para activas; usar
+  sin `scope`, sin comparar la marca, sin soltar la conexión, calculando en el bucle, activando la cuenta, con un `commit()` entre las dos escrituras o sin el detalle de la
+  auditoría; y el enlace con el `scope` de sesión.
+- **Criterio de aceptación:** un token de sesión y uno de verificación no cambian una contraseña; el del enlace da 401 en `/usuarios/mi-perfil` y 400 en `/usuarios/verificar-email`.
+- **"Verificación final" del plan:** no toca todavía (la última fase es la J). De sus puntos, los de esta fase dan lo esperado: 3, dos líneas; 4, una, en
+  `app/repositories/user_repository.py`; 8, sin salida.
+- **`progress.json`:** hash real, `current_target` en `Fase_G`, `last_handoff` al día y `edit_rules` intacto.
+- **Límites ya declarados, no son hallazgos:** `InvalidPasswordResetTokenError` no está todavía en `_DOMAIN_ERROR_STATUS`: el plan la registra en la fase G, en el mismo PR, y hasta
+  entonces ninguna ruta llama al servicio. **La auditoría de G tiene que comprobarlo,** igual que el `min_length=1` del token, sin el que un carácter que no pasa a UTF-8 sería un 500. Dos usos a
+  la vez del mismo enlace no los ve la suite: los muestra el punto 3 de la ronda. Y los docstrings citan ADR-0048, que se escribe en la fase J, en el mismo PR.
