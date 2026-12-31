@@ -1,0 +1,59 @@
+{
+  "plan_file": "docs/deuda/BE-110/plan.md",
+  "current_target": null,
+  "phases": {
+    "Fase_A": {
+      "status": "completed",
+      "commit": "d4586dc",
+      "description": "La política de datos pasa a borrador-4: sus puntos 2, 4 y 8, con el texto y la huella de D4."
+    },
+    "Fase_B": {
+      "status": "completed",
+      "commit": "786d7d3",
+      "description": "password_mark: el token de sesión lleva la marca de la contraseña y el guard la compara; sin ella, 401."
+    },
+    "Fase_C": {
+      "status": "completed",
+      "commit": "1adc589",
+      "description": "users gana password_reset_sent_at, vacía, con la migración b110d7a3f258."
+    },
+    "Fase_D": {
+      "status": "completed",
+      "commit": "ee11a09",
+      "description": "PASSWORD_RESET_TOKEN_EXPIRE_MINUTES (15) y PASSWORD_RESET_INTERVAL_SECONDS (60)."
+    },
+    "Fase_E": {
+      "status": "completed",
+      "commit": "75a159f",
+      "description": "Los tres correos de D1 a D3 sobre una plantilla escrita una vez, y el doble del cliente SMTP para toda la suite."
+    },
+    "Fase_F": {
+      "status": "completed",
+      "commit": "6f749c5",
+      "description": "UserService emite el enlace y cambia la contraseña con él, una sola vez, con su fila de auditoría."
+    },
+    "Fase_G": {
+      "status": "completed",
+      "commit": "a354c65",
+      "description": "POST /usuarios/recuperar-contrasena y POST /usuarios/restablecer-contrasena, con la regla de la contraseña compartida y el tope de 72 bytes."
+    },
+    "Fase_H": {
+      "status": "completed",
+      "commit": "b8d4542",
+      "description": "Un turista y un admin no cambian su propio correo: 403, por valor (BE-108)."
+    },
+    "Fase_I": {
+      "status": "completed",
+      "commit": "a828614",
+      "description": "El correo que un administrador le cambia a un turista deja la cuenta inactiva hasta verificar el nuevo. Lleva parada de David."
+    },
+    "Fase_J": {
+      "status": "completed",
+      "commit": "1a9da28",
+      "description": "ADR-0048, con el texto literal del plan, las líneas de estado de ADR-0022 y ADR-0023, y los dos README."
+    }
+  },
+  "allowed_statuses": ["pending", "partial", "completed"],
+  "last_handoff": "Fase J en 1a9da28, la última: ADR-0048 con el texto del plan y fecha 31 dic 2026, las líneas de estado de ADR-0022 y ADR-0023, y las tres rutas en los dos README; compuerta en 0, 2254 tests, 99,66 %. No quedan fases: siguen la auditoría de J y los documentos de la sesión Mentor (Residuales del plan).",
+  "edit_rules": "Solo la sesión que ejecuta una fase modifica su status, su commit, current_target y last_handoff."
+}

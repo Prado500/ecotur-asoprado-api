@@ -64,6 +64,12 @@ class Settings(DatabaseSettings):
     verification_token_expire_minutes: int = 15
     # Minimum wait between two verification links to one account (BE-64, ADR-0023).
     verification_resend_interval_seconds: int = 60
+    # How long the link that replaces a forgotten password lasts (BE-110, ADR-0048). The email that
+    # carries it says "15 minutos": another value here needs another text there.
+    password_reset_token_expire_minutes: int = 15
+    # Minimum wait between two of those links to one account (BE-110, ADR-0048). The answer to
+    # whoever asks for one says "un minuto": another value here needs another text there.
+    password_reset_interval_seconds: int = 60
     # How long a pending reservation waits for its payment (BE-70, ADR-0028). Zero or less
     # would give birth to expired reservations, so the app refuses to start.
     reservation_payment_minutes: int = Field(default=30, gt=0)

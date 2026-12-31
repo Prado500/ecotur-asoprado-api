@@ -1,7 +1,7 @@
 from collections.abc import Collection
 from datetime import UTC, datetime
 
-from sqlalchemy import func
+from sqlalchemy import func, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy.sql.operators import or_
@@ -73,6 +73,58 @@ class UserRepository:
         )
         result = await self.db.execute(stmt)
         return result.scalars().first()
+
+    async def get_user_due_a_password_reset_link(
+        self, email: str, sent_before: datetime
+    ) -> User | None:
+        """Finds the account that may receive a new link to replace its password (ADR-0048).
+
+        Any role, active or not, not soft-deleted, whose last link was issued at or before
+        sent_before, or is not on record.
+
+        Args:
+            email (str): Lowercased address of the account.
+            sent_before (datetime): Latest issue time of the previous link that still allows a
+                new one: now minus the interval between two links.
+
+        Returns:
+            User | None: The matching account, or None.
+        """
+        stmt = select(User).where(
+            User.email == email,
+            User.deleted_at.is_(None),
+            or_(User.password_reset_sent_at.is_(None), User.password_reset_sent_at <= sent_before),
+        )
+        result = await self.db.execute(stmt)
+        return result.scalars().first()
+
+    async def replace_password(self, user: User, password_hash: str) -> bool:
+        """Stores another password hash if the account is still the one that was read.
+
+        One UPDATE with RETURNING that asks again for the id, the email and the hash the caller
+        read, and that the account is not soft-deleted: on PostgreSQL the WHERE is checked again
+        once a concurrent write lets go of the row, so of two at once only one changes it
+        (ADR-0048). It does not commit: the service ends the transaction.
+
+        Args:
+            user (User): The account, with the email and the hash it was read with.
+            password_hash (str): The hash to store.
+
+        Returns:
+            bool: True if it changed the account; False if the account is another by now.
+        """
+        result = await self.db.execute(
+            update(User)
+            .where(
+                User.id == user.id,
+                User.email == user.email,
+                User.password_hash == user.password_hash,
+                User.deleted_at.is_(None),
+            )
+            .values(password_hash=password_hash)
+            .returning(User.id)
+        )
+        return result.scalar_one_or_none() is not None
 
     async def create_user(self, user: User) -> User:
         self.db.add(user)

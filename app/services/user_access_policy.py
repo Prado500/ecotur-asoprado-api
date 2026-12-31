@@ -9,10 +9,12 @@ class UserAccessPolicy:
 
     All guarded mutations follow a hierarchical dominance invariant over role
     ranks: an actor may update or delete their own account, while third-party
-    operations require a strictly higher rank. Two exceptions on one's own
-    account: nobody changes their own role, and no actor other than a tourist
+    operations require a strictly higher rank. Three exceptions on one's own
+    account: nobody changes their own role; no actor other than a tourist
     deletes or deactivates it (ADR-0017, ADR-0019), so the number of superadmins
-    never drops and only a superadmin retires an admin account. One exception
+    never drops and only a superadmin retires an admin account; and only a
+    superadmin changes its email (ADR-0048), so whoever finds an open session of
+    anyone else cannot move the account to their own address. One exception
     between peers: a superadmin may reactivate another superadmin outside the
     recycle bin, sending is_active true and nothing else (ADR-0018).
     Failures are raised as AuthorizationError domain exceptions so the service
@@ -60,11 +62,13 @@ class UserAccessPolicy:
         except a peer superadmin outside the recycle bin when a superadmin sends
         is_active true and nothing else (ADR-0018).
         Fail-safe guards then reject the role key for non-superadmins and on any
-        self-update, the is_active key for tourists, and is_active set to false
-        on their own account by any other actor (ADR-0017, ADR-0019). The role
+        self-update, the is_active key for tourists, is_active set to false
+        on their own account by any other actor (ADR-0017, ADR-0019), and another
+        email on their own account by anyone but a superadmin (ADR-0048). The role
         guards read the key, not its value: resending the current role is
-        rejected too. The last guard reads the value: is_active true on one's own
-        account passes.
+        rejected too. The last two guards read the value: is_active true on one's
+        own account passes, and so does the email it already has, because the
+        client's form always sends it.
 
         Args:
             actor (User): The authenticated user attempting the mutation.
@@ -116,6 +120,21 @@ class UserAccessPolicy:
             raise AuthorizationError(
                 "Una cuenta administrativa no puede desactivarse a sí misma. "
                 "Solicítelo a un superadministrador."
+            )
+
+        if (
+            is_self_update
+            and actor.role != UserRole.superadmin
+            and "email" in update_dict
+            and update_dict["email"] != target.email
+        ):
+            if actor.role == UserRole.tourist:
+                raise AuthorizationError(
+                    "No puede cambiar el correo de su cuenta desde la aplicación. "
+                    "Pídaselo a ASOPRADO: atencionalciudadanoasoprado@gmail.com."
+                )
+            raise AuthorizationError(
+                "No puede cambiar su propio correo. Solicítelo a un superadministrador."
             )
 
     def assert_can_recover(self, actor: User, target: User) -> None:

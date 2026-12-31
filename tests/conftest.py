@@ -18,8 +18,9 @@ from sqlalchemy.pool import StaticPool
 from sqlalchemy.sql import ClauseElement
 
 from app.api.dependencies import get_storage_client
+from app.core import email as email_module
 from app.core.config import get_settings
-from app.core.security import create_access_token
+from app.core.security import PASSWORD_MARK_CLAIM, create_access_token, password_mark
 from app.core.storage import AzureStorageClient
 from app.db.database import Base, get_db
 from app.main import app
@@ -203,13 +204,29 @@ def override_azure_storage_client():
 
 
 @pytest.fixture(autouse=True)
+def send_message() -> Iterator[Any]:
+    """
+    Doubles the SMTP client's send_message for every test, keeping its real signature.
+
+    Every email of the app leaves through this one method, so no test sends a real one,
+    whichever function it reaches (BE-110). Tests that read the message request it by name.
+
+    Yields:
+        The autospecced stand-in for FastMail.send_message.
+    """
+    with patch.object(email_module.fast_mail, "send_message", autospec=True) as mock:
+        yield mock
+
+
+@pytest.fixture(autouse=True)
 def mock_send_email():
     """
     Replaces the verification email dispatch in the user router for every test.
 
-    No test opens an SMTP connection. The double is autospecced on
-    send_verification_email, so a call off its signature raises TypeError when
-    awaited. Tests that check the dispatch request this fixture by name.
+    Tests read here what the router asked to send; send_message, above, is what keeps
+    every email inside the suite. The double is autospecced on send_verification_email,
+    so a call off its signature raises TypeError when awaited. Tests that check the
+    dispatch request this fixture by name.
 
     Yields:
         The autospecced stand-in for send_verification_email.
@@ -273,14 +290,20 @@ def make_token():
 
     Returns:
         Callable[..., str]: Factory producing a signed bearer token with
-        the user's email and role as claims, plus the access scope that
-        create_access_token always sets; expires_delta overrides the
+        the user's email, role and password mark as claims, as the login
+        does, plus the access scope that create_access_token always sets;
+        a password_hash changed later closes it. expires_delta overrides the
         default lifespan, and a negative one yields an already expired token.
-        A token with another scope, or with none, comes from sign_claims.
+        A token with another scope, or with no scope or no mark, comes from
+        sign_claims.
     """
 
     def _make_token(user: User, *, expires_delta: timedelta | None = None) -> str:
-        claims: dict[str, Any] = {"sub": user.email, "role": user.role.value}
+        claims: dict[str, Any] = {
+            "sub": user.email,
+            "role": user.role.value,
+            PASSWORD_MARK_CLAIM: password_mark(user.password_hash, get_settings().jwt_secret_key),
+        }
         return create_access_token(data=claims, expires_delta=expires_delta)
 
     return _make_token
@@ -292,8 +315,9 @@ def sign_claims():
     Centralized factory that signs the given claims as they are, with the app's key.
 
     For the tokens the producers of app/core/security.py never sign: an access
-    token with no scope, as they were signed before BE-42, or an expired
-    verification token. Only exp is added; every other claim is the caller's.
+    token with no scope, as they were signed before BE-42, or with no password
+    mark, as before BE-110, or an expired verification token. Only exp is added;
+    every other claim is the caller's.
 
     Returns:
         Callable[..., str]: Factory taking the claims and a keyword-only

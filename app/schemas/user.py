@@ -24,6 +24,62 @@ class UserRole(str, Enum):  # noqa: UP042 (backlog D2)
 # the domain; the database refuses any other spelling (CHECK ck_users_email_lowercase).
 LowercaseEmail = Annotated[EmailStr, AfterValidator(str.lower)]
 
+# The most bcrypt takes; a longer password is a ValueError when it is computed.
+MAX_PASSWORD_BYTES = 72
+
+
+def _check_password_strength(v: str) -> str:
+    """Validates password strength without regex lookaheads.
+
+    Avoids Rust-side issues (Pydantic V2) and enables specific, granular error messages
+    for better UX.
+
+    Args:
+        v: The password, already checked for its minimum length.
+
+    Returns:
+        The same password, untouched.
+
+    Raises:
+        ValueError: If an uppercase letter, a lowercase letter or a number is missing; the 422
+            handler shows its message.
+    """
+    if not any(c.isupper() for c in v):
+        raise ValueError("La contraseña debe contener al menos una letra mayúscula.")
+
+    if not any(c.islower() for c in v):
+        raise ValueError("La contraseña debe contener al menos una letra minúscula.")
+
+    if not any(c.isdigit() for c in v):
+        raise ValueError("La contraseña debe contener al menos un número.")
+
+    return v
+
+
+def _check_password_size(v: str) -> str:
+    """Refuses a password bcrypt cannot take, counted in bytes: an accented letter is two.
+
+    Args:
+        v: The password, which can be encoded to UTF-8: its minimum length already refused one
+            that cannot.
+
+    Returns:
+        The same password, untouched.
+
+    Raises:
+        ValueError: If it is longer than MAX_PASSWORD_BYTES; the 422 handler shows its message.
+    """
+    if len(v.encode("utf-8")) > MAX_PASSWORD_BYTES:
+        raise ValueError(
+            "La contraseña es demasiado larga. Use 72 caracteres como máximo; "
+            "si lleva tildes, eñes o emojis, menos."
+        )
+    return v
+
+
+# The rules of every password an account chooses, written once (ADR-0048, point 12).
+StrongPassword = Annotated[str, Field(min_length=8), AfterValidator(_check_password_strength)]
+
 
 class UserBase(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
@@ -84,34 +140,13 @@ class UserBase(BaseModel):
 
 
 class UserCreate(UserBase):
-    password: str = Field(
+    password: StrongPassword = Field(
         ...,
-        min_length=8,
         description=(
             "Contraseña segura (debe tener al menos 8 carácteres, al menos una mayúscula, "
             "al menos una minúscula y al menos un número. )"
         ),
     )
-
-    # === EFFICIENT AND GRANULAR PASSWORD VALIDATION ===
-    @field_validator("password")
-    @classmethod
-    def validate_password_strength(cls, v: str) -> str:
-        """Validates password strength without regex lookaheads.
-
-        Avoids Rust-side issues (Pydantic V2) and enables specific, granular error messages
-        for better UX.
-        """
-        if not any(c.isupper() for c in v):
-            raise ValueError("La contraseña debe contener al menos una letra mayúscula.")
-
-        if not any(c.islower() for c in v):
-            raise ValueError("La contraseña debe contener al menos una letra minúscula.")
-
-        if not any(c.isdigit() for c in v):
-            raise ValueError("La contraseña debe contener al menos un número.")
-
-        return v
 
 
 class TouristRegistration(UserCreate):
@@ -176,6 +211,38 @@ class VerificationResendRequest(BaseModel):
     """
 
     email: LowercaseEmail
+
+
+class PasswordRecoveryRequest(BaseModel):
+    """Body of the request for a link that replaces a forgotten password (BE-110).
+
+    Only the address: the answer is the same whether or not it names an account (ADR-0048).
+    """
+
+    email: LowercaseEmail
+
+
+class PasswordResetRequest(BaseModel):
+    """Body of the request that sets another password with the emailed link (BE-110, ADR-0048).
+
+    Nothing is trimmed: the login compares what the person types, spaces included.
+
+    Attributes:
+        token: The token the link carries. Its minimum length also refuses, with a 422, a text
+            that cannot be encoded to UTF-8, which the JWT library answers with an error of its
+            own.
+        new_password: The password to store. It follows the rules of the registration and fits
+            in MAX_PASSWORD_BYTES.
+    """
+
+    token: str = Field(..., min_length=1, description="Token que trae el enlace del correo")
+    new_password: Annotated[StrongPassword, AfterValidator(_check_password_size)] = Field(
+        ...,
+        description=(
+            "Contraseña nueva (debe tener al menos 8 caracteres, al menos una mayúscula, "
+            "al menos una minúscula y al menos un número, y no pasar de 72 bytes)"
+        ),
+    )
 
 
 class UserResponse(BaseModel):

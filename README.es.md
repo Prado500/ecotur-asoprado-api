@@ -241,6 +241,8 @@ docker-compose exec web alembic upgrade head
 
 * **`POST /usuarios/login`**: Retorna HTTP 403 si el usuario está inactivo, o HTTP 401 si las credenciales son inválidas.
 * **`POST /usuarios/reenviar-verificacion`**: Pide un nuevo enlace de verificación; responde siempre 200 con el mismo cuerpo.
+* **`POST /usuarios/recuperar-contrasena`**: Pide un enlace para cambiar una contraseña olvidada: `{"email": "..."}`. Responde siempre 200 con el mismo cuerpo, exista o no la cuenta. El enlace le llega a toda cuenta no borrada, sea cual sea su rol, activa o no, y entre dos pasan al menos 60 segundos (ADR-0048).
+* **`POST /usuarios/restablecer-contrasena`**: Pone la contraseña nueva con el `token` de ese enlace, que dura 15 minutos y sirve una vez: `{"token": "...", "new_password": "..."}`. Cierra todas las sesiones abiertas de la cuenta, no abre ninguna, no activa una cuenta inactiva, y a su correo le llega un aviso. Un enlace usado, uno vencido y uno falso responden el mismo 400, nunca 401. 422 si la contraseña no cumple las reglas del registro o pasa de 72 bytes (ADR-0048).
 * **`GET /servicios/`**: Catálogo público (omite automáticamente los servicios borrados lógicamente mediante filtros del ORM).
 * **`GET /servicios/{id}/disponibilidad?date_from=2027-01-01&date_to=2027-01-31`**: Los días del rango en que se puede reservar un paquete, como una lista de fechas. Los días anteriores a su antelación o a más de 365 días se omiten, no se rechazan; un paquete inactivo, o sin ningún día libre, responde `[]`; uno en la papelera, 404; un rango que termina antes de empezar, 422. Solo lee (ADR-0031).
 * **`POST /servicios/{id}/vistas`**: El cliente avisa de que alguien abrió un paquete, una vez por apertura. Sin token y sin cuerpo: responde 204 y nunca da la cuenta. Un paquete inactivo responde 409, y uno en la papelera o que no existe, 404; ninguno cuenta. El cliente no la llama cuando la sesión es de un admin o de un superadmin, y nada limita las llamadas, así que la cuenta se puede inflar (ADR-0044).
@@ -257,7 +259,7 @@ docker-compose exec web alembic upgrade head
   "cedula": "1002345678",
   "password": "Ciscocisco123",
   "accepted_terms_version": "borrador-2",
-  "accepted_privacy_policy_version": "borrador-3"
+  "accepted_privacy_policy_version": "borrador-4"
 }
 
 ```
@@ -274,6 +276,7 @@ docker-compose exec web alembic upgrade head
 * **`GET /auditoria/?entity_name=User&action=UPDATE&date_from=2026-12-01&date_to=2026-12-31`**: El historial de cambios, del más nuevo al más antiguo (Solo Admins/Superadmins). Parámetros opcionales que se combinan: `performed_by` (la cédula de quien hizo el cambio, o `system`), `entity_name` (`User`, `TouristService`, `Reservation` o `PaymentAttempt`), `entity_id`, `action`, `date_from` y `date_to` (días de Colombia, los dos incluidos), `limit` (20 por defecto, de 1 a 100) y `offset`. Un admin no ve los cambios a cuentas de admin ni de superadmin, tampoco los de la suya (ADR-0041).
 * **`GET /usuarios/?search=nunez&role=tourist&limit=20&offset=0`**: Las cuentas, de la más nueva a la más antigua (Solo Admins/Superadmins). Cuatro parámetros opcionales que se combinan: `search` encuentra un fragmento del nombre completo o del correo, sin mirar mayúsculas ni acentos; `role`; y la página, `limit` (20 por defecto, de 1 a 100) y `offset`. Un admin ve solo turistas: cualquier otro rol responde `[]` (ADR-0039).
 * **`GET /usuarios/admin/eliminados`**: Recupera el directorio de la Papelera de Reciclaje de cuentas borradas, con los mismos cuatro parámetros y la misma visibilidad (Solo Admins/Superadmins).
+* **`PATCH /usuarios/{cedula}`**: Cambia solo los campos enviados de una cuenta (Solo Usuarios Autenticados). El correo de un turista lo cambia un admin o un superadmin; el de un admin, un superadmin, que también cambia el suyo. Un turista o un admin que envía otro correo para su propia cuenta recibe 403 y no se guarda nada; enviar el que ya tiene pasa. El turista al que le cambiaron el correo queda inactivo hasta que abra el enlace de verificación que llega al nuevo. Dos cuentas no reciben enlace y quedan inactivas: la que esa misma petición desactiva, verificada o no, y la verificada que un administrador ya había desactivado; a esta última sí le llega si la petición envía `is_active: true` (ADR-0048).
 
 **Ejemplo de Payload (`/servicios/`):**
 

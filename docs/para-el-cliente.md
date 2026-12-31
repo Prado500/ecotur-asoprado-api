@@ -1,6 +1,6 @@
 # Para el cliente: qué hace hoy el backend que el cliente debe usar
 
-> **Versión 1.3 — 31 dic 2026.** Bitácora `2026-12-31` (el bloque 12, con BE-72 ejecutada entera; lo que el backend todavía no tiene; y una línea del bloque 3 que el bloque 11 ya había cambiado).
+> **Versión 1.3 — 31 dic 2026.** Bitácora `2026-12-31` (el bloque 12, con BE-72 ejecutada entera; lo que el backend todavía no tiene; y una línea del bloque 3 que el bloque 11 ya había cambiado; y, tras el merge de BE-72, los bloques 11 y 12, desplegados en `develop`; y lo acordado para recuperar la contraseña; y el bloque 13, con BE-110 ejecutada entera, y una línea del bloque 1).
 > Versiones anteriores: 1.2 — 30 dic 2026, bitácora `2026-12-30` (el bloque 11, con BE-105 ejecutada entera; la versión de la política, en el bloque 1; y la ruta de vuelta de Wompi, respondida; y, tras su merge, el bloque 11, en `develop`); 1.1 — 29 dic 2026, bitácora `2026-12-29` (primera versión: nueve bloques, de BE-70 a BE-75; y, con BE-96 ejecutada entera, el bloque 10, en `develop` desde ese día).
 >
 > **Qué es.** El archivo de handoff del backend hacia el cliente, decidido por David el 28 dic `(CONTEXT §6)`. Dice, bloque
@@ -29,10 +29,9 @@ Los bloques 1 a 9, sobre el commit `1005c53` de `develop` (el merge del PR #134)
 
 ## Dónde está cada cosa
 
-- **En `develop`, desplegado:** los bloques 1 a 10. El 10, desde el 29 dic `(backlog BE-96)`.
-- **En `develop` desde el 30 dic (PR #137), con el despliegue sin confirmar al escribir esto:** el bloque 11 `(backlog BE-105)`, con la versión `borrador-2` de
-  la política.
-- **Todavía no en `develop`:** el bloque 12 `(backlog BE-72)`, con la versión `borrador-2` de los términos y `borrador-3` de la política. Su PR está por abrir.
+- **En `develop`, desplegado:** los bloques 1 a 12. El 11, desde el 30 dic (PR #137) `(backlog BE-105)`; el 12, desde el 31 dic (PR #138) `(backlog BE-72)`. Las versiones
+  que sirve son `borrador-2` de los términos y `borrador-3` de la política, comprobadas ese día en la API.
+- **Por llegar a `develop`:** el bloque 13, con su PR por abrir `(backlog BE-110)`.
 - **En `staging` y en `main`:** nada de lo de este archivo. Los dos cambios del registro (bloque 1) rompen el contrato y
   llegarán juntos: no conviene promover a `staging` sin un cliente que ya envíe las dos versiones `(docs/deuda/BE-98/)`.
 
@@ -83,7 +82,8 @@ cuentas.
   registros a la vez: se trata como el 400.
 - **Un compromiso del texto que el cliente tiene que poder cumplir:** el párrafo 8 de la política dice que el turista
   corrige sus datos y borra su cuenta "en la aplicación". La API lo permite (`PATCH /usuarios/{cedula}` y
-  `DELETE /usuarios/{cedula}`); nadie ha comprobado que el cliente tenga esas dos pantallas.
+  `DELETE /usuarios/{cedula}`); nadie ha comprobado que el cliente tenga esas dos pantallas. **Su correo, no:** con el bloque
+  13 lo cambia ASOPRADO, y así lo dice `borrador-4`.
 
 ## Bloque 2. Un turista ve qué días puede reservar, y reserva
 
@@ -297,7 +297,7 @@ Todo es nuevo; nada de lo que el cliente ya usa cambia.
 
 ## Bloque 12. El turista cancela su reserva, y ASOPRADO marca la devolución
 
-**Origen:** `(backlog BE-72)`; ADR-0047. Lo pidió la sesión del cliente (A3 y A6 de su archivo). **Todavía no está en `develop`:** su PR está por abrir.
+**Origen:** `(backlog BE-72)`; ADR-0047. Lo pidió la sesión del cliente (A3 y A6 de su archivo). En `develop` desde el 31 dic (PR #138).
 Todo es nuevo; nada de lo que el cliente ya usa cambia.
 
 **El turista**
@@ -341,10 +341,50 @@ Todo es nuevo; nada de lo que el cliente ya usa cambia.
 
 ---
 
+## Bloque 13. Recuperar la contraseña, y quién cambia el correo de una cuenta
+
+**Origen:** `(backlog BE-110)` y `(backlog BE-108)`; ADR-0048. Lo pidió la sesión del cliente (A7 y A8 de su archivo). **Todavía no está en `develop`:** su PR está por abrir.
+**Cambia dos cosas que el cliente ya usa:** el día del despliegue se cierran todas las sesiones, una vez; y un turista o un admin que envíe otro correo para su propia cuenta recibe 403.
+
+**Pedir el enlace**
+
+- `POST /usuarios/recuperar-contrasena`, sin sesión, con `{"email": "…"}`. Responde **siempre** 200 con `{"success": true, "message": "…"}`, el mismo exista o no la cuenta: se muestra `message`, y la pantalla no dice si el correo está registrado.
+  422 con `raw_field` `email` si no es un correo.
+- **Entre dos enlaces pasan 60 segundos.** Si se pide antes, la respuesta es la misma y no sale otro.
+- **Vale para cualquier rol,** y también para una cuenta inactiva, que cambia su contraseña y sigue inactiva.
+
+**Poner la contraseña nueva**
+
+- **El enlace abre `/restablecer-contrasena?token=…`** detrás de `FRONTEND_URL`, que en `develop` termina en `/#`. Dura 15 minutos y sirve una vez. Usar uno apaga los demás que estuvieran pendientes.
+- `POST /usuarios/restablecer-contrasena`, sin sesión, con `{"token": "…", "new_password": "…"}`. **200** con `success` y `message`: no devuelve un token, así que se lleva a iniciar sesión.
+- **400:** el enlace venció, ya se usó o es falso; no se distinguen. El `detail` se puede mostrar, y se ofrece pedir otro. **Nunca 401,** ni con la cabecera de una sesión vencida: las dos rutas no la leen.
+- **422** con `raw_field` `new_password`: no cumple las reglas del registro, o pasa de 72 bytes (una tilde o una eñe ocupan dos). El enlace sigue sirviendo. Con `raw_field` `token`: falta o está vacío.
+- **Los espacios cuentan:** la contraseña se guarda tal como llega. El cliente no la recorta, ni aquí ni al iniciar sesión.
+- **Se cierran todas las sesiones de esa cuenta,** en todos sus aparatos: la petición siguiente de cada una es 401. A su correo le llega un aviso.
+- **Esa página recibe un token en su dirección:** necesita la etiqueta `no-referrer` `(backlog FE-17)`.
+
+**El correo de una cuenta**
+
+- **`PATCH /usuarios/{cedula}`, sobre la cuenta propia:** un turista o un admin que envía otro correo recibe 403, y no se guarda ningún campo de esa petición. El `detail` dice a quién pedírselo. Enviar el que ya tiene no es un error. Un superadmin sí cambia el suyo.
+- **Cuando un admin cambia el de un turista,** la respuesta es 200 con `is_active` en `false`: la cuenta no entra hasta que abra el enlace que llega al correo nuevo, y su sesión se cierra. Conviene avisárselo al admin antes de guardar.
+- **El enlace es el de verificación de siempre.** Si vence, se pide otro con `POST /usuarios/reenviar-verificacion`, escribiendo el correo **nuevo**. Si el correo no llega, el admin puede activar la cuenta a mano, como hoy.
+- **Con `is_active` en la misma petición:** `false` sobre una cuenta activa la desactiva y no sale enlace; `true` no la activa: la activa el enlace.
+
+**La auditoría:** una contraseña cambiada es un `UPDATE` de `User` con `changes` `{"password_changed": {"old": false, "new": true}}`, y la propia cuenta en `performed_by`. No es una columna, y nunca lleva la contraseña.
+
+**La política de datos pasa a `borrador-4`:** ya no dice que el turista corrige su correo en la aplicación. Si la versión se lee de su ruta (bloque 1), no hay nada que hacer.
+
+**`develop` recibe esto sin esperar a que el cliente tenga la página;** hasta que exista, el enlace abre la portada y pierde el token. `staging`, no: su cliente tiene que tenerla antes.
+
+**Comprobado** en una ronda de David contra PostgreSQL y con los tres correos en un Gmail; el aviso de contraseña cambiada cayó en spam `(docs/deuda/BE-110/)`. No comprobado: el cliente contra esto.
+
+---
+
 ## Lo que el backend todavía no tiene
 
 Para no diseñar pantallas contra ello.
 
+- **Cambiar la contraseña con la sesión abierta** `(backlog BE-52)`. Quien la olvidó puede poner otra: bloque 13, que está por llegar a `develop`.
 - **Que ASOPRADO cancele una reserva,** y que se diga por qué se canceló `(backlog BE-71)`. La del turista está en el bloque 12.
 - **Devolver dinero desde la aplicación:** lo hace ASOPRADO por fuera. La aplicación anota y muestra el 80 % de una cancelada (bloque 12). Un pago que llegó tarde (`refund_due` en
   `true`) solo se muestra: nada permite marcarlo como devuelto `(backlog BE-71)`.
@@ -362,6 +402,13 @@ Para que la sesión del cliente lo anote en su archivo; el backend no lo puede l
 1. **A qué ruta del cliente vuelve el turista después de pagar en Wompi:** respondida el 30 dic, `/#/mis-reservas/<id de la reserva>` (bloque 11).
 2. **Si el cliente tiene las pantallas para que un turista corrija sus datos y borre su cuenta** (bloque 1).
 3. **Qué bloques de este archivo usa ya el cliente y cuáles no:** es el acuse de recibo, una línea por bloque.
+4. **Para recuperar la contraseña `(backlog BE-110)`:** siete preguntas, respondidas por la sesión del cliente el 31 dic, leídas en su código (`8f0371d`). El contrato está en el bloque 13; lo que quedó acordado:
+   - La página que abre el enlace es `/restablecer-contrasena?token=…`. No existe todavía: hasta que exista, el enlace abre la portada y pierde el token. `develop` no espera por eso; `staging`, sí.
+   - Un enlace vencido, usado o falso responderá 400, nunca 401.
+   - Cerrar todas las sesiones al cambiar la contraseña no pide nada: ante un 401, el cliente ya borra el token y lleva a la portada.
+   - Enviar el mismo correo en `PATCH /usuarios/{cedula}` no será un error; otro será 403 para un turista y para un admin sobre su propia cuenta.
+   - Pedir otro enlace de verificación ya existe en dos pantallas. Conviene que digan que se escribe el correo nuevo.
+   - Pendiente del cliente: la etiqueta `no-referrer` `(backlog FE-17)`, y avisar al admin, antes de guardar otro correo de un turista, de que la cuenta queda inactiva.
 
 ## Lo que este archivo no cubre
 

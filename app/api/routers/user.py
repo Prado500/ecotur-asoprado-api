@@ -12,7 +12,12 @@ from app.api.dependencies import (
     get_user_service,
 )
 from app.core.config import Settings, get_settings
-from app.core.email import send_verification_email
+from app.core.email import (
+    send_email_change_email,
+    send_password_changed_email,
+    send_password_reset_email,
+    send_verification_email,
+)
 from app.core.privacy_policy import CURRENT_PRIVACY_POLICY, PrivacyPolicy
 from app.core.terms import CURRENT_TERMS, Terms
 from app.schemas.message import MessageResponse
@@ -20,6 +25,8 @@ from app.schemas.privacy_policy import PrivacyPolicyResponse
 from app.schemas.terms import TermsResponse
 from app.schemas.token import TokenResponse
 from app.schemas.user import (
+    PasswordRecoveryRequest,
+    PasswordResetRequest,
     TouristRegistration,
     UserCreateByAdmin,
     UserDirectoryQuery,
@@ -35,7 +42,7 @@ from app.services.user_service import UserService
 # ROUTER SEGMENTATION (RBAC at the transport boundary, ADR-0012)
 # Each router's guard decides the role, once:
 #   - public_router: no auth dependency (terms, data policy, registration, login,
-#     verification).
+#     verification, password recovery).
 #   - self_service_router: requires an authenticated session; handlers inject
 #     the user only when the service needs the identity (audit, ABAC).
 #   - admin_router: requires admin/superadmin privileges; handlers inject the
@@ -54,6 +61,18 @@ RESEND_VERIFICATION_MESSAGE = (
     "Si su correo tiene una cuenta pendiente de verificación, le acabamos de enviar un nuevo "
     "enlace. Revise su bandeja de entrada y la carpeta de correo no deseado. Si ya pidió uno "
     "hace poco, espere un minuto antes de intentarlo de nuevo."
+)
+# Asking for a password link answers this whether or not one left, for the same reason (ADR-0048).
+# "un minuto" is PASSWORD_RESET_INTERVAL_SECONDS: changing one asks for changing the other.
+PASSWORD_RESET_REQUESTED_MESSAGE = (
+    "Si su correo tiene una cuenta, le acabamos de enviar un enlace para cambiar su contraseña. "
+    "Revise su bandeja de entrada y la carpeta de correo no deseado. Si ya pidió uno hace poco, "
+    "espere un minuto antes de intentarlo de nuevo."
+)
+# It does not say that the account can get in: an inactive one stays inactive (ADR-0048).
+PASSWORD_CHANGED_MESSAGE = (
+    "Su contraseña cambió y se cerraron las sesiones que estaban abiertas. "
+    "Para entrar, use la contraseña nueva."
 )
 # Texts the end user reads: the service returns what happened and the router words it (ADR-0024).
 EMAIL_VERIFIED_MESSAGE = "Cuenta verificada exitosamente. Ya puede iniciar sesión."
@@ -201,6 +220,74 @@ async def resend_verification_email(
     return {"success": True, "message": RESEND_VERIFICATION_MESSAGE}
 
 
+@public_router.post(
+    "/recuperar-contrasena", response_model=MessageResponse, status_code=status.HTTP_200_OK
+)
+async def request_password_reset(
+    body: PasswordRecoveryRequest,
+    background_tasks: BackgroundTasks,
+    user_service: UserService = Depends(get_user_service),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, bool | str]:
+    """Public endpoint: emails a link to replace a forgotten password.
+
+    The service decides whether a link is due (an account that is not deleted, past its wait)
+    and signs it; the email leaves as a background task. The answer is the same in every case,
+    so it never tells whether an account exists (ADR-0048).
+
+    Args:
+        body (PasswordRecoveryRequest): The address the link is asked for.
+        background_tasks (BackgroundTasks): Starlette task queue for email dispatch.
+        user_service (UserService): Injected business-logic service.
+        settings (Settings): Injected configuration; frontend_url is the base of the emailed link.
+
+    Returns:
+        dict: Success flag and the message to show, identical whether or not a link left.
+    """
+    reset_link = await user_service.request_password_reset(body.email)
+    if reset_link is not None:
+        background_tasks.add_task(
+            send_password_reset_email,
+            email_to=reset_link.user.email,
+            first_name=reset_link.user.first_name,
+            token=reset_link.reset_token,
+            base_url=settings.frontend_url.rstrip("/"),
+        )
+
+    return {"success": True, "message": PASSWORD_RESET_REQUESTED_MESSAGE}
+
+
+@public_router.post(
+    "/restablecer-contrasena", response_model=MessageResponse, status_code=status.HTTP_200_OK
+)
+async def reset_password(
+    body: PasswordResetRequest,
+    background_tasks: BackgroundTasks,
+    user_service: UserService = Depends(get_user_service),
+) -> dict[str, bool | str]:
+    """Public endpoint: sets another password with the emailed link, once.
+
+    It opens no session: the person logs in afterwards. The token and the password travel in
+    the body, never in the address. A link that does not work is a 400 and never a 401: the
+    client ends its session on a 401 and would lose the page of the link (ADR-0048). The notice
+    to the owner leaves as a background task, only if the password changed.
+
+    Args:
+        body (PasswordResetRequest): The token of the link and the new password.
+        background_tasks (BackgroundTasks): Starlette task queue for email dispatch.
+        user_service (UserService): Injected business-logic service.
+
+    Returns:
+        dict: Success flag and the message to show.
+    """
+    user = await user_service.reset_password(body.token, body.new_password)
+    background_tasks.add_task(
+        send_password_changed_email, email_to=user.email, first_name=user.first_name
+    )
+
+    return {"success": True, "message": PASSWORD_CHANGED_MESSAGE}
+
+
 @public_router.post("/login", response_model=TokenResponse)
 async def login(credenciales: UserLogin, user_service: UserService = Depends(get_user_service)):
     """Public endpoint: Authenticates credentials and issues an access JWT.
@@ -267,25 +354,42 @@ async def actualizar_usuario(
     cedula: str,
     update_data: UserUpdate,
     usuario_actual: UserDep,
+    background_tasks: BackgroundTasks,
     user_service: UserService = Depends(get_user_service),
+    settings: Settings = Depends(get_settings),
 ):
     """Protected endpoint: Updates a specific user's profile information.
 
     Tourist users may self-update certain fields. Strict RBAC precedence and
     self-service rules are delegated to UserService.
+    When an administrator changes the email of a tourist, the service says whether the new
+    address has to be verified, and the link leaves as a background task (ADR-0048). The answer
+    has the same fields either way: is_active tells that the account waits.
 
     Args:
         cedula (str): Primary identifier of the account to update.
         update_data (UserUpdate): Partial JSON payload (PATCH behavior).
         usuario_actual (User): Authenticated user executing the update.
+        background_tasks (BackgroundTasks): Starlette task queue for email dispatch.
         user_service (UserService): Injected business-logic service.
+        settings (Settings): Injected configuration; frontend_url is the base of the emailed link.
 
     Returns:
         UserResponse: JSON representation of the refreshed user.
     """
-    return await user_service.update_user_account(
+    update = await user_service.update_user_account(
         target_cedula=cedula, update_data=update_data, current_user=usuario_actual
     )
+    if update.verification_token is not None:
+        background_tasks.add_task(
+            send_email_change_email,
+            email_to=update.user.email,
+            first_name=update.user.first_name,
+            token=update.verification_token,
+            base_url=settings.frontend_url.rstrip("/"),
+        )
+
+    return update.user
 
 
 # -------------------------------------------------------------------

@@ -319,6 +319,34 @@ class TestAssertCanUpdate:
         with pytest.raises(AuthorizationError):
             policy.assert_can_update(actor, target, {"is_active": True})
 
+    @pytest.mark.parametrize("actor_role", [UserRole.tourist, UserRole.admin])
+    def test_be108_own_email_to_another_one_is_rejected(self, policy, make_user, actor_role):
+        actor = make_user(role=actor_role)
+
+        with pytest.raises(AuthorizationError):
+            policy.assert_can_update(actor, actor, {"email": "new@test.com"})
+
+    @pytest.mark.parametrize("actor_role", [UserRole.tourist, UserRole.admin])
+    def test_be108_own_email_guard_identifies_the_actor_by_cedula(
+        self, policy, make_user, actor_role
+    ):
+        actor = make_user(role=actor_role)
+        twin = make_user(role=actor_role, cedula=actor.cedula)
+
+        with pytest.raises(AuthorizationError):
+            policy.assert_can_update(actor, twin, {"email": "new@test.com"})
+
+    @pytest.mark.parametrize("actor_role", list(UserRole))
+    def test_be108_own_email_with_the_same_value_is_allowed(self, policy, make_user, actor_role):
+        actor = make_user(role=actor_role)
+
+        policy.assert_can_update(actor, actor, {"email": actor.email, "first_name": "Updated"})
+
+    def test_be108_superadmin_can_change_their_own_email(self, policy, make_user):
+        superadmin = make_user(role=UserRole.superadmin)
+
+        policy.assert_can_update(superadmin, superadmin, {"email": "new@test.com"})
+
 
 class TestAssertCanRecover:
     """Freezes recovery precedence: admins cannot restore equal/higher tiers."""
@@ -1357,6 +1385,101 @@ async def test_be58_admin_self_update_with_is_active_true_returns_200(
     assert admin.is_active is True
     audits = (await db_session.execute(select(AuditLog))).scalars().all()
     assert audits == []
+
+
+# --- BE-108: only a superadmin changes their own email (ADR-0048) ---
+
+BE108_NEW_EMAIL = "new@test.com"
+
+
+@pytest.mark.parametrize("role", list(UserRole))
+@pytest.mark.parametrize("uppercase", [False, True], ids=["same", "same-in-uppercase"])
+async def test_be108_own_email_unchanged_saves_the_rest(
+    client, db_session, persist_user, make_auth_headers, role, uppercase
+):
+    """The guard reads the value: the client's form always sends the email, and it passes."""
+    user = await persist_user(role=role)
+    stored_email = user.email
+
+    response = await client.patch(
+        f"/usuarios/{user.cedula}",
+        json={
+            "email": stored_email.upper() if uppercase else stored_email,
+            "phone": "3001234567",
+        },
+        headers=make_auth_headers(user),
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert (body["email"], body["phone"]) == (stored_email, "3001234567")
+
+    await db_session.refresh(user)
+    assert (user.email, user.phone) == (stored_email, "3001234567")
+    audits = (await db_session.execute(select(AuditLog))).scalars().all()
+    assert [audit.changes for audit in audits] == [{"phone": {"old": None, "new": "3001234567"}}]
+
+
+@pytest.mark.parametrize("role", [UserRole.tourist, UserRole.admin])
+@pytest.mark.parametrize("taken", [False, True], ids=["free", "taken"])
+async def test_be108_own_email_to_another_one_returns_403_without_mutation(
+    client, db_session, persist_user, make_auth_headers, role, taken
+):
+    """403 and nothing is saved, not even the rest; a taken email does not answer 409."""
+    user = await persist_user(role=role)
+    stored_email = user.email
+    if taken:
+        await persist_user(email=BE108_NEW_EMAIL)
+
+    response = await client.patch(
+        f"/usuarios/{user.cedula}",
+        json={"email": BE108_NEW_EMAIL, "first_name": "Changed"},
+        headers=make_auth_headers(user),
+    )
+
+    assert response.status_code == 403
+    body = response.json()
+    assert set(body) == {"detail"}
+    assert isinstance(body["detail"], str)
+
+    await db_session.refresh(user)
+    assert (user.email, user.first_name) == (stored_email, "John")
+    audits = (await db_session.execute(select(AuditLog))).scalars().all()
+    assert audits == []
+
+
+@pytest.mark.parametrize(
+    ("actor_role", "target_role"),
+    [
+        pytest.param(UserRole.superadmin, None, id="superadmin-own"),
+        pytest.param(UserRole.admin, UserRole.tourist, id="admin-to-tourist"),
+        pytest.param(UserRole.superadmin, UserRole.admin, id="superadmin-to-admin"),
+    ],
+)
+async def test_be108_whoever_may_change_an_email_still_does(
+    client, db_session, persist_user, make_auth_headers, actor_role, target_role
+):
+    """A superadmin changes their own email; anyone else's is changed by a higher rank."""
+    actor = await persist_user(role=actor_role)
+    target = actor if target_role is None else await persist_user(role=target_role)
+    stored_email = target.email
+
+    response = await client.patch(
+        f"/usuarios/{target.cedula}",
+        json={"email": BE108_NEW_EMAIL},
+        headers=make_auth_headers(actor),
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert (body["cedula"], body["email"]) == (target.cedula, BE108_NEW_EMAIL)
+
+    await db_session.refresh(target)
+    assert target.email == BE108_NEW_EMAIL
+    audits = (await db_session.execute(select(AuditLog))).scalars().all()
+    assert len(audits) == 1
+    assert audits[0].performed_by == actor.cedula
+    assert audits[0].changes["email"] == {"old": stored_email, "new": BE108_NEW_EMAIL}
 
 
 # ==========================================
