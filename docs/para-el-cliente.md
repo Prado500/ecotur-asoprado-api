@@ -1,6 +1,7 @@
 # Para el cliente: qué hace hoy el backend que el cliente debe usar
 
-> **Versión 1.3 — 31 dic 2026.** Bitácora `2026-12-31` (el bloque 12, con BE-72 ejecutada entera; lo que el backend todavía no tiene; y una línea del bloque 3 que el bloque 11 ya había cambiado; y, tras el merge de BE-72, los bloques 11 y 12, desplegados en `develop`; y lo acordado para recuperar la contraseña; y el bloque 13, con BE-110 ejecutada entera, y una línea del bloque 1).
+> **Versión 1.4 — 2 ene 2027.** Bitácora `2027-01-02` (el bloque 13, en `develop`; los términos, en `borrador-3`, en el bloque 12; y que ASOPRADO cancele una reserva no entra en esta entrega).
+> Versión anterior: 1.3 — 31 dic 2026, bitácora `2026-12-31` (el bloque 12, con BE-72 ejecutada entera; lo que el backend todavía no tiene; y una línea del bloque 3 que el bloque 11 ya había cambiado; y, tras el merge de BE-72, los bloques 11 y 12, desplegados en `develop`; y lo acordado para recuperar la contraseña; y el bloque 13, con BE-110 ejecutada entera, y una línea del bloque 1).
 > Versiones anteriores: 1.2 — 30 dic 2026, bitácora `2026-12-30` (el bloque 11, con BE-105 ejecutada entera; la versión de la política, en el bloque 1; y la ruta de vuelta de Wompi, respondida; y, tras su merge, el bloque 11, en `develop`); 1.1 — 29 dic 2026, bitácora `2026-12-29` (primera versión: nueve bloques, de BE-70 a BE-75; y, con BE-96 ejecutada entera, el bloque 10, en `develop` desde ese día).
 >
 > **Qué es.** El archivo de handoff del backend hacia el cliente, decidido por David el 28 dic `(CONTEXT §6)`. Dice, bloque
@@ -29,9 +30,9 @@ Los bloques 1 a 9, sobre el commit `1005c53` de `develop` (el merge del PR #134)
 
 ## Dónde está cada cosa
 
-- **En `develop`, desplegado:** los bloques 1 a 12. El 11, desde el 30 dic (PR #137) `(backlog BE-105)`; el 12, desde el 31 dic (PR #138) `(backlog BE-72)`. Las versiones
-  que sirve son `borrador-2` de los términos y `borrador-3` de la política, comprobadas ese día en la API.
-- **Por llegar a `develop`:** el bloque 13, con su PR por abrir `(backlog BE-110)`.
+- **En `develop`, desplegado:** los bloques 1 a 13. El 11, desde el 30 dic (PR #137) `(backlog BE-105)`; el 12, desde el 31 dic (PR #138) `(backlog BE-72)`; y el 13, desde ese mismo día (PR #139) `(backlog BE-110)`.
+  Las versiones que sirve son `borrador-2` de los términos y `borrador-4` de la política, comprobadas el 2 ene en la API.
+- **Por llegar a `develop`:** los términos, en `borrador-3`, y el botón de los correos, que se ve también en un buzón que descarta el `<style>` `(backlog BE-112)`.
 - **En `staging` y en `main`:** nada de lo de este archivo. Los dos cambios del registro (bloque 1) rompen el contrato y
   llegarán juntos: no conviene promover a `staging` sin un cliente que ya envíe las dos versiones `(docs/deuda/BE-98/)`.
 
@@ -335,7 +336,7 @@ Todo es nuevo; nada de lo que el cliente ya usa cambia.
 - **Una para hoy sale en esa lista y ya no se puede cancelar:** el aviso no puede pedir que la cancele. `can_cancel`, en su detalle, lo dice.
 - **Quien cancela una pagada y borra su cuenta ya no puede ver cuándo se le devolvió.** Conviene decírselo antes. Un admin la sigue viendo entre las pendientes.
 
-**Los textos legales:** los términos pasan a `borrador-2` y la política de datos a `borrador-3`. Si cada versión se lee de su ruta (bloque 1), no hay nada que hacer.
+**Los textos legales:** los términos pasan a `borrador-2` y la política de datos a `borrador-3`. Si cada versión se lee de su ruta (bloque 1), no hay nada que hacer. **Desde `(backlog BE-112)`, los términos son `borrador-3`:** la regla 3 dice que, si ASOPRADO no puede prestar un servicio pagado, devuelve el 100 % por fuera de la aplicación. **La pantalla no le pide al turista que cancele en ese caso:** su cancelación anota el 80 % o nada, y no el 100 %.
 
 **Comprobado** en una ronda de David contra PostgreSQL, con dos cancelaciones, una cancelación y un pago, y dos admins a la vez `(docs/deuda/BE-72/)`. No comprobado: el cliente contra esto.
 
@@ -343,7 +344,7 @@ Todo es nuevo; nada de lo que el cliente ya usa cambia.
 
 ## Bloque 13. Recuperar la contraseña, y quién cambia el correo de una cuenta
 
-**Origen:** `(backlog BE-110)` y `(backlog BE-108)`; ADR-0048. Lo pidió la sesión del cliente (A7 y A8 de su archivo). **Todavía no está en `develop`:** su PR está por abrir.
+**Origen:** `(backlog BE-110)` y `(backlog BE-108)`; ADR-0048. Lo pidió la sesión del cliente (A7 y A8 de su archivo). En `develop` desde el 31 dic (PR #139).
 **Cambia dos cosas que el cliente ya usa:** el día del despliegue se cierran todas las sesiones, una vez; y un turista o un admin que envíe otro correo para su propia cuenta recibe 403.
 
 **Pedir el enlace**
@@ -374,7 +375,7 @@ Todo es nuevo; nada de lo que el cliente ya usa cambia.
 
 **La política de datos pasa a `borrador-4`:** ya no dice que el turista corrige su correo en la aplicación. Si la versión se lee de su ruta (bloque 1), no hay nada que hacer.
 
-**`develop` recibe esto sin esperar a que el cliente tenga la página;** hasta que exista, el enlace abre la portada y pierde el token. `staging`, no: su cliente tiene que tenerla antes.
+**La página del cliente está publicada en `develop`,** según su sesión (2 ene). A `staging` van juntos cliente y backend.
 
 **Comprobado** en una ronda de David contra PostgreSQL y con los tres correos en un Gmail; el aviso de contraseña cambiada cayó en spam `(docs/deuda/BE-110/)`. No comprobado: el cliente contra esto.
 
@@ -384,8 +385,8 @@ Todo es nuevo; nada de lo que el cliente ya usa cambia.
 
 Para no diseñar pantallas contra ello.
 
-- **Cambiar la contraseña con la sesión abierta** `(backlog BE-52)`. Quien la olvidó puede poner otra: bloque 13, que está por llegar a `develop`.
-- **Que ASOPRADO cancele una reserva,** y que se diga por qué se canceló `(backlog BE-71)`. La del turista está en el bloque 12.
+- **Cambiar la contraseña con la sesión abierta** `(backlog BE-52)`. Quien la olvidó puede poner otra: bloque 13.
+- **Que ASOPRADO cancele una reserva,** y que se diga por qué se canceló: no entra en esta entrega, por decisión de David del 2 ene `(backlog BE-71)`. La del turista está en el bloque 12.
 - **Devolver dinero desde la aplicación:** lo hace ASOPRADO por fuera. La aplicación anota y muestra el 80 % de una cancelada (bloque 12). Un pago que llegó tarde (`refund_due` en
   `true`) solo se muestra: nada permite marcarlo como devuelto `(backlog BE-71)`.
 - **Que borrar la cuenta cancele sus reservas:** no se hará `(backlog BE-85)`. Lo pide el aviso del cliente (bloque 12).
@@ -403,7 +404,7 @@ Para que la sesión del cliente lo anote en su archivo; el backend no lo puede l
 2. **Si el cliente tiene las pantallas para que un turista corrija sus datos y borre su cuenta** (bloque 1).
 3. **Qué bloques de este archivo usa ya el cliente y cuáles no:** es el acuse de recibo, una línea por bloque.
 4. **Para recuperar la contraseña `(backlog BE-110)`:** siete preguntas, respondidas por la sesión del cliente el 31 dic, leídas en su código (`8f0371d`). El contrato está en el bloque 13; lo que quedó acordado:
-   - La página que abre el enlace es `/restablecer-contrasena?token=…`. No existe todavía: hasta que exista, el enlace abre la portada y pierde el token. `develop` no espera por eso; `staging`, sí.
+   - La página que abre el enlace es `/restablecer-contrasena?token=…`. Publicada en `develop`, según la sesión del cliente (2 ene).
    - Un enlace vencido, usado o falso responderá 400, nunca 401.
    - Cerrar todas las sesiones al cambiar la contraseña no pide nada: ante un 401, el cliente ya borra el token y lleva a la portada.
    - Enviar el mismo correo en `PATCH /usuarios/{cedula}` no será un error; otro será 403 para un turista y para un admin sobre su propia cuenta.
