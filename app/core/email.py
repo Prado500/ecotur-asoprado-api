@@ -83,8 +83,9 @@ def _render_email(
 
                 <div class="btn-container">
                     <a href="{button.link}" class="btn"
-                        style="color: #ffffff !important;
-                        text-decoration: none;">{button.label}</a>
+                        style="color: #ffffff !important; background-color: #006C49;
+                        padding: 14px 32px; border-radius: 6px; font-weight: bold;
+                        display: inline-block; text-decoration: none;">{button.label}</a>
                 </div>
 
                 <p>{button.fallback}</p>
@@ -151,7 +152,7 @@ def _render_email(
                 <h2>{greeting}</h2>{content}
             </div>
             <div class="footer">
-                <p>© 2026 Ecotur Asoprado. Todos los derechos reservados.</p>{footer}
+                <p>© Ecotur Asoprado. Todos los derechos reservados.</p>{footer}
             </div>
         </div>
     </body>
