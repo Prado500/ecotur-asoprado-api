@@ -125,7 +125,10 @@ async def test_body_carries_the_link_in_the_button_and_as_plain_text(send_messag
     assert anchor["class"] == "btn"
     style = anchor["style"]
     assert style is not None
-    assert " ".join(style.split()) == "color: #ffffff !important; text-decoration: none;"
+    assert " ".join(style.split()) == (
+        "color: #ffffff !important; background-color: #006C49; padding: 14px 32px; "
+        "border-radius: 6px; font-weight: bold; display: inline-block; text-decoration: none;"
+    )
     assert len([t for tag, _, t in parser.texts if tag == "a"]) == 1
 
     link_texts = [(tag, attrs) for tag, attrs, text in parser.texts if text == VERIFICATION_LINK]
